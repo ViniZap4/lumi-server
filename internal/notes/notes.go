@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -305,10 +306,46 @@ type CreateInput struct {
 	Tags  []string
 	// Kind is domain.NoteKindMarkdown (default when empty) or
 	// domain.NoteKindCanvas.
-	Kind  string
-	Actor uuid.UUID
-	IP    string
-	UA    string
+	Kind string
+	// Frontmatter holds extra frontmatter keys for a new markdown note.
+	// Only allow-listed view keys are accepted (see createFrontmatterKeys):
+	// today `kanban-plugin: board|basic`, which makes the note an
+	// Obsidian Kanban board (SPEC-PARTE2 §5). The body never carries a
+	// frontmatter block of its own, so this is the only way a client can
+	// create a board on a server book.
+	Frontmatter map[string]any
+	Actor       uuid.UUID
+	IP          string
+	UA          string
+}
+
+// createFrontmatterKeys are the frontmatter keys a client may set on
+// create, each with its allowed values. The server-owned keys (id,
+// title, timestamps, tags, publish) are never settable this way.
+var createFrontmatterKeys = map[string][]string{
+	"kanban-plugin": {"board", "basic"},
+}
+
+// validateCreateFrontmatter checks the extra create frontmatter against
+// createFrontmatterKeys.
+func validateCreateFrontmatter(kind string, front map[string]any) error {
+	if len(front) == 0 {
+		return nil
+	}
+	if kind == domain.NoteKindCanvas {
+		return fmt.Errorf("%w: a canvas has no frontmatter", domain.ErrValidation)
+	}
+	for k, v := range front {
+		allowed, ok := createFrontmatterKeys[k]
+		if !ok {
+			return fmt.Errorf("%w: frontmatter key %q cannot be set on create", domain.ErrValidation, k)
+		}
+		sv, _ := v.(string)
+		if !slices.Contains(allowed, sv) {
+			return fmt.Errorf("%w: frontmatter %q must be one of %v", domain.ErrValidation, k, allowed)
+		}
+	}
+	return nil
 }
 
 type UpdateInput struct {
@@ -370,6 +407,9 @@ func (s *Service) Create(ctx context.Context, vaultID uuid.UUID, in CreateInput)
 	if err := validateBody(in.Body); err != nil {
 		return domain.Note{}, err
 	}
+	if err := validateCreateFrontmatter(kind, in.Frontmatter); err != nil {
+		return domain.Note{}, err
+	}
 	v, err := s.vaults.GetByID(ctx, vaultID)
 	if err != nil {
 		return domain.Note{}, err
@@ -395,6 +435,9 @@ func (s *Service) Create(ctx context.Context, vaultID uuid.UUID, in CreateInput)
 	}
 	if len(in.Tags) > 0 {
 		front["tags"] = in.Tags
+	}
+	for k, val := range in.Frontmatter {
+		front[k] = val
 	}
 	s.suppressFSEvent(v.Slug, relPath)
 	if err := s.fs.WriteNote(v.Slug, relPath, front, []byte(in.Body)); err != nil {
@@ -1361,6 +1404,8 @@ type createReq struct {
 	Body  string   `json:"body"`
 	Tags  []string `json:"tags,omitempty"`
 	Kind  string   `json:"kind,omitempty"` // "markdown" (default) or "canvas"
+	// Extra frontmatter (allow-listed: `kanban-plugin: board|basic`).
+	Frontmatter map[string]any `json:"frontmatter,omitempty"`
 }
 
 // create — POST /api/vaults/:vault/notes
@@ -1375,13 +1420,14 @@ func (h *Handlers) create(c *fiber.Ctx) error {
 	}
 	uid, _ := capguard.UserIDFrom(c)
 	n, err := h.svc.Create(c.UserContext(), vaultID, CreateInput{
-		Title: req.Title,
-		Body:  req.Body,
-		Tags:  req.Tags,
-		Kind:  req.Kind,
-		Actor: uid,
-		IP:    c.IP(),
-		UA:    string(c.Request().Header.UserAgent()),
+		Title:       req.Title,
+		Body:        req.Body,
+		Tags:        req.Tags,
+		Kind:        req.Kind,
+		Frontmatter: req.Frontmatter,
+		Actor:       uid,
+		IP:          c.IP(),
+		UA:          string(c.Request().Header.UserAgent()),
 	})
 	if err != nil {
 		return mapErr(c, err)
