@@ -499,9 +499,15 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 	if err != nil {
 		return mapErr(c, err)
 	}
+	// An agent token sees only the books in its scope (docs/SPEC-AI.md §3.2).
+	agent := capguard.AgentFrom(c)
 	out := make([]vaultViewDTO, 0, len(vs))
 	for _, v := range vs {
-		out = append(out, toViewDTO(v))
+		dto := toViewDTO(v)
+		if agent != nil && !agent.Token.CoversBook(dto.ID) {
+			continue
+		}
+		out = append(out, dto)
 	}
 	return c.JSON(fiber.Map{"vaults": out})
 }

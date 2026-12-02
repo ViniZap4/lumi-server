@@ -105,6 +105,10 @@ type Service struct {
 
 	// ops is the operations executor (SetOps); nil = disabled.
 	ops *opsDeps
+
+	// agentLayer and aiFeed serve `lpk_` agent requests (SetAgentLayer).
+	agentLayer AgentLayer
+	aiFeed     AIFeed
 }
 
 // SetMirrorCheck wires "is this vault a read-only mirror here" (lazy init

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
@@ -38,6 +39,9 @@ func Required(svc *Service) fiber.Handler {
 		if token == "" {
 			return unauthorized(c)
 		}
+		if strings.HasPrefix(token, domain.AgentTokenPrefix) {
+			return requireAgent(c, svc, token)
+		}
 		sess, user, err := svc.Validate(c.UserContext(), token)
 		if err != nil {
 			return mapValidateErr(c, err)
@@ -54,7 +58,8 @@ func Optional(svc *Service) fiber.Handler {
 	}
 	return func(c *fiber.Ctx) error {
 		token := extractToken(c)
-		if token == "" {
+		// An agent token never binds on an optional route.
+		if token == "" || strings.HasPrefix(token, domain.AgentTokenPrefix) {
 			return c.Next()
 		}
 		sess, user, err := svc.Validate(c.UserContext(), token)
@@ -135,4 +140,50 @@ func mapValidateErr(c *fiber.Ctx, err error) error {
 
 func unauthorized(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+}
+
+// AgentGate authenticates `lpk_` agent tokens (internal/agent,
+// docs/SPEC-AI.md). Begin writes the refusal itself and returns ok =
+// false; End runs after the handler.
+type AgentGate interface {
+	Begin(c *fiber.Ctx, token string) (userID uuid.UUID, ok bool)
+	End(c *fiber.Ctx)
+}
+
+// SetAgentGate enables agent tokens on Required routes. Without it every
+// `lpk_` token is 401.
+func (s *Service) SetAgentGate(g AgentGate) { s.agent = g }
+
+// requireAgent is Required for an `lpk_` token: only as a Bearer (never
+// X-Lumi-Token or ?token=), through the agent gate, bound to its owning
+// user with no session.
+func requireAgent(c *fiber.Ctx, svc *Service, token string) error {
+	if svc.agent == nil || !bearerCarries(c, token) {
+		return unauthorized(c)
+	}
+	uid, ok := svc.agent.Begin(c, token)
+	if !ok {
+		return nil
+	}
+	user, err := svc.users.GetByID(c.UserContext(), uid)
+	if err != nil || user.DisabledAt != nil {
+		capguard.SetAgent(c, nil)
+		return unauthorized(c)
+	}
+	uCopy := user
+	c.Locals(ctxKeyUser, &uCopy)
+	capguard.SetUserID(c, user.ID)
+	err = c.Next()
+	svc.agent.End(c)
+	return err
+}
+
+// bearerCarries reports whether token came in the Authorization header.
+func bearerCarries(c *fiber.Ctx, token string) bool {
+	if strings.TrimSpace(c.Get(HeaderToken)) != "" {
+		return false
+	}
+	a := strings.TrimSpace(c.Get(HeaderAuthBearer))
+	const prefix = "Bearer "
+	return len(a) > len(prefix) && strings.EqualFold(a[:len(prefix)], prefix) && strings.TrimSpace(a[len(prefix):]) == token
 }

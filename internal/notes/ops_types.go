@@ -42,6 +42,9 @@ const (
 
 // opStatus maps an error code to the executor's HTTP status (§6).
 func opStatus(code string) int {
+	if st, ok := agentOpStatus(code); ok {
+		return st
+	}
 	switch code {
 	case ops.ErrInvalidArgs, ops.ErrImmutable, ops.ErrWrongKind, ops.ErrUnknownOp, codeIdempotencyMismatch:
 		return http.StatusUnprocessableEntity
@@ -62,6 +65,9 @@ func opStatus(code string) int {
 
 // opMessagePT is the pt-BR message for people (never parsed, §13.2).
 func opMessagePT(code string) string {
+	if m, ok := agentMessagePT(code); ok {
+		return m
+	}
 	switch code {
 	case ops.ErrInvalidArgs:
 		return "Argumentos inválidos para a operação."
@@ -232,6 +238,9 @@ type OpsCaller struct {
 	UserID uuid.UUID
 	Origin string
 	IP, UA string
+	// Agent is set for an `lpk_` request (docs/SPEC-AI.md): scoped to the
+	// route's book by the auth middleware.
+	Agent *domain.AgentContext
 }
 
 // OpsStore persists idempotency records and changesets

@@ -53,6 +53,53 @@ func Require(c *fiber.Ctx, r Resolver, vaultID uuid.UUID, cap domain.Capability)
 		}
 		return respondForbidden(c, cap)
 	}
+	// Agent tokens (docs/SPEC-AI.md §3.2): role ∩ token scope ∩ book
+	// ai_policy ceiling, never a hard-floor capability. The auth
+	// middleware set the ceiling for this vault; a request whose ceiling
+	// is for another vault (or none) is refused.
+	if a := AgentFrom(c); a != nil {
+		if domain.InAgentHardFloor(cap) {
+			return respondAgentForbidden(c, "hard_floor")
+		}
+		if a.VaultID != vaultID {
+			return respondAgentForbidden(c, "book_out_of_scope")
+		}
+		if !domain.AgentAllows(role.Capabilities, a.Ceiling, cap) {
+			return respondForbidden(c, cap)
+		}
+	}
+	return nil
+}
+
+// agentKey is the locals key of the agent context (lpk_ requests only).
+const agentKey = "lumi.agent"
+
+// SetAgent marks the request as an agent (`lpk_`) request.
+func SetAgent(c *fiber.Ctx, a *domain.AgentContext) { c.Locals(agentKey, a) }
+
+// AgentFrom returns the agent context, nil for a session request.
+func AgentFrom(c *fiber.Ctx) *domain.AgentContext {
+	a, _ := c.Locals(agentKey).(*domain.AgentContext)
+	return a
+}
+
+// respondAgentForbidden is the denial of a route or capability no agent
+// token may reach.
+func respondAgentForbidden(c *fiber.Ctx, reason string) error {
+	body := fiber.Map{"error": "agent_forbidden"}
+	if reason != "" {
+		body["details"] = fiber.Map{"reason": reason}
+	}
+	_ = c.Status(fiber.StatusForbidden).JSON(body)
+	return domain.ErrForbidden
+}
+
+// RequireSession refuses agent tokens: the route is for people only.
+// Returns domain.ErrForbidden after writing the 403.
+func RequireSession(c *fiber.Ctx) error {
+	if AgentFrom(c) != nil {
+		return respondAgentForbidden(c, "session_only")
+	}
 	return nil
 }
 
@@ -74,6 +121,9 @@ func RequireMembership(c *fiber.Ctx, r Resolver, vaultID uuid.UUID) error {
 	uid, ok := UserIDFrom(c)
 	if !ok {
 		return respondForbidden(c, "")
+	}
+	if a := AgentFrom(c); a != nil && a.VaultID != vaultID {
+		return respondAgentForbidden(c, "book_out_of_scope")
 	}
 	if _, err := r.RoleForUser(c.UserContext(), vaultID, uid); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

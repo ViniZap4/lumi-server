@@ -74,7 +74,14 @@ type Service struct {
 	controlNotify ControlPlaneNotifier
 	federations   FederationLister
 	feed          ErasureFeed
+	aiExport      func(ctx context.Context, userID uuid.UUID) (map[string]any, error)
 	now           func() time.Time
+}
+
+// SetAIExport adds the AI layer's data (consent ledger, agent token
+// metadata; docs/SPEC-AI.md §5) to the account export as ai.json.
+func (s *Service) SetAIExport(fn func(ctx context.Context, userID uuid.UUID) (map[string]any, error)) {
+	s.aiExport = fn
 }
 
 // ErasureFeed hears LGPD erasure so the account feed ends the user's
@@ -348,6 +355,15 @@ func (s *Service) Export(ctx context.Context, id uuid.UUID) ([]byte, error) {
 	}
 	if err := writeJSON(zw, "audit.json", auditEntries); err != nil {
 		return nil, err
+	}
+	if s.aiExport != nil {
+		ai, err := s.aiExport(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("ai export: %w", err)
+		}
+		if err := writeJSON(zw, "ai.json", ai); err != nil {
+			return nil, err
+		}
 	}
 	if err := zw.Close(); err != nil {
 		return nil, fmt.Errorf("zip close: %w", err)

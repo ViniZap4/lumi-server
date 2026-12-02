@@ -58,6 +58,10 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 		return failRequest(codeCRDTUnavailable, nil)
 	}
 	cs, err := s.ops.store.GetChangeset(ctx, id)
+	if err == nil && caller.Agent != nil && (cs.AgentTokenID == nil || *cs.AgentTokenID != caller.Agent.Token.ID) {
+		// An agent reverts only what it wrote itself (SPEC-AI §6.5).
+		err = domain.ErrNotFound
+	}
 	if err != nil || cs.UserID != caller.UserID {
 		// Someone else's changeset is "not found": ids are not probeable.
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
@@ -85,6 +89,21 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 	if role.MirrorReadOnly || s.isMirror(ctx, cs.VaultID) {
 		return failRequest(codeMirrorReadOnly, nil)
 	}
+	// An agent revert passes the book gate again (policy, consent may
+	// have changed) and needs, in its ceiling, the cap that wrote: edit,
+	// or create for undoing a note it created (SPEC-AI §6.5).
+	var agent *domain.AgentContext
+	if caller.Agent != nil {
+		if s.agentLayer == nil {
+			return failRequest(codeAgentForbidden, nil)
+		}
+		scoped, d := s.agentLayer.GateVault(ctx, caller.Agent, cs.VaultID)
+		if d != nil {
+			return fromDenied(d)
+		}
+		agent = scoped
+		caller.Agent = scoped
+	}
 	for _, e := range inv.Entries {
 		need := domain.CapNoteEdit
 		if e.Created {
@@ -93,16 +112,32 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 		if !role.Capabilities.Has(need) {
 			return failRequest(codeForbidden, map[string]any{"capability": string(need)})
 		}
+		if agent != nil {
+			own := domain.CapNoteEdit
+			if e.Created {
+				own = domain.CapNoteCreate
+			}
+			if !agent.Ceiling.Has(own) {
+				if agent.Policy == domain.AIPolicyRead {
+					return failRequest(codeAIPolicyReadOnly, nil)
+				}
+				return failRequest(codeForbidden, map[string]any{"capability": string(own), "reason": "token_scope"})
+			}
+		}
 	}
 	n := max(len(inv.Entries), 1)
 	if ok, wait := s.ops.userLimit.take(caller.UserID.String(), n); !ok {
 		header["Retry-After"] = itoaSeconds(wait)
 		return failRequest(codeRateLimited, nil)
 	}
+	if !s.takeAgentWrites(agent, n, header) {
+		s.ops.userLimit.refund(caller.UserID.String(), n)
+		return failRequest(codeRateLimited, map[string]any{"limit": "agent_token"})
+	}
 
 	origin := strings.TrimSuffix(cs.Origin, wsync.OriginRevertSuffix) + wsync.OriginRevertSuffix
 	rs := &runState{
-		s: s, vaultID: cs.VaultID, caller: OpsCaller{UserID: caller.UserID, Origin: origin, IP: caller.IP, UA: caller.UA},
+		s: s, vaultID: cs.VaultID, caller: OpsCaller{UserID: caller.UserID, Origin: origin, IP: caller.IP, UA: caller.UA, Agent: caller.Agent},
 		results: make([]OpResult, 0, len(inv.Entries)), notes: map[string]bool{},
 	}
 	rs.csID = newChangesetID(s.now())
@@ -144,6 +179,7 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 	}
 	resp.ChangesetID = rs.csID
 	rs.saveChangeset(ctx, cs.ID)
+	s.publishAIChangeset(rs, cs.ID)
 	s.recordAudit(ctx, caller.UserID, cs.VaultID, domain.ActionChangesetRevert, caller.IP, caller.UA, map[string]any{
 		"changeset_id": cs.ID, "revert_changeset_id": rs.csID, "origin": origin, "notes": rs.noteIDs(),
 	})

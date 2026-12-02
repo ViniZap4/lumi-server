@@ -45,7 +45,9 @@ type opsDeps struct {
 	sealed    func(ctx context.Context, vaultID uuid.UUID) bool
 	userLimit *opsLimiter
 	vaultLim  *opsLimiter
-	tz        *time.Location
+	// tokenLimit is the per-`lpk_` write limit (SPEC-AI §7).
+	tokenLimit *opsLimiter
+	tz         *time.Location
 }
 
 // OpsOption configures SetOps.
@@ -72,10 +74,11 @@ func WithOpsRegistry(r *specops.Registry) OpsOption {
 // write (no idempotency, no changesets).
 func (s *Service) SetOps(store OpsStore, opts ...OpsOption) {
 	d := &opsDeps{
-		reg:       specops.MustDefault(),
-		store:     store,
-		userLimit: newOpsLimiter(opsPerUserPerMinute, func() time.Time { return s.now() }),
-		vaultLim:  newOpsLimiter(opsPerVaultPerMinute, func() time.Time { return s.now() }),
+		reg:        specops.MustDefault(),
+		store:      store,
+		userLimit:  newOpsLimiter(opsPerUserPerMinute, func() time.Time { return s.now() }),
+		vaultLim:   newOpsLimiter(opsPerVaultPerMinute, func() time.Time { return s.now() }),
+		tokenLimit: newOpsLimiter(domain.AgentWritesPerMinute, func() time.Time { return s.now() }),
 	}
 	if loc, err := time.LoadLocation("America/Sao_Paulo"); err == nil {
 		d.tz = loc
@@ -244,6 +247,12 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 		return failRequest(codeSealedClientOnly, nil)
 	}
 	mirror := role.MirrorReadOnly || s.isMirror(ctx, vaultID)
+	agent := caller.Agent
+	if agent != nil && (s.agentLayer == nil || agent.VaultID != vaultID) {
+		// The auth middleware scopes an agent to the route's book; anything
+		// else is a wiring error: refuse.
+		return failRequest(codeAgentForbidden, nil)
+	}
 	for _, c := range checked {
 		if mirror && !c.reg.Read {
 			return failRequest(codeMirrorReadOnly, map[string]any{"op_index": c.idx})
@@ -253,9 +262,27 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 				return failRequest(codeForbidden, map[string]any{"op_index": c.idx, "capability": cp})
 			}
 		}
+		if agent != nil {
+			if code, det := agentCapCheck(role.Capabilities, agent, c.reg); code != "" {
+				if det == nil {
+					det = map[string]any{}
+				}
+				det["op_index"] = c.idx
+				return failRequest(code, det)
+			}
+		}
 	}
 
-	// 3. Rate limits, counted in ops (§10.6).
+	// 2b. Agent writes: destructive or tainted → a person confirms from a
+	// session (SPEC-AI §6.3). Dry runs apply nothing and need none.
+	if agent != nil && hasWrite && !req.DryRun {
+		if ok, st, resp := s.agentConfirm(ctx, vaultID, agent, req, checked); !ok {
+			return st, resp
+		}
+	}
+
+	// 3. Rate limits, counted in ops (§10.6), plus the per-token write
+	// limit of agents (SPEC-AI §7).
 	uk := caller.UserID.String()
 	if ok, wait := s.ops.userLimit.take(uk, n); !ok {
 		header["Retry-After"] = strconv.Itoa(int(max(wait/time.Second, 1)))
@@ -265,6 +292,11 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 		s.ops.userLimit.refund(uk, n)
 		header["Retry-After"] = strconv.Itoa(int(max(wait/time.Second, 1)))
 		return failRequest(codeRateLimited, nil)
+	}
+	if agent != nil && !req.DryRun && !s.takeAgentWrites(agent, countWrites(checked), header) {
+		s.ops.userLimit.refund(uk, n)
+		s.ops.vaultLim.refund(vaultID.String(), n)
+		return failRequest(codeRateLimited, map[string]any{"limit": "agent_token"})
 	}
 
 	// 4. Idempotency (§10.4): writes only; a dry run applies nothing.
@@ -385,6 +417,7 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 	if applied {
 		resp.ChangesetID = rs.csID
 		rs.saveChangeset(ctx, "")
+		s.publishAIChangeset(rs, "")
 	}
 	okCount := 0
 	for _, r := range rs.results {
@@ -406,9 +439,14 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 		for _, c := range checked {
 			names = append(names, c.call.Op)
 		}
-		s.recordAudit(ctx, caller.UserID, vaultID, domain.ActionNoteOp, caller.IP, caller.UA, map[string]any{
+		payload := map[string]any{
 			"ops": names, "count": len(names), "changeset_id": rs.csID, "origin": caller.Origin, "notes": rs.noteIDs(),
-		})
+		}
+		if caller.Agent != nil {
+			payload["agent_token_id"] = caller.Agent.Token.ID
+			payload["run_id"] = caller.Agent.RunID
+		}
+		s.recordAudit(ctx, caller.UserID, vaultID, domain.ActionNoteOp, caller.IP, caller.UA, payload)
 	}
 	return status, resp, rs.noteIDs(), applied
 }
@@ -432,11 +470,16 @@ func (rs *runState) saveChangeset(ctx context.Context, reverts string) {
 	opsJSON, _ := json.Marshal(rs.csOps)
 	invJSON, _ := json.Marshal(csInverse{Entries: rs.entries})
 	now := rs.s.now().UTC()
-	_ = rs.s.ops.store.InsertChangeset(ctx, domain.Changeset{
+	cs := domain.Changeset{
 		ID: rs.csID, UserID: rs.caller.UserID, VaultID: rs.vaultID, Origin: rs.caller.Origin,
 		NoteIDs: rs.noteIDs(), Ops: opsJSON, Inverse: invJSON, Reverts: reverts,
 		CreatedAt: now, ExpiresAt: now.Add(domain.ChangesetTTL),
-	})
+	}
+	if a := rs.caller.Agent; a != nil {
+		id := a.Token.ID
+		cs.AgentTokenID, cs.RunID = &id, a.RunID
+	}
+	_ = rs.s.ops.store.InsertChangeset(ctx, cs)
 }
 
 // newChangesetID is "cs_" + a ULID (48-bit ms time + 80 random bits,

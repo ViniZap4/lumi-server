@@ -34,6 +34,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/rs/zerolog"
 
+	"github.com/ViniZap4/lumi-server/internal/agent"
 	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/crdt"
@@ -573,6 +574,25 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	opsStore := pg.NewOpsStore(pool)
 	notesSvc.SetOps(opsStore)
 	go pruneOps(ctx, zlog, opsStore)
+	// AI layer (docs/SPEC-AI.md): `lpk_` agent tokens on the public API,
+	// book ai_policy, consents, runs/taint and human-only confirmations.
+	var isMirrorLate func(ctx context.Context, vaultID uuid.UUID) bool // bound with the federation service below
+	agentStore := pg.NewAgentStore(pool)
+	agentSvc := agent.NewService(agentStore, fedResolver, auditStore, broker, func(ctx context.Context, v uuid.UUID) bool {
+		return isMirrorLate != nil && isMirrorLate(ctx, v)
+	})
+	agentSvc.SetBookLister(func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+		vs, err := vaultStore.ListForUser(ctx, userID)
+		ids := make([]uuid.UUID, 0, len(vs))
+		for _, v := range vs {
+			ids = append(ids, v.ID)
+		}
+		return ids, err
+	})
+	authSvc.SetAgentGate(agentSvc)
+	notesSvc.SetAgentLayer(agentLayer{agentSvc}, broker)
+	usersSvc.SetAIExport(agentSvc.ExportAI)
+	go pruneAgent(ctx, zlog, agentSvc)
 	// Mirror vaults (docs/SPEC-ESPELHO-SELADO.md part A) accept CRDT
 	// writes only from their home link. Bound to the federation service
 	// once it exists.
@@ -680,6 +700,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	federationSvc.SetVaultDeleter(vaultsSvc)
 	notesSvc.SetMirrorCheck(federationSvc.IsMirrorVault)
 	isMirror = federationSvc.IsMirrorVault
+	isMirrorLate = federationSvc.IsMirrorVault
 	federationSvc.SetControlPlane(federation.ControlPlaneDeps{
 		States:     pg.NewControlStateStore(pool),
 		Replicated: pg.NewReplicatedControlStore(pool),
@@ -823,6 +844,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			audit.NewHandlers(auditStore, fedResolver).Register,
 			notes.NewHandlers(notesSvc).Register,
 			notes.NewHandlers(notesSvc).RegisterOps,
+			agent.NewHandlers(agentSvc, fedResolver).Register,
 			feed.NewHandler(broker).Register,
 			func(r fiber.Router) { invites.NewHandlers(invitesSvc).RegisterAuthed(r, fedResolver) },
 			federation.NewHandlers(federationSvc, fedResolver).RegisterAuthed,
@@ -902,6 +924,42 @@ func pruneTombstones(ctx context.Context, zlog zerolog.Logger, store *pg.NoteSto
 		case <-t.C:
 		}
 	}
+}
+
+// pruneAgent applies the AI layer's retention hourly (docs/SPEC-AI.md
+// §10): idle runs, old confirmations, long-dead tokens, expired "once"
+// consents.
+func pruneAgent(ctx context.Context, zlog zerolog.Logger, svc *agent.Service) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if n, err := svc.Purge(ctx); err != nil && ctx.Err() == nil {
+			zlog.Warn().Err(err).Msg("prune agent runs / confirmations / tokens")
+		} else if n > 0 {
+			zlog.Info().Int64("pruned", n).Msg("pruned agent runs, confirmations and tokens")
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// agentLayer adapts agent.Service to notes.AgentLayer.
+type agentLayer struct{ s *agent.Service }
+
+func (l agentLayer) GateVault(ctx context.Context, a *domain.AgentContext, vaultID uuid.UUID) (*domain.AgentContext, *domain.AgentDenied) {
+	return l.s.GateVault(ctx, a, vaultID)
+}
+
+func (l agentLayer) RequestConfirm(ctx context.Context, a *domain.AgentContext, vaultID uuid.UUID, requestSHA string, reasons, ops, notesIDs []string, addsURLs bool) (notes.AgentConfirmTicket, error) {
+	t, err := l.s.RequestConfirmation(ctx, a, vaultID, requestSHA, reasons, agent.ConfirmSummary{Ops: ops, Notes: notesIDs, AddsRemoteURLs: addsURLs})
+	return notes.AgentConfirmTicket{ID: t.ID, Token: t.Token, ExpiresAt: t.ExpiresAt}, err
+}
+
+func (l agentLayer) RedeemConfirm(ctx context.Context, a *domain.AgentContext, secret, requestSHA string) (string, error) {
+	return l.s.RedeemConfirmation(ctx, a, secret, requestSHA)
 }
 
 // pruneOps deletes expired changesets (30 days) and idempotency records
@@ -1061,7 +1119,7 @@ func corsMiddleware(allowed []string) fiber.Handler {
 			}
 		}
 		if c.Method() == fiber.MethodOptions {
-			c.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			c.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			c.Set("Access-Control-Allow-Headers", "X-Lumi-Token, Authorization, Content-Type, X-Request-ID")
 			c.Set("Access-Control-Max-Age", "600")
 			return c.SendStatus(fiber.StatusNoContent)

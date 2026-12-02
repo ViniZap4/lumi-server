@@ -30,6 +30,9 @@ type Service struct {
 
 	listener SessionListener
 
+	// agent authenticates `lpk_` tokens (SetAgentGate); nil = refused.
+	agent AgentGate
+
 	// Device links (devicelink.go); nil links disables the feature.
 	links        DeviceLinkStore
 	rlLinkIssue  *RateLimiter
@@ -443,7 +446,8 @@ func (s *Service) UpdateDisplayName(ctx context.Context, userID uuid.UUID, displ
 
 // Validate is called by the middleware on every authenticated request.
 func (s *Service) Validate(ctx context.Context, token string) (domain.Session, domain.User, error) {
-	if token == "" {
+	// An agent token is never a session (WS, feed, device links…).
+	if token == "" || strings.HasPrefix(token, domain.AgentTokenPrefix) {
 		return domain.Session{}, domain.User{}, domain.ErrTokenInvalid
 	}
 	sess, err := s.sessions.GetSession(ctx, token)

@@ -29,9 +29,12 @@ func itoaSeconds(d time.Duration) string {
 
 // OpsOrigin derives a request's op origin from its credential, never from
 // the body (SPEC-OPS §10.5): a session is op:<client kind it was issued
-// to>. `lpk_` agent tokens (WP 3.1) will map to ai:<runtime> here; they
-// do not exist yet, so every credential today is a session.
+// to>; an `lpk_` agent token is ai:<runtime it was minted for>
+// (docs/SPEC-AI.md §7). A session can never yield ai:*, a token never op:*.
 func OpsOrigin(c *fiber.Ctx) string {
+	if a := capguard.AgentFrom(c); a != nil {
+		return a.Token.Origin()
+	}
 	client := domain.DefaultClient
 	if sess := auth.SessionFromCtx(c); sess != nil {
 		client = sess.ClientOf()
@@ -41,7 +44,7 @@ func OpsOrigin(c *fiber.Ctx) string {
 
 func opsCaller(c *fiber.Ctx) OpsCaller {
 	uid, _ := capguard.UserIDFrom(c)
-	return OpsCaller{UserID: uid, Origin: OpsOrigin(c), IP: c.IP(), UA: string(c.Request().Header.UserAgent())}
+	return OpsCaller{UserID: uid, Origin: OpsOrigin(c), IP: c.IP(), UA: string(c.Request().Header.UserAgent()), Agent: capguard.AgentFrom(c)}
 }
 
 func sendOps(c *fiber.Ctx, status int, resp OpsResponse, header map[string]string) error {
