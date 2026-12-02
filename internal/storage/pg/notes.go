@@ -295,34 +295,89 @@ func (s *NoteStore) Changes(ctx context.Context, vaultID uuid.UUID, after int64,
 		return domain.NoteChanges{}, fmt.Errorf("note store: changes tombstone rows: %w", err)
 	}
 
-	out.Notes, out.Deleted, out.More = MergeChangePage(notes, tombs, limit)
+	frows, err := tx.Query(ctx, `SELECT path, op, sha256, size, change_seq
+  FROM vault_files
+ WHERE vault_id = $1 AND change_seq > $2 AND change_seq <= $3
+ ORDER BY change_seq
+ LIMIT $4`, vaultID, after, head, limit+1)
+	if err != nil {
+		return domain.NoteChanges{}, fmt.Errorf("note store: changes files: %w", errMap(err))
+	}
+	files, err := collectFileChanges(frows)
+	if err != nil {
+		return domain.NoteChanges{}, err
+	}
+
+	out.Notes, out.Deleted, out.Files, out.More = MergeChangePage(notes, tombs, files, limit)
 	return out, nil
 }
 
-// MergeChangePage merges two seq-ascending lists into the first limit
-// entries by seq and reports whether anything was left over. Seqs are
-// unique within a vault (one bump per row/tombstone), so the cut never
-// splits equal seqs.
-func MergeChangePage(notes []domain.Note, tombs []domain.NoteTombstone, limit int) ([]domain.Note, []domain.NoteTombstone, bool) {
+// MergeChangePage merges three seq-ascending lists (notes, tombstones,
+// file changes) into the first limit entries by seq and reports whether
+// anything was left over. Seqs are unique within a vault (one bump per
+// row/tombstone/file change), so the cut never splits equal seqs.
+func MergeChangePage(notes []domain.Note, tombs []domain.NoteTombstone, files []domain.FileChange, limit int) ([]domain.Note, []domain.NoteTombstone, []domain.FileChange, bool) {
 	outN := make([]domain.Note, 0, min(len(notes), limit))
 	outT := make([]domain.NoteTombstone, 0, min(len(tombs), limit))
-	i, j := 0, 0
-	for len(outN)+len(outT) < limit && (i < len(notes) || j < len(tombs)) {
-		if j >= len(tombs) || (i < len(notes) && notes[i].ChangeSeq < tombs[j].Seq) {
+	outF := make([]domain.FileChange, 0, min(len(files), limit))
+	i, j, k := 0, 0, 0
+	const none = int64(1<<63 - 1)
+	for len(outN)+len(outT)+len(outF) < limit && (i < len(notes) || j < len(tombs) || k < len(files)) {
+		sn, st, sf := none, none, none
+		if i < len(notes) {
+			sn = notes[i].ChangeSeq
+		}
+		if j < len(tombs) {
+			st = tombs[j].Seq
+		}
+		if k < len(files) {
+			sf = files[k].Seq
+		}
+		switch {
+		case sn <= st && sn <= sf:
 			outN = append(outN, notes[i])
 			i++
-		} else {
+		case st <= sf:
 			outT = append(outT, tombs[j])
 			j++
+		default:
+			outF = append(outF, files[k])
+			k++
 		}
 	}
-	return outN, outT, i < len(notes) || j < len(tombs)
+	return outN, outT, outF, i < len(notes) || j < len(tombs) || k < len(files)
 }
 
 // PruneTombstones deletes tombstones older than before and raises each
 // affected vault's tombstone_floor to the highest pruned seq, in one
-// statement. Returns the number of tombstones removed.
+// statement; then does the same for file delete rows (vault_files,
+// migration 0016). Returns the number of tombstones removed.
 func (s *NoteStore) PruneTombstones(ctx context.Context, before time.Time) (int64, error) {
+	n, err := s.pruneNoteTombstones(ctx, before)
+	if err != nil {
+		return n, err
+	}
+	const fq = `
+WITH pruned AS (
+  DELETE FROM vault_files WHERE op = 'delete' AND updated_at < $1
+  RETURNING vault_id, change_seq
+), floors AS (
+  SELECT vault_id, max(change_seq) AS floor, count(*) AS n FROM pruned GROUP BY vault_id
+), raised AS (
+  UPDATE vault_heads h
+     SET tombstone_floor = GREATEST(h.tombstone_floor, f.floor)
+    FROM floors f
+   WHERE h.vault_id = f.vault_id
+)
+SELECT COALESCE(sum(n), 0)::BIGINT FROM floors`
+	var fn int64
+	if err := s.pool.QueryRow(ctx, fq, before).Scan(&fn); err != nil {
+		return n, fmt.Errorf("note store: prune file tombstones: %w", errMap(err))
+	}
+	return n + fn, nil
+}
+
+func (s *NoteStore) pruneNoteTombstones(ctx context.Context, before time.Time) (int64, error) {
 	const q = `
 WITH pruned AS (
   DELETE FROM note_tombstones WHERE deleted_at < $1

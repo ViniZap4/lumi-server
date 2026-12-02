@@ -26,6 +26,10 @@ func pageSeqs(ns []domain.Note, ts []domain.NoteTombstone) string {
 	return strings.Join(out, ",")
 }
 
+func fc(seq int64) domain.FileChange {
+	return domain.FileChange{Path: "a.png", Op: domain.FileOpPut, Seq: seq}
+}
+
 func TestMergeChangePage(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -34,17 +38,26 @@ func TestMergeChangePage(t *testing.T) {
 		limit int
 		want  string
 		more  bool
+		files []domain.FileChange
 	}{
-		{"empty", nil, nil, 5, "", false},
-		{"interleaved fits", []domain.Note{n(1), n(4)}, []domain.NoteTombstone{tb(2), tb(3)}, 5, "n1,n4,t2,t3", false},
-		{"cut keeps lowest seqs", []domain.Note{n(1), n(4), n(5)}, []domain.NoteTombstone{tb(2), tb(3)}, 3, "n1,t2,t3", true},
-		{"exact limit", []domain.Note{n(1)}, []domain.NoteTombstone{tb(2)}, 2, "n1,t2", false},
-		{"tombstones only cut", nil, []domain.NoteTombstone{tb(7), tb(8), tb(9)}, 2, "t7,t8", true},
+		{"empty", nil, nil, 5, "", false, nil},
+		{"interleaved fits", []domain.Note{n(1), n(4)}, []domain.NoteTombstone{tb(2), tb(3)}, 5, "n1,n4,t2,t3", false, nil},
+		{"cut keeps lowest seqs", []domain.Note{n(1), n(4), n(5)}, []domain.NoteTombstone{tb(2), tb(3)}, 3, "n1,t2,t3", true, nil},
+		{"exact limit", []domain.Note{n(1)}, []domain.NoteTombstone{tb(2)}, 2, "n1,t2", false, nil},
+		{"tombstones only cut", nil, []domain.NoteTombstone{tb(7), tb(8), tb(9)}, 2, "t7,t8", true, nil},
+		{"files interleaved", []domain.Note{n(1)}, []domain.NoteTombstone{tb(3)}, 5, "n1,t3,f2,f4", false, []domain.FileChange{fc(2), fc(4)}},
+		{"files cut by seq", []domain.Note{n(5)}, nil, 2, "f1,f2", true, []domain.FileChange{fc(1), fc(2), fc(3)}},
+		{"files only", nil, nil, 2, "f8", false, []domain.FileChange{fc(8)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			gn, gt, more := MergeChangePage(tc.notes, tc.tombs, tc.limit)
-			if got := pageSeqs(gn, gt); got != tc.want || more != tc.more {
+			gn, gt, gf, more := MergeChangePage(tc.notes, tc.tombs, tc.files, tc.limit)
+			got := pageSeqs(gn, gt)
+			for _, f := range gf {
+				got += fmt.Sprintf(",f%d", f.Seq)
+			}
+			got = strings.TrimPrefix(got, ",")
+			if got != tc.want || more != tc.more {
 				t.Fatalf("got %q more=%v, want %q more=%v", got, more, tc.want, tc.more)
 			}
 		})
@@ -61,8 +74,12 @@ func TestNoteStore_SQLContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	code := string(src)
-	for _, fn := range []string{"Upsert", "TouchContent", "Delete"} {
-		body := funcBody(t, code, "func (s *NoteStore) "+fn+"(")
+	fsrc, err := os.ReadFile("files.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fn := range []string{"Upsert", "TouchContent", "Delete", "RecordFile"} {
+		body := funcBody(t, code+string(fsrc), "func (s *NoteStore) "+fn+"(")
 		b := strings.Index(body, "bumpHead(ctx, tx,")
 		w := regexp.MustCompile(`tx\.Exec\(`).FindStringIndex(body)
 		if b < 0 || w == nil || b > w[0] {

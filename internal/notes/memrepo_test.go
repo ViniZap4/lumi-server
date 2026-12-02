@@ -21,9 +21,28 @@ type fakeNoteRepo struct {
 	heads   map[uuid.UUID]int64
 	floors  map[uuid.UUID]int64
 	tombs   map[uuid.UUID][]domain.NoteTombstone
+	files   map[uuid.UUID][]domain.FileChange
 	// onDelete, when set, plays the FK cascade from notes to the CRDT
 	// tables (called after the row is gone, outside the repo lock).
 	onDelete func(vaultID uuid.UUID, id string)
+}
+
+// RecordFile plays pg.NoteStore.RecordFile: one row per path, latest wins.
+func (f *fakeNoteRepo) RecordFile(_ context.Context, vaultID uuid.UUID, ch domain.FileChange) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.files == nil {
+		f.files = map[uuid.UUID][]domain.FileChange{}
+	}
+	ch.Seq = f.bumpLocked(vaultID)
+	kept := f.files[vaultID][:0]
+	for _, x := range f.files[vaultID] {
+		if x.Path != ch.Path {
+			kept = append(kept, x)
+		}
+	}
+	f.files[vaultID] = append(kept, ch)
+	return ch.Seq, nil
 }
 
 func (f *fakeNoteRepo) bumpLocked(vaultID uuid.UUID) int64 {
@@ -202,7 +221,14 @@ func (f *fakeNoteRepo) Changes(_ context.Context, vaultID uuid.UUID, after int64
 			ts = append(ts, t)
 		}
 	}
+	var fs []domain.FileChange
+	for _, x := range f.files[vaultID] {
+		if x.Seq > after && x.Seq <= head {
+			fs = append(fs, x)
+		}
+	}
+	sort.Slice(fs, func(i, j int) bool { return fs[i].Seq < fs[j].Seq })
 	out := domain.NoteChanges{Head: head}
-	out.Notes, out.Deleted, out.More = pg.MergeChangePage(ns, ts, limit)
+	out.Notes, out.Deleted, out.Files, out.More = pg.MergeChangePage(ns, ts, fs, limit)
 	return out, nil
 }

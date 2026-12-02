@@ -1279,14 +1279,27 @@ type tombstoneDTO struct {
 	Seq int64  `json:"seq"`
 }
 
+// fileChangeDTO is an attachment change (SPEC.md "Files"): op "put"
+// carries the new sha256 and size, op "delete" neither.
+type fileChangeDTO struct {
+	Kind   string `json:"kind"` // always "file"
+	Path   string `json:"path"`
+	Op     string `json:"op"`
+	SHA256 string `json:"sha256,omitempty"`
+	Size   int64  `json:"size,omitempty"`
+	Seq    int64  `json:"seq"`
+}
+
 // changes — GET /api/vaults/:vault/changes?after=N&limit=500
 //
 // 200 {"notes":[NoteSummary + change_seq],"deleted":[{"id","seq"}],
 //
+//	"files":[{"kind":"file","path","op","sha256","size","seq"}],
 //	"head":H,"more":bool}
 //
 // Entries have seq in (after, head], ascending; at most limit of them in
-// total across both arrays. more=true → call again with after = the
+// total across the three arrays (the next cursor is the highest seq of
+// any of them). more=true → call again with after = the
 // highest seq received; more=false → the cursor is now head. after=0 (or
 // omitted) means everything. A cursor below the vault's tombstone floor
 // answers 410 {"error":"resync_required","head":H}: list everything with
@@ -1328,9 +1341,14 @@ func (h *Handlers) changes(c *fiber.Ctx) error {
 	for _, t := range page.Deleted {
 		deleted = append(deleted, tombstoneDTO{ID: t.ID, Seq: t.Seq})
 	}
+	files := make([]fileChangeDTO, 0, len(page.Files))
+	for _, f := range page.Files {
+		files = append(files, fileChangeDTO{Kind: "file", Path: f.Path, Op: f.Op, SHA256: f.SHA256, Size: f.Size, Seq: f.Seq})
+	}
 	return c.JSON(fiber.Map{
 		"notes":   notesOut,
 		"deleted": deleted,
+		"files":   files,
 		"head":    page.Head,
 		"more":    page.More,
 	})

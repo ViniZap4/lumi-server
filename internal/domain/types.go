@@ -147,8 +147,27 @@ type NoteTombstone struct {
 type NoteChanges struct {
 	Notes   []Note
 	Deleted []NoteTombstone
-	Head    int64
-	More    bool
+	// Files are attachment changes (SPEC.md "Files"), merged into the
+	// same seq order and counted against the same page limit.
+	Files []FileChange
+	Head  int64
+	More  bool
+}
+
+// File change ops (vault_files.op).
+const (
+	FileOpPut    = "put"
+	FileOpDelete = "delete"
+)
+
+// FileChange is the latest change of one attachment path at a vault seq:
+// a put (SHA256 and Size of the new bytes) or a delete (both empty).
+type FileChange struct {
+	Path   string
+	Op     string
+	SHA256 string
+	Size   int64
+	Seq    int64
 }
 
 // Consent records a user's acceptance of a specific ToS+Privacy version pair.
@@ -210,6 +229,8 @@ const (
 	ActionNoteEdit           = "note.edit"
 	ActionNoteMove           = "note.move"
 	ActionNoteDelete         = "note.delete"
+	ActionFilePut            = "file.put"    // attachment uploaded or replaced (SPEC.md "Files")
+	ActionFileDelete         = "file.delete" // attachment removed
 	ActionFederationInvite   = "federation.invite"
 	ActionFederationAccept   = "federation.accept"
 	ActionFederationRevoke   = "federation.revoke"
