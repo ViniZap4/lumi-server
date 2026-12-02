@@ -102,6 +102,9 @@ type Service struct {
 	now       func() time.Time
 
 	mirrorCheck func(ctx context.Context, vaultID uuid.UUID) bool
+
+	// ops is the operations executor (SetOps); nil = disabled.
+	ops *opsDeps
 }
 
 // SetMirrorCheck wires "is this vault a read-only mirror here" (lazy init

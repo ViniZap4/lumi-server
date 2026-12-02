@@ -568,6 +568,11 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 
 	notesSvc := notes.NewService(noteStore, vaultStore, fsMgr, auditStore, fedResolver, crdtRegistry, fsWatcher)
 	notesSvc.SetHeadPublisher(broker)
+	// Operations executor (docs/SPEC-OPS.md §10): idempotency records and
+	// changesets live in Postgres; expired ones are purged hourly.
+	opsStore := pg.NewOpsStore(pool)
+	notesSvc.SetOps(opsStore)
+	go pruneOps(ctx, zlog, opsStore)
 	// Mirror vaults (docs/SPEC-ESPELHO-SELADO.md part A) accept CRDT
 	// writes only from their home link. Bound to the federation service
 	// once it exists.
@@ -817,6 +822,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			members.NewHandlers(membersSvc, fedResolver).Register,
 			audit.NewHandlers(auditStore, fedResolver).Register,
 			notes.NewHandlers(notesSvc).Register,
+			notes.NewHandlers(notesSvc).RegisterOps,
 			feed.NewHandler(broker).Register,
 			func(r fiber.Router) { invites.NewHandlers(invitesSvc).RegisterAuthed(r, fedResolver) },
 			federation.NewHandlers(federationSvc, fedResolver).RegisterAuthed,
@@ -889,6 +895,26 @@ func pruneTombstones(ctx context.Context, zlog zerolog.Logger, store *pg.NoteSto
 			zlog.Warn().Err(err).Msg("prune note tombstones")
 		} else if n > 0 {
 			zlog.Info().Int64("pruned", n).Msg("pruned note tombstones")
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// pruneOps deletes expired changesets (30 days) and idempotency records
+// (24 h), docs/SPEC-OPS.md §10.4 and §12.
+func pruneOps(ctx context.Context, zlog zerolog.Logger, store *pg.OpsStore) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		n, err := store.PurgeExpiredOps(ctx, time.Now())
+		if err != nil && ctx.Err() == nil {
+			zlog.Warn().Err(err).Msg("prune changesets / op requests")
+		} else if n > 0 {
+			zlog.Info().Int64("pruned", n).Msg("pruned expired changesets and op requests")
 		}
 		select {
 		case <-ctx.Done():

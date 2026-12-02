@@ -1,0 +1,241 @@
+package notes
+
+// Changeset revert: POST /api/changesets/:id/revert (docs/SPEC-OPS.md §12).
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/ViniZap4/lumi-server/internal/crdt"
+	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/specops/ops"
+	"github.com/ViniZap4/lumi-server/internal/wsync"
+)
+
+// revertBatch checks one stored inverse batch against text (every edit
+// must remove exactly the bytes its forward edit inserted) and returns
+// it as crdt edits, the text after it, and the redo batch (its own
+// inverse, for the revert's changeset).
+func revertBatch(text string, b []csEdit) ([]crdt.Edit, string, []csEdit, bool) {
+	wire := make([]ops.WireEdit, len(b))
+	for i, e := range b {
+		wire[i] = ops.WireEdit{From: e.From, To: e.To, Insert: e.Insert}
+	}
+	byteEdits, err := ops.FromWire(text, wire)
+	if err != nil {
+		return nil, "", nil, false
+	}
+	for i, e := range byteEdits {
+		if text[e.From:e.To] != b[i].Expect {
+			return nil, "", nil, false
+		}
+		if i > 0 && e.From < byteEdits[i-1].To {
+			return nil, "", nil, false
+		}
+	}
+	next := ops.Apply(text, byteEdits)
+	inv := ops.ToWire(next, ops.Inverse(text, byteEdits))
+	redo := make([]csEdit, len(inv))
+	for i, e := range inv {
+		redo[i] = csEdit{From: e.From, To: e.To, Insert: e.Insert, Expect: b[i].Insert}
+	}
+	return toCRDTEdits(wire), next, redo, true
+}
+
+// RevertChangeset applies a changeset's stored inverse, note by note in
+// reverse apply order. A note whose text drifted from what the changeset
+// left gets 409 stale_address and is not touched; the others revert
+// (207). The revert is itself a changeset with origin "<origin>:revert".
+func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCaller, header map[string]string) (int, OpsResponse) {
+	if s.ops == nil || s.ops.store == nil {
+		return failRequest(codeInternal, map[string]any{"reason": "executor not configured"})
+	}
+	if s.docs == nil {
+		return failRequest(codeCRDTUnavailable, nil)
+	}
+	cs, err := s.ops.store.GetChangeset(ctx, id)
+	if err != nil || cs.UserID != caller.UserID {
+		// Someone else's changeset is "not found": ids are not probeable.
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return failRequest(codeInternal, nil)
+		}
+		return failRequest(ops.ErrNotFound, map[string]any{"changeset_id": id})
+	}
+	if cs.RevertedBy != "" {
+		return failRequest(ops.ErrConflict, map[string]any{"reason": "already reverted", "reverted_by": cs.RevertedBy})
+	}
+	var inv csInverse
+	if err := json.Unmarshal(cs.Inverse, &inv); err != nil {
+		return failRequest(codeInternal, nil)
+	}
+	role, err := s.resolver.RoleForUser(ctx, cs.VaultID, caller.UserID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return failRequest(codeForbidden, nil)
+		}
+		return failRequest(codeInternal, nil)
+	}
+	if s.ops.sealed != nil && s.ops.sealed(ctx, cs.VaultID) {
+		return failRequest(codeSealedClientOnly, nil)
+	}
+	if role.MirrorReadOnly || s.isMirror(ctx, cs.VaultID) {
+		return failRequest(codeMirrorReadOnly, nil)
+	}
+	for _, e := range inv.Entries {
+		need := domain.CapNoteEdit
+		if e.Created {
+			need = domain.CapNoteDelete
+		}
+		if !role.Capabilities.Has(need) {
+			return failRequest(codeForbidden, map[string]any{"capability": string(need)})
+		}
+	}
+	n := max(len(inv.Entries), 1)
+	if ok, wait := s.ops.userLimit.take(caller.UserID.String(), n); !ok {
+		header["Retry-After"] = itoaSeconds(wait)
+		return failRequest(codeRateLimited, nil)
+	}
+
+	origin := strings.TrimSuffix(cs.Origin, wsync.OriginRevertSuffix) + wsync.OriginRevertSuffix
+	rs := &runState{
+		s: s, vaultID: cs.VaultID, caller: OpsCaller{UserID: caller.UserID, Origin: origin, IP: caller.IP, UA: caller.UA},
+		results: make([]OpResult, 0, len(inv.Entries)), notes: map[string]bool{},
+	}
+	rs.csID = newChangesetID(s.now())
+	if ok, err := s.ops.store.ClaimRevert(ctx, cs.ID, rs.csID); err != nil {
+		return failRequest(codeInternal, nil)
+	} else if !ok {
+		return failRequest(ops.ErrConflict, map[string]any{"reason": "already reverted"})
+	}
+
+	var primary *OpError
+	okCount := 0
+	for i := len(inv.Entries) - 1; i >= 0; i-- {
+		e := inv.Entries[i]
+		r, entry, oe := s.revertEntry(ctx, rs, e)
+		r.Op, r.Note = "changeset.revert", e.Path
+		if oe != nil {
+			r.Error = oe
+			if primary == nil {
+				primary = oe
+			}
+		} else {
+			okCount++
+			rs.touch(e.NoteID)
+			rs.csOps = append(rs.csOps, csOp{Op: "changeset.revert", NoteID: e.NoteID, Path: e.Path, Reverts: cs.ID})
+			if entry != nil {
+				rs.entries = append(rs.entries, *entry)
+			}
+		}
+		rs.results = append(rs.results, r)
+	}
+	resp := OpsResponse{Reverted: cs.ID, Results: rs.results}
+	if okCount == 0 {
+		_, _ = s.ops.store.ClaimRevert(ctx, cs.ID, "")
+		if primary == nil {
+			primary = newOpError(codeInternal, nil)
+		}
+		resp.Error = primary
+		return opStatus(primary.Code), resp
+	}
+	resp.ChangesetID = rs.csID
+	rs.saveChangeset(ctx, cs.ID)
+	s.recordAudit(ctx, caller.UserID, cs.VaultID, domain.ActionChangesetRevert, caller.IP, caller.UA, map[string]any{
+		"changeset_id": cs.ID, "revert_changeset_id": rs.csID, "origin": origin, "notes": rs.noteIDs(),
+	})
+	status := http.StatusOK
+	if okCount < len(inv.Entries) {
+		status = http.StatusMultiStatus
+	}
+	return status, resp
+}
+
+// revertEntry reverts one note. entry is the revert's own changeset
+// entry (nil when the note was deleted: a deletion has no edit inverse).
+func (s *Service) revertEntry(ctx context.Context, rs *runState, e csEntry) (OpResult, *csEntry, *OpError) {
+	n, err := s.notes.Get(ctx, rs.vaultID, e.NoteID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return OpResult{}, nil, newOpError(ops.ErrNotFound, nil)
+		}
+		return OpResult{}, nil, newOpError(codeInternal, nil)
+	}
+	if e.Epoch != "" && n.CRDTEpoch != e.Epoch {
+		return OpResult{}, nil, newOpError(codeLineageChanged, map[string]any{"crdt_epoch": n.CRDTEpoch})
+	}
+	stale := newOpError(ops.ErrStaleAddress, map[string]any{"reason": "the note changed where the changeset edited it"})
+
+	if e.Created {
+		text, _, _, err := s.readText(ctx, rs.vaultID, n.ID)
+		if err != nil {
+			return OpResult{}, nil, newOpError(codeInternal, nil)
+		}
+		cur := text
+		for i := len(e.Batches) - 1; i >= 0; i-- {
+			_, next, _, ok := revertBatch(cur, e.Batches[i])
+			if !ok {
+				return OpResult{}, nil, stale
+			}
+			cur = next
+		}
+		if cur != "" {
+			return OpResult{}, nil, stale
+		}
+		if err := s.deleteInternal(ctx, rs.vaultID, n.ID, rs.caller.UserID, rs.caller.IP, rs.caller.UA, true); err != nil {
+			return OpResult{}, nil, newOpError(codeInternal, nil)
+		}
+		return OpResult{OK: true}, nil, nil
+	}
+
+	pd, ok := s.docs.(plannedDocs)
+	if !ok {
+		return OpResult{}, nil, newOpError(codeCRDTUnavailable, nil)
+	}
+	var redo [][]csEdit
+	res, err := pd.ApplyPlannedSeq(ctx, rs.vaultID, n.ID, func(text string) ([][]crdt.Edit, error) {
+		redo = redo[:0]
+		var batches [][]crdt.Edit
+		cur := text
+		for i := len(e.Batches) - 1; i >= 0; i-- {
+			b, next, r, ok := revertBatch(cur, e.Batches[i])
+			if !ok {
+				return nil, &planFailure{err: stale}
+			}
+			batches = append(batches, b)
+			redo = append(redo, r)
+			cur = next
+		}
+		return batches, nil
+	}, wsync.ApplyOptions{
+		Actor: rs.caller.UserID, Origin: rs.caller.Origin, Mirror: wsync.MirrorNow, WantText: true, ChangesetID: rs.csID,
+	})
+	var pf *planFailure
+	switch {
+	case errors.As(err, &pf):
+		return OpResult{}, nil, pf.err
+	case errors.Is(err, domain.ErrMirrorReadOnly):
+		return OpResult{}, nil, newOpError(codeMirrorReadOnly, nil)
+	case err != nil:
+		return OpResult{}, nil, newOpError(codeInternal, nil)
+	}
+	entry := &csEntry{NoteID: n.ID, Path: n.Path, Epoch: n.CRDTEpoch, Batches: redo}
+	if e.MetaInverse != nil {
+		// The redo of a frontmatter revert restores the current values.
+		front, _ := s.noteFront(ctx, rs.vaultID, n)
+		var fold metaFold
+		fold.add(e.MetaInverse)
+		entry.MetaInverse = fold.inverse(jsonMeta(front))
+		if err := s.applyMetaPatch(ctx, rs.vaultID, n.ID, e.MetaInverse, rs.caller); err != nil {
+			return OpResult{}, nil, newOpError(codeInternal, map[string]any{"reason": "frontmatter not written"})
+		}
+	}
+	r := OpResult{OK: true, CRDTEpoch: n.CRDTEpoch}
+	if len(res.StateVector) > 0 {
+		r.StateVector = base64.StdEncoding.EncodeToString(res.StateVector)
+	}
+	return r, entry, nil
+}

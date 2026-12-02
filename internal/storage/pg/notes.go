@@ -164,7 +164,12 @@ func (s *NoteStore) Delete(ctx context.Context, vaultID uuid.UUID, id string) (i
 		_, err = tx.Exec(ctx,
 			`INSERT INTO note_tombstones (vault_id, note_id, seq, crdt_epoch) VALUES ($1, $2, $3, $4)`,
 			vaultID, id, seq, epoch)
-		return err
+		if err != nil {
+			return err
+		}
+		// Changesets and idempotency records hold removed note text:
+		// they go with the note (SPEC-OPS §12, LGPD).
+		return eraseNoteOpsTx(ctx, tx, vaultID, id)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("note store: delete: %w", errMap(err))
