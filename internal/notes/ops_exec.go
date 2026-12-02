@@ -273,14 +273,6 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 		}
 	}
 
-	// 2b. Agent writes: destructive or tainted → a person confirms from a
-	// session (SPEC-AI §6.3). Dry runs apply nothing and need none.
-	if agent != nil && hasWrite && !req.DryRun {
-		if ok, st, resp := s.agentConfirm(ctx, vaultID, agent, req, checked); !ok {
-			return st, resp
-		}
-	}
-
 	// 3. Rate limits, counted in ops (§10.6), plus the per-token write
 	// limit of agents (SPEC-AI §7).
 	uk := caller.UserID.String()
@@ -293,10 +285,21 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 		header["Retry-After"] = strconv.Itoa(int(max(wait/time.Second, 1)))
 		return failRequest(codeRateLimited, nil)
 	}
-	if agent != nil && !req.DryRun && !s.takeAgentWrites(agent, countWrites(checked), header) {
+	writes := 0
+	if agent != nil && !req.DryRun {
+		writes = countWrites(checked)
+		if !s.takeAgentWrites(agent, writes, header) {
+			s.ops.userLimit.refund(uk, n)
+			s.ops.vaultLim.refund(vaultID.String(), n)
+			return failRequest(codeRateLimited, map[string]any{"limit": "agent_token"})
+		}
+	}
+	refund := func() {
 		s.ops.userLimit.refund(uk, n)
 		s.ops.vaultLim.refund(vaultID.String(), n)
-		return failRequest(codeRateLimited, map[string]any{"limit": "agent_token"})
+		if agent != nil {
+			s.ops.tokenLimit.refund(agent.Token.ID.String(), writes)
+		}
 	}
 
 	// 4. Idempotency (§10.4): writes only; a dry run applies nothing.
@@ -327,6 +330,19 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 			}
 			header["Idempotent-Replayed"] = "true"
 			return rec.Status, stored
+		}
+	}
+
+	// 4b. Agent writes: destructive or tainted → a person confirms from a
+	// session (SPEC-AI §6.3). After the idempotency lookup, so the replay
+	// of an applied request is not asked again; dry runs need none.
+	if agent != nil && hasWrite && !req.DryRun {
+		if ok, st, resp := s.agentConfirm(ctx, vaultID, agent, req, checked); !ok {
+			if useKey {
+				_ = s.ops.store.ReleaseOpRequest(ctx, caller.UserID, req.IdempotencyKey)
+			}
+			refund()
+			return st, resp
 		}
 	}
 
