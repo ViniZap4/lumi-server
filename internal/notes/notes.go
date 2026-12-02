@@ -1820,6 +1820,11 @@ func mapCRDTErr(c *fiber.Ctx, err error) error {
 		})
 	case errors.Is(err, crdt.ErrBaseMismatch):
 		return c.Status(http.StatusConflict).JSON(fiber.Map{"error": "base_mismatch", "detail": err.Error()})
+	case errors.Is(err, crdt.ErrClientIDAlias):
+		return c.Status(http.StatusUnprocessableEntity).JSON(fiber.Map{
+			"error":  "client_id_alias",
+			"detail": "the update re-authors the note under aliased 32-bit client ids (CRDT protocol §15); refetch the snapshot with a client that decodes 53-bit ids",
+		})
 	}
 	return mapErr(c, err)
 }

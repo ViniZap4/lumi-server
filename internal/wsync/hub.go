@@ -858,6 +858,11 @@ func (r *Room) ApplyAndBroadcastFederation(update []byte, originKind string) err
 
 func (r *Room) applyUpdate(update []byte, origin *Subscriber, opts ApplyOptions) (ApplyResult, error) {
 	return r.mutate(origin, opts, func() ([]byte, error) {
+		// A peer that aliased the doc's >= 2^32 client IDs (yswift
+		// 0.2.1) would re-insert the whole text: refuse (crdt.ErrClientIDAlias).
+		if err := r.doc.CheckClientAlias(update); err != nil {
+			return nil, err
+		}
 		changed, err := r.doc.ApplyUpdateChanged(update)
 		if err != nil || !changed {
 			return nil, err

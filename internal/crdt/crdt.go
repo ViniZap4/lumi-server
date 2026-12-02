@@ -90,6 +90,10 @@ func NewDoc() *Doc {
 	// update wire format.
 	opts := C.yoptions()
 	opts.encoding = C.Y_OFFSET_UTF16
+	// 32-bit client ID, never yrs' default 53-bit one: the Apple client
+	// (yswift 0.2.1 = yrs 0.18) aliases IDs >= 2^32 and re-sends the
+	// whole text under the aliases (see clientid.go).
+	opts.id = C.uint64_t(randomClientID32())
 	d := &Doc{ptr: C.ydoc_new_with_options(opts)}
 	if d.ptr == nil {
 		panic("crdt: ydoc_new returned NULL")

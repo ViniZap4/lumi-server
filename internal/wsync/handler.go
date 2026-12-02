@@ -14,6 +14,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
+	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 )
 
@@ -688,6 +689,12 @@ func (h *Handler) handleMessage(room *Room, sub *Subscriber, userID uuid.UUID, m
 				return
 			}
 			if err := room.ApplyAndBroadcast(msg.Body, sub, userID); err != nil {
+				if errors.Is(err, crdt.ErrClientIDAlias) {
+					// Terminal for every client build (4403 stops the
+					// reconnect loop): this client cannot edit the note
+					// without duplicating it (CRDT protocol §15).
+					sub.CloseWithCode(CloseForbidden, "client_id_alias")
+				}
 				return
 			}
 		}

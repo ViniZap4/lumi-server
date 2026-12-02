@@ -1265,6 +1265,9 @@ func (s *Session) applyRemote(noteID string, update []byte) error {
 		return err
 	}
 	defer doc.Close()
+	if err := doc.CheckClientAlias(update); err != nil {
+		return err
+	}
 	if err := doc.ApplyUpdate(update); err != nil {
 		return err
 	}

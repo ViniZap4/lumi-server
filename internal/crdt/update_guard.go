@@ -34,6 +34,11 @@ func checkUpdateV1(b []byte) error {
 type updReader struct {
 	b []byte
 	i int
+	// collect records the clients items are authored under (authors) and
+	// the clients they reference (refs); see updateClients.
+	collect bool
+	authors []uint64
+	refs    []uint64
 }
 
 var (
@@ -138,6 +143,20 @@ func (r *updReader) id() error {
 	return err
 }
 
+// refID reads an item ID an item points at (origin, right origin,
+// parent item).
+func (r *updReader) refID() error {
+	client, err := r.varUint()
+	if err != nil {
+		return err
+	}
+	if r.collect {
+		r.refs = append(r.refs, client)
+	}
+	_, err = r.varUint() // clock
+	return err
+}
+
 const maxAnyDepth = 64
 
 func (r *updReader) any(depth int) error {
@@ -221,12 +240,12 @@ func (r *updReader) block() error {
 		return err
 	}
 	if info&hasOrigin != 0 {
-		if err := r.id(); err != nil {
+		if err := r.refID(); err != nil {
 			return err
 		}
 	}
 	if info&hasRightOrigin != 0 {
-		if err := r.id(); err != nil {
+		if err := r.refID(); err != nil {
 			return err
 		}
 	}
@@ -238,7 +257,7 @@ func (r *updReader) block() error {
 		if named == 1 {
 			err = r.str()
 		} else {
-			err = r.id()
+			err = r.refID()
 		}
 		if err != nil {
 			return err
@@ -312,8 +331,15 @@ func (r *updReader) update() error {
 		if err != nil {
 			return err
 		}
-		if err := r.id(); err != nil { // client, starting clock
+		client, err := r.varUint()
+		if err != nil {
 			return err
+		}
+		if _, err := r.varUint(); err != nil { // starting clock
+			return err
+		}
+		if r.collect && blocks > 0 {
+			r.authors = append(r.authors, client)
 		}
 		for ; blocks > 0; blocks-- {
 			if err := r.block(); err != nil {
