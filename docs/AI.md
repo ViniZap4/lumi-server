@@ -71,11 +71,15 @@ Tudo o mais → `403 {"error":"agent_forbidden","details":{"reason":"route"}}`, 
 
 ## Teste ao vivo
 
-O caminho completo (servidor real, Postgres 16, `curl`) foi conferido à mão no WP 3.1: criar token, consentimento, leitura, negações do piso, escrita aditiva com origem `ai:mcp`, destrutiva com confirmação aprovada pela sessão web e recusada para `lpk_` e `cli`, uso único, política `off`, exportação e apagamento, revogação. Falta transformar isso num `scripts/e2e-ai.sh` como o `e2e-ops.sh`, junto com o `lumi mcp` (WP 3.2).
+`scripts/e2e-ai.sh` (ao lado do `e2e-ops.sh`) sobe Postgres 16 no Docker e o servidor de verdade, e usa o binário `lumi`: `lumi ai token create` (token gravado em `agent-tokens.yaml` 0600, consentimento), `lumi mcp` dirigido por um cliente MCP mínimo por stdio (`scripts/e2e/mcpdrive.py`). Confere: leitura; escrita aditiva com origem `ai:mcp` em `changesets` e `note_yjs_updates`; desfazer o próprio changeset (`ai:mcp:revert`); escrita destrutiva → `needs_confirmation` → `lumi ai approve` recusado sem terminal (saída 8) e aprovado num pty → a chamada MCP termina com o mesmo pedido; recusa (erro de ferramenta, nada aplicado); livro compartilhado com a política padrão (`off`) recusado; política `read` (lê, não escreve); contaminação por leitura de livro compartilhado → a próxima escrita pede confirmação (`tainted`); piso fixo por `curl` (membros, convites, aprovar, criar token, `X-Lumi-Token`, sem `Lumi-Agent-Run`); sessão `cli` não aprova; exportar/apagar consentimentos (e `ai_consent_required` depois); `ai.json` na exportação da conta; revogação; auditoria só com nomes.
+
+```bash
+bash scripts/e2e-ai.sh          # LUMI_TUI_DIR=../tui-client por padrão; E2E_KEEP=1 guarda logs e o container
+```
 
 ## Falta
 
-- Criar token pelo CLI (`lumi ai token create`) e a tela de tokens/consentimento nos apps.
+- A tela de tokens/consentimento nos apps (o CLI já tem `lumi ai token|pending|approve|deny|policy|consent`).
 - Livros selados: o executor já responde `409 sealed_client_only`; o padrão "só no aparelho" para selados vive nos clientes.
 - R4 (agente do servidor) e a imagem por proxy ficam para o 3b.
 - Um administrador do livro desfazer alterações de IA de outro membro.
