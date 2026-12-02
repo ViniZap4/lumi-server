@@ -58,3 +58,7 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 ## Planejadores
 - Cópia de `lumi-spec` em `internal/specops` (registro, `go/ops`, vetores). O servidor compila sozinho (CI e imagem usam só este repositório), por isso copia em vez de `replace`. Atualizar: `scripts/sync-spec.sh [../spec]`; `internal/specops/sync_test.go` falha se a cópia divergir de um checkout do spec ao lado (ou `LUMI_SPEC_DIR`). Commit copiado em `internal/specops/SPEC_COMMIT`.
 - Os vetores de nota única do spec rodam pelo executor HTTP (`TestOps_SpecVectorsThroughExecutor`); ficam de fora os que usam frontmatter inline, `seed` ou `stamp` explícitos.
+
+## Ponta a ponta (`scripts/e2e-ops.sh`)
+- Roda o servidor (binário nativo, Postgres 16 num contêiner descartável), o binário `lumi` de um checkout do `lumi-tui` (`LUMI_TUI_DIR`, padrão `../tui-client`) e um par Yjs ao vivo só de leitura (`scripts/e2e/wswatch`), com `HOME`/XDG do CLI num diretório temporário. Confere `op --list`, `read`, `outline`, `board`, `card move` visto ao vivo pelo WS, `task toggle`, `append`, `search`, um `207`, `--dry-run`, repetição idempotente, `changes`, `undo` (e `undo` depois de deriva → saída 5), Viewer escrevendo → saída 8, sessão `client=tui` e origens `op:tui`.
+- `make e2e-ops` ou `bash scripts/e2e-ops.sh` (precisa de docker/colima, go, curl, jq e `make libyrs`). `LUMI_SPEC_DIR=../spec` compila o CLI contra um checkout do `lumi-spec` por um modfile temporário (o `go.mod` não muda); `E2E_KEEP=1` guarda logs e o contêiner.

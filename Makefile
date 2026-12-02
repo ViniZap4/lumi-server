@@ -1,4 +1,4 @@
-.PHONY: run build test test-integration smoke migrate migrate-down sqlc fmt lint dev clean tools libyrs libyrs-clean
+.PHONY: run build test test-integration smoke e2e-ops migrate migrate-down sqlc fmt lint dev clean tools libyrs libyrs-clean
 
 DATABASE_URL ?= postgres://lumi:lumi@localhost:5432/lumi?sslmode=disable
 
@@ -54,6 +54,10 @@ test:
 
 test-integration:
 	go test -tags=integration ./...
+
+# Ops layer end to end: server + lumi CLI (../tui-client) + a live WS peer.
+e2e-ops:
+	bash scripts/e2e-ops.sh
 
 smoke:
 	docker compose up -d --build
