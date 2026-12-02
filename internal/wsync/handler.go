@@ -23,6 +23,34 @@ import (
 // detection without an explicit heartbeat protocol.
 const pongTimeout = 60 * time.Second
 
+// KeepaliveInterval is how often the server proves a quiet socket alive
+// (CRDT client protocol §1). y-websocket closes and reconnects a socket
+// that received no *data* message for 30 s (messageReconnectTimeout),
+// and WebSocket pings are invisible to browser JS, so a client alone in
+// a room used to drop and rejoin every ~30 s. Each tick sends a ping
+// control frame (the peer's pong extends pongTimeout, so read sockets
+// that never send survive and dead peers free their slot) and, when
+// nothing else was written during the interval, an empty awareness
+// update (`[1, 1, 0]`: zero entries, a no-op for y-protocols and
+// LumiKit). A var for tests.
+var KeepaliveInterval = 15 * time.Second
+
+// keepaliveAwareness is `[messageAwareness, varBytes(varUint(0))]`.
+var keepaliveAwareness = EncodeAwareness([]byte{0})
+
+// writeKeepalive pings the peer and, when `data`, sends the empty
+// awareness frame. Legacy JSON-presence clients get the ping only: they
+// cannot decode a lib0 awareness frame.
+func writeKeepalive(c *websocket.Conn, sub *Subscriber, data bool) error {
+	if err := c.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)); err != nil {
+		return err
+	}
+	if !data || sub.aw.dialect.Load() == dialectLegacyJSON {
+		return nil
+	}
+	return c.WriteMessage(websocket.BinaryMessage, keepaliveAwareness)
+}
+
 // MaxFrameBytes is the per-frame hard cap. fasthttp/websocket's
 // default is 0 (unlimited) — a single attacker frame would otherwise
 // be read fully into memory before any size check. A Yjs update for a
@@ -35,12 +63,9 @@ const MaxFrameBytes int64 = 1 << 20
 // goroutine if a peer hangs mid-handshake.
 const HandshakeTimeout = 10 * time.Second
 
-// MaxUserConnections is the per-user concurrent-WS cap. Beyond it,
-// new upgrades are refused with a CloseGoingAway (1001) frame so the
-// client can react. Sized for the realistic "one tab per workspace +
-// a couple of background tools" pattern; raise if telemetry shows
-// legitimate users hitting it.
-const MaxUserConnections = 10
+// MaxUserConnections is the default per-user concurrent-WS cap (see
+// DefaultMaxUserConnections; LUMI_WS_MAX_USER_CONNECTIONS overrides it).
+const MaxUserConnections = DefaultMaxUserConnections
 
 // Close codes for rejected or revoked sync sessions (CRDT client
 // protocol §5, §10 S6). Browsers cannot read the status of a failed HTTP
@@ -518,10 +543,18 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 	}
 
 	// Writer pump: ranges over sub.Out, exits on sub.Done. Errors on the
-	// socket trigger close of the read side via c.Close.
+	// socket trigger close of the read side via c.Close. It is the only
+	// writer of data frames, so the keepalive lives here too.
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)
+		var tick <-chan time.Time
+		if KeepaliveInterval > 0 {
+			t := time.NewTicker(KeepaliveInterval)
+			defer t.Stop()
+			tick = t.C
+		}
+		lastWrite := time.Now()
 		for {
 			select {
 			case msg, ok := <-sub.Out:
@@ -532,6 +565,13 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 					_ = c.Close()
 					return
 				}
+				lastWrite = time.Now()
+			case <-tick:
+				if err := writeKeepalive(c, sub, time.Since(lastWrite) >= KeepaliveInterval); err != nil {
+					_ = c.Close()
+					return
+				}
+				lastWrite = time.Now()
 			case <-sub.Done:
 				return
 			}

@@ -25,8 +25,13 @@ const DefaultSendBuffer = 256
 
 // DefaultMaxUserConnections is the per-user concurrent WS cap. Past
 // this, TryAcquireUserSlot returns false and the upgrade handler
-// closes with a "policy violation" code.
-const DefaultMaxUserConnections = 10
+// closes with a "policy violation" code (1008, terminal for clients).
+// Every open pane, board and canvas holds one socket, and one person
+// often runs the web app in two tabs plus the Mac app (whose split
+// panes and pooled sessions add up): 10 was hit in normal use and the
+// refused view stopped syncing for good. 32 keeps the DoS bound
+// (goroutines + a 256-frame buffer each) while covering real use.
+const DefaultMaxUserConnections = 32
 
 // DefaultMirrorDebounce is the per-room delay between the last
 // CRDT update and the FS mirror write. Sized to coalesce a sustained

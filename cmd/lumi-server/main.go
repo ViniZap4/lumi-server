@@ -217,6 +217,7 @@ type config struct {
 	allowedOrigins     []string
 	registration       string
 	auditRetentionDays int
+	wsMaxUserConns     int
 	adminUsername      string
 	adminPassword      string
 	tosVersion         string
@@ -265,6 +266,14 @@ func loadConfig() (config, error) {
 		return config{}, err
 	}
 	c.auditRetentionDays = retention
+	wsMax, err := envInt("LUMI_WS_MAX_USER_CONNECTIONS", wsync.DefaultMaxUserConnections)
+	if err != nil {
+		return config{}, err
+	}
+	if wsMax < 1 {
+		return config{}, fmt.Errorf("%w: LUMI_WS_MAX_USER_CONNECTIONS must be >= 1", domain.ErrValidation)
+	}
+	c.wsMaxUserConns = wsMax
 	c.requireTLS = envBool("LUMI_REQUIRE_TLS", true)
 	c.autoMigrate = envBool("LUMI_AUTO_MIGRATE", false)
 	if origins := os.Getenv("LUMI_ALLOWED_ORIGINS"); origins != "" {
@@ -353,6 +362,15 @@ func envDefault(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// orDefault returns def for an unset (zero) config value, so a config
+// built without loadConfig (tests) never disables a cap by accident.
+func orDefault(v, def int) int {
+	if v <= 0 {
+		return def
+	}
+	return v
 }
 
 func envInt(key string, def int) (int, error) {
@@ -602,6 +620,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			return isMirror != nil && isMirror(ctx, v)
 		})),
 		wsync.WithFSMirror(notesSvc.WriteBodyFromCRDT),
+		wsync.WithMaxUserConnections(orDefault(cfg.wsMaxUserConns, wsync.DefaultMaxUserConnections)),
 		// Feed seq: committed content changes bump the vault head at most
 		// once per second per note (SPEC-LIVROS §3.4).
 		wsync.WithContentChanged(notesSvc.BumpContent, wsync.DefaultContentBumpInterval))
