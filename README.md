@@ -30,6 +30,7 @@ internal/
   invites/                 invite generation + accept flow
   members/                 vault membership
   notes/                   note metadata + CRDT bridge; ops executor (docs/OPS.md)
+  agent/                   lpk_ agent tokens, ai_policy, consents, confirmations (docs/AI.md)
   roles/                   custom per-vault roles
   specops/                 vendored lumi-spec registry, planners, vectors (scripts/sync-spec.sh)
   storage/

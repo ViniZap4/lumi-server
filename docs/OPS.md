@@ -7,7 +7,7 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 | Método e rota | Permissão | O que faz |
 |---|---|---|
 | `POST /api/vaults/:vault/ops` | `note.read` na rota; as `caps` do registro em cada op | executa ops do registro (§10) |
-| `POST /api/changesets/:id/revert` | dono do changeset; `note.edit` (e `note.delete` para desfazer uma criação) | desfaz um changeset (§12) |
+| `POST /api/changesets/:id/revert` | dono do changeset; `note.edit` (e `note.delete` para desfazer uma criação); um token `lpk_` só os que ele criou | desfaz um changeset (§12) |
 | `GET /api/vaults/:vault/notes/:id/outline` | `note.read` | `note.outline` sem estado Yjs, com `ETag` |
 | `GET /api/vaults/:vault/notes/:id/structure` | `note.read` | `board.read` (quadro) ou `canvas.read` (canvas); nota comum → `422 wrong_kind`; `ETag` e `If-None-Match` → `304` |
 
@@ -37,7 +37,7 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 ## Origem (§10.5)
 - Vem da credencial, nunca do corpo: `op:<client>` da sessão. O cliente declara o tipo uma vez, no login, cadastro ou resgate de link de dispositivo (`"client": "web" | "tui" | "apple" | "cli"`), gravado em `sessions.client` (migração 0013). Sem `client`, a sessão é `cli` (clientes antigos continuam funcionando); valor desconhecido → `400`.
 - Desfazer grava `<origem original>:revert`.
-- Tokens de agente `lpk_` (`ai:<runtime>`) ainda não existem (WP 3.1); quando existirem, entram em `OpsOrigin` (`internal/notes/ops_http.go`) junto com o limite de 60 escritas/min por token e `needs_confirmation`.
+- Tokens de agente `lpk_` (WP 3.1, `docs/AI.md`): origem `ai:<runtime>` do token em `OpsOrigin`; permissões = papel ∩ escopo ∩ `ai_policy`; 60 escritas/min por token; `409 needs_confirmation` para escrita destrutiva ou de execução contaminada, aprovada só por uma sessão `web`/`apple`/`tui`.
 - `note_yjs_updates.origin_kind` guarda a origem e `note_yjs_updates.changeset_id` o changeset.
 
 ## Idempotência (§10.4)
