@@ -694,6 +694,22 @@ func (h *Hub) RoomIfActive(vaultID uuid.UUID, noteID string) *Room {
 	}
 }
 
+// LiveText returns the text of the note's live doc when a room holds it
+// (ok=false otherwise; nothing is loaded). The doc is the authority and
+// the .md file trails it by the mirror debounce, so readers that react to
+// the change feed (which moves at commit) must prefer this.
+func (h *Hub) LiveText(vaultID uuid.UUID, noteID string) (string, bool) {
+	room := h.RoomIfActive(vaultID, noteID)
+	if room == nil {
+		return "", false
+	}
+	text, err := room.doc.Text()
+	if err != nil {
+		return "", false
+	}
+	return text, true
+}
+
 // ApplyUpdate merges a lib0-v1 update into the note's authoritative doc
 // (the live room's doc when one is active, else a transiently loaded one
 // registered as the room for the duration), persists it once, broadcasts

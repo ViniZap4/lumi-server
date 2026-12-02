@@ -593,7 +593,31 @@ func (s *Service) GetContent(ctx context.Context, vaultID uuid.UUID, id string) 
 		// The row exists; callers can tell "no file yet" from "no note".
 		return n, nil, nil, err
 	}
-	return n, front, body, nil
+	return n, front, s.liveBody(vaultID, id, body), nil
+}
+
+// liveTexter is the read side of the hub: the text of a note's live doc
+// when a room holds it, without loading one.
+type liveTexter interface {
+	LiveText(vaultID uuid.UUID, noteID string) (string, bool)
+}
+
+// liveBody prefers the live CRDT text over the file body. The feed bumps
+// the vault head when an update commits, while the hub mirrors the doc to
+// disk 500 ms later: a client refetching /content on vault.head used to
+// get the previous body and then nothing more (no further bump), so its
+// reader stayed one edit behind. An empty live doc over a non-empty file
+// (a never-initialised note) keeps the file.
+func (s *Service) liveBody(vaultID uuid.UUID, id string, disk []byte) []byte {
+	lt, ok := s.docs.(liveTexter)
+	if !ok {
+		return disk
+	}
+	text, ok := lt.LiveText(vaultID, id)
+	if !ok || (text == "" && len(disk) > 0) {
+		return disk
+	}
+	return []byte(text)
 }
 
 func (s *Service) List(ctx context.Context, vaultID uuid.UUID, limit, offset int) ([]domain.Note, error) {
