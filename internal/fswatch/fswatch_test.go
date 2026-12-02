@@ -141,7 +141,10 @@ func TestIgnoresNonMarkdownFiles(t *testing.T) {
 	_, _, root, rec, teardown := newTestManager(t, WithDebounce(20*time.Millisecond))
 	defer teardown()
 
-	cases := []string{".note.md.swp", "note.md~", "note.tmp", "4913", "note.txt"}
+	// Attachments (SPEC.md "Files") and their upload temp files never
+	// reach the CRDT import path.
+	cases := []string{".note.md.swp", "note.md~", "note.tmp", "4913", "note.txt",
+		"photo.png", "clip.MP4", "doc.pdf", ".lumi-upload-123456"}
 	for _, name := range cases {
 		p := filepath.Join(root, "vault", name)
 		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {

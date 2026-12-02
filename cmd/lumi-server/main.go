@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/signal"
@@ -41,6 +42,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
+	"github.com/ViniZap4/lumi-server/internal/files"
 	"github.com/ViniZap4/lumi-server/internal/fswatch"
 	"github.com/ViniZap4/lumi-server/internal/invites"
 	"github.com/ViniZap4/lumi-server/internal/members"
@@ -238,6 +240,7 @@ type config struct {
 	metricsAddr        string        // LUMI_METRICS_ADDR (off when empty)
 	metricsVaultLabels bool          // LUMI_METRICS_VAULT_LABELS
 	publishEnabled     bool          // LUMI_PUBLISH_ENABLED
+	maxFileMB          int           // LUMI_MAX_FILE_MB (attachments, default 25)
 }
 
 func loadConfig() (config, error) {
@@ -304,6 +307,9 @@ func loadConfig() (config, error) {
 	c.metricsAddr = strings.TrimSpace(os.Getenv("LUMI_METRICS_ADDR"))
 	c.metricsVaultLabels = envBool("LUMI_METRICS_VAULT_LABELS", false)
 	c.publishEnabled = envBool("LUMI_PUBLISH_ENABLED", false)
+	if c.maxFileMB, err = envInt("LUMI_MAX_FILE_MB", files.DefaultMaxMB); err != nil {
+		return config{}, err
+	}
 	if c.admin, err = loadAdminConfig(c); err != nil {
 		return config{}, err
 	}
@@ -323,6 +329,9 @@ func (c config) validate() error {
 	}
 	if c.port < 1 || c.port > 65535 {
 		problems = append(problems, fmt.Sprintf("LUMI_PORT %d out of range", c.port))
+	}
+	if c.maxFileMB < 1 || c.maxFileMB > 1024 {
+		problems = append(problems, "LUMI_MAX_FILE_MB must be between 1 and 1024")
 	}
 	if c.auditRetentionDays < 1 {
 		problems = append(problems, "LUMI_AUDIT_RETENTION_DAYS must be >= 1")
@@ -758,16 +767,23 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		Feed:          broker,
 	})
 
+	filesSvc := files.NewService(fsMgr, vaultStore, noteStore, broker, auditStore, fedResolver, int64(cfg.maxFileMB)<<20)
+
 	// Fiber app. BodyLimit is set to 4 MiB to accommodate note bodies;
 	// auth/admin payloads are < 1 KiB so the larger cap costs nothing.
+	// Bodies above it arrive as a stream (StreamRequestBody) and
+	// requestBodyGuard refuses them everywhere except the attachment
+	// upload, which streams to disk after auth under LUMI_MAX_FILE_MB.
 	app := fiber.New(fiber.Config{
-		AppName:               "lumi-server " + Version,
-		BodyLimit:             4 << 20,
-		ReadTimeout:           30 * time.Second,
-		WriteTimeout:          60 * time.Second,
-		IdleTimeout:           120 * time.Second,
-		DisableStartupMessage: true,
-		Prefork:               false,
+		AppName:                      "lumi-server " + Version,
+		BodyLimit:                    apiBodyLimit,
+		StreamRequestBody:            true,
+		DisablePreParseMultipartForm: true,
+		ReadTimeout:                  30 * time.Second,
+		WriteTimeout:                 60 * time.Second,
+		IdleTimeout:                  120 * time.Second,
+		DisableStartupMessage:        true,
+		Prefork:                      false,
 		// Immutable: c.Params/Query/Get return copies instead of views into
 		// fasthttp's reusable request buffer. A ticket once got bound to the
 		// wrong note because a retained Params string was overwritten by a
@@ -775,6 +791,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		Immutable: true,
 	})
 
+	app.Use(requestBodyGuard(apiBodyLimit, files.IsUploadRoute))
 	app.Use(requestid.New())
 	app.Use(recover.New())
 	app.Use(securityHeaders())
@@ -844,6 +861,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			audit.NewHandlers(auditStore, fedResolver).Register,
 			notes.NewHandlers(notesSvc).Register,
 			notes.NewHandlers(notesSvc).RegisterOps,
+			files.NewHandlers(filesSvc).Register,
 			agent.NewHandlers(agentSvc, fedResolver).Register,
 			feed.NewHandler(broker).Register,
 			func(r fiber.Router) { invites.NewHandlers(invitesSvc).RegisterAuthed(r, fedResolver) },
@@ -1093,6 +1111,43 @@ func registerRoutes(app *fiber.App, requireAuth fiber.Handler, public, protected
 
 // ---------------------------------------------------------- middleware ------
 
+// apiBodyLimit is the buffered request body limit of the public API
+// (note bodies are at most domain.MaxNoteBodyBytes).
+const apiBodyLimit = 4 << 20
+
+// requestBodyGuard keeps the 4 MiB limit with StreamRequestBody on: a
+// body above limit (or chunked, length unknown) arrives as a stream, and
+// only the routes for which stream(method, path) is true may read it.
+// Every other route gets 413 for a declared oversize body, and a chunked
+// body is read here up to limit and buffered, or refused.
+func requestBodyGuard(limit int, stream func(method, path string) bool) fiber.Handler {
+	tooLarge := func(c *fiber.Ctx) error {
+		c.Set(fiber.HeaderConnection, "close")
+		return c.Status(fiber.StatusRequestEntityTooLarge).JSON(fiber.Map{"error": "body_too_large"})
+	}
+	return func(c *fiber.Ctx) error {
+		req := c.Request()
+		if !req.IsBodyStream() || stream(c.Method(), c.Path()) {
+			return c.Next()
+		}
+		cl := req.Header.ContentLength()
+		switch {
+		case cl > limit:
+			return tooLarge(c)
+		case cl == -1: // chunked: length unknown until read
+			buf, err := io.ReadAll(io.LimitReader(req.BodyStream(), int64(limit)+1))
+			if err != nil {
+				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "bad_body"})
+			}
+			if len(buf) > limit {
+				return tooLarge(c)
+			}
+			req.SetBody(buf)
+		}
+		return c.Next()
+	}
+}
+
 func securityHeaders() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		c.Set("X-Content-Type-Options", "nosniff")
@@ -1115,12 +1170,12 @@ func corsMiddleware(allowed []string) fiber.Handler {
 				c.Set("Access-Control-Allow-Origin", origin)
 				c.Set("Vary", "Origin")
 				c.Set("Access-Control-Allow-Credentials", "true")
-				c.Set("Access-Control-Expose-Headers", "X-Request-ID, Retry-After")
+				c.Set("Access-Control-Expose-Headers", "X-Request-ID, Retry-After, ETag, Content-Range, Accept-Ranges, X-Lumi-Truncated")
 			}
 		}
 		if c.Method() == fiber.MethodOptions {
 			c.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			c.Set("Access-Control-Allow-Headers", "X-Lumi-Token, Authorization, Content-Type, X-Request-ID")
+			c.Set("Access-Control-Allow-Headers", "X-Lumi-Token, Authorization, Content-Type, X-Request-ID, If-None-Match, If-Range, Range")
 			c.Set("Access-Control-Max-Age", "600")
 			return c.SendStatus(fiber.StatusNoContent)
 		}
