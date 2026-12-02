@@ -20,7 +20,7 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 - Erros dos planejadores com endereço (`stale_address`, `ambiguous`) trazem `details.fresh`; os demais trazem `details.reason` (texto técnico em inglês, nunca analisado).
 
 ## Execução
-1. Valida todos os ops contra o registro antes de qualquer coisa (`unknown_op`, `invalid_args`, `immutable_key` para `id`/`created_at` em `note.meta.set`). `search` está no registro mas ainda não roda por `/ops` (`422 unknown_op`).
+1. Valida todos os ops contra o registro antes de qualquer coisa (`unknown_op`, `invalid_args`, `immutable_key` para `id`/`created_at` em `note.meta.set`). `search` (escopo do livro, sem `note`) roda no próprio executor: veja "Busca" abaixo.
 2. Permissões: as `caps` de cada op contra o papel do usuário. Espelho (`role.MirrorReadOnly` ou vault espelho) recusa qualquer op que escreve com `403 mirror_read_only` (leituras passam). Livro selado: `409 sealed_client_only` (gancho `WithSealedCheck`; livros selados ainda não existem no servidor).
 3. Limites (§10.6): 120 ops/min por usuário e 600 por vault, contados em ops, em memória por processo; `429 rate_limited` com `Retry-After`.
 4. Ops seguidos na mesma nota formam um grupo atômico: sob o lock de ops da sala, cada op é planejado sobre o texto deixado pelo anterior e todas as edições entram numa transação yrs (`Hub.ApplyPlannedSeq`): uma linha no log, um broadcast, um espelho em disco (síncrono). Uma falha → nada aplicado na nota.
@@ -28,6 +28,11 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 6. Ops de várias notas: lê as notas que os `args` nomeiam, todo `project.md`, o backlog acima de um sprint e, em `project.status`, o backlog e os sprints do projeto (até 500 notas). Os passos rodam na ordem do planejador (inserir antes de apagar). Cada passo confere que o texto da nota é o que foi planejado; se o primeiro passo encontrar mudança, replaneja (até 3 vezes). Falha num passo posterior → o op falha com `details.applied_steps` e o pedido responde `207`. Criar: a nota nasce vazia (id = slug do nome do arquivo, sem colisão) e o corpo entra pelas edições do passo, com a origem do op.
 7. `ctx.today` usa `America/Sao_Paulo` (ou `-03:00` se a imagem não tiver zoneinfo). `ctx.seed` = `idempotency_key + "#" + índice do op` (sem chave: o id do changeset), então repetir o pedido gera os mesmos ids.
 8. Pânico num planejador (texto de usuário inesperado) vira `unparseable` no op; nunca derruba a sala.
+
+## Busca (`search`)
+- O registro marca `search` como `executor: server`, `scope: vault`: não há planejador de texto, então o executor responde ele mesmo (`internal/notes/ops_search.go`). O op não leva `note` nem `epoch` (`422 invalid_args`); `args.book` é o seletor de livro do CLI e é ignorado (o livro é o da rota). Precisa de `note.read`.
+- Varredura linear das notas no disco (fonte da verdade; escritas por op espelham na hora, edições ao vivo chegam depois do espelho com debounce), em ordem de caminho, no máximo 5000 notas, até o índice do WP 2.8. As regras são as da busca local do CLI (`tui-client` `localSearch`), para livro ligado e local responderem igual: `text` linhas que contêm a consulta (sem diferenciar maiúsculas); `title` título ou nome do arquivo; `tag` tag do frontmatter igual à consulta (`#` opcional) ou `#consulta` no corpo; `link` `[[consulta` no corpo.
+- Resultado: `{"hits": [{note, path, title, line?, text?}], "truncated": bool}`, um acerto por linha (por nota em `title` e na tag do frontmatter), `limit` padrão 20 (máximo 50 pelo esquema). `line` conta as linhas do corpo, como `note.read`. Leitura: não cria changeset.
 
 ## Origem (§10.5)
 - Vem da credencial, nunca do corpo: `op:<client>` da sessão. O cliente declara o tipo uma vez, no login, cadastro ou resgate de link de dispositivo (`"client": "web" | "tui" | "apple" | "cli"`), gravado em `sessions.client` (migração 0013). Sem `client`, a sessão é `cli` (clientes antigos continuam funcionando); valor desconhecido → `400`.

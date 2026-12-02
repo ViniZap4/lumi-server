@@ -89,6 +89,10 @@ func (s *Service) SetOps(store OpsStore, opts ...OpsOption) {
 	s.ops = d
 }
 
+// serverOps are the registry's `executor: server` ops this executor runs
+// (ops_search.go).
+var serverOps = map[string]bool{"search": true}
+
 // ---- request-level checks ---------------------------------------------------
 
 type checkedOp struct {
@@ -197,12 +201,15 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 		if !ok {
 			return failRequest(ops.ErrUnknownOp, map[string]any{"op_index": i, "op": call.Op})
 		}
-		if o.Executor != specops.ExecutorPlanner {
-			// `search` is listed so every surface comes from one registry;
-			// the server does not run it through /ops yet.
+		if o.Executor != specops.ExecutorPlanner && !serverOps[call.Op] {
+			// A server-executed op this server does not implement.
 			return failRequest(ops.ErrUnknownOp, map[string]any{"op_index": i, "op": call.Op, "reason": "not available through /ops on this server"})
 		}
 		switch o.Scope {
+		case specops.ScopeVault:
+			if call.Note != "" || call.Epoch != "" {
+				return failRequest(ops.ErrInvalidArgs, map[string]any{"op_index": i, "reason": "book-wide ops take no note"})
+			}
 		case specops.ScopeNote:
 			if strings.TrimSpace(call.Note) == "" {
 				return failRequest(ops.ErrInvalidArgs, map[string]any{"op_index": i, "reason": "note is required"})
@@ -355,6 +362,11 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 	// Group consecutive single-note ops on the same note (§10.2 step 3).
 	for i := 0; i < len(checked); {
 		c := checked[i]
+		if c.reg.Scope == specops.ScopeVault {
+			rs.execSearch(ctx, c)
+			i++
+			continue
+		}
 		if c.reg.Scope == specops.ScopeMulti {
 			rs.execMulti(ctx, c)
 			i++
