@@ -1,0 +1,55 @@
+# Executor de operações (`lumi-ops/1`)
+
+Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda-chuva. A especificação é normativa; aqui ficam as escolhas do servidor, os limites e o que ainda falta.
+
+## Rotas (API pública, autenticadas)
+
+| Método e rota | Permissão | O que faz |
+|---|---|---|
+| `POST /api/vaults/:vault/ops` | `note.read` na rota; as `caps` do registro em cada op | executa ops do registro (§10) |
+| `POST /api/changesets/:id/revert` | dono do changeset; `note.edit` (e `note.delete` para desfazer uma criação) | desfaz um changeset (§12) |
+| `GET /api/vaults/:vault/notes/:id/outline` | `note.read` | `note.outline` sem estado Yjs, com `ETag` |
+| `GET /api/vaults/:vault/notes/:id/structure` | `note.read` | `board.read` (quadro) ou `canvas.read` (canvas); nota comum → `422 wrong_kind`; `ETag` e `If-None-Match` → `304` |
+
+## Pedido e resposta
+- Corpo exatamente como §10.1: `idempotency_key`, `dry_run`, `confirm_token`, `include_edits`, `ops[] {op, note, epoch, args}`. Campos desconhecidos (inclusive `origin`) → `422 invalid_args`. No máximo 100 ops e 1 MiB.
+- `note` é o id da nota ou o caminho (`.md` é acrescentado quando falta extensão). Ops de várias notas (`scope: multi`) não levam `note` nem `epoch`; nomeiam as notas nos `args` pelo caminho completo (`projetos/x/sprints/2026-S49.md`).
+- Resposta como §10.3. Cada resultado traz também `op`; ops de várias notas trazem `steps[] {note, id, create, kind, crdt_epoch, edits?, inverse?, meta?, meta_inverse?}`.
+- Erro de um op: objeto `{code, message_pt, details}` dentro de `results[]`. Um op que não foi aplicado porque outro op da mesma nota falhou leva o mesmo código e `details.aborted_by` (índice do op que falhou).
+- Erro do pedido inteiro (validação, permissão, limite, ou nenhum op aplicado): plano, como o resto da API, `{"error": "<código>", "message_pt", "details", "results": [...]}`. Status: `200` tudo certo, `207` parcial, senão o status do primeiro erro (§6).
+- Erros dos planejadores com endereço (`stale_address`, `ambiguous`) trazem `details.fresh`; os demais trazem `details.reason` (texto técnico em inglês, nunca analisado).
+
+## Execução
+1. Valida todos os ops contra o registro antes de qualquer coisa (`unknown_op`, `invalid_args`, `immutable_key` para `id`/`created_at` em `note.meta.set`). `search` está no registro mas ainda não roda por `/ops` (`422 unknown_op`).
+2. Permissões: as `caps` de cada op contra o papel do usuário. Espelho (`role.MirrorReadOnly` ou vault espelho) recusa qualquer op que escreve com `403 mirror_read_only` (leituras passam). Livro selado: `409 sealed_client_only` (gancho `WithSealedCheck`; livros selados ainda não existem no servidor).
+3. Limites (§10.6): 120 ops/min por usuário e 600 por vault, contados em ops, em memória por processo; `429 rate_limited` com `Retry-After`.
+4. Ops seguidos na mesma nota formam um grupo atômico: sob o lock de ops da sala, cada op é planejado sobre o texto deixado pelo anterior e todas as edições entram numa transação yrs (`Hub.ApplyPlannedSeq`): uma linha no log, um broadcast, um espelho em disco (síncrono). Uma falha → nada aplicado na nota.
+5. Frontmatter (modo externo): o patch `meta` vai pelo caminho de metadados (por chave, último a escrever vence), regrava o arquivo com o corpo atual do CRDT, atualiza o título da nota, replica por `noteMeta2` e audita `note.meta` (só nomes de chaves).
+6. Ops de várias notas: lê as notas que os `args` nomeiam, todo `project.md`, o backlog acima de um sprint e, em `project.status`, o backlog e os sprints do projeto (até 500 notas). Os passos rodam na ordem do planejador (inserir antes de apagar). Cada passo confere que o texto da nota é o que foi planejado; se o primeiro passo encontrar mudança, replaneja (até 3 vezes). Falha num passo posterior → o op falha com `details.applied_steps` e o pedido responde `207`. Criar: a nota nasce vazia (id = slug do nome do arquivo, sem colisão) e o corpo entra pelas edições do passo, com a origem do op.
+7. `ctx.today` usa `America/Sao_Paulo` (ou `-03:00` se a imagem não tiver zoneinfo). `ctx.seed` = `idempotency_key + "#" + índice do op` (sem chave: o id do changeset), então repetir o pedido gera os mesmos ids.
+8. Pânico num planejador (texto de usuário inesperado) vira `unparseable` no op; nunca derruba a sala.
+
+## Origem (§10.5)
+- Vem da credencial, nunca do corpo: `op:<client>` da sessão. O cliente declara o tipo uma vez, no login, cadastro ou resgate de link de dispositivo (`"client": "web" | "tui" | "apple" | "cli"`), gravado em `sessions.client` (migração 0013). Sem `client`, a sessão é `cli` (clientes antigos continuam funcionando); valor desconhecido → `400`.
+- Desfazer grava `<origem original>:revert`.
+- Tokens de agente `lpk_` (`ai:<runtime>`) ainda não existem (WP 3.1); quando existirem, entram em `OpsOrigin` (`internal/notes/ops_http.go`) junto com o limite de 60 escritas/min por token e `needs_confirmation`.
+- `note_yjs_updates.origin_kind` guarda a origem e `note_yjs_updates.changeset_id` o changeset.
+
+## Idempotência (§10.4)
+- Só para pedidos que escrevem, sem `dry_run`. Tabela `op_requests (user_id, idempotency_key)`, 24 h. O hash é o SHA-256 do pedido canônico (sem a chave, chaves de objeto ordenadas) ligado ao vault.
+- Mesma chave e mesmo hash: a resposta guardada é repetida com o cabeçalho `Idempotent-Replayed: true`. Hash diferente: `422 idempotency_mismatch`. Pedido ainda rodando: `409 conflict`; uma reserva pendente há mais de 2 min é retomada.
+- Pedido que não aplicou nada não guarda a chave: repetir roda de novo.
+
+## Changesets (§12)
+- Um por pedido que aplicou algo: `changesets (id = cs_<ULID>, user_id, vault_id, origin, note_ids, ops, inverse, reverts, reverted_by)`. `ops` guarda nomes, ids, caminhos e endereços (nunca texto livre); `inverse` guarda, por nota e por op, as edições inversas e o texto que cada uma deve remover.
+- Desfazer: só o dono; reconfere permissões, espelho e selado; aplica as inversas nota a nota em ordem inversa. Se o texto que o changeset escreveu mudou (deriva), a nota responde `409 stale_address` e não é tocada; as outras desfazem (`207`). Uma nota criada pelo changeset é apagada se o texto ainda for o que o op escreveu. Desfazer duas vezes → `409 conflict`. Desfazer é um changeset (desfazê-lo refaz).
+- Limitação: os deslocamentos são os do momento da escrita; uma edição posterior **antes** do trecho tocado desloca o texto e o desfazer responde `stale_address`. Edições depois do trecho não atrapalham.
+- Retenção de 30 dias (limpeza a cada hora, com `op_requests`). Apagados junto com a nota (em `NoteStore.Delete`), o vault e o usuário (LGPD).
+
+## Auditoria
+- `note.op` por pedido aplicado: `{ops: [nomes], count, changeset_id, origin, notes: [ids]}`.
+- `note.meta` por patch de frontmatter, `note.create` por nota criada, `changeset.revert` por desfazer. Nunca texto de nota.
+
+## Planejadores
+- Cópia de `lumi-spec` em `internal/specops` (registro, `go/ops`, vetores). O servidor compila sozinho (CI e imagem usam só este repositório), por isso copia em vez de `replace`. Atualizar: `scripts/sync-spec.sh [../spec]`; `internal/specops/sync_test.go` falha se a cópia divergir de um checkout do spec ao lado (ou `LUMI_SPEC_DIR`). Commit copiado em `internal/specops/SPEC_COMMIT`.
+- Os vetores de nota única do spec rodam pelo executor HTTP (`TestOps_SpecVectorsThroughExecutor`); ficam de fora os que usam frontmatter inline, `seed` ou `stamp` explícitos.

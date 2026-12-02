@@ -29,8 +29,9 @@ internal/
   domain/                  canonical types, errors, capability vocabulary
   invites/                 invite generation + accept flow
   members/                 vault membership
-  notes/                   note metadata + CRDT bridge (Phase 2)
+  notes/                   note metadata + CRDT bridge; ops executor (docs/OPS.md)
   roles/                   custom per-vault roles
+  specops/                 vendored lumi-spec registry, planners, vectors (scripts/sync-spec.sh)
   storage/
     fs/                    SafeJoin, atomic write, vault.yaml
     pg/                    sqlc-generated queries
