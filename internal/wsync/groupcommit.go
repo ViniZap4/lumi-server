@@ -66,9 +66,11 @@ type commitReq struct {
 	update []byte
 	actor  uuid.UUID
 	origin string
-	from   *Subscriber
-	mirror MirrorMode
-	done   chan error
+	// changeset is note_yjs_updates.changeset_id ("" = none).
+	changeset string
+	from      *Subscriber
+	mirror    MirrorMode
+	done      chan error
 }
 
 // groupCommitter is one shard of the hub's adaptive group commit for
@@ -225,6 +227,7 @@ func (c *groupCommitter) commit(batch []*commitReq) {
 		rows[i] = crdt.PendingUpdate{
 			VaultID: r.room.vaultID, NoteID: r.room.noteID,
 			Update: r.update, OriginUserID: r.actor, OriginKind: r.origin,
+			ChangesetID: r.changeset,
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), groupCommitTimeout)

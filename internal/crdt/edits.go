@@ -54,21 +54,61 @@ func (d *Doc) ApplyEdits(edits []Edit, origin string) ([]byte, error) {
 // returned update follow ApplyEdits. An error from plan is returned
 // unchanged and nothing is applied.
 func (d *Doc) ApplyPlanned(plan Planner, origin string) ([]byte, error) {
+	return d.ApplyPlannedSeq(func(text string) ([][]Edit, error) {
+		edits, err := plan(text)
+		if err != nil {
+			return nil, err
+		}
+		return [][]Edit{edits}, nil
+	}, origin)
+}
+
+// SeqPlanner computes several batches of edits from the current text.
+// Batch i is in the coordinates of the text the batches before it left
+// (each batch follows the Edit contract against that text), which is how
+// a sequence of ops planned one after the other is expressed (SPEC-OPS
+// §10.2 step 3). It runs under the document lock and must not call any
+// method of the Doc.
+type SeqPlanner func(text string) ([][]Edit, error)
+
+// ApplyPlannedSeq reads the current text, asks plan for a sequence of
+// edit batches and applies all of them in ONE yrs transaction, so the
+// returned lib0-v1 update carries the whole sequence and peers see it as
+// one change. Every batch is validated against the text the previous
+// batches leave before anything is written: one invalid batch (or an
+// error from plan) leaves the document untouched.
+func (d *Doc) ApplyPlannedSeq(plan SeqPlanner, origin string) ([]byte, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
 		return nil, errClosed
 	}
 	current := readUnderReadTxn(d.ptr, d.contentB)
-	edits, err := plan(current)
+	batches, err := plan(current)
 	if err != nil {
 		return nil, err
 	}
-	edits, err = normaliseEdits(current, edits)
-	if err != nil {
-		return nil, err
+	text := current
+	norm := make([][]Edit, 0, len(batches))
+	total := 0
+	for i, b := range batches {
+		es, err := normaliseEdits(text, b)
+		if err != nil {
+			if len(batches) > 1 {
+				return nil, fmt.Errorf("batch %d: %w", i, err)
+			}
+			return nil, err
+		}
+		if len(es) == 0 {
+			continue
+		}
+		norm = append(norm, es)
+		total += len(es)
+		if i < len(batches)-1 {
+			text = applyUTF16(text, es)
+		}
 	}
-	if len(edits) == 0 {
+	if total == 0 {
 		return []byte{}, nil
 	}
 
@@ -84,18 +124,21 @@ func (d *Doc) ApplyPlanned(plan Planner, origin string) ([]byte, error) {
 	if txn == nil {
 		return nil, errors.New("crdt: write transaction unavailable")
 	}
-	// Right to left: offsets of earlier edits stay valid, and inserts
-	// sharing one Pos end up in batch order.
 	branch := d.contentB
-	for i := len(edits) - 1; i >= 0; i-- {
-		e := edits[i]
-		if e.Del > 0 {
-			C.ytext_remove_range(branch, txn, C.uint32_t(e.Pos), C.uint32_t(e.Del))
-		}
-		if e.Ins != "" {
-			cval := C.CString(e.Ins)
-			C.ytext_insert(branch, txn, C.uint32_t(e.Pos), cval, nil)
-			C.free(unsafe.Pointer(cval))
+	for _, edits := range norm {
+		// Right to left: offsets of earlier edits stay valid, and inserts
+		// sharing one Pos end up in batch order. The next batch then sees
+		// the text this one left, inside the same transaction.
+		for i := len(edits) - 1; i >= 0; i-- {
+			e := edits[i]
+			if e.Del > 0 {
+				C.ytext_remove_range(branch, txn, C.uint32_t(e.Pos), C.uint32_t(e.Del))
+			}
+			if e.Ins != "" {
+				cval := C.CString(e.Ins)
+				C.ytext_insert(branch, txn, C.uint32_t(e.Pos), cval, nil)
+				C.free(unsafe.Pointer(cval))
+			}
 		}
 	}
 	var n C.uint32_t
@@ -112,6 +155,36 @@ func (d *Doc) ApplyPlanned(plan Planner, origin string) ([]byte, error) {
 	}
 	defer C.ybinary_destroy(updatePtr, n)
 	return C.GoBytes(unsafe.Pointer(updatePtr), C.int(n)), nil
+}
+
+// applyUTF16 applies validated, ascending, disjoint edits (UTF-16
+// offsets on code-point boundaries, see normaliseEdits) to text.
+func applyUTF16(text string, edits []Edit) string {
+	var b strings.Builder
+	b.Grow(len(text))
+	bi, unit := 0, 0
+	// byteAt advances to the UTF-16 offset u and returns its byte offset.
+	byteAt := func(u int) int {
+		for unit < u && bi < len(text) {
+			r, size := utf8.DecodeRuneInString(text[bi:])
+			bi += size
+			if r > 0xFFFF {
+				unit += 2
+			} else {
+				unit++
+			}
+		}
+		return bi
+	}
+	prev := 0
+	for _, e := range edits {
+		from := byteAt(e.Pos)
+		b.WriteString(text[prev:from])
+		b.WriteString(e.Ins)
+		prev = byteAt(e.Pos + e.Del)
+	}
+	b.WriteString(text[prev:])
+	return b.String()
 }
 
 // normaliseEdits validates edits against text (UTF-16 offsets) and drops

@@ -21,9 +21,15 @@ const (
 // maxOriginSuffix bounds the client/runtime name of a planned origin.
 const maxOriginSuffix = 32
 
+// OriginRevertSuffix marks the update of a changeset revert: the
+// original changeset's origin plus ":revert" (SPEC-OPS §10.5).
+const OriginRevertSuffix = ":revert"
+
 // ValidPlannedOrigin reports whether origin is "op:<name>" or
-// "ai:<name>" with name made of 1–32 characters in [a-z0-9-].
+// "ai:<name>" with name made of 1–32 characters in [a-z0-9-], optionally
+// followed by ":revert".
 func ValidPlannedOrigin(origin string) bool {
+	origin = strings.TrimSuffix(origin, OriginRevertSuffix)
 	var name string
 	switch {
 	case strings.HasPrefix(origin, OriginOpPrefix):

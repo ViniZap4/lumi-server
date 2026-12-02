@@ -92,6 +92,10 @@ type ApplyOptions struct {
 	// full text copy and state-vector encode are wasted work on the hot
 	// paths (live WS edits, relay), which discard them.
 	WantText bool
+	// ChangesetID is recorded as note_yjs_updates.changeset_id: the
+	// changeset (SPEC-OPS §12) an executor write belongs to. Empty for
+	// every other writer.
+	ChangesetID string
 	// WantState fills ApplyResult.State (full encoded doc right after the
 	// change, read under the room lock). Off by default: encoding the
 	// whole doc is wasted work on hot paths (relay, live edits).
@@ -758,6 +762,25 @@ func (h *Hub) ApplyPlanned(ctx context.Context, vaultID uuid.UUID, noteID string
 	return room.applyPlanned(plan, opts)
 }
 
+// ApplyPlannedSeq is ApplyPlanned for a sequence of ops on one note
+// (SPEC-OPS §10.2 step 3): under the room's op lock plan reads the
+// current text and returns one edit batch per op, each in the
+// coordinates of the text the previous batches leave; all of them are
+// applied in ONE yrs transaction, so the note gets a single update row,
+// one broadcast and one mirror. A plan error, or any invalid batch,
+// leaves the note untouched.
+func (h *Hub) ApplyPlannedSeq(ctx context.Context, vaultID uuid.UUID, noteID string, plan crdt.SeqPlanner, opts ApplyOptions) (ApplyResult, error) {
+	if !ValidPlannedOrigin(opts.Origin) {
+		return ApplyResult{}, fmt.Errorf("%w: %q", ErrPlannedOrigin, opts.Origin)
+	}
+	room, err := h.acquire(ctx, vaultID, noteID)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	defer h.release(room, false)
+	return room.applyPlannedSeq(plan, opts)
+}
+
 // WouldChange reports whether applying update would change the doc,
 // evaluated on a throwaway copy under the room's op lock.
 func (r *Room) WouldChange(update []byte) (bool, error) {
@@ -857,6 +880,17 @@ func (r *Room) applyPlanned(plan crdt.Planner, opts ApplyOptions) (ApplyResult, 
 	})
 }
 
+// applyPlannedSeq applies a planned sequence of edit batches (see
+// Hub.ApplyPlannedSeq) under the room's op lock and the doc lock.
+func (r *Room) applyPlannedSeq(plan crdt.SeqPlanner, opts ApplyOptions) (ApplyResult, error) {
+	if !ValidPlannedOrigin(opts.Origin) {
+		return ApplyResult{}, fmt.Errorf("%w: %q", ErrPlannedOrigin, opts.Origin)
+	}
+	return r.mutate(nil, opts, func() ([]byte, error) {
+		return r.doc.ApplyPlannedSeq(plan, opts.Origin)
+	})
+}
+
 // mutate runs apply (which changes r.doc and returns the update, or an
 // empty update for a no-op) under opMu, enqueues the update for group
 // commit while still holding opMu (so commit order matches apply order),
@@ -891,7 +925,8 @@ func (r *Room) mutate(from *Subscriber, opts ApplyOptions, apply func() ([]byte,
 	res := r.resultLocked(true, update, opts)
 	req := &commitReq{
 		room: r, update: update, actor: opts.Actor, origin: opts.Origin,
-		from: from, mirror: opts.Mirror, done: make(chan error, 1),
+		changeset: opts.ChangesetID,
+		from:      from, mirror: opts.Mirror, done: make(chan error, 1),
 	}
 	r.seqMu.Lock()
 	r.applied++

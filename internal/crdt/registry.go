@@ -316,6 +316,10 @@ type PendingUpdate struct {
 	Update       []byte
 	OriginUserID uuid.UUID
 	OriginKind   string
+	// ChangesetID is the executor changeset the row belongs to (SPEC-OPS
+	// §10.5, §12); "" for every other writer. Only a BatchAppender
+	// records it.
+	ChangesetID string
 }
 
 // BatchAppender is optionally implemented by a SnapshotRepo that can
@@ -341,7 +345,13 @@ func (r *Registry) AppendBatch(ctx context.Context, rows []PendingUpdate) []erro
 		batched = ba.AppendUpdates(ctx, rows) == nil
 	}
 	if !batched {
+		ba, _ := r.store.(BatchAppender)
 		for i, u := range rows {
+			if u.ChangesetID != "" && ba != nil {
+				// Only the batch form carries changeset_id.
+				errs[i] = ba.AppendUpdates(ctx, rows[i:i+1])
+				continue
+			}
 			_, errs[i] = r.store.AppendUpdate(ctx, u.VaultID, u.NoteID, u.Update, u.OriginUserID, u.OriginKind)
 		}
 	}

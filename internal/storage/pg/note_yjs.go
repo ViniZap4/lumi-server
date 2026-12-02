@@ -169,19 +169,20 @@ type NoteYjsAppend struct {
 	Update       []byte
 	OriginUserID uuid.UUID // uuid.Nil records NULL
 	OriginKind   string
+	ChangesetID  string // "" records NULL (SPEC-OPS §12)
 }
 
 // appendUpdatesSQL builds the multi-row INSERT for n rows. Rows are listed
 // in slice order, so the BIGSERIAL ids follow it.
 func appendUpdatesSQL(n int) string {
 	var b strings.Builder
-	b.WriteString("INSERT INTO note_yjs_updates (vault_id, note_id, update_blob, origin_user_id, origin_kind) VALUES ")
+	b.WriteString("INSERT INTO note_yjs_updates (vault_id, note_id, update_blob, origin_user_id, origin_kind, changeset_id) VALUES ")
 	for i := 0; i < n; i++ {
 		if i > 0 {
 			b.WriteByte(',')
 		}
-		p := i * 5
-		fmt.Fprintf(&b, "($%d,$%d,$%d,$%d,$%d)", p+1, p+2, p+3, p+4, p+5)
+		p := i * 6
+		fmt.Fprintf(&b, "($%d,$%d,$%d,$%d,$%d,$%d)", p+1, p+2, p+3, p+4, p+5, p+6)
 	}
 	return b.String()
 }
@@ -194,13 +195,16 @@ func (s *NoteYjsStore) AppendUpdates(ctx context.Context, rows []NoteYjsAppend) 
 	if len(rows) == 0 {
 		return nil
 	}
-	args := make([]any, 0, 5*len(rows))
+	args := make([]any, 0, 6*len(rows))
 	for _, r := range rows {
-		var origin any
+		var origin, changeset any
 		if r.OriginUserID != uuid.Nil {
 			origin = r.OriginUserID
 		}
-		args = append(args, r.VaultID, r.NoteID, r.Update, origin, r.OriginKind)
+		if r.ChangesetID != "" {
+			changeset = r.ChangesetID
+		}
+		args = append(args, r.VaultID, r.NoteID, r.Update, origin, r.OriginKind, changeset)
 	}
 	if _, err := s.pool.Exec(ctx, appendUpdatesSQL(len(rows)), args...); err != nil {
 		return fmt.Errorf("note_yjs update: append batch: %w", errMap(err))
