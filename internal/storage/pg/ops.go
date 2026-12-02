@@ -99,10 +99,14 @@ func (s *OpsStore) InsertChangeset(ctx context.Context, c domain.Changeset) erro
 	if c.Reverts != "" {
 		reverts = c.Reverts
 	}
+	var runID any
+	if c.RunID != "" {
+		runID = c.RunID
+	}
 	_, err := s.pool.Exec(ctx, `
-INSERT INTO changesets (id, user_id, vault_id, origin, note_ids, ops, inverse, reverts, created_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		c.ID, c.UserID, c.VaultID, c.Origin, c.NoteIDs, []byte(c.Ops), []byte(c.Inverse), reverts, c.CreatedAt, c.ExpiresAt)
+INSERT INTO changesets (id, user_id, vault_id, origin, note_ids, ops, inverse, reverts, created_at, expires_at, agent_token_id, run_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		c.ID, c.UserID, c.VaultID, c.Origin, c.NoteIDs, []byte(c.Ops), []byte(c.Inverse), reverts, c.CreatedAt, c.ExpiresAt, c.AgentTokenID, runID)
 	if err != nil {
 		return fmt.Errorf("ops store: insert changeset: %w", errMap(err))
 	}
@@ -113,11 +117,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 func (s *OpsStore) GetChangeset(ctx context.Context, id string) (domain.Changeset, error) {
 	var c domain.Changeset
 	var ops, inv []byte
-	var reverts, revertedBy *string
+	var reverts, revertedBy, runID *string
 	err := s.pool.QueryRow(ctx, `
-SELECT id, user_id, vault_id, origin, note_ids, ops, inverse, reverts, reverted_by, created_at, expires_at
+SELECT id, user_id, vault_id, origin, note_ids, ops, inverse, reverts, reverted_by, created_at, expires_at, agent_token_id, run_id
   FROM changesets WHERE id = $1 AND expires_at > NOW()`, id).Scan(
-		&c.ID, &c.UserID, &c.VaultID, &c.Origin, &c.NoteIDs, &ops, &inv, &reverts, &revertedBy, &c.CreatedAt, &c.ExpiresAt)
+		&c.ID, &c.UserID, &c.VaultID, &c.Origin, &c.NoteIDs, &ops, &inv, &reverts, &revertedBy, &c.CreatedAt, &c.ExpiresAt, &c.AgentTokenID, &runID)
 	if err != nil {
 		return domain.Changeset{}, fmt.Errorf("ops store: get changeset: %w", errMap(err))
 	}
@@ -127,6 +131,9 @@ SELECT id, user_id, vault_id, origin, note_ids, ops, inverse, reverts, reverted_
 	}
 	if revertedBy != nil {
 		c.RevertedBy = *revertedBy
+	}
+	if runID != nil {
+		c.RunID = *runID
 	}
 	return c, nil
 }

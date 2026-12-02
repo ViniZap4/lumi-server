@@ -48,4 +48,8 @@ type Changeset struct {
 	RevertedBy string
 	CreatedAt  time.Time
 	ExpiresAt  time.Time
+	// AgentTokenID and RunID are set on an agent (`lpk_`) changeset
+	// (migration 0014, docs/SPEC-AI.md §6.5).
+	AgentTokenID *uuid.UUID
+	RunID        string
 }
