@@ -1,0 +1,2777 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "board",
+  "vectors": [
+    {
+      "args": {
+        "lane": "A fazer",
+        "text": "Nova tarefa"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 67,
+            "insert": "- [ ] Nova tarefa\n",
+            "to": 67
+          }
+        ],
+        "inverse": [
+          {
+            "from": 67,
+            "insert": "",
+            "to": 85
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Nova tarefa\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "09d56c63",
+            "i": 2,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/end-of-lane",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "index": 0,
+        "lane": "Fazendo",
+        "text": "Primeira"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 81,
+            "insert": "- [ ] Primeira\n",
+            "to": 81
+          }
+        ],
+        "inverse": [
+          {
+            "from": 81,
+            "insert": "",
+            "to": 96
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Primeira\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "48e84af9",
+            "i": 0,
+            "lane": "Fazendo"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/index-0",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "index": 99,
+        "lane": "Fazendo",
+        "text": "Depois"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 112,
+            "insert": "- [ ] Depois\n",
+            "to": 112
+          }
+        ],
+        "inverse": [
+          {
+            "from": 112,
+            "insert": "",
+            "to": 125
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n- [ ] Depois\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "78a87b24",
+            "i": 1,
+            "lane": "Fazendo"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/index-clamped",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "lane": "Vazia",
+        "text": "novo"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 10,
+            "insert": "- [ ] novo\n",
+            "to": 10
+          }
+        ],
+        "inverse": [
+          {
+            "from": 10,
+            "insert": "",
+            "to": 21
+          }
+        ],
+        "output": "## Vazia\n\n- [ ] novo\n\n## Outra\n\n- [ ] x\n",
+        "result": {
+          "card": {
+            "h": "67d068e2",
+            "i": 0,
+            "lane": "Vazia"
+          }
+        }
+      },
+      "input": "## Vazia\n\n\n## Outra\n\n- [ ] x\n",
+      "name": "card.add/empty-lane",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "checked": true,
+        "lane": "Feito",
+        "text": "fim"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 23,
+            "insert": "- [x] fim\n",
+            "to": 23
+          }
+        ],
+        "inverse": [
+          {
+            "from": 23,
+            "insert": "",
+            "to": 33
+          }
+        ],
+        "output": "## Feito\n\n**Complete**\n- [x] fim\n\n## Outra\n",
+        "result": {
+          "card": {
+            "h": "acadd90a",
+            "i": 0,
+            "lane": "Feito"
+          }
+        }
+      },
+      "input": "## Feito\n\n**Complete**\n\n## Outra\n",
+      "name": "card.add/empty-lane-after-complete-flag",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "lane": "Só",
+        "text": "a"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 5,
+            "insert": "\n\n- [ ] a",
+            "to": 5
+          }
+        ],
+        "inverse": [
+          {
+            "from": 5,
+            "insert": "",
+            "to": 14
+          }
+        ],
+        "output": "## Só\n\n- [ ] a",
+        "result": {
+          "card": {
+            "h": "587a3d25",
+            "i": 0,
+            "lane": "Só"
+          }
+        }
+      },
+      "input": "## Só",
+      "name": "card.add/heading-at-eof",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "lane": "A fazer",
+        "text": "Linha 1\nLinha 2"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 67,
+            "insert": "- [ ] Linha 1\n\tLinha 2\n",
+            "to": 67
+          }
+        ],
+        "inverse": [
+          {
+            "from": 67,
+            "insert": "",
+            "to": 90
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Linha 1\n\tLinha 2\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "93f46f56",
+            "i": 2,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/multi-line",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "lane": "A fazer",
+        "text": "Nova"
+      },
+      "ctx": {
+        "kind": "board",
+        "stamp": true,
+        "today": "2026-11-26"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 67,
+            "insert": "- [ ] Nova ➕ 2026-11-26\n",
+            "to": 67
+          }
+        ],
+        "inverse": [
+          {
+            "from": 67,
+            "insert": "",
+            "to": 91
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Nova ➕ 2026-11-26\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "0cb1f993",
+            "i": 2,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/stamp-created",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "index": 1,
+        "lane": "A fazer",
+        "text": "🎉 Lançar 𝄞"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 32,
+            "insert": "- [ ] 🎉 Lançar 𝄞\n",
+            "to": 32
+          }
+        ],
+        "inverse": [
+          {
+            "from": 32,
+            "insert": "",
+            "to": 51
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] 🎉 Lançar 𝄞\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "25adcb15",
+            "i": 1,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/non-bmp",
+      "op": "card.add",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "lane": "A",
+        "text": "c"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 26,
+            "insert": "- [ ] c\r\n",
+            "to": 26
+          }
+        ],
+        "inverse": [
+          {
+            "from": 26,
+            "insert": "",
+            "to": 35
+          }
+        ],
+        "output": "## A\r\n\r\n- [ ] a\r\n- [ ] b\r\n- [ ] c\r\n",
+        "result": {
+          "card": {
+            "h": "567a39ff",
+            "i": 2,
+            "lane": "A"
+          }
+        }
+      },
+      "input": "## A\r\n\r\n- [ ] a\r\n- [ ] b\r\n",
+      "name": "card.add/crlf",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "lane": "Inexistente",
+        "text": "x"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/missing-lane",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "lane": "A fazer",
+        "text": "  "
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/empty-text",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "lane": "A fazer",
+        "text": "x"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "wrong_kind"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/wrong-kind",
+      "op": "card.add"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "text": "Escrever SPEC-OPS"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 27,
+            "insert": "SPEC-OPS",
+            "to": 31
+          }
+        ],
+        "inverse": [
+          {
+            "from": 27,
+            "insert": "spec",
+            "to": 35
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever SPEC-OPS\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "76315c27",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.edit/trimmed",
+      "op": "card.edit"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "9c9840da",
+          "i": 0,
+          "lane": "Fazendo"
+        },
+        "text": "Migrar TUI\ncom mais detalhes"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 103,
+            "insert": "mais ",
+            "to": 103
+          }
+        ],
+        "inverse": [
+          {
+            "from": 103,
+            "insert": "",
+            "to": 108
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom mais detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "3fd45358",
+            "i": 0,
+            "lane": "Fazendo"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.edit/multi-line",
+      "op": "card.edit"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "1bfeae02",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "text": "Revisar PR @{2026-12-05} #p2"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 65,
+            "insert": "2",
+            "to": 66
+          }
+        ],
+        "inverse": [
+          {
+            "from": 65,
+            "insert": "1",
+            "to": 66
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p2\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "1afeac6f",
+            "i": 1,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.edit/hint-moved",
+      "op": "card.edit"
+    },
+    {
+      "args": {
+        "card": {
+          "id": "k3f9a1"
+        },
+        "text": "Novo"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "Nov",
+            "to": 16
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "Velh",
+            "to": 15
+          }
+        ],
+        "output": "## A\n\n- [ ] Novo ^k3f9a1\n",
+        "result": {
+          "card": {
+            "h": "16d13f95",
+            "i": 0,
+            "id": "k3f9a1",
+            "lane": "A"
+          }
+        }
+      },
+      "input": "## A\n\n- [ ] Velho ^k3f9a1\n",
+      "name": "card.edit/keeps-block-id",
+      "op": "card.edit"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "00000000",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "text": "x"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.edit/stale",
+      "op": "card.edit"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "66e006bb",
+          "i": 1,
+          "lane": "A"
+        },
+        "text": "x"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "ambiguous",
+          "has_fresh": true
+        }
+      },
+      "input": "## A\n\n- [ ] dup\n- [ ] outro\n- [ ] dup\n",
+      "name": "card.edit/ambiguous-tie",
+      "op": "card.edit"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "66e006bb",
+          "i": 5,
+          "lane": "A"
+        },
+        "text": "dup 2"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 37,
+            "insert": " 2",
+            "to": 37
+          }
+        ],
+        "inverse": [
+          {
+            "from": 37,
+            "insert": "",
+            "to": 39
+          }
+        ],
+        "output": "## A\n\n- [ ] dup\n- [ ] outro\n- [ ] dup 2\n",
+        "result": {
+          "card": {
+            "h": "363ee249",
+            "i": 2,
+            "lane": "A"
+          }
+        }
+      },
+      "input": "## A\n\n- [ ] dup\n- [ ] outro\n- [ ] dup\n",
+      "name": "card.edit/duplicate-nearest-hint",
+      "op": "card.edit"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 15,
+            "insert": "x",
+            "to": 16
+          }
+        ],
+        "inverse": [
+          {
+            "from": 15,
+            "insert": " ",
+            "to": 16
+          }
+        ],
+        "output": "## A fazer\n\n- [x] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "3a61d4ae",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "checked": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.toggle/check",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7a4e865d",
+          "i": 0,
+          "lane": "Feito"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 140,
+            "insert": " ",
+            "to": 141
+          }
+        ],
+        "inverse": [
+          {
+            "from": 140,
+            "insert": "x",
+            "to": 141
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [ ] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "2c0385a5",
+            "i": 0,
+            "lane": "Feito"
+          },
+          "checked": false
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.toggle/uncheck",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7a4e865d",
+          "i": 0,
+          "lane": "Feito"
+        },
+        "checked": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "7a4e865d",
+            "i": 0,
+            "lane": "Feito"
+          },
+          "checked": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.toggle/set-idempotent",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        }
+      },
+      "ctx": {
+        "kind": "board",
+        "stamp": true,
+        "today": "2026-11-26"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 15,
+            "insert": "x",
+            "to": 16
+          },
+          {
+            "from": 31,
+            "insert": " ✅ 2026-11-26",
+            "to": 31
+          }
+        ],
+        "inverse": [
+          {
+            "from": 15,
+            "insert": " ",
+            "to": 16
+          },
+          {
+            "from": 31,
+            "insert": "",
+            "to": 44
+          }
+        ],
+        "output": "## A fazer\n\n- [x] Escrever spec ✅ 2026-11-26\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "b1171ee7",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "checked": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.toggle/stamp-done",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "id": "abc123"
+        }
+      },
+      "ctx": {
+        "kind": "board",
+        "stamp": true,
+        "today": "2026-11-26"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 9,
+            "insert": " ",
+            "to": 10
+          },
+          {
+            "from": 17,
+            "insert": "",
+            "to": 30
+          }
+        ],
+        "inverse": [
+          {
+            "from": 9,
+            "insert": "x",
+            "to": 10
+          },
+          {
+            "from": 17,
+            "insert": " ✅ 2026-11-20",
+            "to": 17
+          }
+        ],
+        "output": "## A\n\n- [ ] Feito ^abc123\n",
+        "result": {
+          "card": {
+            "h": "0b57ad31",
+            "i": 0,
+            "id": "abc123",
+            "lane": "A"
+          },
+          "checked": false
+        }
+      },
+      "input": "## A\n\n- [x] Feito ✅ 2026-11-20 ^abc123\n",
+      "name": "card.toggle/unstamp",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "84bb8e67",
+          "i": 0,
+          "lane": "L"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 8,
+            "insert": "[x] ",
+            "to": 8
+          }
+        ],
+        "inverse": [
+          {
+            "from": 8,
+            "insert": "",
+            "to": 12
+          }
+        ],
+        "output": "## L\n\n- [x] sem caixa\n",
+        "result": {
+          "card": {
+            "h": "3c8f5c39",
+            "i": 0,
+            "lane": "L"
+          },
+          "checked": true
+        }
+      },
+      "input": "## L\n\n- sem caixa\n",
+      "name": "card.toggle/no-checkbox",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "6f7a615a",
+          "i": 0,
+          "lane": "B"
+        },
+        "to_lane": "A"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 25,
+            "insert": "- [ ] x\n",
+            "to": 25
+          },
+          {
+            "from": 32,
+            "insert": "",
+            "to": 40
+          }
+        ],
+        "inverse": [
+          {
+            "from": 25,
+            "insert": "",
+            "to": 33
+          },
+          {
+            "from": 40,
+            "insert": "- [ ] x\n",
+            "to": 40
+          }
+        ],
+        "output": "## A\n\n  órfã 😀\n\n  outra\n- [ ] x\n\n## B\n\n",
+        "result": {
+          "card": {
+            "h": "6f7a615a",
+            "i": 0,
+            "lane": "A"
+          }
+        }
+      },
+      "input": "## A\n\n  órfã 😀\n\n  outra\n\n## B\n\n- [ ] x\n",
+      "name": "card.move/into-lane-with-orphan-indent",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "to_lane": "Fazendo"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 32
+          },
+          {
+            "from": 112,
+            "insert": "- [ ] Escrever spec\n",
+            "to": 112
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "- [ ] Escrever spec\n",
+            "to": 12
+          },
+          {
+            "from": 92,
+            "insert": "",
+            "to": 112
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n- [ ] Escrever spec\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 1,
+            "lane": "Fazendo"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.move/other-lane-end",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "to_index": 1
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 32
+          },
+          {
+            "from": 67,
+            "insert": "- [ ] Escrever spec\n",
+            "to": 67
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "- [ ] Escrever spec\n",
+            "to": 12
+          },
+          {
+            "from": 47,
+            "insert": "",
+            "to": 67
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Escrever spec\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 1,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.move/same-lane-down",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "to_index": 0,
+        "to_lane": "A fazer"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.move/same-place-noop",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "to_lane": "Feito"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 32
+          },
+          {
+            "from": 152,
+            "insert": "- [x] Escrever spec\n",
+            "to": 152
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "- [ ] Escrever spec\n",
+            "to": 12
+          },
+          {
+            "from": 132,
+            "insert": "",
+            "to": 152
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n- [x] Escrever spec\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "3a61d4ae",
+            "i": 1,
+            "lane": "Feito"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.move/into-complete-lane-checks",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "feb74808",
+          "i": 0,
+          "lane": "Feito"
+        },
+        "to_index": 0,
+        "to_lane": "A fazer"
+      },
+      "ctx": {
+        "kind": "board",
+        "stamp": true,
+        "today": "2026-11-26"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "- [ ] Planejar\n",
+            "to": 12
+          },
+          {
+            "from": 44,
+            "insert": "",
+            "to": 72
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 27
+          },
+          {
+            "from": 59,
+            "insert": "- [x] Planejar ✅ 2026-11-20\n",
+            "to": 59
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Planejar\n- [ ] a\n\n## Feito\n\n**Complete**\n",
+        "result": {
+          "card": {
+            "h": "2c0385a5",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] a\n\n## Feito\n\n**Complete**\n- [x] Planejar ✅ 2026-11-20\n",
+      "name": "card.move/out-of-complete-unstamps",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "9c9840da",
+          "i": 0,
+          "lane": "Fazendo"
+        },
+        "to_index": 0,
+        "to_lane": "A fazer"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "- [ ] Migrar TUI\n\tcom detalhes\n",
+            "to": 12
+          },
+          {
+            "from": 81,
+            "insert": "",
+            "to": 112
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 43
+          },
+          {
+            "from": 112,
+            "insert": "- [ ] Migrar TUI\n\tcom detalhes\n",
+            "to": 112
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Migrar TUI\n\tcom detalhes\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "9c9840da",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.move/multi-line-card",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "557a386c",
+          "i": 0,
+          "lane": "B"
+        },
+        "to_lane": "A"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 14,
+            "insert": "- [ ] b\n",
+            "to": 14
+          },
+          {
+            "from": 20,
+            "insert": "",
+            "to": 28
+          }
+        ],
+        "inverse": [
+          {
+            "from": 14,
+            "insert": "",
+            "to": 22
+          },
+          {
+            "from": 28,
+            "insert": "\n- [ ] b",
+            "to": 28
+          }
+        ],
+        "output": "## A\n\n- [ ] a\n- [ ] b\n\n## B\n",
+        "result": {
+          "card": {
+            "h": "557a386c",
+            "i": 1,
+            "lane": "A"
+          }
+        }
+      },
+      "input": "## A\n\n- [ ] a\n\n## B\n\n- [ ] b",
+      "name": "card.move/last-card-at-eof",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "587a3d25",
+          "i": 0,
+          "lane": "A"
+        },
+        "to_index": 1
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 8,
+            "insert": "",
+            "to": 17
+          },
+          {
+            "from": 26,
+            "insert": "- [ ] a\r\n",
+            "to": 26
+          }
+        ],
+        "inverse": [
+          {
+            "from": 8,
+            "insert": "- [ ] a\r\n",
+            "to": 8
+          },
+          {
+            "from": 17,
+            "insert": "",
+            "to": 26
+          }
+        ],
+        "output": "## A\r\n\r\n- [ ] b\r\n- [ ] a\r\n",
+        "result": {
+          "card": {
+            "h": "587a3d25",
+            "i": 1,
+            "lane": "A"
+          }
+        }
+      },
+      "input": "## A\r\n\r\n- [ ] a\r\n- [ ] b\r\n",
+      "name": "card.move/crlf",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "8afed19f",
+          "i": 0,
+          "lane": "A"
+        },
+        "to_index": 1,
+        "to_lane": "B"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 6,
+            "insert": "",
+            "to": 21
+          },
+          {
+            "from": 61,
+            "insert": "- [ ] 🎉 festa\n",
+            "to": 61
+          }
+        ],
+        "inverse": [
+          {
+            "from": 6,
+            "insert": "- [ ] 🎉 festa\n",
+            "to": 6
+          },
+          {
+            "from": 46,
+            "insert": "",
+            "to": 61
+          }
+        ],
+        "output": "## A\n\n- [ ] 𝄞 música\n\n## B\n\n- [ ] 🚀 foguete\n- [ ] 🎉 festa\n",
+        "result": {
+          "card": {
+            "h": "8afed19f",
+            "i": 1,
+            "lane": "B"
+          }
+        }
+      },
+      "input": "## A\n\n- [ ] 🎉 festa\n- [ ] 𝄞 música\n\n## B\n\n- [ ] 🚀 foguete\n",
+      "name": "card.move/non-bmp",
+      "op": "card.move",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "to_lane": "Nada"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.move/missing-lane",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "1bfeae02",
+          "i": 1,
+          "lane": "A fazer"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 32,
+            "insert": "",
+            "to": 67
+          }
+        ],
+        "inverse": [
+          {
+            "from": 32,
+            "insert": "- [ ] Revisar PR @{2026-12-05} #p1\n",
+            "to": 32
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "deleted": {
+            "h": "1bfeae02",
+            "i": 1,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.delete/one-line",
+      "op": "card.delete"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "9c9840da",
+          "i": 0,
+          "lane": "Fazendo"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 81,
+            "insert": "",
+            "to": 112
+          }
+        ],
+        "inverse": [
+          {
+            "from": 81,
+            "insert": "- [ ] Migrar TUI\n\tcom detalhes\n",
+            "to": 81
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "deleted": {
+            "h": "9c9840da",
+            "i": 0,
+            "lane": "Fazendo"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.delete/multi-line",
+      "op": "card.delete"
+    },
+    {
+      "args": {
+        "card": {
+          "id": "nope00"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.delete/stale",
+      "op": "card.delete"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7a4e865d",
+          "i": 0,
+          "lane": "Feito"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 137,
+            "insert": "",
+            "to": 152
+          },
+          {
+            "from": 154,
+            "insert": "***\n\n## Archive\n\n- [x] Planejar\n\n\n",
+            "to": 154
+          }
+        ],
+        "inverse": [
+          {
+            "from": 137,
+            "insert": "- [x] Planejar\n",
+            "to": 137
+          },
+          {
+            "from": 139,
+            "insert": "",
+            "to": 173
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n\n\n***\n\n## Archive\n\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "archived": {
+            "h": "7a4e865d",
+            "i": 0,
+            "lane": "Feito"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.archive/creates-section",
+      "op": "card.archive"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "42afeac0",
+          "i": 0,
+          "lane": "A"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 6,
+            "insert": "",
+            "to": 19
+          },
+          {
+            "from": 49,
+            "insert": "- [x] Pronto\n",
+            "to": 49
+          }
+        ],
+        "inverse": [
+          {
+            "from": 6,
+            "insert": "- [x] Pronto\n",
+            "to": 6
+          },
+          {
+            "from": 36,
+            "insert": "",
+            "to": 49
+          }
+        ],
+        "output": "## A\n\n\n***\n\n## Archive\n\n- [x] Velho\n- [x] Pronto\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "archived": {
+            "h": "42afeac0",
+            "i": 0,
+            "lane": "A"
+          }
+        }
+      },
+      "input": "## A\n\n- [x] Pronto\n\n***\n\n## Archive\n\n- [x] Velho\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.archive/existing-section",
+      "op": "card.archive"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "set": {
+          "due": "2026-12-01"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 31,
+            "insert": " @{2026-12-01}",
+            "to": 31
+          }
+        ],
+        "inverse": [
+          {
+            "from": 31,
+            "insert": "",
+            "to": 45
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec @{2026-12-01}\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "a18244b4",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "meta": {
+            "due": "2026-12-01"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setMeta/add-due",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "1bfeae02",
+          "i": 1,
+          "lane": "A fazer"
+        },
+        "set": {
+          "due": "2026-12-10"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 59,
+            "insert": "10",
+            "to": 61
+          }
+        ],
+        "inverse": [
+          {
+            "from": 59,
+            "insert": "05",
+            "to": 61
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-10} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "c81d2d5c",
+            "i": 1,
+            "lane": "A fazer"
+          },
+          "meta": {
+            "due": "2026-12-10",
+            "priority": "p1"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setMeta/change-due-trimmed",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "1bfeae02",
+          "i": 1,
+          "lane": "A fazer"
+        },
+        "set": {
+          "priority": null
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 62,
+            "insert": "",
+            "to": 66
+          }
+        ],
+        "inverse": [
+          {
+            "from": 62,
+            "insert": " #p1",
+            "to": 62
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05}\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "18a220f4",
+            "i": 1,
+            "lane": "A fazer"
+          },
+          "meta": {
+            "due": "2026-12-05"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setMeta/unset-priority",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "assignees": {
+          "add": [
+            "ana"
+          ]
+        },
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "set": {
+          "est": 3
+        },
+        "tags": {
+          "add": [
+            "spec"
+          ]
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 31,
+            "insert": " #spec @ana [est:: 3]",
+            "to": 31
+          }
+        ],
+        "inverse": [
+          {
+            "from": 31,
+            "insert": "",
+            "to": 52
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec #spec @ana [est:: 3]\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "6cb8fa03",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "meta": {
+            "assignees": [
+              "ana"
+            ],
+            "est": 3,
+            "tags": [
+              "spec"
+            ]
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setMeta/tags-assignee-est",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "assignees": {
+          "add": [
+            "@vinizap"
+          ]
+        },
+        "card": {
+          "id": "k3f9a1"
+        },
+        "set": {
+          "due": "2026-12-01"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 23,
+            "insert": " @{2026-12-01} @vinizap",
+            "to": 23
+          }
+        ],
+        "inverse": [
+          {
+            "from": 23,
+            "insert": "",
+            "to": 46
+          }
+        ],
+        "output": "## A\n\n- [ ] Card com id @{2026-12-01} @vinizap ^k3f9a1\n",
+        "result": {
+          "card": {
+            "h": "ae4acf0c",
+            "i": 0,
+            "id": "k3f9a1",
+            "lane": "A"
+          },
+          "meta": {
+            "assignees": [
+              "vinizap"
+            ],
+            "due": "2026-12-01",
+            "id": "k3f9a1"
+          }
+        }
+      },
+      "input": "## A\n\n- [ ] Card com id ^k3f9a1\n",
+      "name": "card.setMeta/before-block-id",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "63d66d15",
+          "i": 0,
+          "lane": "A"
+        },
+        "set": {
+          "due": "2026-01-09"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 30,
+            "insert": "9",
+            "to": 31
+          }
+        ],
+        "inverse": [
+          {
+            "from": 30,
+            "insert": "2",
+            "to": 31
+          }
+        ],
+        "output": "## A\n\n- [ ] x [due:: 2026-01-09]\n",
+        "result": {
+          "card": {
+            "h": "63c0a6c6",
+            "i": 0,
+            "lane": "A"
+          },
+          "meta": {
+            "due": "2026-01-09"
+          }
+        }
+      },
+      "input": "## A\n\n- [ ] x [due:: 2026-01-02]\n",
+      "name": "card.setMeta/dataview-due-form-kept",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "4672cb76",
+          "i": 0,
+          "lane": "A"
+        },
+        "set": {
+          "due": "2026-12-24",
+          "priority": "p1"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 33,
+            "insert": "24",
+            "to": 35
+          },
+          {
+            "from": 38,
+            "insert": "1",
+            "to": 39
+          }
+        ],
+        "inverse": [
+          {
+            "from": 33,
+            "insert": "01",
+            "to": 35
+          },
+          {
+            "from": 38,
+            "insert": "2",
+            "to": 39
+          }
+        ],
+        "output": "## A\n\n- [ ] 🎉 Lançar 📅 2026-12-24 #p1\n",
+        "result": {
+          "card": {
+            "h": "a756b77e",
+            "i": 0,
+            "lane": "A"
+          },
+          "meta": {
+            "due": "2026-12-24",
+            "priority": "p1"
+          }
+        }
+      },
+      "input": "## A\n\n- [ ] 🎉 Lançar 📅 2026-12-01 #p2\n",
+      "name": "card.setMeta/non-bmp-emoji-due",
+      "op": "card.setMeta",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "tags": {
+          "remove": [
+            "nada"
+          ]
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "meta": {}
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setMeta/remove-missing-tag-noop",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "set": {
+          "due": "amanhã"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setMeta/bad-date",
+      "op": "card.setMeta"
+    },
+    {
+      "args": {
+        "title": "Revisão"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 154,
+            "insert": "## Revisão\n\n\n",
+            "to": 154
+          }
+        ],
+        "inverse": [
+          {
+            "from": 154,
+            "insert": "",
+            "to": 167
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n## Revisão\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "index": 3,
+          "lane": "Revisão"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.add/end",
+      "op": "lane.add"
+    },
+    {
+      "args": {
+        "index": 1,
+        "title": "Bloqueado"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 69,
+            "insert": "## Bloqueado\n\n\n",
+            "to": 69
+          }
+        ],
+        "inverse": [
+          {
+            "from": 69,
+            "insert": "",
+            "to": 84
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Bloqueado\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "index": 1,
+          "lane": "Bloqueado"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.add/index-1",
+      "op": "lane.add"
+    },
+    {
+      "args": {
+        "title": " "
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.add/empty-title",
+      "op": "lane.add"
+    },
+    {
+      "args": {
+        "lane": "Fazendo",
+        "title": "Em andamento"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 72,
+            "insert": "Em andament",
+            "to": 78
+          }
+        ],
+        "inverse": [
+          {
+            "from": 72,
+            "insert": "Fazend",
+            "to": 83
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Em andamento\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "lane": "Em andamento"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.rename/trimmed",
+      "op": "lane.rename"
+    },
+    {
+      "args": {
+        "lane": "Fazendo",
+        "title": "Doing"
+      },
+      "ctx": {
+        "kind": "board",
+        "meta": {
+          "lumi-wip": {
+            "Fazendo": 3
+          }
+        }
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 72,
+            "insert": "Doing",
+            "to": 79
+          }
+        ],
+        "inverse": [
+          {
+            "from": 72,
+            "insert": "Fazendo",
+            "to": 77
+          }
+        ],
+        "meta": {
+          "set": {
+            "lumi-wip": {
+              "Doing": 3
+            }
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "lumi-wip": {
+              "Fazendo": 3
+            }
+          }
+        },
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Doing\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "lane": "Doing"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.rename/moves-wip-meta",
+      "op": "lane.rename"
+    },
+    {
+      "args": {
+        "lane": "X",
+        "title": "Y"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "ambiguous",
+          "has_fresh": true
+        }
+      },
+      "input": "## X\n\n## X\n",
+      "name": "lane.rename/ambiguous",
+      "op": "lane.rename"
+    },
+    {
+      "args": {
+        "lane": {
+          "i": 1,
+          "title": "X"
+        },
+        "title": "Y"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 9,
+            "insert": "Y",
+            "to": 10
+          }
+        ],
+        "inverse": [
+          {
+            "from": 9,
+            "insert": "X",
+            "to": 10
+          }
+        ],
+        "output": "## X\n\n## Y\n",
+        "result": {
+          "lane": "Y"
+        }
+      },
+      "input": "## X\n\n## X\n",
+      "name": "lane.rename/duplicate-with-index",
+      "op": "lane.rename"
+    },
+    {
+      "args": {
+        "lane": "Feito",
+        "to_index": 0
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "## Feito\n\n**Complete**\n- [x] Planejar\n\n\n",
+            "to": 0
+          },
+          {
+            "from": 114,
+            "insert": "",
+            "to": 154
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 40
+          },
+          {
+            "from": 154,
+            "insert": "## Feito\n\n**Complete**\n- [x] Planejar\n\n\n",
+            "to": 154
+          }
+        ],
+        "output": "## Feito\n\n**Complete**\n- [x] Planejar\n\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "index": 0,
+          "lane": "Feito"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.move/to-front",
+      "op": "lane.move"
+    },
+    {
+      "args": {
+        "lane": "A fazer",
+        "to_index": 2
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 69
+          },
+          {
+            "from": 154,
+            "insert": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n",
+            "to": 154
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n",
+            "to": 0
+          },
+          {
+            "from": 85,
+            "insert": "",
+            "to": 154
+          }
+        ],
+        "output": "## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "index": 2,
+          "lane": "A fazer"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.move/to-end",
+      "op": "lane.move"
+    },
+    {
+      "args": {
+        "lane": "Fazendo"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 69,
+            "insert": "",
+            "to": 114
+          }
+        ],
+        "inverse": [
+          {
+            "from": 69,
+            "insert": "## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n",
+            "to": 69
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "cards": 1,
+          "lane": "Fazendo"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.delete/with-cards",
+      "op": "lane.delete"
+    },
+    {
+      "args": {
+        "lane": "Fazendo",
+        "limit": 3
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "lumi-wip": {
+              "Fazendo": 3
+            }
+          }
+        },
+        "meta_inverse": {
+          "unset": [
+            "lumi-wip"
+          ]
+        },
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "lane": "Fazendo",
+          "limit": 3
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.setWip/external",
+      "op": "lane.setWip"
+    },
+    {
+      "args": {
+        "lane": "Fazendo",
+        "limit": 3
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 26,
+            "insert": "lumi-wip:\n  Fazendo: 3\n",
+            "to": 26
+          }
+        ],
+        "inverse": [
+          {
+            "from": 26,
+            "insert": "",
+            "to": 49
+          }
+        ],
+        "output": "---\n\nkanban-plugin: board\nlumi-wip:\n  Fazendo: 3\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "lane": "Fazendo",
+          "limit": 3
+        }
+      },
+      "input": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.setWip/inline",
+      "op": "lane.setWip",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "lane": "Fazendo",
+        "limit": null
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 26,
+            "insert": "",
+            "to": 49
+          }
+        ],
+        "inverse": [
+          {
+            "from": 26,
+            "insert": "lumi-wip:\n  Fazendo: 3\n",
+            "to": 26
+          }
+        ],
+        "output": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "lane": "Fazendo",
+          "limit": null
+        }
+      },
+      "input": "---\n\nkanban-plugin: board\nlumi-wip:\n  Fazendo: 3\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.setWip/inline-clear",
+      "op": "lane.setWip",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "lane": "Fazendo",
+        "limit": 0
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.setWip/bad-limit",
+      "op": "lane.setWip"
+    },
+    {
+      "args": {
+        "checked": true,
+        "lane": "Feito",
+        "text": "Fechado"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 184,
+            "insert": "- [x] Fechado\n",
+            "to": 184
+          }
+        ],
+        "inverse": [
+          {
+            "from": 184,
+            "insert": "",
+            "to": 198
+          }
+        ],
+        "output": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n- [x] Fechado\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "3e04d0f2",
+            "i": 1,
+            "lane": "Feito"
+          }
+        }
+      },
+      "input": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.add/inline-file",
+      "op": "card.add",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {},
+      "ctx": {
+        "kind": "board",
+        "meta": {
+          "lumi-wip": {
+            "Fazendo": 2
+          }
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "format": "board",
+          "lanes": [
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "7c0dd416",
+                    "i": 0,
+                    "lane": "A fazer"
+                  },
+                  "checked": false,
+                  "text": "Escrever spec"
+                },
+                {
+                  "addr": {
+                    "h": "1bfeae02",
+                    "i": 1,
+                    "lane": "A fazer"
+                  },
+                  "checked": false,
+                  "meta": {
+                    "due": "2026-12-05",
+                    "priority": "p1"
+                  },
+                  "text": "Revisar PR @{2026-12-05} #p1"
+                }
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "9c9840da",
+                    "i": 0,
+                    "lane": "Fazendo"
+                  },
+                  "checked": false,
+                  "text": "Migrar TUI\ncom detalhes"
+                }
+              ],
+              "title": "Fazendo",
+              "wip": 2
+            },
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "7a4e865d",
+                    "i": 0,
+                    "lane": "Feito"
+                  },
+                  "checked": true,
+                  "text": "Planejar"
+                }
+              ],
+              "complete": true,
+              "title": "Feito"
+            }
+          ]
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.read/body",
+      "op": "board.read"
+    },
+    {
+      "args": {},
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "---\n\nkanban-plugin: board\nlumi-wip:\n  Fazendo: 1\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "format": "board",
+          "lanes": [
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "7c0dd416",
+                    "i": 0,
+                    "lane": "A fazer"
+                  },
+                  "checked": false,
+                  "text": "Escrever spec"
+                },
+                {
+                  "addr": {
+                    "h": "1bfeae02",
+                    "i": 1,
+                    "lane": "A fazer"
+                  },
+                  "checked": false,
+                  "meta": {
+                    "due": "2026-12-05",
+                    "priority": "p1"
+                  },
+                  "text": "Revisar PR @{2026-12-05} #p1"
+                }
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "9c9840da",
+                    "i": 0,
+                    "lane": "Fazendo"
+                  },
+                  "checked": false,
+                  "text": "Migrar TUI\ncom detalhes"
+                }
+              ],
+              "title": "Fazendo",
+              "wip": 1
+            },
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "7a4e865d",
+                    "i": 0,
+                    "lane": "Feito"
+                  },
+                  "checked": true,
+                  "text": "Planejar"
+                }
+              ],
+              "complete": true,
+              "title": "Feito"
+            }
+          ]
+        }
+      },
+      "input": "---\n\nkanban-plugin: board\nlumi-wip:\n  Fazendo: 1\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.read/inline-file",
+      "op": "board.read",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {},
+      "ctx": {
+        "kind": "board",
+        "meta": {
+          "end": "2026-12-04",
+          "lumi": "sprint",
+          "start": "2026-11-30",
+          "status": "active"
+        },
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Busca FTS [est:: 3] ➕ 2026-11-30\n- [ ] Atrasada @{2026-12-01} ➕ 2026-12-01\n\n## Fazendo\n\n- [ ] Ops endpoint [est:: 5] ➕ 2026-11-30\n\n## Feito\n\n**Complete**\n- [x] Registry [est:: 2] ➕ 2026-11-30 ✅ 2026-12-01\n",
+        "result": {
+          "burndown": [
+            {
+              "date": "2026-11-30",
+              "remaining": 10
+            },
+            {
+              "date": "2026-12-01",
+              "remaining": 9
+            },
+            {
+              "date": "2026-12-02",
+              "remaining": 9
+            },
+            {
+              "date": "2026-12-03",
+              "remaining": 9
+            },
+            {
+              "date": "2026-12-04",
+              "remaining": 9
+            }
+          ],
+          "days_left": 3,
+          "done_est": 2,
+          "end": "2026-12-04",
+          "lanes": [
+            {
+              "cards": 2,
+              "complete": false,
+              "est": 4,
+              "title": "A fazer"
+            },
+            {
+              "cards": 1,
+              "complete": false,
+              "est": 5,
+              "title": "Fazendo"
+            },
+            {
+              "cards": 1,
+              "complete": true,
+              "est": 2,
+              "title": "Feito"
+            }
+          ],
+          "overdue": [
+            {
+              "h": "0fc8afa6",
+              "i": 1,
+              "lane": "A fazer"
+            }
+          ],
+          "start": "2026-11-30",
+          "status": "active",
+          "total_est": 11
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Busca FTS [est:: 3] ➕ 2026-11-30\n- [ ] Atrasada @{2026-12-01} ➕ 2026-12-01\n\n## Fazendo\n\n- [ ] Ops endpoint [est:: 5] ➕ 2026-11-30\n\n## Feito\n\n**Complete**\n- [x] Registry [est:: 2] ➕ 2026-11-30 ✅ 2026-12-01\n",
+      "name": "sprint.status/burndown",
+      "op": "sprint.status"
+    }
+  ]
+}

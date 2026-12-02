@@ -1,0 +1,486 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "outline",
+  "vectors": [
+    {
+      "args": {
+        "after": {
+          "h": "afb597c9",
+          "n": 0
+        },
+        "text": "Filho C"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 57,
+            "insert": "  - Filho C\n",
+            "to": 57
+          }
+        ],
+        "inverse": [
+          {
+            "from": 57,
+            "insert": "",
+            "to": 69
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho C\n  - Filho B\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "adb594a3",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.add/after-subtree",
+      "op": "outline.add"
+    },
+    {
+      "args": {
+        "parent": {
+          "h": "9f97a692",
+          "n": 0
+        },
+        "text": "Novo filho"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 69,
+            "insert": "  - Novo filho\n",
+            "to": 69
+          }
+        ],
+        "inverse": [
+          {
+            "from": 69,
+            "insert": "",
+            "to": 84
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n  - Novo filho\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "ece1253a",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.add/as-last-child",
+      "op": "outline.add"
+    },
+    {
+      "args": {
+        "text": "Fim"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 82,
+            "insert": "- Fim\n",
+            "to": 82
+          }
+        ],
+        "inverse": [
+          {
+            "from": 82,
+            "insert": "",
+            "to": 88
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n- Fim\n",
+        "result": {
+          "item": {
+            "h": "86ff72dc",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.add/end",
+      "op": "outline.add"
+    },
+    {
+      "args": {
+        "item": {
+          "h": "acb59310",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 57,
+            "insert": "  ",
+            "to": 57
+          }
+        ],
+        "inverse": [
+          {
+            "from": 57,
+            "insert": "",
+            "to": 59
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n    - Filho B\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "817bf838",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.indent/with-sibling",
+      "op": "outline.indent"
+    },
+    {
+      "args": {
+        "item": {
+          "h": "9f97a692",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.indent/first-item",
+      "op": "outline.indent"
+    },
+    {
+      "args": {
+        "item": {
+          "h": "fb2747b6",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 9,
+            "insert": "\t",
+            "to": 9
+          }
+        ],
+        "inverse": [
+          {
+            "from": 9,
+            "insert": "",
+            "to": 10
+          }
+        ],
+        "output": "- a\n\t- b\n\t\t- c\n",
+        "result": {
+          "item": {
+            "h": "cb0b35ab",
+            "n": 0
+          }
+        }
+      },
+      "input": "- a\n\t- b\n\t- c\n",
+      "name": "outline.indent/tabs",
+      "op": "outline.indent"
+    },
+    {
+      "args": {
+        "item": {
+          "h": "a6992124",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 46,
+            "insert": "",
+            "to": 48
+          }
+        ],
+        "inverse": [
+          {
+            "from": 46,
+            "insert": "  ",
+            "to": 46
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n  - Neto\n  - Filho B\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "2c57ab4c",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.outdent/leaf",
+      "op": "outline.outdent"
+    },
+    {
+      "args": {
+        "item": {
+          "h": "afb597c9",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 34,
+            "insert": "",
+            "to": 36
+          },
+          {
+            "from": 46,
+            "insert": "",
+            "to": 48
+          }
+        ],
+        "inverse": [
+          {
+            "from": 34,
+            "insert": "  ",
+            "to": 34
+          },
+          {
+            "from": 44,
+            "insert": "  ",
+            "to": 44
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n- Filho A\n  - Neto\n  - Filho B\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "590c1401",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.outdent/subtree",
+      "op": "outline.outdent"
+    },
+    {
+      "args": {
+        "item": {
+          "h": "9f97a692",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.outdent/top-level",
+      "op": "outline.outdent"
+    },
+    {
+      "args": {
+        "dir": "up",
+        "item": {
+          "h": "acb59310",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 34,
+            "insert": "  - Filho B\n",
+            "to": 34
+          },
+          {
+            "from": 57,
+            "insert": "",
+            "to": 69
+          }
+        ],
+        "inverse": [
+          {
+            "from": 34,
+            "insert": "",
+            "to": 46
+          },
+          {
+            "from": 69,
+            "insert": "  - Filho B\n",
+            "to": 69
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho B\n  - Filho A\n    - Neto\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "acb59310",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.move/up",
+      "op": "outline.move"
+    },
+    {
+      "args": {
+        "dir": "down",
+        "item": {
+          "h": "afb597c9",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 34,
+            "insert": "",
+            "to": 57
+          },
+          {
+            "from": 69,
+            "insert": "  - Filho A\n    - Neto\n",
+            "to": 69
+          }
+        ],
+        "inverse": [
+          {
+            "from": 34,
+            "insert": "  - Filho A\n    - Neto\n",
+            "to": 34
+          },
+          {
+            "from": 46,
+            "insert": "",
+            "to": 69
+          }
+        ],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho B\n  - Filho A\n    - Neto\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "afb597c9",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.move/down-subtree",
+      "op": "outline.move"
+    },
+    {
+      "args": {
+        "dir": "up",
+        "item": {
+          "h": "9f97a692",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+        "result": {
+          "item": {
+            "h": "9f97a692",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi-view: mindmap\n---\n- Raiz\n  - Filho A\n    - Neto\n  - Filho B\n- Outra raiz\n",
+      "name": "outline.move/first-up-noop",
+      "op": "outline.move"
+    },
+    {
+      "args": {
+        "dir": "down",
+        "item": {
+          "h": "8c5ad5b0",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 24
+          },
+          {
+            "from": 36,
+            "insert": "  - 🍎 maçã\n",
+            "to": 36
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "  - 🍎 maçã\n",
+            "to": 12
+          },
+          {
+            "from": 24,
+            "insert": "",
+            "to": 36
+          }
+        ],
+        "output": "- 🌳 árvore\n  - 🍐 pera\n  - 🍎 maçã\n",
+        "result": {
+          "item": {
+            "h": "8c5ad5b0",
+            "n": 0
+          }
+        }
+      },
+      "input": "- 🌳 árvore\n  - 🍎 maçã\n  - 🍐 pera\n",
+      "name": "outline.move/non-bmp",
+      "op": "outline.move",
+      "tags": [
+        "non-bmp"
+      ]
+    }
+  ]
+}

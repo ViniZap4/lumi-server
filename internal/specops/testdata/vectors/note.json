@@ -1,0 +1,709 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "note",
+  "vectors": [
+    {
+      "args": {},
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "hash": "5ae550a4",
+          "kind": "markdown",
+          "length": 223,
+          "lines": 19,
+          "text": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n"
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.read/whole",
+      "op": "note.read"
+    },
+    {
+      "args": {
+        "lines": {
+          "from": 5,
+          "to": 7
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "hash": "5ae550a4",
+          "kind": "markdown",
+          "length": 223,
+          "lines": 19,
+          "range": [
+            5,
+            7
+          ],
+          "text": "## Tarefas\n\n- [ ] Comprar café\n"
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.read/line-range",
+      "op": "note.read"
+    },
+    {
+      "args": {},
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "callouts": [
+            {
+              "fold": "",
+              "kind": "note",
+              "line": 14,
+              "title": "Lembrete"
+            }
+          ],
+          "headings": [
+            {
+              "level": 1,
+              "line": 1,
+              "text": "Projeto"
+            },
+            {
+              "level": 2,
+              "line": 5,
+              "text": "Tarefas"
+            },
+            {
+              "level": 2,
+              "line": 12,
+              "text": "Notas"
+            }
+          ],
+          "links": [
+            {
+              "kind": "wiki",
+              "line": 3,
+              "target": "Outra nota"
+            },
+            {
+              "kind": "md",
+              "line": 3,
+              "target": "https://exemplo.com"
+            }
+          ],
+          "tasks": [
+            {
+              "addr": {
+                "h": "cfa8fb3c",
+                "n": 0
+              },
+              "checked": false,
+              "depth": 0,
+              "line": 7,
+              "text": "Comprar café"
+            },
+            {
+              "addr": {
+                "h": "c81b763b",
+                "n": 0
+              },
+              "checked": true,
+              "depth": 0,
+              "line": 8,
+              "text": "Ligar para Ana"
+            },
+            {
+              "addr": {
+                "h": "ae2716ef",
+                "n": 0
+              },
+              "checked": false,
+              "depth": 1,
+              "line": 9,
+              "text": "Subtarefa"
+            },
+            {
+              "addr": {
+                "h": "cfa8fb3c",
+                "n": 1
+              },
+              "checked": false,
+              "depth": 0,
+              "line": 10,
+              "text": "Comprar café"
+            }
+          ]
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.outline/doc",
+      "op": "note.outline"
+    },
+    {
+      "args": {
+        "text": "Parágrafo final."
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 223,
+            "insert": "\nParágrafo final.\n",
+            "to": 223
+          }
+        ],
+        "inverse": [
+          {
+            "from": 223,
+            "insert": "",
+            "to": 241
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n\nParágrafo final.\n",
+        "result": {
+          "line": 21
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.append/end",
+      "op": "note.append"
+    },
+    {
+      "args": {
+        "heading": "Tarefas",
+        "text": "Mais uma linha."
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 157,
+            "insert": "\nMais uma linha.\n",
+            "to": 157
+          }
+        ],
+        "inverse": [
+          {
+            "from": 157,
+            "insert": "",
+            "to": 174
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\nMais uma linha.\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "line": 12
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.append/under-heading",
+      "op": "note.append"
+    },
+    {
+      "args": {
+        "text": "Novo"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 3,
+            "insert": "\n\nNovo\n",
+            "to": 3
+          }
+        ],
+        "inverse": [
+          {
+            "from": 3,
+            "insert": "",
+            "to": 10
+          }
+        ],
+        "output": "abc\n\nNovo\n",
+        "result": {
+          "line": 3
+        }
+      },
+      "input": "abc",
+      "name": "note.append/no-trailing-newline",
+      "op": "note.append"
+    },
+    {
+      "args": {
+        "edits": [
+          {
+            "new_text": "Ligar para a Ana",
+            "old_text": "Ligar para Ana"
+          }
+        ]
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 116,
+            "insert": "a ",
+            "to": 116
+          }
+        ],
+        "inverse": [
+          {
+            "from": 116,
+            "insert": "",
+            "to": 118
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para a Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "edits": 1
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.edit/single",
+      "op": "note.edit"
+    },
+    {
+      "args": {
+        "edits": [
+          {
+            "new_text": "Comprar chá",
+            "occurrence": 2,
+            "old_text": "Comprar café"
+          }
+        ]
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 153,
+            "insert": "há",
+            "to": 156
+          }
+        ],
+        "inverse": [
+          {
+            "from": 153,
+            "insert": "afé",
+            "to": 155
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar chá\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "edits": 1
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.edit/occurrence",
+      "op": "note.edit"
+    },
+    {
+      "args": {
+        "edits": [
+          {
+            "new_text": "# Projeto X",
+            "old_text": "# Projeto"
+          },
+          {
+            "new_text": "> texto longo",
+            "old_text": "> texto"
+          }
+        ]
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 9,
+            "insert": " X",
+            "to": 9
+          },
+          {
+            "from": 194,
+            "insert": " longo",
+            "to": 194
+          }
+        ],
+        "inverse": [
+          {
+            "from": 9,
+            "insert": "",
+            "to": 11
+          },
+          {
+            "from": 196,
+            "insert": "",
+            "to": 202
+          }
+        ],
+        "output": "# Projeto X\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto longo\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "edits": 2
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.edit/two-edits",
+      "op": "note.edit"
+    },
+    {
+      "args": {
+        "edits": [
+          {
+            "new_text": "x",
+            "old_text": "Comprar café"
+          }
+        ]
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "ambiguous",
+          "has_fresh": true
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.edit/ambiguous",
+      "op": "note.edit"
+    },
+    {
+      "args": {
+        "edits": [
+          {
+            "new_text": "x",
+            "old_text": "inexistente"
+          }
+        ]
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "note.edit/not-found",
+      "op": "note.edit"
+    },
+    {
+      "args": {
+        "edits": [
+          {
+            "new_text": "x",
+            "old_text": "abcd"
+          },
+          {
+            "new_text": "y",
+            "old_text": "cdef"
+          }
+        ]
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "abcdef",
+      "name": "note.edit/overlap",
+      "op": "note.edit"
+    },
+    {
+      "args": {
+        "edits": [
+          {
+            "new_text": "🗾 Japão",
+            "old_text": "🗻 Fuji"
+          }
+        ]
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 15,
+            "insert": "🗾 Japão",
+            "to": 22
+          }
+        ],
+        "inverse": [
+          {
+            "from": 15,
+            "insert": "🗻 Fuji",
+            "to": 23
+          }
+        ],
+        "output": "Viagem ✈️ para 🗾 Japão\n",
+        "result": {
+          "edits": 1
+        }
+      },
+      "input": "Viagem ✈️ para 🗻 Fuji\n",
+      "name": "note.edit/non-bmp",
+      "op": "note.edit",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "set": {
+          "status": "active"
+        },
+        "unset": [
+          "tags"
+        ]
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "tags": [
+            "a"
+          ],
+          "title": "Nota"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "status": "active"
+          },
+          "unset": [
+            "tags"
+          ]
+        },
+        "meta_inverse": {
+          "set": {
+            "tags": [
+              "a"
+            ]
+          },
+          "unset": [
+            "status"
+          ]
+        },
+        "output": "corpo\n",
+        "result": {
+          "keys": 2
+        }
+      },
+      "input": "corpo\n",
+      "name": "note.meta.set/external",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "status": "active",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 28,
+            "insert": "  - b\nstatus: active\n",
+            "to": 28
+          }
+        ],
+        "inverse": [
+          {
+            "from": 28,
+            "insert": "",
+            "to": 49
+          }
+        ],
+        "output": "---\ntitle: Nota\ntags:\n  - a\n  - b\nstatus: active\n---\n\ncorpo\n",
+        "result": {
+          "keys": 2
+        }
+      },
+      "input": "---\ntitle: Nota\ntags:\n  - a\n---\n\ncorpo\n",
+      "name": "note.meta.set/inline",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "set": {
+          "title": "Nota: revisada"
+        },
+        "unset": [
+          "tags"
+        ]
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 11,
+            "insert": "\"Nota: revisada\"",
+            "to": 15
+          },
+          {
+            "from": 16,
+            "insert": "",
+            "to": 28
+          }
+        ],
+        "inverse": [
+          {
+            "from": 11,
+            "insert": "Nota",
+            "to": 27
+          },
+          {
+            "from": 28,
+            "insert": "tags:\n  - a\n",
+            "to": 28
+          }
+        ],
+        "output": "---\ntitle: \"Nota: revisada\"\nstatus: active\n---\ncorpo\n",
+        "result": {
+          "keys": 2
+        }
+      },
+      "input": "---\ntitle: Nota\ntags:\n  - a\nstatus: active\n---\ncorpo\n",
+      "name": "note.meta.set/inline-unset",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "set": {
+          "capacity": 8,
+          "due": "2026-12-05"
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "---\ncapacity: 8\ndue: 2026-12-05\n---\n",
+            "to": 0
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 36
+          }
+        ],
+        "output": "---\ncapacity: 8\ndue: 2026-12-05\n---\n# Título\n",
+        "result": {
+          "keys": 2
+        }
+      },
+      "input": "# Título\n",
+      "name": "note.meta.set/inline-creates-block",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "set": {
+          "id": "outro"
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "immutable_key"
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/immutable",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "senha": "123"
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/not-allowed",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "status": "x"
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "wrong_kind"
+        }
+      },
+      "input": "{}",
+      "name": "note.meta.set/canvas",
+      "op": "note.meta.set"
+    }
+  ]
+}

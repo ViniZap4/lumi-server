@@ -1,0 +1,1235 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "multi",
+  "vectors": [
+    {
+      "args": {
+        "path": "quadros/novo"
+      },
+      "expect": {
+        "outputs": {
+          "quadros/novo.md": "\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Feito\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+        },
+        "result": {
+          "lanes": [
+            "A fazer",
+            "Fazendo",
+            "Feito"
+          ],
+          "path": "quadros/novo.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Feito\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 98
+              }
+            ],
+            "kind": "board",
+            "meta": {
+              "set": {
+                "kanban-plugin": "board"
+              }
+            },
+            "note": "quadros/novo.md"
+          }
+        ]
+      },
+      "name": "board.create/external",
+      "op": "board.create"
+    },
+    {
+      "args": {
+        "complete": "Feito",
+        "lanes": [
+          "Ideias",
+          "Feito"
+        ],
+        "path": "quadros/novo.md"
+      },
+      "ctx": {
+        "frontmatter": "inline"
+      },
+      "expect": {
+        "outputs": {
+          "quadros/novo.md": "---\n\nkanban-plugin: board\n\n---\n\n## Ideias\n\n\n\n## Feito\n\n**Complete**\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+        },
+        "result": {
+          "lanes": [
+            "Ideias",
+            "Feito"
+          ],
+          "path": "quadros/novo.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\n\nkanban-plugin: board\n\n---\n\n## Ideias\n\n\n\n## Feito\n\n**Complete**\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 127
+              }
+            ],
+            "kind": "board",
+            "note": "quadros/novo.md"
+          }
+        ]
+      },
+      "name": "board.create/inline-complete-lane",
+      "op": "board.create",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "path": "quadros/novo"
+      },
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      },
+      "name": "board.create/conflict",
+      "op": "board.create",
+      "paths": [
+        "quadros/novo.md"
+      ]
+    },
+    {
+      "args": {
+        "path": "mapas/ideias"
+      },
+      "expect": {
+        "outputs": {
+          "mapas/ideias.canvas": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}"
+        },
+        "result": {
+          "edges": 0,
+          "nodes": 0,
+          "path": "mapas/ideias.canvas"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 28
+              }
+            ],
+            "kind": "canvas",
+            "note": "mapas/ideias.canvas"
+          }
+        ]
+      },
+      "name": "canvas.create/empty",
+      "op": "canvas.create"
+    },
+    {
+      "args": {
+        "edges": [
+          {
+            "from": "a",
+            "id": "e",
+            "to": "b"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "a",
+            "text": "Centro",
+            "type": "text"
+          },
+          {
+            "id": "b",
+            "text": "Ramo",
+            "type": "text",
+            "x": 400,
+            "y": 0
+          }
+        ],
+        "path": "mapas/brainstorm.canvas"
+      },
+      "expect": {
+        "outputs": {
+          "mapas/brainstorm.canvas": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"text\",\"text\":\"Centro\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b\",\"type\":\"text\",\"text\":\"Ramo\",\"x\":400,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e\",\"fromNode\":\"a\",\"fromSide\":\"right\",\"toNode\":\"b\",\"toSide\":\"left\"}\n\t]\n}"
+        },
+        "result": {
+          "edges": 1,
+          "nodes": 2,
+          "path": "mapas/brainstorm.canvas"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"text\",\"text\":\"Centro\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b\",\"type\":\"text\",\"text\":\"Ramo\",\"x\":400,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e\",\"fromNode\":\"a\",\"fromSide\":\"right\",\"toNode\":\"b\",\"toSide\":\"left\"}\n\t]\n}",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 267
+              }
+            ],
+            "kind": "canvas",
+            "note": "mapas/brainstorm.canvas"
+          }
+        ]
+      },
+      "name": "canvas.create/nodes-and-edge",
+      "op": "canvas.create"
+    },
+    {
+      "args": {
+        "meta": {
+          "tags": [
+            "diario"
+          ]
+        },
+        "path": "diario/2026-11-26",
+        "text": "# Hoje\nNada demais"
+      },
+      "expect": {
+        "outputs": {
+          "diario/2026-11-26.md": "# Hoje\nNada demais\n"
+        },
+        "result": {
+          "path": "diario/2026-11-26.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Hoje\nNada demais\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 19
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "tags": [
+                  "diario"
+                ]
+              }
+            },
+            "note": "diario/2026-11-26.md"
+          }
+        ]
+      },
+      "name": "note.create/external-meta",
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "meta": {
+          "tags": [
+            "a"
+          ],
+          "title": "Hoje"
+        },
+        "path": "diario/hoje.md",
+        "text": "corpo"
+      },
+      "ctx": {
+        "frontmatter": "inline"
+      },
+      "expect": {
+        "outputs": {
+          "diario/hoje.md": "---\ntags:\n  - a\ntitle: Hoje\n---\ncorpo\n"
+        },
+        "result": {
+          "path": "diario/hoje.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\ntags:\n  - a\ntitle: Hoje\n---\ncorpo\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 38
+              }
+            ],
+            "kind": "markdown",
+            "note": "diario/hoje.md"
+          }
+        ]
+      },
+      "name": "note.create/inline-meta",
+      "op": "note.create",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "path": "../fora"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "note.create/bad-path",
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "key": "LV3",
+        "name": "Lumi v3",
+        "owner": "vinizap",
+        "path": "projetos/lumi-v3"
+      },
+      "expect": {
+        "outputs": {
+          "projetos/lumi-v3/backlog.md": "\n## Ideias\n\n\n\n## Pronto\n\n\n\n## Refinar\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+          "projetos/lumi-v3/project.md": "# Lumi v3\n"
+        },
+        "result": {
+          "backlog": "projetos/lumi-v3/backlog.md",
+          "project": "projetos/lumi-v3/project.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Lumi v3\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 10
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "cadence": "2w",
+                "key": "LV3",
+                "lumi": "project",
+                "owner": "vinizap",
+                "status": "active",
+                "title": "Lumi v3"
+              }
+            },
+            "note": "projetos/lumi-v3/project.md"
+          },
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "\n## Ideias\n\n\n\n## Pronto\n\n\n\n## Refinar\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 98
+              }
+            ],
+            "kind": "board",
+            "meta": {
+              "set": {
+                "kanban-plugin": "board"
+              }
+            },
+            "note": "projetos/lumi-v3/backlog.md"
+          }
+        ]
+      },
+      "name": "project.create/external",
+      "op": "project.create"
+    },
+    {
+      "args": {
+        "cadence": "1w",
+        "key": "PX",
+        "path": "p"
+      },
+      "ctx": {
+        "frontmatter": "inline"
+      },
+      "expect": {
+        "outputs": {
+          "p/backlog.md": "---\n\nkanban-plugin: board\n\n---\n\n## Ideias\n\n\n\n## Pronto\n\n\n\n## Refinar\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+          "p/project.md": "---\ncadence: 1w\nkey: PX\nlumi: project\nstatus: active\ntitle: p\n---\n# p\n"
+        },
+        "result": {
+          "backlog": "p/backlog.md",
+          "project": "p/project.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\ncadence: 1w\nkey: PX\nlumi: project\nstatus: active\ntitle: p\n---\n# p\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 70
+              }
+            ],
+            "kind": "markdown",
+            "note": "p/project.md"
+          },
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\n\nkanban-plugin: board\n\n---\n\n## Ideias\n\n\n\n## Pronto\n\n\n\n## Refinar\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 129
+              }
+            ],
+            "kind": "board",
+            "note": "p/backlog.md"
+          }
+        ]
+      },
+      "name": "project.create/inline",
+      "op": "project.create",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "key": "lv3",
+        "path": "p"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "project.create/bad-key",
+      "op": "project.create"
+    },
+    {
+      "args": {
+        "goal": "Ops no ar",
+        "project": "projetos/lumi-v3",
+        "start": "2026-11-30"
+      },
+      "expect": {
+        "outputs": {
+          "projetos/lumi-v3/sprints/2026-S49.md": "\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Revisão\n\n\n\n## Feito\n\n**Complete**\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+        },
+        "result": {
+          "end": "2026-12-13",
+          "name": "2026-S49",
+          "path": "projetos/lumi-v3/sprints/2026-S49.md",
+          "start": "2026-11-30"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Revisão\n\n\n\n## Feito\n\n**Complete**\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 125
+              }
+            ],
+            "kind": "board",
+            "meta": {
+              "set": {
+                "end": "2026-12-13",
+                "goal": "Ops no ar",
+                "kanban-plugin": "board",
+                "lumi": "sprint",
+                "start": "2026-11-30",
+                "status": "active"
+              }
+            },
+            "note": "projetos/lumi-v3/sprints/2026-S49.md"
+          }
+        ]
+      },
+      "name": "sprint.create/iso-week-name",
+      "notes": {
+        "projetos/lumi-v3/project.md": {
+          "text": "# Lumi v3\n",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        }
+      },
+      "op": "sprint.create"
+    },
+    {
+      "args": {
+        "project": "p"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "today": "2026-12-14"
+      },
+      "expect": {
+        "outputs": {
+          "p/sprints/2026-S51.md": "---\n\nkanban-plugin: board\nend: 2026-12-20\nlumi: sprint\nstart: 2026-12-14\nstatus: active\n\n---\n\n## Todo\n\n\n\n## Done\n\n**Complete**\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+        },
+        "result": {
+          "end": "2026-12-20",
+          "name": "2026-S51",
+          "path": "p/sprints/2026-S51.md",
+          "start": "2026-12-14"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\n\nkanban-plugin: board\nend: 2026-12-20\nlumi: sprint\nstart: 2026-12-14\nstatus: active\n\n---\n\n## Todo\n\n\n\n## Done\n\n**Complete**\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 186
+              }
+            ],
+            "kind": "board",
+            "note": "p/sprints/2026-S51.md"
+          }
+        ]
+      },
+      "name": "sprint.create/inline-workflow",
+      "notes": {
+        "p/project.md": {
+          "text": "---\nlumi: project\nkey: PX\ncadence: 1w\nworkflow:\n  - Todo\n  - Done\n---\n# p\n"
+        }
+      },
+      "op": "sprint.create",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "project": "projetos/lumi-v3",
+        "start": "2026-12-02"
+      },
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      },
+      "name": "sprint.create/exists",
+      "notes": {
+        "projetos/lumi-v3/project.md": {
+          "text": "",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        }
+      },
+      "op": "sprint.create",
+      "paths": [
+        "projetos/lumi-v3/sprints/2026-S49.md"
+      ]
+    },
+    {
+      "args": {
+        "cards": [
+          {
+            "h": "57409db3",
+            "i": 0,
+            "lane": "Ideias"
+          },
+          {
+            "id": "ink001"
+          }
+        ],
+        "sprint": "projetos/lumi-v3/sprints/2026-S49.md"
+      },
+      "ctx": {
+        "seed": "k1",
+        "today": "2026-12-01"
+      },
+      "expect": {
+        "outputs": {
+          "projetos/lumi-v3/backlog.md": "## Ideias\n\n- [ ] Mind map\n\n## Pronto\n\n",
+          "projetos/lumi-v3/sprints/2026-S49.md": "## A fazer\n\n- [ ] Ops endpoint\n- [ ] Busca FTS ^zcp51x\n- [ ] Ink SVG ^ink001\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n"
+        },
+        "result": {
+          "cards": [
+            {
+              "h": "c5725688",
+              "i": 1,
+              "id": "zcp51x",
+              "lane": "A fazer"
+            },
+            {
+              "h": "4e2feeb9",
+              "i": 2,
+              "id": "ink001",
+              "lane": "A fazer"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 31,
+                "insert": "- [ ] Busca FTS ^zcp51x\n- [ ] Ink SVG ^ink001\n",
+                "to": 31
+              }
+            ],
+            "inverse": [
+              {
+                "from": 31,
+                "insert": "",
+                "to": 77
+              }
+            ],
+            "note": "projetos/lumi-v3/sprints/2026-S49.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 11,
+                "insert": "",
+                "to": 49
+              }
+            ],
+            "inverse": [
+              {
+                "from": 11,
+                "insert": "- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n",
+                "to": 11
+              }
+            ],
+            "note": "projetos/lumi-v3/backlog.md"
+          }
+        ]
+      },
+      "name": "sprint.plan/insert-before-delete",
+      "notes": {
+        "projetos/lumi-v3/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] Mind map\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "projetos/lumi-v3/project.md": {
+          "text": "",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        },
+        "projetos/lumi-v3/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] Ops endpoint\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n",
+          "kind": "board"
+        }
+      },
+      "op": "sprint.plan"
+    },
+    {
+      "args": {
+        "backlog": "b.md",
+        "cards": [
+          {
+            "h": "deadbeef",
+            "i": 0,
+            "lane": "Ideias"
+          }
+        ],
+        "sprint": "s.md"
+      },
+      "ctx": {
+        "seed": "k1",
+        "today": "2026-12-01"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "name": "sprint.plan/stale-card",
+      "notes": {
+        "b.md": {
+          "text": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] Mind map\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "s.md": {
+          "text": "## A fazer\n\n- [ ] Ops endpoint\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n",
+          "kind": "board"
+        }
+      },
+      "op": "sprint.plan"
+    },
+    {
+      "args": {
+        "sprint": "projetos/lumi-v3/sprints/2026-S49.md"
+      },
+      "ctx": {
+        "seed": "k1",
+        "today": "2026-12-01"
+      },
+      "expect": {
+        "outputs": {
+          "projetos/lumi-v3/backlog.md": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] Mind map\n- [ ] Ops endpoint ^zcp51x\n\n## Pronto\n\n",
+          "projetos/lumi-v3/sprints/2026-S49.md": "## A fazer\n\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n"
+        },
+        "result": {
+          "carried": 1,
+          "to": "projetos/lumi-v3/backlog.md"
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 64,
+                "insert": "- [ ] Ops endpoint ^zcp51x\n",
+                "to": 64
+              }
+            ],
+            "inverse": [
+              {
+                "from": 64,
+                "insert": "",
+                "to": 91
+              }
+            ],
+            "note": "projetos/lumi-v3/backlog.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 12,
+                "insert": "",
+                "to": 31
+              }
+            ],
+            "inverse": [
+              {
+                "from": 12,
+                "insert": "- [ ] Ops endpoint\n",
+                "to": 12
+              }
+            ],
+            "meta": {
+              "set": {
+                "status": "closed"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "active"
+              }
+            },
+            "note": "projetos/lumi-v3/sprints/2026-S49.md"
+          }
+        ]
+      },
+      "name": "sprint.close/carry-to-backlog",
+      "notes": {
+        "projetos/lumi-v3/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] Mind map\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "projetos/lumi-v3/project.md": {
+          "text": "",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        },
+        "projetos/lumi-v3/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] Ops endpoint\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n",
+          "kind": "board",
+          "meta": {
+            "lumi": "sprint",
+            "status": "active"
+          }
+        }
+      },
+      "op": "sprint.close"
+    },
+    {
+      "args": {
+        "carry": "next",
+        "next": "n.md",
+        "sprint": "s.md"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "seed": "k2"
+      },
+      "expect": {
+        "outputs": {
+          "n.md": "---\nkanban-plugin: board\n---\n## Próximo\n\n- [ ] Ops endpoint ^bxblhc\n",
+          "s.md": "---\nlumi: sprint\nstatus: closed\nkanban-plugin: board\n---\n## A fazer\n\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n"
+        },
+        "result": {
+          "carried": 1,
+          "to": "n.md"
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 41,
+                "insert": "- [ ] Ops endpoint ^bxblhc\n",
+                "to": 41
+              }
+            ],
+            "inverse": [
+              {
+                "from": 41,
+                "insert": "",
+                "to": 68
+              }
+            ],
+            "note": "n.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 25,
+                "insert": "closed",
+                "to": 31
+              },
+              {
+                "from": 69,
+                "insert": "",
+                "to": 88
+              }
+            ],
+            "inverse": [
+              {
+                "from": 25,
+                "insert": "active",
+                "to": 31
+              },
+              {
+                "from": 69,
+                "insert": "- [ ] Ops endpoint\n",
+                "to": 69
+              }
+            ],
+            "note": "s.md"
+          }
+        ]
+      },
+      "name": "sprint.close/inline-status",
+      "notes": {
+        "n.md": {
+          "text": "---\nkanban-plugin: board\n---\n## Próximo\n\n"
+        },
+        "s.md": {
+          "text": "---\nlumi: sprint\nstatus: active\nkanban-plugin: board\n---\n## A fazer\n\n- [ ] Ops endpoint\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n"
+        }
+      },
+      "op": "sprint.close",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "backlog": "b.md",
+        "sprint": "s.md"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "already_closed": true,
+          "carried": 0,
+          "to": "b.md"
+        },
+        "steps": []
+      },
+      "name": "sprint.close/already-closed",
+      "notes": {
+        "s.md": {
+          "text": "## A fazer\n\n- [ ] Ops endpoint\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Registry\n",
+          "kind": "board",
+          "meta": {
+            "status": "closed"
+          }
+        }
+      },
+      "op": "sprint.close"
+    },
+    {
+      "args": {
+        "board": "projetos/lumi-v3/backlog.md",
+        "card": {
+          "h": "c12131e0",
+          "i": 2,
+          "lane": "Ideias"
+        }
+      },
+      "ctx": {
+        "seed": "k1",
+        "today": "2026-12-01"
+      },
+      "expect": {
+        "outputs": {
+          "projetos/lumi-v3/backlog.md": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] [[LV3-8 Mind map]] @{2026-12-20} @ana ^zcp51x\n\n## Pronto\n\n",
+          "projetos/lumi-v3/notas/LV3-8 Mind map.md": "# Mind map\n\ncom layout radial\n"
+        },
+        "result": {
+          "card": {
+            "h": "8677cab4",
+            "i": 2,
+            "id": "zcp51x",
+            "lane": "Ideias"
+          },
+          "link": "[[LV3-8 Mind map]]",
+          "note": "projetos/lumi-v3/notas/LV3-8 Mind map.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Mind map\n\ncom layout radial\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 30
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "assignee": "ana",
+                "due": "2026-12-20",
+                "status": "Ideias",
+                "title": "Mind map"
+              }
+            },
+            "note": "projetos/lumi-v3/notas/LV3-8 Mind map.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 55,
+                "insert": "[[LV3-8 Mind map]] @{2026-12-20} @ana ^zcp51x",
+                "to": 101
+              }
+            ],
+            "inverse": [
+              {
+                "from": 55,
+                "insert": "Mind map @{2026-12-20} @ana\n\tcom layout radial",
+                "to": 100
+              }
+            ],
+            "note": "projetos/lumi-v3/backlog.md"
+          }
+        ]
+      },
+      "name": "card.promote/numbered",
+      "notes": {
+        "projetos/lumi-v3/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] Mind map @{2026-12-20} @ana\n\tcom layout radial\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "projetos/lumi-v3/project.md": {
+          "text": "",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        }
+      },
+      "op": "card.promote",
+      "paths": [
+        "projetos/lumi-v3/notas/LV3-1 Algo.md",
+        "projetos/lumi-v3/notas/LV3-7 Outro.md"
+      ]
+    },
+    {
+      "args": {
+        "board": "quadro.md",
+        "card": {
+          "id": "abc123"
+        },
+        "title": "Post sobre ops"
+      },
+      "ctx": {
+        "seed": "k1",
+        "today": "2026-12-01"
+      },
+      "expect": {
+        "outputs": {
+          "Post sobre ops.md": "# Post sobre ops\n",
+          "quadro.md": "## A\n\n- [ ] [[Post sobre ops]] ^abc123\n"
+        },
+        "result": {
+          "card": {
+            "h": "c0bb10cb",
+            "i": 0,
+            "id": "abc123",
+            "lane": "A"
+          },
+          "link": "[[Post sobre ops]]",
+          "note": "Post sobre ops.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Post sobre ops\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 17
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "status": "A",
+                "title": "Post sobre ops"
+              }
+            },
+            "note": "Post sobre ops.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 12,
+                "insert": "[[Post sobre ops]]",
+                "to": 25
+              }
+            ],
+            "inverse": [
+              {
+                "from": 12,
+                "insert": "Escrever post",
+                "to": 30
+              }
+            ],
+            "note": "quadro.md"
+          }
+        ]
+      },
+      "name": "card.promote/no-project",
+      "notes": {
+        "quadro.md": {
+          "text": "## A\n\n- [ ] Escrever post ^abc123\n",
+          "kind": "board"
+        }
+      },
+      "op": "card.promote"
+    },
+    {
+      "args": {},
+      "expect": {
+        "outputs": {},
+        "result": {
+          "projects": [
+            {
+              "cadence": "2w",
+              "key": "LV3",
+              "path": "projetos/lumi-v3/project.md",
+              "status": "active",
+              "title": "Lumi v3"
+            }
+          ]
+        },
+        "steps": []
+      },
+      "name": "project.list/meta",
+      "notes": {
+        "outra.md": {
+          "text": "x",
+          "meta": {
+            "title": "x"
+          }
+        },
+        "projetos/lumi-v3/project.md": {
+          "text": "",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        }
+      },
+      "op": "project.list"
+    },
+    {
+      "args": {
+        "project": "projetos/lumi-v3"
+      },
+      "ctx": {
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "backlog_cards": 3,
+          "current": "projetos/lumi-v3/sprints/2026-S49.md",
+          "key": "LV3",
+          "overdue": [
+            {
+              "card": {
+                "h": "0fc8afa6",
+                "i": 1,
+                "lane": "A fazer"
+              },
+              "note": "projetos/lumi-v3/sprints/2026-S49.md"
+            }
+          ],
+          "project": "projetos/lumi-v3/project.md",
+          "sprints": [
+            {
+              "done_est": 2,
+              "end": "2026-12-13",
+              "path": "projetos/lumi-v3/sprints/2026-S49.md",
+              "start": "2026-11-30",
+              "status": "active",
+              "total_est": 11
+            }
+          ],
+          "status": "active",
+          "title": "Lumi v3"
+        },
+        "steps": []
+      },
+      "name": "project.status/current-sprint",
+      "notes": {
+        "projetos/lumi-v3/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] Mind map\n\n## Pronto\n\n"
+        },
+        "projetos/lumi-v3/project.md": {
+          "text": "",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        },
+        "projetos/lumi-v3/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] Busca FTS [est:: 3] ➕ 2026-11-30\n- [ ] Atrasada @{2026-12-01} ➕ 2026-12-01\n\n## Fazendo\n\n- [ ] Ops endpoint [est:: 5] ➕ 2026-11-30\n\n## Feito\n\n**Complete**\n- [x] Registry [est:: 2] ➕ 2026-11-30 ✅ 2026-12-01\n",
+          "meta": {
+            "end": "2026-12-13",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "op": "project.status"
+    }
+  ]
+}

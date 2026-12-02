@@ -1,0 +1,897 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "concurrency",
+  "vectors": [
+    {
+      "a": {
+        "args": {
+          "lane": "A fazer",
+          "text": "X"
+        },
+        "op": "card.add"
+      },
+      "b": {
+        "args": {
+          "lane": "A fazer",
+          "text": "Y"
+        },
+        "op": "card.add"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 67,
+            "insert": "- [ ] X\n",
+            "to": 67
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 67,
+            "insert": "- [ ] Y\n",
+            "to": 67
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "Escrever spec",
+                "Revisar PR @{2026-12-05} #p1",
+                "X",
+                "Y"
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Migrar TUI\ncom detalhes"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [
+                "Planejar"
+              ],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] X\n- [ ] Y\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/two-adds-same-slot"
+    },
+    {
+      "a": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        },
+        "op": "card.toggle"
+      },
+      "b": {
+        "args": {
+          "card": {
+            "h": "1bfeae02",
+            "i": 1,
+            "lane": "A fazer"
+          }
+        },
+        "op": "card.toggle"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 15,
+            "insert": "x",
+            "to": 16
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 35,
+            "insert": "x",
+            "to": 36
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "Escrever spec",
+                "Revisar PR @{2026-12-05} #p1"
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Migrar TUI\ncom detalhes"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [
+                "Planejar"
+              ],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n- [x] Escrever spec\n- [x] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/two-toggles"
+    },
+    {
+      "a": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "to_lane": "Feito"
+        },
+        "op": "card.move"
+      },
+      "b": {
+        "args": {
+          "index": 0,
+          "lane": "Fazendo",
+          "text": "Paralelo"
+        },
+        "op": "card.add"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 32
+          },
+          {
+            "from": 152,
+            "insert": "- [x] Escrever spec\n",
+            "to": 152
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 81,
+            "insert": "- [ ] Paralelo\n",
+            "to": 81
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "Revisar PR @{2026-12-05} #p1"
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Paralelo",
+                "Migrar TUI\ncom detalhes"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [
+                "Planejar",
+                "Escrever spec"
+              ],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Paralelo\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n- [x] Escrever spec\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/move-and-add-elsewhere"
+    },
+    {
+      "a": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "set": {
+            "due": "2026-12-01"
+          }
+        },
+        "op": "card.setMeta"
+      },
+      "b": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        },
+        "op": "card.toggle"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 31,
+            "insert": " @{2026-12-01}",
+            "to": 31
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 15,
+            "insert": "x",
+            "to": 16
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "Escrever spec @{2026-12-01}",
+                "Revisar PR @{2026-12-05} #p1"
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Migrar TUI\ncom detalhes"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [
+                "Planejar"
+              ],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n- [x] Escrever spec @{2026-12-01}\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/meta-and-toggle-same-card"
+    },
+    {
+      "a": {
+        "args": {
+          "title": "Nova"
+        },
+        "op": "lane.add"
+      },
+      "b": {
+        "args": {
+          "checked": true,
+          "lane": "Feito",
+          "text": "Fim"
+        },
+        "op": "card.add"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 154,
+            "insert": "## Nova\n\n\n",
+            "to": 154
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 152,
+            "insert": "- [x] Fim\n",
+            "to": 152
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "Escrever spec",
+                "Revisar PR @{2026-12-05} #p1"
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Migrar TUI\ncom detalhes"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [
+                "Planejar",
+                "Fim"
+              ],
+              "title": "Feito"
+            },
+            {
+              "cards": [],
+              "title": "Nova"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n- [x] Fim\n\n\n## Nova\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/lane-add-and-card-add"
+    },
+    {
+      "a": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "to_index": 0,
+          "to_lane": "Fazendo"
+        },
+        "op": "card.move"
+      },
+      "b": {
+        "args": {
+          "card": {
+            "h": "9c9840da",
+            "i": 0,
+            "lane": "Fazendo"
+          },
+          "to_index": 0,
+          "to_lane": "Feito"
+        },
+        "op": "card.move"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 32
+          },
+          {
+            "from": 81,
+            "insert": "- [ ] Escrever spec\n",
+            "to": 81
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 81,
+            "insert": "",
+            "to": 112
+          },
+          {
+            "from": 137,
+            "insert": "- [x] Migrar TUI\n\tcom detalhes\n",
+            "to": 137
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "Revisar PR @{2026-12-05} #p1"
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Escrever spec"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [
+                "Migrar TUI\ncom detalhes",
+                "Planejar"
+              ],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Escrever spec\n\n\n## Feito\n\n**Complete**\n- [x] Migrar TUI\n\tcom detalhes\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/two-moves-different-cards"
+    },
+    {
+      "a": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "to_lane": "Fazendo"
+        },
+        "op": "card.move"
+      },
+      "b": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "text": "Escrever spec v2"
+        },
+        "op": "card.edit"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 32
+          },
+          {
+            "from": 112,
+            "insert": "- [ ] Escrever spec\n",
+            "to": 112
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 31,
+            "insert": " v2",
+            "to": 31
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Migrar TUI\ncom detalhes",
+                "Escrever spec"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [
+                "Planejar"
+              ],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n v2- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n- [ ] Escrever spec\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/hazard-edit-vs-move",
+      "tags": [
+        "hazard"
+      ]
+    },
+    {
+      "a": {
+        "args": {
+          "card": {
+            "h": "8afed19f",
+            "i": 0,
+            "lane": "A"
+          }
+        },
+        "op": "card.toggle"
+      },
+      "b": {
+        "args": {
+          "card": {
+            "h": "e8322648",
+            "i": 1,
+            "lane": "A"
+          },
+          "text": "🚀 foguete 🌕 lua"
+        },
+        "op": "card.edit"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 9,
+            "insert": "x",
+            "to": 10
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 37,
+            "insert": " 🌕 lua",
+            "to": 37
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "🎉 festa",
+                "🚀 foguete 🌕 lua"
+              ],
+              "title": "A"
+            }
+          ]
+        },
+        "merged": "## A\n\n- [x] 🎉 festa\n- [ ] 🚀 foguete 🌕 lua\n"
+      },
+      "input": "## A\n\n- [ ] 🎉 festa\n- [ ] 🚀 foguete\n",
+      "kind": "concurrent",
+      "name": "board/non-bmp-toggle-and-edit",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "a": {
+        "args": {
+          "task": {
+            "h": "cfa8fb3c",
+            "n": 0
+          }
+        },
+        "op": "task.toggle"
+      },
+      "b": {
+        "args": {
+          "heading": "Tarefas",
+          "text": "Nova"
+        },
+        "op": "task.add"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 83,
+            "insert": "x",
+            "to": 84
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 157,
+            "insert": "- [ ] Nova\n",
+            "to": 157
+          }
+        ],
+        "check": {
+          "lines": 20,
+          "tasks": [
+            {
+              "checked": true,
+              "text": "Comprar café"
+            },
+            {
+              "checked": true,
+              "text": "Ligar para Ana"
+            },
+            {
+              "checked": false,
+              "text": "Subtarefa"
+            },
+            {
+              "checked": false,
+              "text": "Comprar café"
+            },
+            {
+              "checked": false,
+              "text": "Nova"
+            }
+          ]
+        },
+        "merged": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [x] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n- [ ] Nova\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n"
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "kind": "concurrent",
+      "name": "markdown/toggle-and-append-task"
+    },
+    {
+      "a": {
+        "args": {
+          "text": "Manhã."
+        },
+        "op": "note.append"
+      },
+      "b": {
+        "args": {
+          "text": "Tarde."
+        },
+        "op": "note.append"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 9,
+            "insert": "\nManhã.\n",
+            "to": 9
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 9,
+            "insert": "\nTarde.\n",
+            "to": 9
+          }
+        ],
+        "check": {
+          "lines": 5,
+          "tasks": []
+        },
+        "merged": "# Diário\n\nManhã.\n\nTarde.\n"
+      },
+      "input": "# Diário\n",
+      "kind": "concurrent",
+      "name": "markdown/two-appends"
+    },
+    {
+      "a": {
+        "args": {
+          "id": "n1",
+          "text": "A",
+          "type": "text",
+          "x": 0,
+          "y": 700
+        },
+        "op": "canvas.node.add"
+      },
+      "b": {
+        "args": {
+          "id": "n2",
+          "text": "B",
+          "type": "text",
+          "x": 300,
+          "y": 700
+        },
+        "op": "canvas.node.add"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 261,
+            "insert": ",\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"A\",\"x\":0,\"y\":700,\"width\":250,\"height\":60}",
+            "to": 261
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 261,
+            "insert": ",\n\t\t{\"id\":\"n2\",\"type\":\"text\",\"text\":\"B\",\"x\":300,\"y\":700,\"width\":250,\"height\":60}",
+            "to": 261
+          }
+        ],
+        "check": {
+          "canvas": {
+            "edges": [
+              "e1"
+            ],
+            "nodes": [
+              "a1",
+              "b2",
+              "c3",
+              "n1",
+              "n2"
+            ]
+          }
+        },
+        "merged": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"A\",\"x\":0,\"y\":700,\"width\":250,\"height\":60},\n\t\t{\"id\":\"n2\",\"type\":\"text\",\"text\":\"B\",\"x\":300,\"y\":700,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}"
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "kind": "concurrent",
+      "name": "canvas/two-adds-append"
+    },
+    {
+      "a": {
+        "args": {
+          "id": "a1",
+          "set": {
+            "text": "Ideia A"
+          }
+        },
+        "op": "canvas.node.update"
+      },
+      "b": {
+        "args": {
+          "id": "b2",
+          "set": {
+            "y": 50
+          }
+        },
+        "op": "canvas.node.update"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 53,
+            "insert": " A",
+            "to": 53
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 147,
+            "insert": "5",
+            "to": 147
+          }
+        ],
+        "check": {
+          "canvas": {
+            "edges": [
+              "e1"
+            ],
+            "nodes": [
+              "a1",
+              "b2",
+              "c3"
+            ]
+          }
+        },
+        "merged": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia A\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":50,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}"
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "kind": "concurrent",
+      "name": "canvas/update-two-nodes"
+    },
+    {
+      "a": {
+        "args": {
+          "id": "n1",
+          "text": "A",
+          "type": "text",
+          "x": 0,
+          "y": 0
+        },
+        "op": "canvas.node.add"
+      },
+      "b": {
+        "args": {
+          "id": "n2",
+          "text": "B",
+          "type": "text",
+          "x": 300,
+          "y": 0
+        },
+        "op": "canvas.node.add"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 12,
+            "insert": "\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"A\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t",
+            "to": 12
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 12,
+            "insert": "\n\t\t{\"id\":\"n2\",\"type\":\"text\",\"text\":\"B\",\"x\":300,\"y\":0,\"width\":250,\"height\":60}\n\t",
+            "to": 12
+          }
+        ],
+        "check": {
+          "canvas": {
+            "edges": [],
+            "nodes": [
+              "n1",
+              "n2"
+            ]
+          }
+        },
+        "merged": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"A\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t\n\t\t{\"id\":\"n2\",\"type\":\"text\",\"text\":\"B\",\"x\":300,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+      },
+      "input": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}",
+      "kind": "concurrent",
+      "name": "canvas/first-nodes-missing-comma-tolerated"
+    },
+    {
+      "a": {
+        "args": {
+          "ids": [
+            "c3"
+          ]
+        },
+        "op": "canvas.node.remove"
+      },
+      "b": {
+        "args": {
+          "from": "b2",
+          "id": "e2",
+          "label": "volta",
+          "to": "a1"
+        },
+        "op": "canvas.edge.add"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 173,
+            "insert": "",
+            "to": 261
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 355,
+            "insert": ",\n\t\t{\"id\":\"e2\",\"fromNode\":\"b2\",\"fromSide\":\"left\",\"toNode\":\"a1\",\"toSide\":\"right\",\"label\":\"volta\"}",
+            "to": 355
+          }
+        ],
+        "check": {
+          "canvas": {
+            "edges": [
+              "e1",
+              "e2"
+            ],
+            "nodes": [
+              "a1",
+              "b2"
+            ]
+          }
+        },
+        "merged": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"},\n\t\t{\"id\":\"e2\",\"fromNode\":\"b2\",\"fromSide\":\"left\",\"toNode\":\"a1\",\"toSide\":\"right\",\"label\":\"volta\"}\n\t]\n}"
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "kind": "concurrent",
+      "name": "canvas/remove-and-edge-add"
+    }
+  ]
+}

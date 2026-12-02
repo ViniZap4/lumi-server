@@ -1,0 +1,201 @@
+package ops
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Error codes (SPEC-OPS §6). The HTTP status is the executor's concern.
+const (
+	ErrInvalidArgs  = "invalid_args"  // 422: args do not match the schema or are inconsistent
+	ErrWrongKind    = "wrong_kind"    // 422: the op does not apply to this note kind
+	ErrStaleAddress = "stale_address" // 409: the address no longer resolves; details.fresh holds a fresh read
+	ErrAmbiguous    = "ambiguous"     // 409: the address resolves to more than one target
+	ErrUnparseable  = "unparseable"   // 409: the note text cannot be parsed for this op (invalid canvas JSON)
+	ErrNotFound     = "not_found"     // 404: a note named in a multi-note op does not exist
+	ErrConflict     = "conflict"      // 409: a create target already exists
+	ErrUnknownOp    = "unknown_op"    // 422
+	ErrImmutable    = "immutable_key" // 422: note.meta.set on id / created_at
+)
+
+// OpError is a planner failure. A failed plan never yields edits.
+type OpError struct {
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Details map[string]any `json:"details,omitempty"`
+}
+
+func (e *OpError) Error() string { return e.Code + ": " + e.Message }
+
+func errf(code, format string, a ...any) *OpError {
+	return &OpError{Code: code, Message: fmt.Sprintf(format, a...)}
+}
+
+// Frontmatter modes (SPEC-OPS §4.3).
+const (
+	// FrontmatterExternal: the text is a note body as the server CRDT holds
+	// it (no frontmatter). Meta changes are returned as Plan.Meta and
+	// applied by the executor through PATCH meta (per-key LWW).
+	FrontmatterExternal = "external"
+	// FrontmatterInline: the text is a whole file (local books, TUI). Meta
+	// changes are lowered into edits of the YAML block.
+	FrontmatterInline = "inline"
+)
+
+// Ctx is the planning context the executor supplies. Everything a
+// planner needs that is not in the text or the args is here, so plans
+// are deterministic and replayable.
+type Ctx struct {
+	// Kind of the note: markdown | board | canvas.
+	Kind string `json:"kind,omitempty"`
+	// Frontmatter mode: external (default) or inline.
+	Frontmatter string `json:"frontmatter,omitempty"`
+	// Meta is the note's current frontmatter in external mode.
+	Meta map[string]any `json:"meta,omitempty"`
+	// Today is the local date (YYYY-MM-DD) used by stamps and sprints.
+	Today string `json:"today,omitempty"`
+	// Seed makes generated ids deterministic (executor: idempotency key + op index).
+	Seed string `json:"seed,omitempty"`
+	// Stamp enables ✅/➕ date stamps (default on for `lumi: sprint` boards).
+	Stamp *bool `json:"stamp,omitempty"`
+	// Path of the note (multi-note ops resolve relative paths from it).
+	Path string `json:"path,omitempty"`
+
+	idn int
+}
+
+func (c *Ctx) inline() bool { return c.Frontmatter == FrontmatterInline }
+
+func (c *Ctx) stamp() bool {
+	if c.Stamp != nil {
+		return *c.Stamp
+	}
+	v, _ := c.Meta["lumi"].(string)
+	return v == "sprint"
+}
+
+func (c *Ctx) today() string {
+	if c.Today != "" {
+		return c.Today
+	}
+	return time.Now().Format("2006-01-02")
+}
+
+// MetaPatch is a frontmatter change (per-key last-writer-wins).
+type MetaPatch struct {
+	Set   map[string]any `json:"set,omitempty"`
+	Unset []string       `json:"unset,omitempty"`
+}
+
+func (m *MetaPatch) empty() bool { return m == nil || (len(m.Set) == 0 && len(m.Unset) == 0) }
+
+// Plan is a planner's output in byte offsets.
+type Plan struct {
+	Edits  []Edit
+	Result any
+	Meta   *MetaPatch
+}
+
+// Output is a plan in wire form (UTF-16), with its inverse.
+type Output struct {
+	Edits   []WireEdit `json:"edits"`
+	Inverse []WireEdit `json:"inverse"`
+	Result  any        `json:"result,omitempty"`
+	Meta    *MetaPatch `json:"meta,omitempty"`
+	// MetaInverse restores the previous values of the keys Meta touched.
+	MetaInverse *MetaPatch `json:"meta_inverse,omitempty"`
+}
+
+// ---- hashing and ids -------------------------------------------------------
+
+// FNV1a32 is the 32-bit FNV-1a hash of s's UTF-8 bytes.
+func FNV1a32(s string) uint32 {
+	h := uint32(2166136261)
+	for i := 0; i < len(s); i++ {
+		h ^= uint32(s[i])
+		h *= 16777619
+	}
+	return h
+}
+
+// Hash is the address hash: FNV-1a 32 as 8 lowercase hex digits.
+func Hash(s string) string { return fmt.Sprintf("%08x", FNV1a32(s)) }
+
+const base36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+// nextBlockID is a deterministic 6-char base36 `^id` from the seed.
+func (c *Ctx) nextBlockID() string {
+	c.idn++
+	h := FNV1a32(c.Seed + "#" + strconv.Itoa(c.idn))
+	var b [6]byte
+	for i := 5; i >= 0; i-- {
+		b[i] = base36[h%36]
+		h /= 36
+	}
+	return string(b[:])
+}
+
+// nextCanvasID is a deterministic 16-hex canvas id (Obsidian's shape).
+func (c *Ctx) nextCanvasID() string {
+	c.idn++
+	n := strconv.Itoa(c.idn)
+	return fmt.Sprintf("%08x%08x", FNV1a32(c.Seed+"#"+n), FNV1a32(c.Seed+"@"+n))
+}
+
+// ---- args decoding ------------------------------------------------------------
+
+func decodeArgs(raw json.RawMessage, v any) *OpError {
+	if len(raw) == 0 {
+		raw = json.RawMessage("{}")
+	}
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return errf(ErrInvalidArgs, "args: %v", err)
+	}
+	return nil
+}
+
+// oneLine collapses line breaks to spaces and trims (titles, card first lines).
+func oneLine(s string) string {
+	s = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ").Replace(s)
+	return strings.TrimSpace(s)
+}
+
+// lineAt returns the line containing offset i: [start, contentEnd) and next.
+func lineAt(t string, i int) (start, cEnd, next int) {
+	start = strings.LastIndexByte(t[:i], '\n') + 1
+	next = len(t)
+	if nl := strings.IndexByte(t[i:], '\n'); nl >= 0 {
+		next = i + nl + 1
+	}
+	cEnd = next
+	if cEnd > start && t[cEnd-1] == '\n' {
+		cEnd--
+	}
+	if cEnd > start && t[cEnd-1] == '\r' {
+		cEnd--
+	}
+	return
+}
+
+func eolOf(t string) string {
+	if strings.Contains(t, "\r\n") {
+		return "\r\n"
+	}
+	return "\n"
+}
+
+var isoDate = func(s string) bool {
+	_, err := time.Parse("2006-01-02", s)
+	return err == nil
+}
+
+// BlockID is the n-th (1-based) `^id` a plan with this seed generates.
+func BlockID(seed string, n int) string { c := Ctx{Seed: seed, idn: n - 1}; return c.nextBlockID() }
+
+// CanvasID is the n-th (1-based) canvas id a plan with this seed generates.
+func CanvasID(seed string, n int) string { c := Ctx{Seed: seed, idn: n - 1}; return c.nextCanvasID() }

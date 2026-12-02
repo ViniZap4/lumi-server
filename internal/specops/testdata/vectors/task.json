@@ -1,0 +1,803 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "task",
+  "vectors": [
+    {
+      "args": {
+        "task": {
+          "h": "cfa8fb3c",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 83,
+            "insert": "x",
+            "to": 84
+          }
+        ],
+        "inverse": [
+          {
+            "from": 83,
+            "insert": " ",
+            "to": 84
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [x] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "f3f0f444",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/first-occurrence",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "cfa8fb3c",
+          "n": 1
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 141,
+            "insert": "x",
+            "to": 142
+          }
+        ],
+        "inverse": [
+          {
+            "from": 141,
+            "insert": " ",
+            "to": 142
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [x] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "f3f0f444",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/second-occurrence",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "c81b763b",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 102,
+            "insert": " ",
+            "to": 103
+          }
+        ],
+        "inverse": [
+          {
+            "from": 102,
+            "insert": "x",
+            "to": 103
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [ ] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "636536c3",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/uncheck",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "checked": false,
+        "task": {
+          "h": "cfa8fb3c",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "cfa8fb3c",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/set-noop",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "checked": true,
+        "task": {
+          "h": "ae2716ef",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 125,
+            "insert": "x",
+            "to": 126
+          }
+        ],
+        "inverse": [
+          {
+            "from": 125,
+            "insert": " ",
+            "to": 126
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [x] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "f9868697",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/nested",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "0849e9bc",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/fenced-is-not-a-task",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "cfa8fb3c",
+          "n": 2
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/stale-occurrence",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "cfa8fb3c",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-11-26"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 83,
+            "insert": "x",
+            "to": 84
+          },
+          {
+            "from": 98,
+            "insert": " ✅ 2026-11-26",
+            "to": 98
+          }
+        ],
+        "inverse": [
+          {
+            "from": 83,
+            "insert": " ",
+            "to": 84
+          },
+          {
+            "from": 98,
+            "insert": "",
+            "to": 111
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [x] Comprar café ✅ 2026-11-26\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "0c997781",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.toggle/stamp",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "id": "t1abc"
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 3,
+            "insert": "x",
+            "to": 4
+          }
+        ],
+        "inverse": [
+          {
+            "from": 3,
+            "insert": " ",
+            "to": 4
+          }
+        ],
+        "output": "- [x] Pagar ^t1abc\n- [ ] Pagar\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "3de63e48",
+            "id": "t1abc",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] Pagar ^t1abc\n- [ ] Pagar\n",
+      "name": "task.toggle/by-block-id",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "13992a14",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 10,
+            "insert": "x",
+            "to": 11
+          }
+        ],
+        "inverse": [
+          {
+            "from": 10,
+            "insert": " ",
+            "to": 11
+          }
+        ],
+        "output": "Olá 👋\n- [x] 🚀 Deploy\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "dee0aefc",
+            "n": 0
+          }
+        }
+      },
+      "input": "Olá 👋\n- [ ] 🚀 Deploy\n",
+      "name": "task.toggle/non-bmp",
+      "op": "task.toggle",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "task": {
+          "h": "f508a174",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 14,
+            "insert": "x",
+            "to": 15
+          }
+        ],
+        "inverse": [
+          {
+            "from": 14,
+            "insert": " ",
+            "to": 15
+          }
+        ],
+        "output": "1. [ ] um\n2. [x] dois\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "2411a07c",
+            "n": 0
+          }
+        }
+      },
+      "input": "1. [ ] um\n2. [ ] dois\n",
+      "name": "task.toggle/ordered-list",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "00000000",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "wrong_kind"
+        }
+      },
+      "input": "{}",
+      "name": "task.toggle/wrong-kind",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "text": "Nova"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 223,
+            "insert": "\n- [ ] Nova\n",
+            "to": 223
+          }
+        ],
+        "inverse": [
+          {
+            "from": 223,
+            "insert": "",
+            "to": 235
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n\n- [ ] Nova\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "ec772128",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.add/end-of-doc",
+      "op": "task.add"
+    },
+    {
+      "args": {
+        "heading": "Tarefas",
+        "text": "Nova"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 157,
+            "insert": "- [ ] Nova\n",
+            "to": 157
+          }
+        ],
+        "inverse": [
+          {
+            "from": 157,
+            "insert": "",
+            "to": 168
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n- [ ] Nova\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "ec772128",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.add/under-heading",
+      "op": "task.add"
+    },
+    {
+      "args": {
+        "after": {
+          "h": "c81b763b",
+          "n": 0
+        },
+        "text": "Depois de Ana"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 138,
+            "insert": "- [ ] Depois de Ana\n",
+            "to": 138
+          }
+        ],
+        "inverse": [
+          {
+            "from": 138,
+            "insert": "",
+            "to": 158
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Depois de Ana\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "033fd765",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.add/after-task-subtree",
+      "op": "task.add"
+    },
+    {
+      "args": {
+        "heading": "Nada",
+        "text": "x"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.add/missing-heading",
+      "op": "task.add"
+    },
+    {
+      "args": {
+        "checked": true,
+        "text": "primeira"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "- [x] primeira\n",
+            "to": 0
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 15
+          }
+        ],
+        "output": "- [x] primeira\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "c2b17371",
+            "n": 0
+          }
+        }
+      },
+      "input": "",
+      "name": "task.add/empty-doc",
+      "op": "task.add"
+    },
+    {
+      "args": {
+        "text": "b"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 7,
+            "insert": "\n- [ ] b\n",
+            "to": 7
+          }
+        ],
+        "inverse": [
+          {
+            "from": 7,
+            "insert": "",
+            "to": 16
+          }
+        ],
+        "output": "- [ ] a\n- [ ] b\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "557a386c",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] a",
+      "name": "task.add/no-trailing-newline",
+      "op": "task.add"
+    },
+    {
+      "args": {
+        "text": "b"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-11-26"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 8,
+            "insert": "- [ ] b ➕ 2026-11-26\n",
+            "to": 8
+          }
+        ],
+        "inverse": [
+          {
+            "from": 8,
+            "insert": "",
+            "to": 29
+          }
+        ],
+        "output": "- [ ] a\n- [ ] b ➕ 2026-11-26\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "9e3ce1ef",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] a\n",
+      "name": "task.add/stamp-created",
+      "op": "task.add"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "cfa8fb3c",
+          "n": 1
+        },
+        "text": "Comprar café e leite"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 156,
+            "insert": " e leite",
+            "to": 156
+          }
+        ],
+        "inverse": [
+          {
+            "from": 156,
+            "insert": "",
+            "to": 164
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café e leite\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "00d12b62",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.edit/trimmed",
+      "op": "task.edit"
+    },
+    {
+      "args": {
+        "task": {
+          "id": "t1abc"
+        },
+        "text": "Pagar boleto"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "boleto ",
+            "to": 12
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 19
+          }
+        ],
+        "output": "- [ ] Pagar boleto ^t1abc\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "87333d09",
+            "id": "t1abc",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] Pagar ^t1abc\n",
+      "name": "task.edit/keeps-block-id",
+      "op": "task.edit"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "c81b763b",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 99,
+            "insert": "",
+            "to": 138
+          }
+        ],
+        "inverse": [
+          {
+            "from": 99,
+            "insert": "- [x] Ligar para Ana\n  - [ ] Subtarefa\n",
+            "to": 99
+          }
+        ],
+        "output": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+        "result": {
+          "deleted": {
+            "h": "c81b763b",
+            "n": 0
+          },
+          "lines": 2
+        }
+      },
+      "input": "# Projeto\n\nIntro com [[Outra nota]] e [link](https://exemplo.com).\n\n## Tarefas\n\n- [ ] Comprar café\n- [x] Ligar para Ana\n  - [ ] Subtarefa\n- [ ] Comprar café\n\n## Notas\n\n> [!note] Lembrete\n> texto\n\n```\n- [ ] não é tarefa\n```\n",
+      "name": "task.delete/with-subtree",
+      "op": "task.delete"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "6f7a615a",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 1,
+            "insert": "",
+            "to": 9
+          }
+        ],
+        "inverse": [
+          {
+            "from": 1,
+            "insert": "\n- [ ] x",
+            "to": 1
+          }
+        ],
+        "output": "a",
+        "result": {
+          "deleted": {
+            "h": "6f7a615a",
+            "n": 0
+          },
+          "lines": 1
+        }
+      },
+      "input": "a\n- [ ] x",
+      "name": "task.delete/last-line-no-break",
+      "op": "task.delete"
+    }
+  ]
+}

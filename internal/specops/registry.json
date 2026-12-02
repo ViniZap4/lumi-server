@@ -1,0 +1,2283 @@
+{
+  "$schema": "./registry.schema.json",
+  "contract": "lumi-ops/1",
+  "version": "1.0.0",
+  "spec": "docs/SPEC-OPS.md",
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^/\\\\\\x00][^\\\\\\x00]*$",
+      "description": "book-relative; no leading slash, no backslash, no . or .. segments (planners reject them)"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$",
+      "description": "FNV-1a 32-bit, 8 lowercase hex digits"
+    },
+    "blockId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+$"
+    },
+    "cardAddr": {
+      "type": "object",
+      "description": "SPEC-OPS §5.1: {id} or {lane, h, i}",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/blockId"
+        },
+        "lane": {
+          "type": "string"
+        },
+        "h": {
+          "$ref": "#/$defs/hash"
+        },
+        "i": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "h"
+          ]
+        }
+      ]
+    },
+    "laneRef": {
+      "description": "lane title, or {title, i} for duplicate titles",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "i": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ]
+        }
+      ]
+    },
+    "lineAddr": {
+      "type": "object",
+      "description": "SPEC-OPS §5.2: {id} or {h, n}",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/blockId"
+        },
+        "h": {
+          "$ref": "#/$defs/hash"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "h"
+          ]
+        }
+      ]
+    },
+    "nullableDate": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "metaChange": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "type": "object",
+          "properties": {
+            "due": {
+              "$ref": "#/$defs/nullableDate"
+            },
+            "time": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,2}:[0-9]{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "priority": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "p1",
+                    "p2",
+                    "p3"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "est": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created": {
+              "$ref": "#/$defs/nullableDate"
+            },
+            "done": {
+              "$ref": "#/$defs/nullableDate"
+            }
+          },
+          "additionalProperties": false
+        },
+        "tags": {
+          "$ref": "#/$defs/addRemove"
+        },
+        "assignees": {
+          "$ref": "#/$defs/addRemove"
+        }
+      }
+    },
+    "addRemove": {
+      "type": "object",
+      "properties": {
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^([1-6]|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$"
+    },
+    "side": {
+      "enum": [
+        "top",
+        "right",
+        "bottom",
+        "left"
+      ]
+    },
+    "nodeSpec": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "text",
+            "file",
+            "link",
+            "group"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subpath": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "background": {
+          "type": "string"
+        },
+        "backgroundStyle": {
+          "enum": [
+            "cover",
+            "ratio",
+            "repeat"
+          ]
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 1
+        },
+        "height": {
+          "type": "number",
+          "minimum": 1
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "near": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "metaValue": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "metaKey": {
+      "enum": [
+        "title",
+        "tags",
+        "lumi",
+        "status",
+        "due",
+        "start",
+        "end",
+        "goal",
+        "capacity",
+        "key",
+        "owner",
+        "assignee",
+        "workflow",
+        "lumi-wip",
+        "lumi-view",
+        "cadence",
+        "kanban-plugin"
+      ]
+    }
+  },
+  "ops": [
+    {
+      "name": "note.read",
+      "version": 1,
+      "summary": "Read a note's text (optionally a 1-based line range).",
+      "summary_pt": "Ler nota",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown",
+        "board",
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_read_note",
+        "cli": "read",
+        "ex": "note read"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "note.outline",
+      "version": 1,
+      "summary": "Headings, tasks (with addresses), links and callouts of a note.",
+      "summary_pt": "Estrutura da nota",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_outline",
+        "cli": "outline",
+        "ex": "note outline"
+      },
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search",
+      "version": 1,
+      "summary": "Full-text search (server FTS for bound books, the local index for local and sealed books).",
+      "summary_pt": "Buscar",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "vault",
+      "executor": "server",
+      "aliases": {
+        "mcp": "lumi_search",
+        "cli": "search",
+        "ex": "search"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "book": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "text",
+              "title",
+              "tag",
+              "link"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "notes": "Not a text planner: executed by the server search index (WP 2.8) or the client index. Listed so every surface is generated from one registry."
+    },
+    {
+      "name": "board.read",
+      "version": 1,
+      "summary": "Lanes and cards of a board, each card with its address and metadata.",
+      "summary_pt": "Ler quadro",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_read_board",
+        "cli": "board",
+        "ex": "board read"
+      },
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "canvas.read",
+      "version": 1,
+      "summary": "Nodes and edges of a canvas.",
+      "summary_pt": "Ler canvas",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_read_canvas",
+        "cli": "canvas read",
+        "ex": "canvas read"
+      },
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sprint.status",
+      "version": 1,
+      "summary": "Per-lane counts and estimates, overdue cards and the burndown derived from ✅/➕ stamps.",
+      "summary_pt": "Status da sprint",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_sprint_status",
+        "cli": "sprint status",
+        "ex": "sprint status"
+      },
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "project.list",
+      "version": 1,
+      "summary": "Projects in the book (notes with `lumi: project`).",
+      "summary_pt": "Listar projetos",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_project_list",
+        "cli": "project list",
+        "ex": "project list"
+      },
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "project.status",
+      "version": 1,
+      "summary": "Backlog size, sprints, the current sprint and overdue cards of a project.",
+      "summary_pt": "Status do projeto",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_project_status",
+        "cli": "project status",
+        "ex": "project status"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "note.create",
+      "version": 1,
+      "summary": "Create a markdown note (fails when the path exists).",
+      "summary_pt": "Nova nota",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_create_note",
+        "cli": "note create",
+        "ex": "note create"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "text": {
+            "type": "string"
+          },
+          "meta": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/metaKey"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/metaValue"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "note.append",
+      "version": 1,
+      "summary": "Append a paragraph at the end of the note or of a heading's section.",
+      "summary_pt": "Acrescentar texto",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_insert",
+        "cli": "append",
+        "ex": "note append"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "heading": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "note.edit",
+      "version": 1,
+      "summary": "Replace exact text spans (old_text → new_text), lowered to minimal ranged edits. No replace-all.",
+      "summary_pt": "Editar texto",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_edit_note",
+        "cli": "note edit",
+        "ex": "note edit"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "edits": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "old_text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "new_text": {
+                  "type": "string"
+                },
+                "occurrence": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "old_text",
+                "new_text"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "edits"
+        ]
+      }
+    },
+    {
+      "name": "note.meta.set",
+      "version": 1,
+      "summary": "Set or unset frontmatter keys (allow-listed, per-key last-writer-wins, outside the CRDT).",
+      "summary_pt": "Editar propriedades",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_set_frontmatter",
+        "cli": "meta set",
+        "ex": "meta"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/metaKey"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/metaValue"
+            },
+            "maxProperties": 64
+          },
+          "unset": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/metaKey"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "task.toggle",
+      "version": 1,
+      "summary": "Check or uncheck a task (one-character edit). Idempotent when `checked` is given.",
+      "summary_pt": "Marcar tarefa",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_toggle_task",
+        "cli": "task toggle",
+        "ex": "task toggle"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "$ref": "#/$defs/lineAddr"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task"
+        ]
+      }
+    },
+    {
+      "name": "task.add",
+      "version": 1,
+      "summary": "Add a task at the end of the note, of a heading's section, or after a task.",
+      "summary_pt": "Nova tarefa",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_task_add",
+        "cli": "task add",
+        "ex": "task add"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "$ref": "#/$defs/lineAddr"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "task.edit",
+      "version": 1,
+      "summary": "Replace a task's text (keeps its ^id).",
+      "summary_pt": "Editar tarefa",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_task_edit",
+        "cli": "task edit",
+        "ex": "task edit"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "$ref": "#/$defs/lineAddr"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "task.delete",
+      "version": 1,
+      "summary": "Delete a task and its nested lines.",
+      "summary_pt": "Apagar tarefa",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_task_delete",
+        "cli": "task delete",
+        "ex": "task delete"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "$ref": "#/$defs/lineAddr"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "task"
+        ]
+      }
+    },
+    {
+      "name": "card.add",
+      "version": 1,
+      "summary": "Add a card to a lane (end, or at index).",
+      "summary_pt": "Novo cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_board_add_card",
+        "cli": "card add",
+        "ex": "card add"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "$ref": "#/$defs/laneRef"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lane",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "card.edit",
+      "version": 1,
+      "summary": "Replace a card's text (multi-line allowed; keeps its ^id).",
+      "summary_pt": "Editar cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_board_update_card",
+        "cli": "card edit",
+        "ex": "card edit"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "card",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "card.toggle",
+      "version": 1,
+      "summary": "Check or uncheck a card. Idempotent when `checked` is given.",
+      "summary_pt": "Concluir cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_card_toggle",
+        "cli": "card toggle",
+        "ex": "card toggle"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "card"
+        ]
+      }
+    },
+    {
+      "name": "card.move",
+      "version": 1,
+      "summary": "Move a card to another lane and/or index (one delete + one insert in one transaction).",
+      "summary_pt": "Mover cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_board_move_card",
+        "cli": "card move",
+        "ex": "card move"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          },
+          "to_lane": {
+            "$ref": "#/$defs/laneRef"
+          },
+          "to_index": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "card"
+        ]
+      }
+    },
+    {
+      "name": "card.delete",
+      "version": 1,
+      "summary": "Delete a card with its nested lines.",
+      "summary_pt": "Apagar cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": false,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_board_delete_card",
+        "cli": "card delete",
+        "ex": "card delete"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "card"
+        ]
+      }
+    },
+    {
+      "name": "card.archive",
+      "version": 1,
+      "summary": "Move a card under the board's `## Archive` section (Obsidian Kanban).",
+      "summary_pt": "Arquivar cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_card_archive",
+        "cli": "card archive",
+        "ex": "card archive"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "card"
+        ]
+      }
+    },
+    {
+      "name": "card.setMeta",
+      "version": 1,
+      "summary": "Set or clear inline metadata tokens on a card (due, time, priority, tags, assignees, est, created, done).",
+      "summary_pt": "Metadados do cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_card_set_meta",
+        "cli": "card setMeta",
+        "ex": "card setMeta"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          },
+          "set": {
+            "$ref": "#/$defs/metaChange/properties/set"
+          },
+          "tags": {
+            "$ref": "#/$defs/addRemove"
+          },
+          "assignees": {
+            "$ref": "#/$defs/addRemove"
+          }
+        },
+        "required": [
+          "card"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "card.promote",
+      "version": 1,
+      "summary": "Promote a card to a note (`<KEY>-<n> <title>.md`); the card becomes a link with a ^id.",
+      "summary_pt": "Promover a nota",
+      "caps": [
+        "note.create",
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "board"
+      ],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_card_promote",
+        "cli": "card promote",
+        "ex": "card promote"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "$ref": "#/$defs/path"
+          },
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          },
+          "title": {
+            "type": "string"
+          },
+          "folder": {
+            "$ref": "#/$defs/path"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "board",
+          "card"
+        ]
+      }
+    },
+    {
+      "name": "lane.add",
+      "version": 1,
+      "summary": "Add a lane (end, or at index).",
+      "summary_pt": "Nova coluna",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_board_add_lane",
+        "cli": "lane add",
+        "ex": "lane add"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "lane.rename",
+      "version": 1,
+      "summary": "Rename a lane (its WIP limit follows).",
+      "summary_pt": "Renomear coluna",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_lane_rename",
+        "cli": "lane rename",
+        "ex": "lane rename"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "$ref": "#/$defs/laneRef"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lane",
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "lane.move",
+      "version": 1,
+      "summary": "Move a lane to an index.",
+      "summary_pt": "Mover coluna",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_lane_move",
+        "cli": "lane move",
+        "ex": "lane move"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "$ref": "#/$defs/laneRef"
+          },
+          "to_index": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lane",
+          "to_index"
+        ]
+      }
+    },
+    {
+      "name": "lane.delete",
+      "version": 1,
+      "summary": "Delete a lane and all its cards.",
+      "summary_pt": "Apagar coluna",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": false,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_lane_delete",
+        "cli": "lane delete",
+        "ex": "lane delete"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "$ref": "#/$defs/laneRef"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lane"
+        ]
+      }
+    },
+    {
+      "name": "lane.setWip",
+      "version": 1,
+      "summary": "Set (or clear with null) a lane's WIP limit, stored in frontmatter `lumi-wip`. Warns, never blocks.",
+      "summary_pt": "Limite WIP",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_lane_set_wip",
+        "cli": "lane setWip",
+        "ex": "lane setWip"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "$ref": "#/$defs/laneRef"
+          },
+          "limit": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "lane",
+          "limit"
+        ]
+      }
+    },
+    {
+      "name": "board.create",
+      "version": 1,
+      "summary": "Create an Obsidian Kanban board.",
+      "summary_pt": "Novo quadro",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_board_create",
+        "cli": "board create",
+        "ex": "board create"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "lanes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "complete": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "canvas.create",
+      "version": 1,
+      "summary": "Create a JSON Canvas, optionally with nodes and edges.",
+      "summary_pt": "Novo canvas",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_create",
+        "cli": "canvas create",
+        "ex": "canvas create"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/nodeSpec"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "to": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from_side": {
+                  "$ref": "#/$defs/side"
+                },
+                "to_side": {
+                  "$ref": "#/$defs/side"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "project.create",
+      "version": 1,
+      "summary": "Create a project folder: project.md (`lumi: project`) and backlog.md.",
+      "summary_pt": "Novo projeto",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_project_create",
+        "cli": "project create",
+        "ex": "project create"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "cadence": {
+            "enum": [
+              "1w",
+              "2w",
+              "3w",
+              "4w"
+            ]
+          },
+          "workflow": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "key"
+        ]
+      }
+    },
+    {
+      "name": "sprint.create",
+      "version": 1,
+      "summary": "Create a sprint board `sprints/AAAA-S<ISO week>.md` in a project.",
+      "summary_pt": "Nova sprint",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_sprint_create",
+        "cli": "sprint create",
+        "ex": "sprint create"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/$defs/path"
+          },
+          "start": {
+            "$ref": "#/$defs/date"
+          },
+          "end": {
+            "$ref": "#/$defs/date"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "lanes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ]
+      }
+    },
+    {
+      "name": "sprint.plan",
+      "version": 1,
+      "summary": "Pull cards from the backlog into a sprint (insert in the sprint before delete in the backlog; cards get a ^id).",
+      "summary_pt": "Planejar sprint",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_sprint_plan",
+        "cli": "sprint plan",
+        "ex": "sprint plan"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "sprint": {
+            "$ref": "#/$defs/path"
+          },
+          "backlog": {
+            "$ref": "#/$defs/path"
+          },
+          "cards": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/cardAddr"
+            }
+          },
+          "lane": {
+            "$ref": "#/$defs/laneRef"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "sprint",
+          "cards"
+        ]
+      }
+    },
+    {
+      "name": "sprint.close",
+      "version": 1,
+      "summary": "Close a sprint: carry unfinished cards to the next sprint or the backlog and set `status: closed`.",
+      "summary_pt": "Encerrar sprint",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_sprint_close",
+        "cli": "sprint close",
+        "ex": "sprint close"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "sprint": {
+            "$ref": "#/$defs/path"
+          },
+          "carry": {
+            "enum": [
+              "next",
+              "backlog"
+            ]
+          },
+          "next": {
+            "$ref": "#/$defs/path"
+          },
+          "backlog": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "sprint"
+        ]
+      }
+    },
+    {
+      "name": "canvas.node.add",
+      "version": 1,
+      "summary": "Add a node (auto-placed below the canvas or next to `near` when x/y are absent).",
+      "summary_pt": "Novo nó",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_add",
+        "cli": "canvas node add",
+        "ex": "canvas node add"
+      },
+      "args": {
+        "$ref": "#/$defs/nodeSpec"
+      }
+    },
+    {
+      "name": "canvas.node.update",
+      "version": 1,
+      "summary": "Set or remove (null) node fields by id.",
+      "summary_pt": "Editar nó",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_update_node",
+        "cli": "canvas node update",
+        "ex": "canvas node update"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "text",
+                "file",
+                "subpath",
+                "url",
+                "label",
+                "background",
+                "backgroundStyle",
+                "x",
+                "y",
+                "width",
+                "height",
+                "color"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "set"
+        ]
+      }
+    },
+    {
+      "name": "canvas.node.remove",
+      "version": 1,
+      "summary": "Remove nodes and every edge touching them.",
+      "summary_pt": "Remover nós",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": false,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_node_remove",
+        "cli": "canvas node remove",
+        "ex": "canvas node remove"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ids"
+        ]
+      }
+    },
+    {
+      "name": "canvas.edge.add",
+      "version": 1,
+      "summary": "Connect two nodes (sides facing each other when omitted).",
+      "summary_pt": "Conectar nós",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_edge_add",
+        "cli": "canvas edge add",
+        "ex": "canvas edge add"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from_side": {
+            "$ref": "#/$defs/side"
+          },
+          "to_side": {
+            "$ref": "#/$defs/side"
+          },
+          "to_end": {
+            "enum": [
+              "none",
+              "arrow"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "color": {
+            "$ref": "#/$defs/color"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "canvas.edge.remove",
+      "version": 1,
+      "summary": "Remove edges.",
+      "summary_pt": "Remover conexões",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": false,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_edge_remove",
+        "cli": "canvas edge remove",
+        "ex": "canvas edge remove"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ids"
+        ]
+      }
+    },
+    {
+      "name": "canvas.group",
+      "version": 1,
+      "summary": "Add a group node around nodes (bounding box + padding).",
+      "summary_pt": "Agrupar nós",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_group",
+        "cli": "canvas group",
+        "ex": "canvas group"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "label": {
+            "type": "string"
+          },
+          "padding": {
+            "type": "number",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "$ref": "#/$defs/color"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ids"
+        ]
+      }
+    },
+    {
+      "name": "canvas.layout",
+      "version": 1,
+      "summary": "Deterministic layout (grid, tree, radial) as one multi-hunk commit; only x/y change.",
+      "summary_pt": "Organizar canvas",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_canvas_layout",
+        "cli": "canvas layout",
+        "ex": "canvas layout"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "algo": {
+            "enum": [
+              "grid",
+              "tree",
+              "radial"
+            ]
+          },
+          "root": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "gap": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "algo"
+        ]
+      }
+    },
+    {
+      "name": "outline.add",
+      "version": 1,
+      "summary": "Add a list item: after an item (sibling), as the last child of `parent`, or at the end.",
+      "summary_pt": "Novo item",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_outline_add",
+        "cli": "outline add",
+        "ex": "outline add"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "$ref": "#/$defs/lineAddr"
+          },
+          "parent": {
+            "$ref": "#/$defs/lineAddr"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "outline.indent",
+      "version": 1,
+      "summary": "Indent an item and its subtree one level (needs a previous sibling).",
+      "summary_pt": "Recuar item",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_outline_indent",
+        "cli": "outline indent",
+        "ex": "outline indent"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "$ref": "#/$defs/lineAddr"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item"
+        ]
+      }
+    },
+    {
+      "name": "outline.outdent",
+      "version": 1,
+      "summary": "Outdent an item and its subtree one level.",
+      "summary_pt": "Avançar item",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_outline_outdent",
+        "cli": "outline outdent",
+        "ex": "outline outdent"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "$ref": "#/$defs/lineAddr"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item"
+        ]
+      }
+    },
+    {
+      "name": "outline.move",
+      "version": 1,
+      "summary": "Swap an item (with its subtree) with its previous or next sibling.",
+      "summary_pt": "Mover item",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown",
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_outline_move",
+        "cli": "outline move",
+        "ex": "outline move"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "$ref": "#/$defs/lineAddr"
+          },
+          "dir": {
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item",
+          "dir"
+        ]
+      }
+    }
+  ]
+}

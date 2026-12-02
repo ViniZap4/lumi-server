@@ -1,0 +1,1126 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "canvas",
+  "vectors": [
+    {
+      "args": {
+        "id": "n9",
+        "text": "Nova",
+        "type": "text",
+        "x": 800,
+        "y": 0
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 261,
+            "insert": ",\n\t\t{\"id\":\"n9\",\"type\":\"text\",\"text\":\"Nova\",\"x\":800,\"y\":0,\"width\":250,\"height\":60}",
+            "to": 261
+          }
+        ],
+        "inverse": [
+          {
+            "from": 261,
+            "insert": "",
+            "to": 342
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"n9\",\"type\":\"text\",\"text\":\"Nova\",\"x\":800,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "n9",
+          "x": 800,
+          "y": 0
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/explicit",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "text": "Abaixo",
+        "type": "text"
+      },
+      "ctx": {
+        "kind": "canvas",
+        "seed": "s1"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 261,
+            "insert": ",\n\t\t{\"id\":\"9a7876bd1187df6e\",\"type\":\"text\",\"text\":\"Abaixo\",\"x\":0,\"y\":640,\"width\":250,\"height\":60}",
+            "to": 261
+          }
+        ],
+        "inverse": [
+          {
+            "from": 261,
+            "insert": "",
+            "to": 358
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"9a7876bd1187df6e\",\"type\":\"text\",\"text\":\"Abaixo\",\"x\":0,\"y\":640,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "9a7876bd1187df6e",
+          "x": 0,
+          "y": 640
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/auto-place-below",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "color": "4",
+        "id": "n9",
+        "near": "b2",
+        "text": "Ao lado",
+        "type": "text"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 261,
+            "insert": ",\n\t\t{\"id\":\"n9\",\"type\":\"text\",\"text\":\"Ao lado\",\"x\":690,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"}",
+            "to": 261
+          }
+        ],
+        "inverse": [
+          {
+            "from": 261,
+            "insert": "",
+            "to": 357
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"n9\",\"type\":\"text\",\"text\":\"Ao lado\",\"x\":690,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "n9",
+          "x": 690,
+          "y": 0
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/near",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "height": 100,
+        "id": "g1",
+        "label": "Grupo",
+        "type": "group",
+        "width": 700,
+        "x": -20,
+        "y": -20
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 22,
+            "insert": "g1\",\"type\":\"group\",\"label\":\"Grupo\",\"x\":-20,\"y\":-20,\"width\":700,\"height\":100},\n\t\t{\"id\":\"",
+            "to": 22
+          }
+        ],
+        "inverse": [
+          {
+            "from": 22,
+            "insert": "",
+            "to": 109
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"g1\",\"type\":\"group\",\"label\":\"Grupo\",\"x\":-20,\"y\":-20,\"width\":700,\"height\":100},\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "g1",
+          "x": -20,
+          "y": -20
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/group-goes-first",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "id": "l1",
+        "type": "link",
+        "url": "https://jsoncanvas.org",
+        "x": 1000,
+        "y": 0
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 261,
+            "insert": ",\n\t\t{\"id\":\"l1\",\"type\":\"link\",\"url\":\"https://jsoncanvas.org\",\"x\":1000,\"y\":0,\"width\":400,\"height\":400}",
+            "to": 261
+          }
+        ],
+        "inverse": [
+          {
+            "from": 261,
+            "insert": "",
+            "to": 361
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"l1\",\"type\":\"link\",\"url\":\"https://jsoncanvas.org\",\"x\":1000,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "l1",
+          "x": 1000,
+          "y": 0
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/link",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "type": "link"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/link-needs-url",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "height": 60,
+        "id": "r",
+        "text": "",
+        "type": "text",
+        "width": 99.4,
+        "x": 10.5,
+        "y": -0.5
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "\n\t\t{\"id\":\"r\",\"type\":\"text\",\"text\":\"\",\"x\":11,\"y\":0,\"width\":99,\"height\":60}\n\t",
+            "to": 12
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 87
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"r\",\"type\":\"text\",\"text\":\"\",\"x\":11,\"y\":0,\"width\":99,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "id": "r",
+          "x": 11,
+          "y": 0
+        }
+      },
+      "input": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}",
+      "name": "canvas.node.add/rounds-geometry",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "id": "z",
+        "text": "primeiro",
+        "type": "text",
+        "x": 0,
+        "y": 0
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "{\n\t\"nodes\":[\n\t\t{\"id\":\"z\",\"type\":\"text\",\"text\":\"primeiro\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+            "to": 0
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 111
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"z\",\"type\":\"text\",\"text\":\"primeiro\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "id": "z",
+          "x": 0,
+          "y": 0
+        }
+      },
+      "input": "",
+      "name": "canvas.node.add/empty-string-text",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "id": "m1",
+        "text": "𝄞 música 🎶\n\"citação\"",
+        "type": "text",
+        "x": 0,
+        "y": 700
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 261,
+            "insert": ",\n\t\t{\"id\":\"m1\",\"type\":\"text\",\"text\":\"𝄞 música 🎶\\n\\\"citação\\\"\",\"x\":0,\"y\":700,\"width\":250,\"height\":60}",
+            "to": 261
+          }
+        ],
+        "inverse": [
+          {
+            "from": 261,
+            "insert": "",
+            "to": 363
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"m1\",\"type\":\"text\",\"text\":\"𝄞 música 🎶\\n\\\"citação\\\"\",\"x\":0,\"y\":700,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "m1",
+          "x": 0,
+          "y": 700
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/non-bmp",
+      "op": "canvas.node.add",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "id": "n9",
+        "text": "x",
+        "type": "text",
+        "x": 0,
+        "y": 100
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 91,
+            "insert": ",\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"n9\",\"type\":\"text\",\"text\":\"x\",\"x\":0,\"y\":10",
+            "to": 146
+          }
+        ],
+        "inverse": [
+          {
+            "from": 91,
+            "insert": "\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":",
+            "to": 225
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"n9\",\"type\":\"text\",\"text\":\"x\",\"x\":0,\"y\":100,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "id": "n9",
+          "x": 0,
+          "y": 100
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+      "name": "canvas.node.add/heals-missing-comma",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "id": "k",
+        "text": "k",
+        "type": "text",
+        "x": 0,
+        "y": 0
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 12,
+            "insert": "\n\t\t{\"id\":\"k\",\"type\":\"text\",\"text\":\"k\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t",
+            "to": 12
+          }
+        ],
+        "inverse": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 88
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"k\",\"type\":\"text\",\"text\":\"k\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[],\n\t\"lumi\":{\"v\":1}\n}",
+        "result": {
+          "id": "k",
+          "x": 0,
+          "y": 0
+        }
+      },
+      "input": "{\n\t\"nodes\":[],\n\t\"edges\":[],\n\t\"lumi\":{\"v\":1}\n}",
+      "name": "canvas.node.add/keeps-unknown-top-keys",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "text": "x",
+        "type": "text"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "unparseable"
+        }
+      },
+      "input": "{\"nodes\":[",
+      "name": "canvas.node.add/invalid-json",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "text": "x",
+        "type": "text"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "wrong_kind"
+        }
+      },
+      "input": "# x\n",
+      "name": "canvas.node.add/wrong-kind",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "id": "a1",
+        "text": "x",
+        "type": "text"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.add/duplicate-id",
+      "op": "canvas.node.add"
+    },
+    {
+      "args": {
+        "id": "a1",
+        "set": {
+          "text": "Ideia boa"
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 53,
+            "insert": " boa",
+            "to": 53
+          }
+        ],
+        "inverse": [
+          {
+            "from": 53,
+            "insert": "",
+            "to": 57
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia boa\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "a1"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.update/text",
+      "op": "canvas.node.update"
+    },
+    {
+      "args": {
+        "id": "b2",
+        "set": {
+          "x": 420.4,
+          "y": -20
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 140,
+            "insert": "20,\"y\":-2",
+            "to": 147
+          }
+        ],
+        "inverse": [
+          {
+            "from": 140,
+            "insert": "00,\"y\":",
+            "to": 149
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":420,\"y\":-20,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "b2"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.update/move",
+      "op": "canvas.node.update"
+    },
+    {
+      "args": {
+        "id": "a1",
+        "set": {
+          "color": "#ff8800"
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 90,
+            "insert": ",\"color\":\"#ff8800\"",
+            "to": 90
+          }
+        ],
+        "inverse": [
+          {
+            "from": 90,
+            "insert": "",
+            "to": 108
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60,\"color\":\"#ff8800\"},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "a1"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.update/add-color",
+      "op": "canvas.node.update"
+    },
+    {
+      "args": {
+        "id": "a1",
+        "set": {
+          "color": null
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 52,
+            "insert": "",
+            "to": 64
+          }
+        ],
+        "inverse": [
+          {
+            "from": 52,
+            "insert": "color\":\"1\",\"",
+            "to": 52
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"x\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "id": "a1"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"x\",\"color\":\"1\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+      "name": "canvas.node.update/remove-color",
+      "op": "canvas.node.update"
+    },
+    {
+      "args": {
+        "id": "p1",
+        "set": {
+          "text": "Bonito demais"
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 82,
+            "insert": " demais",
+            "to": 82
+          }
+        ],
+        "inverse": [
+          {
+            "from": 82,
+            "insert": "",
+            "to": 89
+          }
+        ],
+        "output": "{\n  \"nodes\": [\n    {\n      \"id\": \"p1\",\n      \"type\": \"text\",\n      \"text\": \"Bonito demais\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 250,\n      \"height\": 60\n    }\n  ],\n  \"edges\": []\n}\n",
+        "result": {
+          "id": "p1"
+        }
+      },
+      "input": "{\n  \"nodes\": [\n    {\n      \"id\": \"p1\",\n      \"type\": \"text\",\n      \"text\": \"Bonito\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 250,\n      \"height\": 60\n    }\n  ],\n  \"edges\": []\n}\n",
+      "name": "canvas.node.update/pretty-style",
+      "op": "canvas.node.update"
+    },
+    {
+      "args": {
+        "id": "f",
+        "set": {
+          "text": "𝄞 sol"
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 131,
+            "insert": " sol",
+            "to": 131
+          }
+        ],
+        "inverse": [
+          {
+            "from": 131,
+            "insert": "",
+            "to": 135
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"e\",\"type\":\"text\",\"text\":\"🎉 festa\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"f\",\"type\":\"text\",\"text\":\"𝄞 sol\",\"x\":0,\"y\":100,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "id": "f"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"e\",\"type\":\"text\",\"text\":\"🎉 festa\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"f\",\"type\":\"text\",\"text\":\"𝄞\",\"x\":0,\"y\":100,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+      "name": "canvas.node.update/non-bmp",
+      "op": "canvas.node.update",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "id": "zz",
+        "set": {
+          "text": "x"
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.update/missing",
+      "op": "canvas.node.update"
+    },
+    {
+      "args": {
+        "id": "a1",
+        "set": {
+          "id": "b"
+        }
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.update/bad-key",
+      "op": "canvas.node.update"
+    },
+    {
+      "args": {
+        "ids": [
+          "b2"
+        ]
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 93,
+            "insert": "",
+            "to": 175
+          },
+          {
+            "from": 276,
+            "insert": "",
+            "to": 357
+          }
+        ],
+        "inverse": [
+          {
+            "from": 93,
+            "insert": "\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n",
+            "to": 93
+          },
+          {
+            "from": 194,
+            "insert": "\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t",
+            "to": 194
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "edges": [
+            "e1"
+          ],
+          "nodes": [
+            "b2"
+          ]
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.remove/with-edges",
+      "op": "canvas.node.remove"
+    },
+    {
+      "args": {
+        "ids": [
+          "c3"
+        ]
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 173,
+            "insert": "",
+            "to": 261
+          }
+        ],
+        "inverse": [
+          {
+            "from": 173,
+            "insert": ",\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}",
+            "to": 173
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "edges": [],
+          "nodes": [
+            "c3"
+          ]
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.remove/last",
+      "op": "canvas.node.remove"
+    },
+    {
+      "args": {
+        "ids": [
+          "c3",
+          "nope"
+        ]
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.node.remove/missing",
+      "op": "canvas.node.remove"
+    },
+    {
+      "args": {
+        "from": "a1",
+        "id": "e2",
+        "to": "c3"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 355,
+            "insert": ",\n\t\t{\"id\":\"e2\",\"fromNode\":\"a1\",\"fromSide\":\"bottom\",\"toNode\":\"c3\",\"toSide\":\"top\"}",
+            "to": 355
+          }
+        ],
+        "inverse": [
+          {
+            "from": 355,
+            "insert": "",
+            "to": 435
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"},\n\t\t{\"id\":\"e2\",\"fromNode\":\"a1\",\"fromSide\":\"bottom\",\"toNode\":\"c3\",\"toSide\":\"top\"}\n\t]\n}",
+        "result": {
+          "id": "e2"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.edge.add/auto-sides",
+      "op": "canvas.edge.add"
+    },
+    {
+      "args": {
+        "color": "2",
+        "from": "b2",
+        "from_side": "bottom",
+        "label": "volta",
+        "to": "a1",
+        "to_end": "arrow",
+        "to_side": "bottom"
+      },
+      "ctx": {
+        "kind": "canvas",
+        "seed": "s1"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 355,
+            "insert": ",\n\t\t{\"id\":\"9a7876bd1187df6e\",\"fromNode\":\"b2\",\"fromSide\":\"bottom\",\"toNode\":\"a1\",\"toSide\":\"bottom\",\"toEnd\":\"arrow\",\"color\":\"2\",\"label\":\"volta\"}",
+            "to": 355
+          }
+        ],
+        "inverse": [
+          {
+            "from": 355,
+            "insert": "",
+            "to": 496
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"},\n\t\t{\"id\":\"9a7876bd1187df6e\",\"fromNode\":\"b2\",\"fromSide\":\"bottom\",\"toNode\":\"a1\",\"toSide\":\"bottom\",\"toEnd\":\"arrow\",\"color\":\"2\",\"label\":\"volta\"}\n\t]\n}",
+        "result": {
+          "id": "9a7876bd1187df6e"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.edge.add/label-arrow",
+      "op": "canvas.edge.add"
+    },
+    {
+      "args": {
+        "from": "a1",
+        "to": "zz"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.edge.add/missing-endpoint",
+      "op": "canvas.edge.add"
+    },
+    {
+      "args": {
+        "ids": [
+          "e1"
+        ]
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 276,
+            "insert": "",
+            "to": 357
+          }
+        ],
+        "inverse": [
+          {
+            "from": 276,
+            "insert": "\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t",
+            "to": 276
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "edges": [
+            "e1"
+          ]
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.edge.remove/one",
+      "op": "canvas.edge.remove"
+    },
+    {
+      "args": {
+        "id": "g1",
+        "ids": [
+          "a1",
+          "b2"
+        ],
+        "label": "Par"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 22,
+            "insert": "g1\",\"type\":\"group\",\"label\":\"Par\",\"x\":-20,\"y\":-20,\"width\":690,\"height\":100},\n\t\t{\"id\":\"",
+            "to": 22
+          }
+        ],
+        "inverse": [
+          {
+            "from": 22,
+            "insert": "",
+            "to": 107
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"g1\",\"type\":\"group\",\"label\":\"Par\",\"x\":-20,\"y\":-20,\"width\":690,\"height\":100},\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "id": "g1"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.group/bbox",
+      "op": "canvas.group"
+    },
+    {
+      "args": {
+        "algo": "grid"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 140,
+            "insert": "40,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":44",
+            "to": 234
+          }
+        ],
+        "inverse": [
+          {
+            "from": 140,
+            "insert": "00,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":20",
+            "to": 234
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":440,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":440,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "moved": 2
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.layout/grid",
+      "op": "canvas.layout"
+    },
+    {
+      "args": {
+        "algo": "tree",
+        "root": "a1"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 140,
+            "insert": "80,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":44",
+            "to": 234
+          }
+        ],
+        "inverse": [
+          {
+            "from": 140,
+            "insert": "00,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":20",
+            "to": 234
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":480,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":440,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "moved": 2
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.layout/tree",
+      "op": "canvas.layout"
+    },
+    {
+      "args": {
+        "algo": "radial",
+        "root": "a1"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 140,
+            "insert": "80,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":165,\"y\":-17",
+            "to": 234
+          }
+        ],
+        "inverse": [
+          {
+            "from": 140,
+            "insert": "00,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":20",
+            "to": 237
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":480,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":165,\"y\":-170,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "moved": 2
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.layout/radial",
+      "op": "canvas.layout"
+    },
+    {
+      "args": {
+        "algo": "spiral"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.layout/bad-algo",
+      "op": "canvas.layout"
+    },
+    {
+      "args": {},
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+        "result": {
+          "edges": [
+            {
+              "fromNode": "a1",
+              "fromSide": "right",
+              "id": "e1",
+              "toNode": "b2",
+              "toSide": "left"
+            }
+          ],
+          "nodes": [
+            {
+              "height": 60,
+              "id": "a1",
+              "text": "Ideia",
+              "type": "text",
+              "width": 250,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "height": 60,
+              "id": "b2",
+              "text": "Outra",
+              "type": "text",
+              "width": 250,
+              "x": 400,
+              "y": 0
+            },
+            {
+              "file": "notas/x.md",
+              "height": 400,
+              "id": "c3",
+              "type": "file",
+              "width": 400,
+              "x": 0,
+              "y": 200
+            }
+          ]
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a1\",\"type\":\"text\",\"text\":\"Ideia\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"b2\",\"type\":\"text\",\"text\":\"Outra\",\"x\":400,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"c3\",\"type\":\"file\",\"file\":\"notas/x.md\",\"x\":0,\"y\":200,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"a1\",\"fromSide\":\"right\",\"toNode\":\"b2\",\"toSide\":\"left\"}\n\t]\n}",
+      "name": "canvas.read/compact",
+      "op": "canvas.read"
+    }
+  ]
+}
