@@ -41,11 +41,16 @@ type registerReq struct {
 		TosVersion     string `json:"tos_version"`
 		PrivacyVersion string `json:"privacy_version"`
 	} `json:"consent"`
+	// Client is the optional client kind: web, tui, apple or cli
+	// (default). The operations executor derives op:<client> from it.
+	Client string `json:"client"`
 }
 
 type loginReq struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+	// Client: see registerReq.Client.
+	Client string `json:"client"`
 }
 
 type logoutReq struct {
@@ -66,6 +71,8 @@ type redeemLinkReq struct {
 	Code     string `json:"code"`
 	Verifier string `json:"verifier"`
 	Label    string `json:"label"`
+	// Client: see registerReq.Client.
+	Client string `json:"client"`
 }
 
 type updateMeReq struct {
@@ -108,6 +115,7 @@ func (h *Handlers) RegisterHandler(c *fiber.Ctx) error {
 		},
 		IP:        c.IP(),
 		UserAgent: c.Get(fiber.HeaderUserAgent),
+		Client:    body.Client,
 	})
 	if err != nil {
 		var locked *domain.AccountLockedError
@@ -145,6 +153,7 @@ func (h *Handlers) Login(c *fiber.Ctx) error {
 		Password:  body.Password,
 		IP:        c.IP(),
 		UserAgent: c.Get(fiber.HeaderUserAgent),
+		Client:    body.Client,
 	})
 	if err != nil {
 		var locked *domain.AccountLockedError
@@ -225,7 +234,7 @@ func (h *Handlers) RedeemDeviceLink(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
 	}
-	sess, err := h.svc.RedeemDeviceLink(c.UserContext(), body.Code, body.Verifier, body.Label,
+	sess, err := h.svc.RedeemDeviceLinkAs(c.UserContext(), body.Code, body.Verifier, body.Label, body.Client,
 		c.IP(), c.Get(fiber.HeaderUserAgent))
 	if err != nil {
 		var locked *domain.AccountLockedError

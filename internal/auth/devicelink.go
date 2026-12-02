@@ -177,6 +177,16 @@ func (s *Service) IssueDeviceLink(ctx context.Context, sess domain.Session, chal
 // RedeemDeviceLink spends code and, when the verifier matches, issues a
 // new session linked to the issuer's.
 func (s *Service) RedeemDeviceLink(ctx context.Context, code, verifier, label, ip, userAgent string) (domain.Session, error) {
+	return s.RedeemDeviceLinkAs(ctx, code, verifier, label, "", ip, userAgent)
+}
+
+// RedeemDeviceLinkAs is RedeemDeviceLink for a client that declares its
+// kind (domain.NormaliseClient; "" = cli).
+func (s *Service) RedeemDeviceLinkAs(ctx context.Context, code, verifier, label, client, ip, userAgent string) (domain.Session, error) {
+	kind, err := domain.NormaliseClient(client)
+	if err != nil {
+		return domain.Session{}, err
+	}
 	if s.links == nil {
 		return domain.Session{}, ErrDeviceLinksDisabled
 	}
@@ -212,7 +222,7 @@ func (s *Service) RedeemDeviceLink(ctx context.Context, code, verifier, label, i
 		s.linkFailed(ctx, &uid, "user_unavailable", ip, userAgent)
 		return domain.Session{}, ErrInvalidLink
 	}
-	sess, err := s.issueSession(ctx, lc.UserID)
+	sess, err := s.issueSession(ctx, lc.UserID, kind)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: device link session: %w", err)
 	}

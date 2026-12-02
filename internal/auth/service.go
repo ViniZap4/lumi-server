@@ -83,6 +83,8 @@ type RegisterInput struct {
 	Consent     ConsentInput
 	IP          string
 	UserAgent   string
+	// Client is the declared client kind (domain.NormaliseClient).
+	Client string
 }
 
 type LoginInput struct {
@@ -90,6 +92,9 @@ type LoginInput struct {
 	Password  string
 	IP        string
 	UserAgent string
+	// Client is the declared client kind (domain.NormaliseClient); the
+	// operations executor derives op:<client> from it (SPEC-OPS §10.5).
+	Client string
 }
 
 const (
@@ -133,6 +138,10 @@ func (s *Service) registerSkippingConsent(ctx context.Context, in RegisterInput)
 
 func (s *Service) register(ctx context.Context, in RegisterInput, requireConsent bool) (domain.Session, error) {
 	username, err := canonicaliseUsername(in.Username)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	client, err := domain.NormaliseClient(in.Client)
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -185,7 +194,7 @@ func (s *Service) register(ctx context.Context, in RegisterInput, requireConsent
 		return domain.Session{}, fmt.Errorf("auth: record consent: %w", err)
 	}
 
-	session, err := s.issueSession(ctx, user.ID)
+	session, err := s.issueSession(ctx, user.ID, client)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: register: %w", err)
 	}
@@ -210,11 +219,15 @@ func (s *Service) register(ctx context.Context, in RegisterInput, requireConsent
 // Login authenticates and issues a session. Constant-time on user-not-found
 // via a precomputed dummy hash.
 func (s *Service) Login(ctx context.Context, in LoginInput) (domain.Session, error) {
+	client, err := domain.NormaliseClient(in.Client)
+	if err != nil {
+		return domain.Session{}, err
+	}
 	user, err := s.verifyLogin(ctx, in, domain.ActionAuthLoginFailed)
 	if err != nil {
 		return domain.Session{}, err
 	}
-	session, err := s.issueSession(ctx, user.ID)
+	session, err := s.issueSession(ctx, user.ID, client)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: login issue session: %w", err)
 	}
@@ -495,7 +508,7 @@ func (s *Service) Check(ctx context.Context, token string) (reason string, err e
 	return "", nil
 }
 
-func (s *Service) issueSession(ctx context.Context, userID uuid.UUID) (domain.Session, error) {
+func (s *Service) issueSession(ctx context.Context, userID uuid.UUID, client string) (domain.Session, error) {
 	token, err := IssueToken()
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: issue token: %w", err)
@@ -507,6 +520,7 @@ func (s *Service) issueSession(ctx context.Context, userID uuid.UUID) (domain.Se
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(s.cfg.SessionTTL),
 		LastUsedAt: now,
+		Client:     client,
 	}
 	if err := s.sessions.CreateSession(ctx, sess); err != nil {
 		return domain.Session{}, fmt.Errorf("auth: persist session: %w", err)

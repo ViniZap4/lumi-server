@@ -39,10 +39,10 @@ func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
 // Create / CreateSession (alias) inserts a new session row.
 func (s *SessionStore) Create(ctx context.Context, sess domain.Session) error {
 	const q = `
-INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at)
-VALUES ($1, $2, $3, $4, $5)`
+INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at, client)
+VALUES ($1, $2, $3, $4, $5, $6)`
 	_, err := s.pool.Exec(ctx, q,
-		hashSessionToken(sess.Token), sess.UserID, sess.CreatedAt, sess.ExpiresAt, sess.LastUsedAt,
+		hashSessionToken(sess.Token), sess.UserID, sess.CreatedAt, sess.ExpiresAt, sess.LastUsedAt, sess.ClientOf(),
 	)
 	if err != nil {
 		return fmt.Errorf("session store: create: %w", errMap(err))
@@ -63,12 +63,12 @@ UPDATE sessions
    SET last_used_at = NOW()
  WHERE token_hash = $1
    AND expires_at > NOW()
-RETURNING user_id, created_at, expires_at, last_used_at`
+RETURNING user_id, created_at, expires_at, last_used_at, client`
 
 	h := hashSessionToken(token)
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, h).Scan(
-		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt,
+		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {
@@ -91,12 +91,12 @@ RETURNING user_id, created_at, expires_at, last_used_at`
 // that explicitly via TouchSession.
 func (s *SessionStore) GetSession(ctx context.Context, token string) (domain.Session, error) {
 	const q = `
-SELECT user_id, created_at, expires_at, last_used_at
+SELECT user_id, created_at, expires_at, last_used_at, client
   FROM sessions
  WHERE token_hash = $1`
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, hashSessionToken(token)).Scan(
-		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt,
+		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {

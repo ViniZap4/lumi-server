@@ -36,6 +36,9 @@ type Session struct {
 	CreatedAt  time.Time
 	ExpiresAt  time.Time
 	LastUsedAt time.Time
+	// Client is the kind of client the session was issued to (web, tui,
+	// apple, cli; "" reads as cli). See client.go.
+	Client string
 }
 
 // Vault is the unit of organisation. May be local-only on disk or
