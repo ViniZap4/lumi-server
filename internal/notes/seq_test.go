@@ -202,6 +202,13 @@ type changesResp struct {
 		ID  string `json:"id"`
 		Seq int64  `json:"seq"`
 	} `json:"deleted"`
+	Files []struct {
+		Kind   string `json:"kind"`
+		Path   string `json:"path"`
+		Op     string `json:"op"`
+		SHA256 string `json:"sha256"`
+		Seq    int64  `json:"seq"`
+	} `json:"files"`
 	Head  int64  `json:"head"`
 	More  bool   `json:"more"`
 	Error string `json:"error"`
@@ -349,5 +356,39 @@ func TestChanges_AuthAndValidation(t *testing.T) {
 	}
 	if code, page := getChanges(t, app, owner, f.vault.ID, "?limit=5000"); code != http.StatusOK || len(page.Notes) != 1 {
 		t.Fatalf("limit clamp: %d %+v", code, page)
+	}
+}
+
+// Attachments (SPEC.md "Files"): file changes share the vault seq and
+// come back in the "files" array, in seq order, counted in the limit.
+func TestChanges_CarriesFileEntries(t *testing.T) {
+	f := newSeqFixture(t)
+	ctx := context.Background()
+	user := uuid.New()
+	app := changesApp(f, memberResolver{{f.vault.ID, user}: true})
+
+	if _, err := f.svc.Create(ctx, f.vault.ID, CreateInput{Title: "n"}); err != nil { // seq 1
+		t.Fatal(err)
+	}
+	if _, err := f.repo.RecordFile(ctx, f.vault.ID, domain.FileChange{Path: "attachments/a.png", Op: domain.FileOpPut, SHA256: "ab", Size: 3}); err != nil { // seq 2
+		t.Fatal(err)
+	}
+	if _, err := f.repo.RecordFile(ctx, f.vault.ID, domain.FileChange{Path: "b.pdf", Op: domain.FileOpDelete}); err != nil { // seq 3
+		t.Fatal(err)
+	}
+	code, out := getChanges(t, app, user, f.vault.ID, "?after=0")
+	if code != http.StatusOK || len(out.Notes) != 1 || len(out.Files) != 2 || out.Head != 3 {
+		t.Fatalf("%d %+v", code, out)
+	}
+	if fe := out.Files[0]; fe.Kind != "file" || fe.Path != "attachments/a.png" || fe.Op != "put" || fe.SHA256 != "ab" || fe.Seq != 2 {
+		t.Fatalf("put entry %+v", fe)
+	}
+	if fe := out.Files[1]; fe.Op != "delete" || fe.SHA256 != "" || fe.Seq != 3 {
+		t.Fatalf("delete entry %+v", fe)
+	}
+	// Limit counts file entries too: a page of 2 stops before seq 3.
+	_, out = getChanges(t, app, user, f.vault.ID, "?after=0&limit=2")
+	if !out.More || len(out.Notes)+len(out.Files) != 2 {
+		t.Fatalf("limited page %+v", out)
 	}
 }
