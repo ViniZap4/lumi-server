@@ -228,10 +228,10 @@ func newFixture(t *testing.T) *fixture {
 	f.store.settings[f.bookB] = domain.BookSettings{Timezone: "Europe/Lisbon"}
 	ag := fakeAgenda{
 		f.bookA: {
-			"Semana.md": {Text: "- [ ] Pagar aluguel 🔁 every month 📅 2026-12-10 (@2026-12-10 08:30)\n- [x] Feita 📅 2026-12-01\n- [ ] Ligar 📅 2026-12-04 (@2026-12-04)\n- [ ] Sem data\n- [ ] Antiga 📅 2026-01-02\n"},
-			"Quadro.md": {Text: "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} @@{14:00} #p1\n", Kind: "board"},
-			"Viagem.md": {Text: "# Viagem\n", Meta: map[string]any{"title": "Viagem, Lisboa", "start": "2026-12-18", "end": "2026-12-22"}},
-			"Mapa.canvas": {Text: `{"nodes":[{"id":"n1","type":"text","text":"Kickoff 📅 2026-12-03","x":0,"y":0,"width":250,"height":60}],"edges":[]}`},
+			"Semana.md":            {Text: "- [ ] Pagar aluguel 🔁 every month 📅 2026-12-10 (@2026-12-10 08:30)\n- [x] Feita 📅 2026-12-01\n- [ ] Ligar 📅 2026-12-04 (@2026-12-04)\n- [ ] Sem data\n- [ ] Antiga 📅 2026-01-02\n"},
+			"Quadro.md":            {Text: "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} @@{14:00} #p1\n", Kind: "board"},
+			"Viagem.md":            {Text: "# Viagem\n", Meta: map[string]any{"title": "Viagem, Lisboa", "start": "2026-12-18", "end": "2026-12-22"}},
+			"Mapa.canvas":          {Text: `{"nodes":[{"id":"n1","type":"text","text":"Kickoff 📅 2026-12-03","x":0,"y":0,"width":250,"height":60}],"edges":[]}`},
 			"Diário/2026-12-02.md": {Text: "# hoje\n"},
 		},
 		f.bookB: {
