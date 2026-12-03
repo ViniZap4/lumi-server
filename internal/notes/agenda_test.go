@@ -198,3 +198,35 @@ func TestOps_DailyOpen(t *testing.T) {
 		t.Fatalf("missing template: %d %s", r.status, r.raw)
 	}
 }
+
+// A note's frontmatter status closes it in the agenda when it is a closing
+// word (case and accents ignored) or its project's last workflow lane
+// (SPEC-DATES §3.2, SPEC-PROJECTS §1); the lane is re-read on every query,
+// so editing project.md alone re-closes the notes under it.
+func TestOps_AgendaClosingStatuses(t *testing.T) {
+	f := newOpsFixture(t)
+	f.svc.now = func() time.Time { return time.Date(2026, 12, 3, 15, 0, 0, 0, time.UTC) }
+	f.svc.SetBookSettings(staticSettings{})
+	create := func(key string, p string, meta map[string]any) {
+		t.Helper()
+		r := f.ops(map[string]any{"idempotency_key": key, "ops": []any{op("note.create", "", map[string]any{"path": p, "text": "# x\n", "meta": meta})}})
+		if r.status != 200 || !r.body.Results[0].OK {
+			t.Fatalf("%s: %d %s", p, r.status, r.raw)
+		}
+	}
+	r := f.ops(map[string]any{"idempotency_key": "c-0", "ops": []any{op("project.create", "", map[string]any{
+		"path": "proj/app", "key": "APP", "name": "App", "workflow": []any{"A fazer", "Fazendo", "Entregue"}})}})
+	if r.status != 200 || !r.body.Results[0].OK {
+		t.Fatalf("project.create: %d %s", r.status, r.raw)
+	}
+	create("c-1", "Feito.md", map[string]any{"due": "2026-11-30", "status": "Feito"})
+	create("c-2", "Concluida.md", map[string]any{"due": "2026-11-30", "status": "CONCLUÍDA"})
+	create("c-3", "Aberta.md", map[string]any{"due": "2026-11-30", "status": "Em andamento"})
+	create("c-4", "proj/app/milestones/Beta.md", map[string]any{"lumi": "milestone", "due": "2026-12-01", "status": "entregue"})
+	create("c-5", "Fora.md", map[string]any{"due": "2026-12-04", "status": "Entregue"})
+	week := map[string]any{"from": "2026-12-03", "to": "2026-12-09"}
+	_, out := f.agenda(week)
+	if got := titles(out); got != "2026-11-30 Aberta | 2026-12-04 Fora" {
+		t.Fatalf("open items: %s", got)
+	}
+}

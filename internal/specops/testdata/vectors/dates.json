@@ -1373,6 +1373,11 @@
             "from": 3,
             "insert": "x",
             "to": 4
+          },
+          {
+            "from": 47,
+            "insert": " ✅ 2026-12-02",
+            "to": 47
           }
         ],
         "inverse": [
@@ -1385,9 +1390,14 @@
             "from": 51,
             "insert": " ",
             "to": 52
+          },
+          {
+            "from": 95,
+            "insert": "",
+            "to": 108
           }
         ],
-        "output": "- [ ] Regar plantas 🔁 every week 📅 2026-12-14\n- [x] Regar plantas 🔁 every week 📅 2026-12-07\n- [ ] Outra\n",
+        "output": "- [ ] Regar plantas 🔁 every week 📅 2026-12-14\n- [x] Regar plantas 🔁 every week 📅 2026-12-07 ✅ 2026-12-02\n- [ ] Outra\n",
         "result": {
           "checked": true,
           "next": {
@@ -1395,7 +1405,7 @@
             "n": 0
           },
           "task": {
-            "h": "e3babcae",
+            "h": "1239c866",
             "n": 0
           }
         }
@@ -1490,6 +1500,11 @@
             "from": 3,
             "insert": "x",
             "to": 4
+          },
+          {
+            "from": 60,
+            "insert": " ✅ 2026-12-02",
+            "to": 60
           }
         ],
         "inverse": [
@@ -1502,9 +1517,14 @@
             "from": 64,
             "insert": " ",
             "to": 65
+          },
+          {
+            "from": 121,
+            "insert": "",
+            "to": 134
           }
         ],
-        "output": "- [ ] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-12-30\n- [x] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-11-01\n",
+        "output": "- [ ] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-12-30\n- [x] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-11-01 ✅ 2026-12-02\n",
         "result": {
           "checked": true,
           "next": {
@@ -1512,7 +1532,7 @@
             "n": 0
           },
           "task": {
-            "h": "a9d80c8b",
+            "h": "810095cd",
             "n": 0
           }
         }
@@ -1621,6 +1641,11 @@
             "from": 3,
             "insert": "x",
             "to": 4
+          },
+          {
+            "from": 42,
+            "insert": " ✅ 2026-12-02",
+            "to": 42
           }
         ],
         "inverse": [
@@ -1633,9 +1658,14 @@
             "from": 47,
             "insert": " ",
             "to": 48
+          },
+          {
+            "from": 86,
+            "insert": "",
+            "to": 99
           }
         ],
-        "output": "- [ ] Diário 🔁 every weekday ⏳ 2026-12-07\r\n- [x] Diário 🔁 every weekday ⏳ 2026-12-04\r\n",
+        "output": "- [ ] Diário 🔁 every weekday ⏳ 2026-12-07\r\n- [x] Diário 🔁 every weekday ⏳ 2026-12-04 ✅ 2026-12-02\r\n",
         "result": {
           "checked": true,
           "next": {
@@ -1643,7 +1673,7 @@
             "n": 0
           },
           "task": {
-            "h": "f2777739",
+            "h": "8fb1cf3f",
             "n": 0
           }
         }
@@ -1675,6 +1705,11 @@
             "from": 86,
             "insert": "x",
             "to": 87
+          },
+          {
+            "from": 141,
+            "insert": " ✅ 2026-12-02",
+            "to": 141
           }
         ],
         "inverse": [
@@ -1687,12 +1722,17 @@
             "from": 163,
             "insert": " ",
             "to": 164
+          },
+          {
+            "from": 218,
+            "insert": "",
+            "to": 231
           }
         ],
-        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-11} @@{22:00} 🔁 every week\n\tconferir o disco\n- [x] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-11} @@{22:00} 🔁 every week\n\tconferir o disco\n- [x] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week ✅ 2026-12-02\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
         "result": {
           "card": {
-            "h": "c6f81b0d",
+            "h": "598f8adf",
             "i": 3,
             "lane": "A fazer"
           },
@@ -1707,6 +1747,102 @@
       "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
       "name": "card.toggle/recurring-inserts-next-above",
       "op": "card.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "2eb985c4",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 24,
+            "insert": "x",
+            "to": 25
+          },
+          {
+            "from": 34,
+            "insert": " ✅ 2026-12-02",
+            "to": 34
+          }
+        ],
+        "inverse": [
+          {
+            "from": 24,
+            "insert": " ",
+            "to": 25
+          },
+          {
+            "from": 34,
+            "insert": "",
+            "to": 47
+          }
+        ],
+        "output": "---\nlumi: sprint\n---\n- [x] Revisar ✅ 2026-12-02\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "2eb0a2a8",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\nlumi: sprint\n---\n- [ ] Revisar\n",
+      "name": "task.toggle/inline-sprint-stamps",
+      "op": "task.toggle",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "task": {
+          "h": "2eb985c4",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 23,
+            "insert": "x",
+            "to": 24
+          }
+        ],
+        "inverse": [
+          {
+            "from": 23,
+            "insert": " ",
+            "to": 24
+          }
+        ],
+        "output": "---\ntitle: Nota\n---\n- [x] Revisar\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "9b36464c",
+            "n": 0
+          }
+        }
+      },
+      "input": "---\ntitle: Nota\n---\n- [ ] Revisar\n",
+      "name": "task.toggle/inline-plain-no-stamp",
+      "op": "task.toggle",
+      "tags": [
+        "inline"
+      ]
     },
     {
       "args": {

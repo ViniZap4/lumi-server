@@ -35,20 +35,53 @@ const (
 	ProjectIssues     = "notas"
 )
 
-// closedWords are the frontmatter statuses that close an issue, an epic
-// or a milestone (lowercase; the project's last workflow lane too).
+// closedWords are the frontmatter statuses that close a note: an issue,
+// an epic, a milestone or any dated note of the agenda (SPEC-PROJECTS §1,
+// SPEC-DATES §3.2). Compared folded (FoldStatus): case and accents do not
+// matter, so "Concluída", "concluida" and "CONCLUÍDA" all close.
 var closedWords = map[string]bool{
-	"done": true, "closed": true, "feito": true, "concluído": true, "concluido": true,
-	"fechado": true, "cancelado": true, "cancelled": true, "canceled": true, "resolvido": true,
+	"done": true, "closed": true, "feito": true, "feita": true,
+	"concluido": true, "concluida": true, "fechado": true, "fechada": true,
+	"resolvido": true, "resolvida": true,
+	"cancelado": true, "cancelada": true, "canceled": true, "cancelled": true,
+	"arquivado": true, "arquivada": true,
+}
+
+// FoldStatus is a status compared case- and accent-insensitively: the
+// canonical decomposition (NFD) without its combining marks, lowercased,
+// trimmed.
+func FoldStatus(s string) string {
+	d := NFDKey(strings.TrimSpace(s))
+	var b strings.Builder
+	for _, r := range d {
+		if ccc(r) == 0 {
+			b.WriteRune(r)
+		}
+	}
+	return strings.ToLower(b.String())
+}
+
+// StatusCloses reports whether a note's frontmatter status closes it: one
+// of closedWords, or the last (Complete) lane of its project's workflow
+// (folded alike). The agenda and project.status share it.
+func StatusCloses(status string, workflow []string) bool {
+	f := FoldStatus(status)
+	if f == "" {
+		return false
+	}
+	if closedWords[f] {
+		return true
+	}
+	return len(workflow) > 0 && FoldStatus(workflow[len(workflow)-1]) == f
 }
 
 // pmProject is a loaded project folder.
 type pmProject struct {
-	dir    string // "" for a project at the book root
-	file   string // <dir>/project.md
-	meta   map[string]any
-	key    string
-	closed map[string]bool // closing statuses (closedWords + the last workflow lane)
+	dir      string // "" for a project at the book root
+	file     string // <dir>/project.md
+	meta     map[string]any
+	key      string
+	workflow []string // the project's workflow lanes (the last one closes)
 	// notes of the folder, by role (sorted paths)
 	backlog    string
 	sprints    []string
@@ -92,13 +125,7 @@ func loadProject(in *MultiIn, arg string, ctx *Ctx) (*pmProject, *OpError) {
 		return nil, errf(ErrInvalidArgs, "%s is not a project (lumi: %s)", p.file, v)
 	}
 	p.key, _ = p.meta["key"].(string)
-	p.closed = map[string]bool{}
-	for k := range closedWords {
-		p.closed[k] = true
-	}
-	if wf := stringList(p.meta["workflow"]); len(wf) > 0 {
-		p.closed[strings.ToLower(wf[len(wf)-1])] = true
-	}
+	p.workflow = stringList(p.meta["workflow"])
 	prefix := ""
 	if dir != "" {
 		prefix = dir + "/"
@@ -333,7 +360,7 @@ func buildModel(in *MultiIn, p *pmProject, ctx *Ctx) *pmModel {
 		}
 	}
 	for _, is := range m.issues {
-		is.done = m.p.closed[strings.ToLower(is.status)] || (is.card != nil && is.card.done)
+		is.done = StatusCloses(is.status, m.p.workflow) || (is.card != nil && is.card.done)
 	}
 	return m
 }
@@ -386,7 +413,7 @@ func progress(is []*pmIssue) map[string]any {
 
 // stateOf is aberto | concluído | atrasado (computed, never written).
 func (m *pmModel) stateOf(status, due string) string {
-	if m.p.closed[strings.ToLower(status)] {
+	if StatusCloses(status, m.p.workflow) {
 		return "concluído"
 	}
 	if due != "" && due < m.today {
@@ -1154,12 +1181,9 @@ func planIssueCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		if tkind != "markdown" {
 			return nil, nil, errf(ErrInvalidArgs, "the template %s is not a markdown note", tp)
 		}
-		vars := ctx.templateVars(oneLine(a.Title), folder)
-		tb = strings.NewReplacer("{{key}}", key, "{{project}}", pmTitle(p.file, p.meta)).Replace(normEOL(tb))
-		body, _ = renderTemplate(tb, vars)
-		if d := strings.TrimSpace(a.Body); d != "" {
-			body = strings.TrimRight(body, "\n") + "\n\n" + d + "\n"
-		}
+		vars := issueVars(ctx.templateVars(oneLine(a.Title), folder), key, pmTitle(p.file, p.meta))
+		rendered, cur := renderTemplate(normEOL(tb), vars)
+		body = issueBody(rendered, cur, a.Body)
 		for k, v := range renderMeta(tmeta, vars) {
 			if _, set := meta[k]; !set && MetaKeys[k] {
 				meta[k] = v
@@ -1193,6 +1217,48 @@ func planIssueCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		res["board"] = board
 	}
 	return steps, res, nil
+}
+
+// issueVars are the template variables of a new issue (issue.create and
+// card.promote into a project, SPEC-PROJECTS §3): {{key}} is the KEY-n,
+// {{project}} the project's title.
+func issueVars(v TemplateVars, key, project string) TemplateVars {
+	v.Key, v.Project = key, project
+	return v
+}
+
+// issueBody places issue.create's body in the rendered template
+// (SPEC-PROJECTS §3): at the template's first {{cursor}}; else at the end
+// of the first section headed "Descrição" (any level; case and accents
+// ignored); else after the template, past a blank line.
+func issueBody(tpl string, cursor int, body string) string {
+	d := strings.Trim(normEOL(body), "\n")
+	if strings.TrimSpace(d) == "" {
+		return tpl
+	}
+	if cursor >= 0 {
+		return tpl[:cursor] + d + tpl[cursor:]
+	}
+	ls := scanMarkdown(tpl)
+	for _, l := range ls {
+		if l.heading == 0 || l.inFence || FoldStatus(l.headingText) != "descricao" {
+			continue
+		}
+		at, pre, err := sectionInsert(tpl, ls, l.headingText, false)
+		if err != nil {
+			break
+		}
+		eol := eolOf(tpl)
+		ins := pre + d + eol
+		if rest := tpl[at:]; strings.TrimSpace(rest) != "" && !strings.HasPrefix(strings.TrimLeft(rest, " \t"), "\n") && !strings.HasPrefix(strings.TrimLeft(rest, " \t"), "\r\n") {
+			ins += eol
+		}
+		return tpl[:at] + ins + tpl[at:]
+	}
+	if strings.TrimSpace(tpl) == "" {
+		return d + "\n"
+	}
+	return strings.TrimRight(tpl, "\n") + "\n\n" + d + "\n"
 }
 
 // ---- issue.set -------------------------------------------------------------------

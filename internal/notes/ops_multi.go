@@ -92,10 +92,17 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 }
 
 // projectWideOps read a whole project folder (docs/SPEC-PROJECTS.md).
+// Every multi op taking a `project` is here unless projectFileOps lists
+// it (TestProjectWideOpsCoverRegistry keeps the two in step with the
+// registry).
 var projectWideOps = map[string]bool{
 	"project.status": true, "roadmap.read": true, "milestone.create": true, "epic.create": true,
-	"issue.create": true, "issue.set": true,
+	"issue.create": true, "issue.set": true, "issue.list": true,
 }
+
+// projectFileOps take a `project` but read only its project.md (every
+// project.md is always handed over).
+var projectFileOps = map[string]bool{"sprint.create": true}
 
 // issueProjectDir is the folder above an issue holding project.md (up to
 // three levels, like the planners' projectRoot), or "".

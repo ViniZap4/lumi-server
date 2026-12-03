@@ -2134,6 +2134,907 @@
     },
     {
       "args": {
+        "body": "Entrevistar 5 pessoas.",
+        "card": false,
+        "project": "proj/app",
+        "template": "Modelos/Projeto/Issue cursor.md",
+        "title": "Relatório"
+      },
+      "ctx": {
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "proj/app/notas/APP-6 Relatório.md": "# APP-6 Relatório\n\nProjeto: App\n\n## Descrição\n\nEntrevistar 5 pessoas.\n\n## Critérios\n\n- [ ] \n"
+        },
+        "result": {
+          "key": "APP-6",
+          "path": "proj/app/notas/APP-6 Relatório.md",
+          "template": "Modelos/Projeto/Issue cursor.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# APP-6 Relatório\n\nProjeto: App\n\n## Descrição\n\nEntrevistar 5 pessoas.\n\n## Critérios\n\n- [ ] \n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 92
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "lumi": "issue",
+                "status": "A fazer",
+                "tags": [
+                  "APP-6"
+                ],
+                "title": "Relatório"
+              }
+            },
+            "note": "proj/app/notas/APP-6 Relatório.md"
+          }
+        ]
+      },
+      "name": "issue.create/template-body-cursor",
+      "notes": {
+        "Modelos/Projeto/Issue cursor.md": {
+          "text": "# {{key}} {{title}}\n\nProjeto: {{project}}\n\n## Descrição\n\n{{cursor}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "tags": [
+              "{{key}}"
+            ],
+            "title": "Issue"
+          }
+        },
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "op": "issue.create"
+    },
+    {
+      "args": {
+        "body": "Entrevistar.",
+        "card": false,
+        "project": "proj/app",
+        "template": "Modelos/Projeto/Issue desc.md",
+        "title": "Relatório"
+      },
+      "ctx": {
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "proj/app/notas/APP-6 Relatório.md": "# APP-6 Relatório\n\n### descricao\n\nContexto.\n\nEntrevistar.\n\n## Critérios\n\n- [ ] \n"
+        },
+        "result": {
+          "key": "APP-6",
+          "path": "proj/app/notas/APP-6 Relatório.md",
+          "template": "Modelos/Projeto/Issue desc.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# APP-6 Relatório\n\n### descricao\n\nContexto.\n\nEntrevistar.\n\n## Critérios\n\n- [ ] \n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 80
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "lumi": "issue",
+                "status": "A fazer",
+                "title": "Relatório"
+              }
+            },
+            "note": "proj/app/notas/APP-6 Relatório.md"
+          }
+        ]
+      },
+      "name": "issue.create/template-body-descricao",
+      "notes": {
+        "Modelos/Projeto/Issue desc.md": {
+          "text": "# {{key}} {{title}}\n\n### descricao\n\nContexto.\n\n## Critérios\n\n- [ ] \n"
+        },
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "op": "issue.create"
+    },
+    {
+      "args": {
+        "body": "Entrevistar.",
+        "card": false,
+        "project": "proj/app",
+        "template": "Modelos/Projeto/Issue vazio.md",
+        "title": "Relatório"
+      },
+      "ctx": {
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "proj/app/notas/APP-6 Relatório.md": "# APP-6\n\n## Descrição\n\nEntrevistar.\n\n## Critérios\n"
+        },
+        "result": {
+          "key": "APP-6",
+          "path": "proj/app/notas/APP-6 Relatório.md",
+          "template": "Modelos/Projeto/Issue vazio.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# APP-6\n\n## Descrição\n\nEntrevistar.\n\n## Critérios\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 50
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "lumi": "issue",
+                "status": "A fazer",
+                "title": "Relatório"
+              }
+            },
+            "note": "proj/app/notas/APP-6 Relatório.md"
+          }
+        ]
+      },
+      "name": "issue.create/template-body-empty-descricao",
+      "notes": {
+        "Modelos/Projeto/Issue vazio.md": {
+          "text": "# {{key}}\n\n## Descrição\n\n## Critérios\n"
+        },
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "op": "issue.create"
+    },
+    {
+      "args": {
+        "body": "Entrevistar.",
+        "card": false,
+        "project": "proj/app",
+        "template": "Modelos/Projeto/Issue.md",
+        "title": "Relatório"
+      },
+      "ctx": {
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "proj/app/notas/APP-6 Relatório.md": "# APP-6 Relatório\n\n## Critérios\n\n- [ ] \n\nEntrevistar.\n"
+        },
+        "result": {
+          "key": "APP-6",
+          "path": "proj/app/notas/APP-6 Relatório.md",
+          "template": "Modelos/Projeto/Issue.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# APP-6 Relatório\n\n## Critérios\n\n- [ ] \n\nEntrevistar.\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 54
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "lumi": "issue",
+                "status": "A fazer",
+                "title": "Relatório"
+              }
+            },
+            "note": "proj/app/notas/APP-6 Relatório.md"
+          }
+        ]
+      },
+      "name": "issue.create/template-body-append",
+      "notes": {
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "op": "issue.create"
+    },
+    {
+      "args": {
+        "board": "proj/app/backlog.md",
+        "card": {
+          "h": "17b78d52",
+          "i": 1,
+          "lane": "Ideias"
+        }
+      },
+      "ctx": {
+        "rules": [
+          {
+            "folder": "proj/app/notas",
+            "template": "Modelos/Projeto/Issue tpl.md"
+          }
+        ],
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "proj/app/backlog.md": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] [Avulso](<notas/APP-6 Avulso.md>) [est:: 2] ^ix1li6\n\n## Pronto\n\n",
+          "proj/app/notas/APP-6 Avulso.md": "# APP-6 Avulso\n\nProjeto: App\n"
+        },
+        "result": {
+          "card": {
+            "h": "4fd4f5bb",
+            "i": 1,
+            "id": "ix1li6",
+            "lane": "Ideias"
+          },
+          "link": "[Avulso](<notas/APP-6 Avulso.md>)",
+          "note": "proj/app/notas/APP-6 Avulso.md",
+          "template": "Modelos/Projeto/Issue tpl.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# APP-6 Avulso\n\nProjeto: App\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 29
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "lumi": "issue",
+                "status": "Ideias",
+                "tags": [
+                  "APP-6"
+                ],
+                "title": "Avulso"
+              }
+            },
+            "note": "proj/app/notas/APP-6 Avulso.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 63,
+                "insert": "[Avulso](<notas/APP-6 Avulso.md>) [est:: 2] ^ix1li6",
+                "to": 79
+              }
+            ],
+            "inverse": [
+              {
+                "from": 63,
+                "insert": "Avulso [est:: 2]",
+                "to": 114
+              }
+            ],
+            "note": "proj/app/backlog.md"
+          }
+        ]
+      },
+      "name": "card.promote/project-issue-template",
+      "notes": {
+        "Modelos/Projeto/Issue tpl.md": {
+          "text": "# {{key}} {{title}}\n\nProjeto: {{project}}\n",
+          "meta": {
+            "tags": [
+              "{{key}}"
+            ],
+            "title": "Issue"
+          }
+        },
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "op": "card.promote"
+    },
+    {
+      "args": {
         "est": 2,
         "project": "web",
         "title": "Tema escuro"
@@ -4296,6 +5197,325 @@
             "status": "active",
             "target": "2026-12-31",
             "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "op": "project.status"
+    },
+    {
+      "args": {
+        "project": "proj/app"
+      },
+      "ctx": {
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "backlog_cards": 2,
+          "current": "proj/app/sprints/2026-S49.md",
+          "epics": [
+            {
+              "color": "4",
+              "done": 1,
+              "done_est": 3,
+              "est": 5,
+              "issues": 2,
+              "milestone": "proj/app/milestones/Beta.md",
+              "path": "proj/app/epicos/Auth.md",
+              "percent": 60,
+              "start": "2026-11-23",
+              "state": "aberto",
+              "status": "aberto",
+              "target": "2026-12-06",
+              "title": "Auth"
+            }
+          ],
+          "health": {
+            "days": 7,
+            "days_left": 3,
+            "done_est": 0,
+            "elapsed": 4,
+            "expected_est": 4.57,
+            "scope_added": 1,
+            "sprint": "proj/app/sprints/2026-S49.md",
+            "state": "behind",
+            "total_est": 8
+          },
+          "issues": {
+            "closed": 3,
+            "open": 3,
+            "total": 6
+          },
+          "key": "APP",
+          "milestones": [
+            {
+              "done": 1,
+              "done_est": 3,
+              "due": "2026-12-01",
+              "est": 5,
+              "issues": 2,
+              "path": "proj/app/milestones/Beta.md",
+              "percent": 60,
+              "state": "atrasado",
+              "status": "aberto",
+              "tasks": 2,
+              "tasks_done": 1,
+              "title": "Beta"
+            },
+            {
+              "done": 0,
+              "done_est": 0,
+              "due": "2026-12-01",
+              "est": 5,
+              "issues": 1,
+              "path": "proj/app/milestones/GA.md",
+              "percent": 0,
+              "state": "concluído",
+              "status": "Arquivado",
+              "tasks": 0,
+              "tasks_done": 0,
+              "title": "GA"
+            }
+          ],
+          "overdue": [],
+          "project": "proj/app/project.md",
+          "recent_issues": [
+            {
+              "done": true,
+              "est": 1,
+              "key": "APP-8",
+              "path": "proj/app/notas/APP-8 Busca.md",
+              "status": "entregue",
+              "title": "Busca"
+            },
+            {
+              "done": true,
+              "est": 2,
+              "key": "APP-7",
+              "path": "proj/app/notas/APP-7 Cache.md",
+              "status": "CONCLUÍDA",
+              "title": "Cache"
+            },
+            {
+              "board": "proj/app/backlog.md",
+              "done": false,
+              "est": 1,
+              "key": "APP-5",
+              "lane": "Ideias",
+              "path": "proj/app/notas/APP-5 Docs.md",
+              "status": "Ideias",
+              "title": "Docs"
+            },
+            {
+              "board": "proj/app/sprints/2026-S49.md",
+              "done": false,
+              "due": "2026-12-04",
+              "est": 5,
+              "key": "APP-3",
+              "lane": "Fazendo",
+              "milestone": "proj/app/milestones/GA.md",
+              "path": "proj/app/notas/APP-3 Perfil.md",
+              "sprint": "proj/app/sprints/2026-S49.md",
+              "status": "Fazendo",
+              "title": "Perfil"
+            },
+            {
+              "assignee": "ana",
+              "board": "proj/app/sprints/2026-S49.md",
+              "done": false,
+              "epic": "proj/app/epicos/Auth.md",
+              "est": 2,
+              "key": "APP-2",
+              "lane": "A fazer",
+              "path": "proj/app/notas/APP-2 Logout.md",
+              "sprint": "proj/app/sprints/2026-S49.md",
+              "status": "A fazer",
+              "title": "Logout"
+            },
+            {
+              "board": "proj/app/sprints/2026-S48.md",
+              "done": true,
+              "epic": "proj/app/epicos/Auth.md",
+              "est": 3,
+              "key": "APP-1",
+              "lane": "Feito",
+              "path": "proj/app/notas/APP-1 Login.md",
+              "sprint": "proj/app/sprints/2026-S48.md",
+              "status": "Feito",
+              "title": "Login"
+            }
+          ],
+          "sprints": [
+            {
+              "done_est": 5,
+              "end": "2026-11-29",
+              "path": "proj/app/sprints/2026-S48.md",
+              "start": "2026-11-23",
+              "status": "closed",
+              "total_est": 5
+            },
+            {
+              "done_est": 0,
+              "end": "2026-12-06",
+              "path": "proj/app/sprints/2026-S49.md",
+              "start": "2026-11-30",
+              "status": "active",
+              "total_est": 8
+            }
+          ],
+          "status": "active",
+          "title": "App",
+          "velocity": {
+            "average": 5,
+            "sprints": [
+              {
+                "done_est": 5,
+                "name": "2026-S48",
+                "path": "proj/app/sprints/2026-S48.md"
+              }
+            ]
+          }
+        },
+        "steps": []
+      },
+      "name": "project.status/closing-folded",
+      "notes": {
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "Arquivado",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/notas/APP-7 Cache.md": {
+          "text": "# Cache\n",
+          "meta": {
+            "est": 2,
+            "lumi": "issue",
+            "status": "CONCLUÍDA",
+            "title": "Cache"
+          }
+        },
+        "proj/app/notas/APP-8 Busca.md": {
+          "text": "# Busca\n",
+          "meta": {
+            "est": 1,
+            "lumi": "issue",
+            "status": "entregue",
+            "title": "Busca"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App",
+            "workflow": [
+              "Ideias",
+              "Fazendo",
+              "Entregue"
+            ]
           }
         },
         "proj/app/sprints/2026-S48.md": {

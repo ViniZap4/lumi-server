@@ -270,18 +270,25 @@ func planTaskStatusChange(text string, ls []mdLine, i int, sym string, mod *stri
 	l := ls[i]
 	set := ctx.statuses()
 	from, to := set.Of(l.status), set.Of(sym)
-	es := statusEdits(l.s, l.start, l.box-l.start, l.boxLen, l.status, l.mod, sym, mod, from, to, ctx)
+	var nx []string
+	recurs := false
+	if to.Type == StatusDone && !from.Done() {
+		nx, recurs = nextOccurrenceLines([]string{l.s}, ctx.today())
+	}
+	sctx := ctx
+	if recurs {
+		sctx = ctx.stamped() // the completed occurrence keeps its ✅
+	}
+	es := statusEdits(l.s, l.start, l.box-l.start, l.boxLen, l.status, l.mod, sym, mod, from, to, sctx)
 	at := i
 	var next []string
-	if to.Type == StatusDone && !from.Done() {
-		if nx, ok := nextOccurrenceLines([]string{l.s}, ctx.today()); ok {
-			rel := l.box - l.start
-			c := nx[0]
-			c = c[:rel] + set.TodoSymbol() + c[rel+l.boxLen:]
-			es = append(es, Edit{l.start, l.start, c + eolOf(text)})
-			next = nx
-			at = i + 1
-		}
+	if recurs {
+		rel := l.box - l.start
+		c := nx[0]
+		c = c[:rel] + set.TodoSymbol() + c[rel+l.boxLen:]
+		es = append(es, Edit{l.start, l.start, c + eolOf(text)})
+		next = nx
+		at = i + 1
 	}
 	plan := &Plan{Edits: es}
 	after := Apply(text, mustNorm(text, es))

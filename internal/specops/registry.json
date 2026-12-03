@@ -1140,7 +1140,7 @@
     {
       "name": "task.toggle",
       "version": 1,
-      "summary": "Check or uncheck a task (one-character edit): an open status becomes the first DONE status (`x`), a DONE or CANCELLED one the first TODO (space); the modifier is kept. Idempotent when `checked` is given. Checking a recurring item (🔁) inserts its next occurrence above it in the same plan.",
+      "summary": "Check or uncheck a task (one-character edit): an open status becomes the first DONE status (`x`), a DONE or CANCELLED one the first TODO (space); the modifier is kept. Idempotent when `checked` is given. Checking a recurring item (🔁) inserts its next occurrence above it in the same plan and stamps the completed one ✅ today.",
       "summary_pt": "Marcar tarefa",
       "caps": [
         "note.edit"
@@ -1383,7 +1383,7 @@
     {
       "name": "card.toggle",
       "version": 1,
-      "summary": "Check or uncheck a card. Idempotent when `checked` is given. Checking a recurring item (🔁) inserts its next occurrence above it in the same plan.",
+      "summary": "Check or uncheck a card. Idempotent when `checked` is given. Checking a recurring item (🔁) inserts its next occurrence above it in the same plan and stamps the completed one ✅ today.",
       "summary_pt": "Concluir cartão",
       "caps": [
         "note.edit"
@@ -1572,7 +1572,7 @@
     {
       "name": "card.promote",
       "version": 1,
-      "summary": "Promote a card to a note (`<KEY>-<n> <title>.md` in a project; else the promote-target rule's folder or the board's, named by the folder rule); `template` (else the folder rule's) renders the note; the card becomes a link (ctx.link_style: markdown by default, or wiki) with a ^id.",
+      "summary": "Promote a card to a note (`<KEY>-<n> <title>.md` in a project; else the promote-target rule's folder or the board's, named by the folder rule); `template` (else the folder rule's) renders the note; the card becomes a link (ctx.link_style: markdown by default, or wiki) with a ^id. In a project the note is an issue: `lumi: issue`, and the template's {{key}} / {{project}} are filled as in issue.create.",
       "summary_pt": "Promover a nota",
       "caps": [
         "note.create",
@@ -2732,7 +2732,7 @@
     {
       "name": "agenda.read",
       "version": 1,
-      "summary": "Dated tasks, cards, canvas text nodes, notes with frontmatter dates and daily notes of the book in a date window (plus overdue and, on request, undated items), sorted by date and time.",
+      "summary": "Dated tasks, cards, canvas text nodes, notes with frontmatter dates and daily notes of the book in a date window (plus overdue and, on request, undated items), sorted by date and time. A note's frontmatter status closes it (closing words or its project's last workflow lane, case and accents ignored); titles read links as their labels.",
       "summary_pt": "Agenda",
       "caps": [
         "note.read"
@@ -3074,7 +3074,7 @@
     {
       "name": "issue.create",
       "version": 1,
-      "summary": "Create an issue `<project>/notas/<KEY>-<n> <title>.md` (lumi: issue and its fields) and, unless card is false, a card linking to it at the end of the backlog's (or the sprint's) first lane or `lane`.",
+      "summary": "Create an issue `<project>/notas/<KEY>-<n> <title>.md` (lumi: issue and its fields) and, unless card is false, a card linking to it at the end of the backlog's (or the sprint's) first lane or `lane`. With a template, `body` goes at the template's {{cursor}}, else at the end of its \"Descrição\" section, else after it.",
       "summary_pt": "Nova issue",
       "caps": [
         "note.create",

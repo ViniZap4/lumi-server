@@ -187,6 +187,11 @@ type TemplateVars struct {
 	Folder string `json:"folder,omitempty"`
 	Source string `json:"source,omitempty"`
 	Task   string `json:"task,omitempty"`
+	// Key and Project are a new issue's KEY-n and its project's title
+	// (issue.create, card.promote into a project); "" = not an issue:
+	// {{key}} / {{project}} are left as written.
+	Key     string `json:"key,omitempty"`
+	Project string `json:"project,omitempty"`
 	// JSON escapes values for the inside of a JSON string (.canvas templates).
 	JSON bool `json:"json,omitempty"`
 }
@@ -210,12 +215,16 @@ func renderTemplate(tpl string, v TemplateVars) (string, int) {
 		}
 		val, ok := "", true
 		switch name {
-		case "title", "book", "folder", "source", "task":
+		case "title", "book", "folder", "source", "task", "key", "project":
 			if hasFmt {
 				ok = false
 				break
 			}
 			switch name {
+			case "key":
+				val, ok = v.Key, v.Key != ""
+			case "project":
+				val, ok = v.Project, v.Project != ""
 			case "title":
 				val = v.Title
 			case "book":

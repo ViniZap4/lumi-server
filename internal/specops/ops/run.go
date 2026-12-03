@@ -119,6 +119,9 @@ func Run(name, text string, args json.RawMessage, ctx Ctx) (*Output, *OpError) {
 	if err := checkLinkStyle(ctx); err != nil {
 		return nil, err
 	}
+	if ctx.Frontmatter == FrontmatterInline {
+		ctx.text = text
+	}
 	plan, err := p(text, args, &ctx)
 	if err != nil {
 		return nil, err

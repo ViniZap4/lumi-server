@@ -91,6 +91,10 @@ func noteCtx(ctx *Ctx, p string, n NoteIn) *Ctx {
 		c.Kind = kindOfPath(p, n.Text)
 	}
 	c.Meta = n.Meta
+	c.text = ""
+	if c.inline() {
+		c.text = n.Text
+	}
 	return &c
 }
 
@@ -835,10 +839,15 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		return nil, nil, errf(ErrInvalidArgs, "the card has no title; pass title")
 	}
 	root := projectRoot(in, a.Board)
-	key := a.Key
-	if key == "" && root != "" {
-		if pn, ok := in.Notes[path.Join(root, "project.md")]; ok {
-			key, _ = noteMeta(pn, ctx)["key"].(string)
+	key, project := a.Key, ""
+	if root != "" {
+		pf := path.Join(root, "project.md")
+		if pn, ok := in.Notes[pf]; ok {
+			pm := noteMeta(pn, ctx)
+			if key == "" {
+				key, _ = pm["key"].(string)
+			}
+			project = pmTitle(pf, pm)
 		}
 	}
 	// folder: the argument, else the project's notas, else the rule
@@ -882,7 +891,14 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 				}
 			}
 		}
-		name = key + "-" + strconv.Itoa(n+1) + " " + title
+		ik := key + "-" + strconv.Itoa(n+1)
+		name = ik + " " + title
+		// a KEY-n note is an issue (SPEC-PROJECTS §3): the issue
+		// template variables and `lumi: issue`, as issue.create
+		if project == "" {
+			project = key
+		}
+		vars = issueVars(vars, ik, project)
 	} else if rule != nil && rule.Name != "" {
 		name = RuleFileName(rule.Name, vars)
 	}
@@ -902,6 +918,9 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	// new note
 	m := metaOf(content)
 	meta := map[string]any{"title": title, "status": b.Lanes[c.Lane].Title}
+	if vars.Key != "" {
+		meta["lumi"] = "issue"
+	}
 	if m.Due != "" {
 		meta["due"] = m.Due
 	}

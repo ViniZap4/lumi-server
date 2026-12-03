@@ -392,13 +392,22 @@ func planCardStatusChange(b *Board, c *Card, sym string, mod *string, ctx *Ctx) 
 	set := ctx.statuses()
 	first := firstLine(b, c)
 	var es []Edit
-	var from TaskStatus
+	from := set.Of(" ")
 	if c.HasCheckbox {
 		from = set.Of(c.Status)
+	}
+	copyText, recurs := "", false
+	if set.Of(sym).Type == StatusDone && !from.Done() {
+		copyText, recurs = nextCardOccurrence(b, c, ctx.today())
+	}
+	sctx := ctx
+	if recurs {
+		sctx = ctx.stamped() // the completed occurrence keeps its ✅
+	}
+	if c.HasCheckbox {
 		to := set.Of(sym)
-		es = statusEdits(first, c.Start, c.CheckOffset-c.Start, c.CheckLen, c.Status, c.Modifier, sym, mod, from, to, ctx)
+		es = statusEdits(first, c.Start, c.CheckOffset-c.Start, c.CheckLen, c.Status, c.Modifier, sym, mod, from, to, sctx)
 	} else {
-		from = set.Of(" ")
 		m := ""
 		if mod != nil {
 			m = *mod
@@ -406,16 +415,14 @@ func planCardStatusChange(b *Board, c *Card, sym string, mod *string, ctx *Ctx) 
 		es = append(es, Edit{c.TextStart, c.TextStart, "[" + sym + m + "] "})
 		// stamps on the line as it will read after the insert
 		to := set.Of(sym)
-		if st := statusEdits(first, c.Start, 0, 0, sym, m, sym, nil, from, to, ctx); len(st) > 0 {
+		if st := statusEdits(first, c.Start, 0, 0, sym, m, sym, nil, from, to, sctx); len(st) > 0 {
 			es = append(es, st...)
 		}
 	}
 	idx, recurred := c.Index, false
-	if set.Of(sym).Type == StatusDone && !from.Done() {
-		if copyText, ok := nextCardOccurrence(b, c, ctx.today()); ok {
-			es = append(es, Edit{c.Start, c.Start, copyText + b.EOL})
-			idx, recurred = c.Index+1, true
-		}
+	if recurs {
+		es = append(es, Edit{c.Start, c.Start, copyText + b.EOL})
+		idx, recurred = c.Index+1, true
 	}
 	after := Apply(b.Text, mustNorm(b.Text, es))
 	res := map[string]any{"checked": set.Of(sym).Done(), "card": cardAddrIn(after, b.Lanes[c.Lane].Title, c.Lane, idx)}

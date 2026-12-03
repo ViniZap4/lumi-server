@@ -999,6 +999,7 @@
               "set": {
                 "assignee": "ana",
                 "due": "2026-12-20",
+                "lumi": "issue",
                 "status": "Ideias",
                 "title": "Mind map"
               }
@@ -1097,6 +1098,7 @@
               "set": {
                 "assignee": "ana",
                 "due": "2026-12-20",
+                "lumi": "issue",
                 "status": "Ideias",
                 "title": "Mind map"
               }

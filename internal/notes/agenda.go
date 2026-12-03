@@ -88,6 +88,11 @@ type agendaNoteEntry struct {
 	seq   int64
 	path  string
 	items []ops.AgendaItem
+	// a project.md with a workflow: its folder and lanes (the last lane
+	// closes the notes under it, ops.CloseAgendaByWorkflow)
+	project  bool
+	wfDir    string
+	workflow []string
 }
 
 type bookAgenda struct {
@@ -183,6 +188,7 @@ func (s *Service) agendaItems(ctx context.Context, vaultID uuid.UUID) ([]ops.Age
 	seen := make(map[string]bool, len(all))
 	ids := make(map[string]string, len(all))
 	var items []ops.AgendaItem
+	workflows := map[string][]string{}
 	pctx := ops.Ctx{Frontmatter: ops.FrontmatterExternal, Daily: daily, TaskStatuses: statuses}
 	for _, n := range all {
 		if err := ctx.Err(); err != nil {
@@ -199,12 +205,20 @@ func (s *Service) agendaItems(ctx context.Context, vaultID uuid.UUID) ([]ops.Age
 			}
 			if rerr == nil {
 				text := string(s.liveBody(vaultID, n.ID, body))
-				e.items = ops.AgendaNote(n.Path, ops.NoteIn{Text: text, Kind: opKind(n.Path, front), Meta: jsonMeta(front)}, pctx)
+				in := ops.NoteIn{Text: text, Kind: opKind(n.Path, front), Meta: jsonMeta(front)}
+				e.items = ops.AgendaNote(n.Path, in, pctx)
+				e.wfDir, e.workflow, e.project = ops.ProjectWorkflow(n.Path, in, pctx)
 			}
 			b.notes[n.ID] = e
 		}
 		items = append(items, e.items...)
+		if e.project {
+			workflows[e.wfDir] = e.workflow
+		}
 	}
+	// SPEC-DATES §3.2: a note whose status is its project's last workflow
+	// lane is done (the closing words are already applied per note)
+	ops.CloseAgendaByWorkflow(items, workflows)
 	for id := range b.notes {
 		if !seen[id] {
 			delete(b.notes, id)

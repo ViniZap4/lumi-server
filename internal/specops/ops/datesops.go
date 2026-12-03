@@ -615,6 +615,9 @@ type AgendaItem struct {
 	// links are the item's link targets as written (LinkAgenda resolves
 	// them against the book's paths).
 	links []agendaLink
+	// status is a note item's frontmatter status (CloseAgendaByWorkflow
+	// closes it when it is its project's last workflow lane).
+	status string
 }
 
 // agendaLink is one link of a task or card's text, unresolved.
@@ -666,7 +669,15 @@ func agendaTitle(s string) (title string, tags, people []string) {
 		}
 		cut = append(cut, Edit{t.Start, t.End, ""})
 	}
-	sort.Slice(cut, func(i, j int) bool { return cut[i].From < cut[j].From })
+	// links read as their labels: [label](dest) → label, [[t|alias]] →
+	// alias, [[t]] → t, [[#h]] → h (embeds stay as written)
+	for _, l := range ScanLinks(s, 0) {
+		if l.Embed {
+			continue
+		}
+		cut = append(cut, Edit{l.Start, l.End, linkLabelText(l)})
+	}
+	sort.SliceStable(cut, func(i, j int) bool { return cut[i].From < cut[j].From })
 	var b strings.Builder
 	last := 0
 	for _, e := range cut {
@@ -677,10 +688,24 @@ func agendaTitle(s string) (title string, tags, people []string) {
 			continue
 		}
 		b.WriteString(s[last:e.From])
+		b.WriteString(e.Insert)
 		last = e.To
 	}
 	b.WriteString(s[last:])
 	return strings.TrimSpace(reWS.ReplaceAllString(b.String(), " ")), tags, people
+}
+
+// linkLabelText is what a link reads as in plain text.
+func linkLabelText(l LinkRef) string {
+	switch {
+	case !l.Wiki:
+		return unescapeMD(l.Label)
+	case l.HasAlias && strings.TrimSpace(l.Alias) != "":
+		return strings.TrimSpace(l.Alias)
+	case l.Target != "":
+		return l.Target
+	}
+	return l.Frag
 }
 
 func agendaNoteTitle(p string, meta map[string]any) string {
@@ -720,8 +745,9 @@ func AgendaNote(p string, n NoteIn, ctx Ctx) []AgendaItem {
 		if it.Date == "" && fd.End != "" {
 			it.Date = fd.End
 		}
-		if s, ok := meta["status"].(string); ok && (s == "done" || s == "closed") {
-			it.Done = true
+		if s, ok := meta["status"].(string); ok {
+			it.status = s
+			it.Done = StatusCloses(s, nil)
 		}
 		add(it)
 	}
@@ -798,6 +824,51 @@ func AgendaNote(p string, n NoteIn, ctx Ctx) []AgendaItem {
 		}
 	}
 	return out
+}
+
+// ProjectWorkflow is the folder and workflow lanes of a project note: p
+// is <dir>/project.md (or project.md at the root) with `lumi: project`
+// and a non-empty `workflow`. ctx supplies the frontmatter mode.
+func ProjectWorkflow(p string, n NoteIn, ctx Ctx) (dir string, workflow []string, ok bool) {
+	if p != "project.md" && !strings.HasSuffix(p, "/project.md") {
+		return "", nil, false
+	}
+	meta := noteMeta(n, noteCtx(&ctx, p, n))
+	if v, _ := meta["lumi"].(string); v != "project" {
+		return "", nil, false
+	}
+	wf := stringList(meta["workflow"])
+	if len(wf) == 0 {
+		return "", nil, false
+	}
+	return dirOfPath(p), wf, true
+}
+
+// CloseAgendaByWorkflow marks done every "note" item whose frontmatter
+// status is the last (Complete) lane of the workflow of the nearest
+// project enclosing it (SPEC-DATES §3.2, SPEC-PROJECTS §1). workflows
+// maps a project folder ("" = the book root) to its lanes
+// (ProjectWorkflow). Run it over every item of the book before
+// FilterAgenda.
+func CloseAgendaByWorkflow(items []AgendaItem, workflows map[string][]string) {
+	if len(workflows) == 0 {
+		return
+	}
+	for i := range items {
+		it := &items[i]
+		if it.Kind != "note" || it.Done || it.status == "" {
+			continue
+		}
+		best, found := "", false
+		for d := range workflows {
+			if (d == "" || strings.HasPrefix(it.Note, d+"/")) && (!found || len(d) > len(best)) {
+				best, found = d, true
+			}
+		}
+		if found && StatusCloses(it.status, workflows[best]) {
+			it.Done = true
+		}
+	}
 }
 
 // AgendaQuery is agenda.read's args.
@@ -992,9 +1063,14 @@ func planAgendaRead(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 	}
 	sort.Strings(keys)
 	var all []AgendaItem
+	wfs := map[string][]string{}
 	for _, k := range keys {
 		all = append(all, AgendaNote(k, in.Notes[k], *ctx)...)
+		if d, wf, ok := ProjectWorkflow(k, in.Notes[k], *ctx); ok {
+			wfs[d] = wf
+		}
 	}
+	CloseAgendaByWorkflow(all, wfs)
 	LinkAgenda(all, linkFiles(in))
 	return nil, FilterAgenda(all, q, ctx.today()), nil
 }

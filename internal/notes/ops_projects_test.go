@@ -3,6 +3,7 @@ package notes
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -100,6 +101,67 @@ func TestOps_ProjectManagementFlow(t *testing.T) {
 	reJSON(r.body.Results[1].Result, &rm)
 	if len(rm.Sprints) != 1 || rm.Sprints[0].Name != "S1" || rm.From == "" {
 		t.Fatalf("roadmap.read: %s", r.raw)
+	}
+
+	// issue.list reads the whole project folder too (it used to get only
+	// project.md and answer no issues while project.status counted them)
+	r = run("pm-7", op("issue.list", "", map[string]any{"project": "proj/app"}),
+		op("issue.list", "", map[string]any{"project": "proj/app", "open": true}))
+	var il struct {
+		Issues []struct {
+			Key, Path, Sprint string
+			Done              bool
+		}
+	}
+	reJSON(r.body.Results[0].Result, &il)
+	if len(il.Issues) != 1 || il.Issues[0].Key != "APP-1" || !il.Issues[0].Done || il.Issues[0].Sprint == "" {
+		t.Fatalf("issue.list: %s", r.raw)
+	}
+	reJSON(r.body.Results[1].Result, &il)
+	if len(il.Issues) != 0 {
+		t.Fatalf("issue.list open: %s", r.raw)
+	}
+}
+
+// Every multi op of the registry that takes a `project` reads the whole
+// project folder, or is known to need only project.md.
+func TestProjectWideOpsCoverRegistry(t *testing.T) {
+	raw, err := os.ReadFile("../specops/registry.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reg struct {
+		Ops []struct {
+			Name  string `json:"name"`
+			Scope string `json:"scope"`
+			Args  struct {
+				Properties map[string]any `json:"properties"`
+			} `json:"args"`
+		} `json:"ops"`
+	}
+	if err := json.Unmarshal(raw, &reg); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, o := range reg.Ops {
+		if o.Scope != "multi" {
+			continue
+		}
+		if _, ok := o.Args.Properties["project"]; !ok {
+			continue
+		}
+		n++
+		if !projectWideOps[o.Name] && !projectFileOps[o.Name] {
+			t.Errorf("%s takes a project but multiNeededPaths does not hand it the project folder", o.Name)
+		}
+	}
+	if n == 0 {
+		t.Fatal("no multi op with a project argument: registry shape changed?")
+	}
+	all := []string{"p/project.md", "p/backlog.md", "p/notas/P-1 A.md", "p/sprints/S1.md", "outro/x.md"}
+	got := multiNeededPaths("issue.list", json.RawMessage(`{"project":"p"}`), all)
+	if len(got) != 4 {
+		t.Fatalf("issue.list needs %v", got)
 	}
 }
 

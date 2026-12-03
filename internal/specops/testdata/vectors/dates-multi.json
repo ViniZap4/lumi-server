@@ -647,7 +647,7 @@
               "linked_note": "Projetos/Comprar presente.md",
               "note": "Tarefas.md",
               "order": 0,
-              "title": "[Comprar presente](Projetos/Comprar%20presente.md)"
+              "title": "Comprar presente"
             },
             {
               "addr": {
@@ -715,7 +715,7 @@
               "order": 0,
               "remind": "2026-12-06 09:00",
               "time": "09:00",
-              "title": "[[Planejar viagem]]"
+              "title": "Planejar viagem"
             },
             {
               "addr": {
@@ -784,7 +784,7 @@
               "line": 1,
               "note": "Tarefas.md",
               "order": 0,
-              "title": "[[Relatório]]"
+              "title": "Relatório"
             },
             {
               "addr": {
@@ -913,7 +913,7 @@
               "linked_note": "Orçamento.md",
               "note": "Tarefas.md",
               "order": 2,
-              "title": "[Orçamento](<Orçamento.md>)"
+              "title": "Orçamento"
             },
             {
               "addr": {
@@ -953,7 +953,7 @@
               "line": 2,
               "note": "Tarefas.md",
               "order": 1,
-              "title": "[[Fantasma]]"
+              "title": "Fantasma"
             }
           ],
           "to": "2026-12-08",
@@ -977,6 +977,439 @@
         },
         "Tarefas.md": {
           "text": "- [ ] ![[Ata]] 📅 2026-12-05\n- [ ] [[Fantasma]] 📅 2026-12-05\n- [x] [Orçamento](<Orçamento.md>) 📅 2026-12-04\n"
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-02",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-11-30",
+              "done": false,
+              "due": "2026-11-30",
+              "kind": "note",
+              "note": "E.md",
+              "order": 0,
+              "overdue": true,
+              "title": "E"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-03",
+              "done": false,
+              "due": "2026-12-03",
+              "kind": "note",
+              "note": "proj/notas/PR-1 X.md",
+              "order": 0,
+              "title": "PR-1 X"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-04",
+              "done": false,
+              "due": "2026-12-04",
+              "kind": "note",
+              "note": "Fora.md",
+              "order": 0,
+              "title": "Fora"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/closing-statuses",
+      "notes": {
+        "A.md": {
+          "text": "# A\n",
+          "meta": {
+            "due": "2026-11-28",
+            "status": "Feito"
+          }
+        },
+        "B.md": {
+          "text": "# B\n",
+          "meta": {
+            "due": "2026-11-29",
+            "status": "Concluída"
+          }
+        },
+        "C.md": {
+          "text": "# C\n",
+          "meta": {
+            "due": "2026-11-30",
+            "status": "CANCELADO"
+          }
+        },
+        "D.md": {
+          "text": "# D\n",
+          "meta": {
+            "due": "2026-12-01",
+            "status": "arquivada"
+          }
+        },
+        "E.md": {
+          "text": "# E\n",
+          "meta": {
+            "due": "2026-11-30",
+            "status": "Em andamento"
+          }
+        },
+        "Fora.md": {
+          "text": "# Fora\n",
+          "meta": {
+            "due": "2026-12-04",
+            "status": "Entregue"
+          }
+        },
+        "proj/milestones/M1.md": {
+          "text": "# M1\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "entregue"
+          }
+        },
+        "proj/notas/PR-1 X.md": {
+          "text": "# X\n",
+          "meta": {
+            "due": "2026-12-03",
+            "lumi": "issue",
+            "status": "Fazendo"
+          }
+        },
+        "proj/project.md": {
+          "text": "# Proj\n",
+          "meta": {
+            "key": "PR",
+            "lumi": "project",
+            "workflow": [
+              "A fazer",
+              "Fazendo",
+              "Entregue"
+            ]
+          }
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "done": true,
+        "from": "2026-11-28",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-11-28",
+          "items": [
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-11-28",
+              "done": true,
+              "due": "2026-11-28",
+              "kind": "note",
+              "note": "A.md",
+              "order": 0,
+              "title": "A"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-11-29",
+              "done": true,
+              "due": "2026-11-29",
+              "kind": "note",
+              "note": "B.md",
+              "order": 0,
+              "title": "B"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-11-30",
+              "done": true,
+              "due": "2026-11-30",
+              "kind": "note",
+              "note": "C.md",
+              "order": 0,
+              "title": "C"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-11-30",
+              "done": false,
+              "due": "2026-11-30",
+              "kind": "note",
+              "note": "E.md",
+              "order": 0,
+              "overdue": true,
+              "title": "E"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-11-30",
+              "done": true,
+              "due": "2026-11-30",
+              "kind": "note",
+              "note": "proj/milestones/M1.md",
+              "order": 0,
+              "title": "M1"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-01",
+              "done": true,
+              "due": "2026-12-01",
+              "kind": "note",
+              "note": "D.md",
+              "order": 0,
+              "title": "D"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-03",
+              "done": false,
+              "due": "2026-12-03",
+              "kind": "note",
+              "note": "proj/notas/PR-1 X.md",
+              "order": 0,
+              "title": "PR-1 X"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-04",
+              "done": false,
+              "due": "2026-12-04",
+              "kind": "note",
+              "note": "Fora.md",
+              "order": 0,
+              "title": "Fora"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/closing-statuses-done",
+      "notes": {
+        "A.md": {
+          "text": "# A\n",
+          "meta": {
+            "due": "2026-11-28",
+            "status": "Feito"
+          }
+        },
+        "B.md": {
+          "text": "# B\n",
+          "meta": {
+            "due": "2026-11-29",
+            "status": "Concluída"
+          }
+        },
+        "C.md": {
+          "text": "# C\n",
+          "meta": {
+            "due": "2026-11-30",
+            "status": "CANCELADO"
+          }
+        },
+        "D.md": {
+          "text": "# D\n",
+          "meta": {
+            "due": "2026-12-01",
+            "status": "arquivada"
+          }
+        },
+        "E.md": {
+          "text": "# E\n",
+          "meta": {
+            "due": "2026-11-30",
+            "status": "Em andamento"
+          }
+        },
+        "Fora.md": {
+          "text": "# Fora\n",
+          "meta": {
+            "due": "2026-12-04",
+            "status": "Entregue"
+          }
+        },
+        "proj/milestones/M1.md": {
+          "text": "# M1\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "entregue"
+          }
+        },
+        "proj/notas/PR-1 X.md": {
+          "text": "# X\n",
+          "meta": {
+            "due": "2026-12-03",
+            "lumi": "issue",
+            "status": "Fazendo"
+          }
+        },
+        "proj/project.md": {
+          "text": "# Proj\n",
+          "meta": {
+            "key": "PR",
+            "lumi": "project",
+            "workflow": [
+              "A fazer",
+              "Fazendo",
+              "Entregue"
+            ]
+          }
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-02",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "h": "0a082ed4",
+                "n": 0
+              },
+              "date": "2026-12-03",
+              "done": false,
+              "due": "2026-12-03",
+              "kind": "task",
+              "line": 1,
+              "note": "Tarefas.md",
+              "order": 0,
+              "title": "LUMI-7 Convites do beta"
+            },
+            {
+              "addr": {
+                "h": "3e4561fb",
+                "n": 0
+              },
+              "date": "2026-12-04",
+              "done": false,
+              "due": "2026-12-04",
+              "kind": "task",
+              "line": 2,
+              "note": "Tarefas.md",
+              "order": 1,
+              "title": "Ler o livro e Artigo"
+            },
+            {
+              "addr": {
+                "h": "3809ddaf",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 3,
+              "note": "Tarefas.md",
+              "order": 2,
+              "title": "Ver Notas e `[[código]]`"
+            },
+            {
+              "addr": {
+                "h": "3f77d456",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 4,
+              "note": "Tarefas.md",
+              "order": 3,
+              "title": "Foto ![[img.png]]"
+            },
+            {
+              "addr": {
+                "h": "95c9a849",
+                "i": 0,
+                "lane": "A fazer"
+              },
+              "board": "Quadro",
+              "date": "2026-12-06",
+              "done": false,
+              "due": "2026-12-06",
+              "kind": "card",
+              "lane": "A fazer",
+              "line": 3,
+              "note": "Quadro.md",
+              "order": 0,
+              "title": "Alvo"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/link-titles",
+      "notes": {
+        "Quadro.md": {
+          "text": "## A fazer\n\n- [ ] [[Card alvo|Alvo]] @{2026-12-06}\n\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        },
+        "Tarefas.md": {
+          "text": "- [ ] [LUMI-7 Convites do beta](<../notas/LUMI-7 Convites do beta.md>) 📅 2026-12-03\n- [ ] Ler [[Livro|o livro]] e [[Artigo#Resumo]] 📅 2026-12-04\n- [ ] Ver [[#Notas]] e `[[código]]` 📅 2026-12-05\n- [ ] Foto ![[img.png]] 📅 2026-12-05\n"
         }
       },
       "op": "agenda.read"

@@ -89,6 +89,9 @@ type Ctx struct {
 
 	idn       int
 	statusSet *StatusSet
+	// text is the note's whole text in inline mode (its frontmatter is
+	// what Meta is in external mode, for stamp).
+	text string
 }
 
 func (c *Ctx) inline() bool { return c.Frontmatter == FrontmatterInline }
@@ -97,8 +100,24 @@ func (c *Ctx) stamp() bool {
 	if c.Stamp != nil {
 		return *c.Stamp
 	}
-	v, _ := c.Meta["lumi"].(string)
+	meta := c.Meta
+	if meta == nil && c.inline() && c.text != "" {
+		meta = ReadFrontmatter(c.text) // inline: the note's own frontmatter
+	}
+	v, _ := meta["lumi"].(string)
 	return v == "sprint"
+}
+
+// stamped is ctx with stamps on: a recurring item that enters DONE is
+// always stamped ✅ (SPEC-DATES §3.4), whatever ctx.stamp says.
+func (c *Ctx) stamped() *Ctx {
+	if c.stamp() {
+		return c
+	}
+	cp := *c
+	on := true
+	cp.Stamp = &on
+	return &cp
 }
 
 func (c *Ctx) today() string {
