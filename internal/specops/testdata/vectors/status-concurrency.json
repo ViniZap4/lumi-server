@@ -1,0 +1,218 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "status-concurrency",
+  "vectors": [
+    {
+      "a": {
+        "args": {
+          "modifier": "!",
+          "symbol": "/",
+          "task": {
+            "h": "7f6af6cf",
+            "n": 0
+          }
+        },
+        "op": "task.setStatus"
+      },
+      "b": {
+        "args": {
+          "task": {
+            "h": "7f6af6cf",
+            "n": 0
+          },
+          "text": "Escrever a spec"
+        },
+        "op": "task.edit"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 13,
+            "insert": "/!",
+            "to": 14
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 24,
+            "insert": " a spec",
+            "to": 24
+          }
+        ],
+        "check": {
+          "lines": 8,
+          "tasks": [
+            {
+              "checked": false,
+              "text": "Escrever a spec"
+            },
+            {
+              "checked": false,
+              "text": "Revisar"
+            },
+            {
+              "checked": true,
+              "text": "Publicar"
+            },
+            {
+              "checked": true,
+              "text": "Traduzir ❌ 2026-12-01"
+            },
+            {
+              "checked": false,
+              "text": "Nota informativa"
+            },
+            {
+              "checked": false,
+              "text": "Talvez"
+            }
+          ]
+        },
+        "merged": "# Status\n\n- [/!] Escrever a spec\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n"
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "kind": "concurrent",
+      "name": "markdown/status-and-edit-same-task"
+    },
+    {
+      "a": {
+        "args": {
+          "cycle": true,
+          "task": {
+            "h": "222c8163",
+            "n": 0
+          }
+        },
+        "op": "task.setStatus"
+      },
+      "b": {
+        "args": {
+          "task": {
+            "h": "dd8dc24d",
+            "n": 0
+          }
+        },
+        "op": "task.toggle"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 28,
+            "insert": "x",
+            "to": 29
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 42,
+            "insert": " ",
+            "to": 43
+          }
+        ],
+        "check": {
+          "lines": 8,
+          "tasks": [
+            {
+              "checked": false,
+              "text": "Escrever"
+            },
+            {
+              "checked": true,
+              "text": "Revisar"
+            },
+            {
+              "checked": false,
+              "text": "Publicar"
+            },
+            {
+              "checked": true,
+              "text": "Traduzir ❌ 2026-12-01"
+            },
+            {
+              "checked": false,
+              "text": "Nota informativa"
+            },
+            {
+              "checked": false,
+              "text": "Talvez"
+            }
+          ]
+        },
+        "merged": "# Status\n\n- [ ] Escrever\n- [x] Revisar\n- [ !] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n"
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "kind": "concurrent",
+      "name": "markdown/two-status-changes-different-tasks"
+    },
+    {
+      "a": {
+        "args": {
+          "card": {
+            "h": "7c0dd416",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "modifier": "*"
+        },
+        "op": "card.setStatus"
+      },
+      "b": {
+        "args": {
+          "index": 0,
+          "lane": "A fazer",
+          "text": "Nova"
+        },
+        "op": "card.add"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 16,
+            "insert": "*",
+            "to": 16
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 12,
+            "insert": "- [ ] Nova\n",
+            "to": 12
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [
+                "Nova",
+                "Escrever spec",
+                "Sem caixa",
+                "Migrar TUI"
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "Planejar"
+              ],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n- [ ] Nova\n- [ *] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "kind": "concurrent",
+      "name": "board/status-and-move"
+    }
+  ]
+}

@@ -23,6 +23,7 @@ type agendaOut struct {
 		Due    string `json:"due"`
 		Time   string `json:"time"`
 		Lane   string `json:"lane"`
+		Done   bool   `json:"done"`
 	} `json:"items"`
 	Today string `json:"today"`
 }

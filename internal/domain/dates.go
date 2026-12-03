@@ -76,6 +76,9 @@ type BookSettings struct {
 	Daily     *DailySettings     `json:"daily,omitempty"`
 	Templates *TemplatesSettings `json:"templates,omitempty"`
 	Rules     []FolderRule       `json:"rules,omitempty"`
+	// TaskStatuses is the book's task status registry (docs/SPEC-PROJECTS.md
+	// §2). Empty = the default registry (ops.DefaultTaskStatuses).
+	TaskStatuses []TaskStatus `json:"task_statuses,omitempty"`
 }
 
 // TemplatesFolder is the templates folder with the default applied.
@@ -86,6 +89,17 @@ func (b BookSettings) TemplatesFolder() string {
 		}
 	}
 	return DefaultTemplatesFolder
+}
+
+// TaskStatus is one entry of a book's task status registry (the JSON shape
+// of ops.TaskStatus; validated with ops.ValidateTaskStatuses).
+type TaskStatus struct {
+	Symbol string `json:"symbol"`
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Next   string `json:"next"`
+	Icon   string `json:"icon,omitempty"`
+	Tone   string `json:"tone,omitempty"`
 }
 
 // DefaultDaily mirrors ops.DefaultDaily.

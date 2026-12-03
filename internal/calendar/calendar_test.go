@@ -341,6 +341,50 @@ func TestSettings(t *testing.T) {
 
 func ptr(s string) *string { return &s }
 
+// Task statuses (docs/SPEC-PROJECTS.md §2): defaults in the view, a custom
+// registry validated with the planners' rule, [] restores the defaults.
+func TestSettingsTaskStatuses(t *testing.T) {
+	f := newFixture(t)
+	v, err := f.svc.Settings(context.Background(), f.bookA)
+	if err != nil || v.TaskStatusesCustom || len(v.TaskStatuses) != 16 || v.TaskStatuses[2].Symbol != "/" || v.TaskStatuses[2].Type != "IN_PROGRESS" {
+		t.Fatalf("defaults: %+v %v", v, err)
+	}
+	custom := []domain.TaskStatus{
+		{Symbol: " ", Name: " Aberta ", Type: "TODO", Next: "r"},
+		{Symbol: "r", Name: "Em revisão", Type: "IN_PROGRESS", Next: "x", Icon: "eye", Tone: "info"},
+		{Symbol: "x", Name: "Feita", Type: "DONE", Next: " "},
+	}
+	v, err = f.svc.UpdateSettings(context.Background(), f.user, f.bookA, SettingsPatch{TaskStatuses: &custom})
+	if err != nil || !v.TaskStatusesCustom || len(v.TaskStatuses) != 3 || v.TaskStatuses[0].Name != "Aberta" {
+		t.Fatalf("custom: %+v %v", v, err)
+	}
+	// another field's patch keeps the registry
+	tz := "Europe/Lisbon"
+	if v, err = f.svc.UpdateSettings(context.Background(), f.user, f.bookA, SettingsPatch{Timezone: &tz}); err != nil || len(v.TaskStatuses) != 3 {
+		t.Fatalf("kept: %+v %v", v, err)
+	}
+	bad := [][]domain.TaskStatus{
+		{{Symbol: " ", Name: "A", Type: "TODO", Next: " "}},                                                    // no x
+		{{Symbol: " ", Name: "A", Type: "TODO", Next: "x"}, {Symbol: "x", Name: "B", Type: "TODO", Next: " "}}, // x not DONE
+		{{Symbol: " ", Name: "A", Type: "TODO", Next: "x"}, {Symbol: "x", Name: "B", Type: "DONE", Next: "q"}}, // next unknown
+		{{Symbol: " ", Name: "A", Type: "TODO", Next: "x"}, {Symbol: "x", Name: "B", Type: "DONE", Next: " "}, {Symbol: "]", Name: "C", Type: "TODO", Next: " "}},
+		{{Symbol: " ", Name: "A", Type: "TODO", Next: "x"}, {Symbol: "xy", Name: "B", Type: "DONE", Next: " "}},
+		{{Symbol: " ", Name: "", Type: "TODO", Next: "x"}, {Symbol: "x", Name: "B", Type: "DONE", Next: " "}},
+		{{Symbol: " ", Name: "A", Type: "WAITING", Next: "x"}, {Symbol: "x", Name: "B", Type: "DONE", Next: " "}},
+		{{Symbol: " ", Name: "A", Type: "TODO", Next: "x", Icon: "<script>"}, {Symbol: "x", Name: "B", Type: "DONE", Next: " "}},
+	}
+	for i, ts := range bad {
+		ts := ts
+		if _, err := f.svc.UpdateSettings(context.Background(), f.user, f.bookA, SettingsPatch{TaskStatuses: &ts}); err == nil {
+			t.Fatalf("bad registry %d accepted", i)
+		}
+	}
+	empty := []domain.TaskStatus{}
+	if v, err = f.svc.UpdateSettings(context.Background(), f.user, f.bookA, SettingsPatch{TaskStatuses: &empty}); err != nil || v.TaskStatusesCustom || len(v.TaskStatuses) != 16 {
+		t.Fatalf("reset: %+v %v", v, err)
+	}
+}
+
 // ---- HTTP ----------------------------------------------------------------------
 
 func newApp(f *fixture, agent bool) (*fiber.App, *Handlers) {

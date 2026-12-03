@@ -53,6 +53,9 @@ var planners = map[string]planner{
 	"date.set": planDateSet,
 	// SPEC-TEMPLATES
 	"template.insert": planTemplateInsert,
+	// SPEC-PROJECTS
+	"task.setStatus": planTaskSetStatus,
+	"card.setStatus": planCardSetStatus,
 }
 
 // multi-note planners, by registry name.
@@ -75,6 +78,13 @@ var multiPlanners = map[string]multiPlanner{
 	// SPEC-TEMPLATES
 	"template.list": planTemplateList,
 	"task.promote":  planTaskPromote,
+	// SPEC-PROJECTS
+	"milestone.create": planMilestoneCreate,
+	"epic.create":      planEpicCreate,
+	"issue.create":     planIssueCreate,
+	"issue.set":        planIssueSet,
+	"roadmap.read":     planRoadmapRead,
+	"issue.list":       planIssueList,
 }
 
 // Planners lists every op this package plans, sorted.

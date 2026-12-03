@@ -1363,7 +1363,25 @@
         "result": {
           "backlog_cards": 3,
           "current": "projetos/lumi-v3/sprints/2026-S49.md",
+          "epics": [],
+          "health": {
+            "days": 14,
+            "days_left": 11,
+            "done_est": 2,
+            "elapsed": 3,
+            "expected_est": 2.36,
+            "scope_added": 1,
+            "sprint": "projetos/lumi-v3/sprints/2026-S49.md",
+            "state": "on_track",
+            "total_est": 11
+          },
+          "issues": {
+            "closed": 0,
+            "open": 0,
+            "total": 0
+          },
           "key": "LV3",
+          "milestones": [],
           "overdue": [
             {
               "card": {
@@ -1375,6 +1393,7 @@
             }
           ],
           "project": "projetos/lumi-v3/project.md",
+          "recent_issues": [],
           "sprints": [
             {
               "done_est": 2,
@@ -1386,7 +1405,11 @@
             }
           ],
           "status": "active",
-          "title": "Lumi v3"
+          "title": "Lumi v3",
+          "velocity": {
+            "average": 0,
+            "sprints": []
+          }
         },
         "steps": []
       },

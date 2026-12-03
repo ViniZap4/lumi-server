@@ -18,9 +18,10 @@ type mdLine struct {
 	marker            string
 	contentStart      int // byte offset (absolute) of the item content (after marker / checkbox)
 	task              bool
-	box, boxLen       int // absolute offset of the checkbox char
-	checked           bool
-	heading           int // heading level (0 when not a heading)
+	box, boxLen       int // absolute offset of the checkbox (status) char
+	status, mod       string
+	checked           bool // done under the default registry (DONE / CANCELLED)
+	heading           int  // heading level (0 when not a heading)
 	headingText       string
 	headingTextOffset int
 }
@@ -71,12 +72,13 @@ func scanMarkdown(t string) []mdLine {
 			ml.marker = l.s[m[4]:m[5]]
 			cs := m[1]
 			rest := l.s[cs:]
-			if len(rest) >= 3 && rest[0] == '[' && rest[2] == ']' && (len(rest) == 3 || rest[3] == ' ' || rest[3] == '\t') && rest[1] != '\n' {
+			if cb, ok := ParseCheckbox(rest, 0); ok {
 				ml.task = true
-				ml.box = l.start + cs + 1
-				ml.boxLen = 1
-				ml.checked = rest[1] != ' '
-				cs += 3
+				ml.box = l.start + cs + cb.Box
+				ml.boxLen = cb.BoxLen
+				ml.status, ml.mod = cb.Symbol, cb.Modifier
+				ml.checked = defaultStatusSet.Of(cb.Symbol).Done()
+				cs += cb.End
 				if cs < len(l.s) && (l.s[cs] == ' ' || l.s[cs] == '\t') {
 					cs++
 				}
@@ -215,7 +217,13 @@ func needMarkdown(ctx *Ctx) *OpError {
 func taskResult(t string, ctx *Ctx, lineIdx int) map[string]any {
 	ls := scanMarkdown(t)
 	if lineIdx < len(ls) && isTask(ls[lineIdx]) {
-		return map[string]any{"task": lineAddrOf(ls, lineIdx, isTask), "checked": ls[lineIdx].checked}
+		l := ls[lineIdx]
+		set := ctx.statuses()
+		res := map[string]any{"task": lineAddrOf(ls, lineIdx, isTask), "checked": set.Of(l.status).Done()}
+		if v := statusView(set, l.status, l.mod); v != nil {
+			res["status"] = v
+		}
+		return res
 	}
 	return map[string]any{}
 }
@@ -236,40 +244,40 @@ func planTaskToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 	if err != nil {
 		return nil, err
 	}
-	l := ls[i]
-	want := !l.checked
+	set := ctx.statuses()
+	cur := set.Of(ls[i].status)
+	if !cur.IsTask() {
+		return nil, errf(ErrInvalidArgs, "[%s] is not a task status; use task.setStatus", cur.Symbol)
+	}
+	want := !cur.Done()
 	if a.Checked != nil {
 		want = *a.Checked
 	}
-	var es []Edit
-	if want != l.checked {
-		mark := " "
+	sym := cur.Symbol
+	if want != cur.Done() {
+		sym = set.TodoSymbol()
 		if want {
-			mark = "x"
-		}
-		es = append(es, Edit{l.box, l.box + l.boxLen, mark})
-		if ctx.stamp() {
-			var ch MetaChange
-			m := metaOf(l.s)
-			if want && m.Done == "" {
-				ch.Set.Done = nullable{Set: true, S: ctx.today()}
-			} else if !want && m.Done != "" {
-				ch.Set.Done = nullable{Set: true, Null: true}
-			}
-			if le, _ := planLineMeta(l.s, ch); len(le) > 0 {
-				es = append(es, shift(le, l.start)...)
-			}
+			sym = set.DoneSymbol()
 		}
 	}
-	// Recurrence (SPEC-DATES §4): checking a recurring task inserts its
-	// next occurrence above it, in the same plan (one undo step).
+	return planTaskStatusChange(text, ls, i, sym, nil, ctx)
+}
+
+// planTaskStatusChange rewrites task i's status character (and modifier
+// when mod != nil), stamps ✅/❌ when ctx.stamp, and inserts the next
+// occurrence of a recurring task that enters DONE (SPEC-DATES §3.4).
+func planTaskStatusChange(text string, ls []mdLine, i int, sym string, mod *string, ctx *Ctx) (*Plan, *OpError) {
+	l := ls[i]
+	set := ctx.statuses()
+	from, to := set.Of(l.status), set.Of(sym)
+	es := statusEdits(l.s, l.start, l.box-l.start, l.boxLen, l.status, l.mod, sym, mod, from, to, ctx)
 	at := i
 	var next []string
-	if want && !l.checked {
+	if to.Type == StatusDone && !from.Done() {
 		if nx, ok := nextOccurrenceLines([]string{l.s}, ctx.today()); ok {
 			rel := l.box - l.start
 			c := nx[0]
-			c = c[:rel] + " " + c[rel+l.boxLen:]
+			c = c[:rel] + set.TodoSymbol() + c[rel+l.boxLen:]
 			es = append(es, Edit{l.start, l.start, c + eolOf(text)})
 			next = nx
 			at = i + 1
@@ -800,7 +808,10 @@ func readOutline(t string, ctx *Ctx) outlineView {
 			h := Hash(l.s)
 			addr := LineAddr{ID: lineID(l.s), H: h, N: occ[h]}
 			occ[h]++
-			tk := map[string]any{"addr": addr, "text": t[l.contentStart:l.cEnd], "checked": l.checked, "line": i + 1, "depth": indentWidth(l.s) / 2}
+			tk := map[string]any{"addr": addr, "text": t[l.contentStart:l.cEnd], "checked": ctx.statuses().Of(l.status).Done(), "line": i + 1, "depth": indentWidth(l.s) / 2}
+			if sv := statusView(ctx.statuses(), l.status, l.mod); sv != nil {
+				tk["status"] = sv
+			}
 			if m := metaOf(l.s); !m.isZero() {
 				tk["meta"] = m
 			}

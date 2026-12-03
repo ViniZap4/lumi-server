@@ -605,6 +605,9 @@ type AgendaItem struct {
 	Tags       []string `json:"tags,omitempty"`
 	Assignees  []string `json:"assignees,omitempty"`
 	Color      string   `json:"color,omitempty"` // canvas node colour
+	// Status is the task/card marker when it is not plain GFM
+	// (SPEC-PROJECTS §2): IN_PROGRESS shows as "em andamento".
+	Status *StatusView `json:"status,omitempty"`
 }
 
 func (it *AgendaItem) setDates(d Dates) {
@@ -704,7 +707,14 @@ func AgendaNote(p string, n NoteIn, ctx Ctx) []AgendaItem {
 				title, tags, people := agendaTitle(segs[0].s)
 				it := AgendaItem{Kind: "card", Addr: addrOf(b, c), Line: strings.Count(text[:c.Start], "\n") + 1,
 					Title: title, Tags: tags, Assignees: people, Lane: l.Title, Board: board,
-					Done: c.Checked || l.Complete || d.Done != "" || d.Cancelled != ""}
+					Done: nc.cardDone(c) || l.Complete || d.Done != "" || d.Cancelled != ""}
+				if c.HasCheckbox {
+					st := nc.statuses().Of(c.Status)
+					if !st.IsTask() {
+						continue // NON_TASK markers are not agenda items
+					}
+					it.Status = statusView(nc.statuses(), c.Status, c.Modifier)
+				}
 				it.setDates(d)
 				add(it)
 			}
@@ -746,12 +756,12 @@ func AgendaNote(p string, n NoteIn, ctx Ctx) []AgendaItem {
 			}
 			d := DatesOf(l.s)
 			title, tags, people := agendaTitle(text[l.contentStart:l.cEnd])
-			mark := ""
-			if l.box >= 0 {
-				mark = text[l.box : l.box+l.boxLen]
+			st := nc.statuses().Of(l.status)
+			if !st.IsTask() {
+				continue // NON_TASK markers are not agenda items
 			}
 			it := AgendaItem{Kind: "task", Addr: lineAddrOf(ls, i, isTask), Line: i + 1, Title: title, Tags: tags, Assignees: people,
-				Done: mark == "x" || mark == "X" || mark == "-" || d.Done != "" || d.Cancelled != ""}
+				Done: st.Done() || d.Done != "" || d.Cancelled != "", Status: statusView(nc.statuses(), l.status, l.mod)}
 			it.setDates(d)
 			add(it)
 		}

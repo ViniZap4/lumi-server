@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/specops/ops"
 )
 
@@ -69,7 +70,8 @@ func TestOps_SpecVectorsThroughExecutor(t *testing.T) {
 			t.Fatalf("%s: %v", file, err)
 		}
 		f := newOpsFixture(t)
-		f.svc.SetOps(f.store) // a fresh limiter budget per file
+		f.svc.SetOps(f.store)                   // a fresh limiter budget per file
+		f.svc.SetBookSettings(staticSettings{}) // defaults; a vector's task_statuses below
 		for i, v := range doc.Vectors {
 			if v.Input == nil || v.Op == "" {
 				continue
@@ -88,6 +90,12 @@ func TestOps_SpecVectorsThroughExecutor(t *testing.T) {
 			}
 			t.Run(v.Name, func(t *testing.T) {
 				f.t = t
+				// ctx.task_statuses is the book's registry (book_settings)
+				var bs domain.BookSettings
+				for _, s := range ctx.TaskStatuses {
+					bs.TaskStatuses = append(bs.TaskStatuses, domain.TaskStatus{Symbol: s.Symbol, Name: s.Name, Type: s.Type, Next: s.Next, Icon: s.Icon, Tone: s.Tone})
+				}
+				f.svc.SetBookSettings(staticSettings{f.vault.ID: bs})
 				if ctx.Today != "" {
 					day, _ := time.Parse("2006-01-02", ctx.Today)
 					noon := day.Add(15 * time.Hour) // 12:00 in São Paulo

@@ -30,12 +30,14 @@ func (rs *runState) planCtx() ops.Ctx {
 	return ops.Ctx{
 		Frontmatter: ops.FrontmatterExternal, Today: rs.today, Now: rs.now, Book: rs.book,
 		LinkStyle: rs.req.LinkStyle, Daily: rs.daily, Templates: rs.templates, Rules: rs.rules,
+		TaskStatuses: rs.statuses,
 	}
 }
 
 // templateOps are the multi-note ops that may read template notes.
 var templateOps = map[string]bool{
 	"note.create": true, "task.promote": true, "card.promote": true, "daily.open": true, "template.list": true,
+	"issue.create": true, // SPEC-PROJECTS: the template arg or the issues folder's rule
 }
 
 // templatePaths lists the template notes a multi-note op may read: the

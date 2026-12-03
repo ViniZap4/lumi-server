@@ -543,6 +543,7 @@ func planSprintPlan(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		}
 	}
 	var src []*Card
+	ix := NewLinkIndex(linkFiles(in))
 	seen := map[*Card]bool{}
 	var bodies []string
 	for _, ad := range a.Cards {
@@ -556,7 +557,7 @@ func planSprintPlan(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		seen[c] = true
 		src = append(src, c)
 		body, _ := withBlockID(bb, c, ctx)
-		bodies = append(bodies, body)
+		bodies = append(bodies, relinkBody(ix, body, a.Backlog, a.Sprint))
 	}
 	ins := insertCards(sb, lane, bodies)
 	steps := []rawStep{
@@ -617,15 +618,16 @@ func planSprintClose(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	}
 	var open []*Card
 	var bodies []string
+	ix := NewLinkIndex(linkFiles(in))
 	for _, l := range sb.Lanes {
 		if l.Complete {
 			continue
 		}
 		for _, c := range l.Cards {
-			if !c.Checked {
+			if !sctx.cardDone(c) {
 				open = append(open, c)
 				body, _ := withBlockID(sb, c, ctx)
-				bodies = append(bodies, body)
+				bodies = append(bodies, relinkBody(ix, body, a.Sprint, target))
 			}
 		}
 	}
@@ -662,7 +664,7 @@ func cardEst(m CardMeta) float64 {
 	return 1
 }
 
-func sprintStatus(b *Board, meta map[string]any, today string) map[string]any {
+func sprintStatus(b *Board, meta map[string]any, today string, ctx *Ctx) map[string]any {
 	res := map[string]any{}
 	lanes := []map[string]any{}
 	total, done := 0.0, 0.0
@@ -679,7 +681,7 @@ func sprintStatus(b *Board, meta map[string]any, today string) map[string]any {
 			e := cardEst(m)
 			est += e
 			total += e
-			fin := l.Complete || c.Checked
+			fin := l.Complete || ctx.cardDone(c)
 			if fin {
 				done += e
 			}
@@ -743,7 +745,7 @@ func planSprintStatus(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpErr
 	if err != nil {
 		return nil, err
 	}
-	return &Plan{Result: sprintStatus(b, currentMeta(text, ctx), ctx.today())}, nil
+	return &Plan{Result: sprintStatus(b, currentMeta(text, ctx), ctx.today(), ctx)}, nil
 }
 
 func planProjectList(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
@@ -770,66 +772,6 @@ func planProjectList(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		}
 	}
 	return nil, map[string]any{"projects": out}, nil
-}
-
-func planProjectStatus(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
-	var a struct {
-		Project string `json:"project"`
-	}
-	if err := decodeArgs(raw, &a); err != nil {
-		return nil, nil, err
-	}
-	dir := strings.TrimSuffix(a.Project, "/")
-	pm := path.Join(dir, "project.md")
-	proj, err := in.note(pm)
-	if err != nil {
-		return nil, nil, err
-	}
-	pmeta := noteMeta(proj, ctx)
-	today := ctx.today()
-	res := map[string]any{"project": pm}
-	for _, f := range []string{"key", "title", "status"} {
-		if v, ok := pmeta[f]; ok {
-			res[f] = v
-		}
-	}
-	if bn, ok := in.Notes[path.Join(dir, "backlog.md")]; ok {
-		bb := ParseKanban(bn.Text)
-		n := 0
-		for _, l := range bb.Lanes {
-			n += len(l.Cards)
-		}
-		res["backlog_cards"] = n
-	}
-	keys := make([]string, 0)
-	prefix := path.Join(dir, "sprints") + "/"
-	for k := range in.Notes {
-		if strings.HasPrefix(k, prefix) {
-			keys = append(keys, k)
-		}
-	}
-	sort.Strings(keys)
-	sprints := []map[string]any{}
-	overdue := []map[string]any{}
-	for _, k := range keys {
-		n := in.Notes[k]
-		m := noteMeta(n, ctx)
-		b := ParseKanban(n.Text)
-		st := sprintStatus(b, m, today)
-		e := map[string]any{"path": k, "status": m["status"], "start": m["start"], "end": m["end"], "total_est": st["total_est"], "done_est": st["done_est"]}
-		s, _ := m["start"].(string)
-		en, _ := m["end"].(string)
-		if s != "" && s <= today && today <= en && m["status"] != "closed" {
-			res["current"] = k
-		}
-		sprints = append(sprints, e)
-		for _, ad := range st["overdue"].([]CardAddr) {
-			overdue = append(overdue, map[string]any{"note": k, "card": ad})
-		}
-	}
-	res["sprints"] = sprints
-	res["overdue"] = overdue
-	return nil, res, nil
 }
 
 // ---- card.promote -------------------------------------------------------------

@@ -165,10 +165,11 @@ func resolveCard(b *Board, ctx *Ctx, a CardAddr) (*Card, *OpError) {
 // ---- read ---------------------------------------------------------------
 
 type boardCardView struct {
-	Addr    CardAddr  `json:"addr"`
-	Text    string    `json:"text"`
-	Checked bool      `json:"checked"`
-	Meta    *CardMeta `json:"meta,omitempty"`
+	Addr    CardAddr    `json:"addr"`
+	Text    string      `json:"text"`
+	Checked bool        `json:"checked"`
+	Status  *StatusView `json:"status,omitempty"`
+	Meta    *CardMeta   `json:"meta,omitempty"`
 }
 
 type boardLaneView struct {
@@ -192,7 +193,10 @@ func readBoard(b *Board, ctx *Ctx) boardView {
 			lv.WIP = n
 		}
 		for _, c := range l.Cards {
-			cv := boardCardView{Addr: addrOf(b, c), Text: c.Text, Checked: c.Checked}
+			cv := boardCardView{Addr: addrOf(b, c), Text: c.Text, Checked: ctx.cardDone(c)}
+			if c.HasCheckbox {
+				cv.Status = statusView(ctx.statuses(), c.Status, c.Modifier)
+			}
 			if m := metaOf(firstLine(b, c)); !m.isZero() {
 				cv.Meta = &m
 			}
@@ -356,11 +360,12 @@ func planCardEdit(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError) 
 // planCardCheck sets a card's checkbox (used by toggle and moves).
 func checkEdits(b *Board, c *Card, checked bool, ctx *Ctx) []Edit {
 	var out []Edit
+	set := ctx.statuses()
 	if c.HasCheckbox {
-		if c.Checked != checked {
-			mark := " "
+		if st := set.Of(c.Status); st.IsTask() && st.Done() != checked {
+			mark := set.TodoSymbol()
 			if checked {
-				mark = "x"
+				mark = set.DoneSymbol()
 			}
 			out = append(out, Edit{c.CheckOffset, c.CheckOffset + c.CheckLen, mark})
 		}
@@ -401,28 +406,36 @@ func planCardToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 	if err != nil {
 		return nil, err
 	}
-	want := !c.Checked
+	set := ctx.statuses()
+	cur := set.Of(" ")
+	if c.HasCheckbox {
+		cur = set.Of(c.Status)
+	}
+	if !cur.IsTask() {
+		return nil, errf(ErrInvalidArgs, "[%s] is not a task status; use card.setStatus", cur.Symbol)
+	}
+	want := !cur.Done()
 	if a.Checked != nil {
 		want = *a.Checked
 	}
-	es := checkEdits(b, c, want, ctx)
-	// Recurrence (SPEC-DATES §4): checking a recurring card inserts its
-	// next occurrence above it in the same lane, in the same plan.
-	idx, recurred := c.Index, false
-	if want && !c.Checked {
-		if copyText, ok := nextCardOccurrence(b, c, ctx.today()); ok {
-			es = append(es, Edit{c.Start, c.Start, copyText + b.EOL})
-			idx, recurred = c.Index+1, true
+	sym := cur.Symbol
+	if want != cur.Done() {
+		sym = set.TodoSymbol()
+		if want {
+			sym = set.DoneSymbol()
 		}
 	}
-	plan := &Plan{Edits: es}
-	after := Apply(b.Text, mustNorm(b.Text, es))
-	res := map[string]any{"checked": want, "card": cardAddrIn(after, b.Lanes[c.Lane].Title, c.Lane, idx)}
-	if recurred {
-		res["next"] = cardAddrIn(after, b.Lanes[c.Lane].Title, c.Lane, c.Index)
+	if (c.HasCheckbox && sym == cur.Symbol) || (!c.HasCheckbox && !want) {
+		// no status change: the toggle still (re)stamps
+		es := checkEdits(b, c, want, ctx)
+		after := Apply(b.Text, mustNorm(b.Text, es))
+		res := map[string]any{"checked": want, "card": cardAddrIn(after, b.Lanes[c.Lane].Title, c.Lane, c.Index)}
+		if v := statusView(set, c.Status, c.Modifier); v != nil {
+			res["status"] = v
+		}
+		return &Plan{Edits: es, Result: res}, nil
 	}
-	plan.Result = res
-	return plan, nil
+	return planCardStatusChange(b, c, sym, nil, ctx), nil
 }
 
 func mustNorm(t string, es []Edit) []Edit {

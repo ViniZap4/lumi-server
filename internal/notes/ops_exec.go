@@ -385,6 +385,7 @@ type runState struct {
 	templates *ops.TemplatesConfig
 	rules     []ops.FolderRule
 	tplNotes  map[int]*ops.TemplateNote
+	statuses  []ops.TaskStatus // the book's task_statuses (nil = defaults)
 
 	results []OpResult
 	primary *OpError // first real failure, for the status
@@ -424,6 +425,7 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 		rs.now = s.now().In(bs.Location()).Format("2006-01-02T15:04:05")
 	}
 	rs.daily = dailyConfig(bs)
+	rs.statuses = taskStatuses(bs)
 	rs.templates, rs.rules = templatesConfig(bs)
 	if v, err := s.vaults.GetByID(ctx, vaultID); err == nil {
 		rs.book = v.Name

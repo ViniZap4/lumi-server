@@ -1,0 +1,1351 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "status",
+  "vectors": [
+    {
+      "args": {
+        "symbol": "/",
+        "task": {
+          "h": "7f6af6cf",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 13,
+            "insert": "/",
+            "to": 14
+          }
+        ],
+        "inverse": [
+          {
+            "from": 13,
+            "insert": " ",
+            "to": 14
+          }
+        ],
+        "output": "# Status\n\n- [/] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": false,
+          "status": {
+            "symbol": "/",
+            "type": "IN_PROGRESS"
+          },
+          "task": {
+            "h": "40da8682",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/in-progress",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "symbol": "-",
+        "task": {
+          "h": "222c8163",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 28,
+            "insert": "-",
+            "to": 29
+          },
+          {
+            "from": 38,
+            "insert": " ❌ 2026-12-03",
+            "to": 38
+          }
+        ],
+        "inverse": [
+          {
+            "from": 28,
+            "insert": "/",
+            "to": 29
+          },
+          {
+            "from": 38,
+            "insert": "",
+            "to": 51
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [-] Revisar ❌ 2026-12-03\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": true,
+          "status": {
+            "symbol": "-",
+            "type": "CANCELLED"
+          },
+          "task": {
+            "h": "2bd598fe",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/cancel-stamps",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "symbol": "x",
+        "task": {
+          "h": "a4b4fa81",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 58,
+            "insert": "x",
+            "to": 59
+          },
+          {
+            "from": 70,
+            "insert": "✅ 2026-12-03",
+            "to": 82
+          }
+        ],
+        "inverse": [
+          {
+            "from": 58,
+            "insert": "-",
+            "to": 59
+          },
+          {
+            "from": 70,
+            "insert": "❌ 2026-12-01",
+            "to": 82
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [x] Traduzir ✅ 2026-12-03\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "ab5ad82c",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/done-replaces-cancel-stamp",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "cycle": true,
+        "task": {
+          "h": "222c8163",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 28,
+            "insert": "x",
+            "to": 29
+          }
+        ],
+        "inverse": [
+          {
+            "from": 28,
+            "insert": "/",
+            "to": 29
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [x] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "9b36464c",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/cycle",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "cycle": true,
+        "task": {
+          "h": "11e835ab",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": false,
+          "status": {
+            "symbol": "i",
+            "type": "NON_TASK"
+          },
+          "task": {
+            "h": "11e835ab",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/cycle-non-task-stays",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "modifier": "!",
+        "task": {
+          "h": "7f6af6cf",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 14,
+            "insert": "!",
+            "to": 14
+          }
+        ],
+        "inverse": [
+          {
+            "from": 14,
+            "insert": "",
+            "to": 15
+          }
+        ],
+        "output": "# Status\n\n- [ !] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": false,
+          "status": {
+            "modifier": "!",
+            "symbol": " ",
+            "type": "TODO"
+          },
+          "task": {
+            "h": "499b4046",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/modifier-add",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "modifier": "",
+        "task": {
+          "h": "dd8dc24d",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 43,
+            "insert": "",
+            "to": 44
+          }
+        ],
+        "inverse": [
+          {
+            "from": 43,
+            "insert": "!",
+            "to": 43
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "8a2c29b0",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/modifier-clear",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "modifier": "*",
+        "symbol": "/",
+        "task": {
+          "h": "72db9111",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 109,
+            "insert": "/*",
+            "to": 110
+          }
+        ],
+        "inverse": [
+          {
+            "from": 109,
+            "insert": "?",
+            "to": 111
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [/*] Talvez\n",
+        "result": {
+          "checked": false,
+          "status": {
+            "modifier": "*",
+            "symbol": "/",
+            "type": "IN_PROGRESS"
+          },
+          "task": {
+            "h": "bf07649f",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/symbol-and-modifier",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "symbol": "/",
+        "task": {
+          "h": "222c8163",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": false,
+          "status": {
+            "symbol": "/",
+            "type": "IN_PROGRESS"
+          },
+          "task": {
+            "h": "222c8163",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/same-status-noop",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "symbol": "z",
+        "task": {
+          "h": "7f6af6cf",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/unknown-symbol",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "cycle": true,
+        "symbol": "x",
+        "task": {
+          "h": "7f6af6cf",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/symbol-and-cycle",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "cycle": true,
+        "task": {
+          "h": "7f6af6cf",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "task_statuses": [
+          {
+            "name": "Aberta",
+            "next": "r",
+            "symbol": " ",
+            "type": "TODO"
+          },
+          {
+            "icon": "eye",
+            "name": "Em revisão",
+            "next": "x",
+            "symbol": "r",
+            "tone": "info",
+            "type": "IN_PROGRESS"
+          },
+          {
+            "name": "Feita",
+            "next": " ",
+            "symbol": "x",
+            "type": "DONE"
+          }
+        ]
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 13,
+            "insert": "r",
+            "to": 14
+          }
+        ],
+        "inverse": [
+          {
+            "from": 13,
+            "insert": " ",
+            "to": 14
+          }
+        ],
+        "output": "# Status\n\n- [r] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": false,
+          "status": {
+            "symbol": "r",
+            "type": "IN_PROGRESS"
+          },
+          "task": {
+            "h": "154efd41",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/custom-registry",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "symbol": "x",
+        "task": {
+          "h": "50097a56",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "- [ !] Backup 📅 2026-12-10 🔁 every week\n",
+            "to": 0
+          },
+          {
+            "from": 3,
+            "insert": "x",
+            "to": 4
+          },
+          {
+            "from": 41,
+            "insert": " ✅ 2026-12-03",
+            "to": 41
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 42
+          },
+          {
+            "from": 45,
+            "insert": "/",
+            "to": 46
+          },
+          {
+            "from": 83,
+            "insert": "",
+            "to": 96
+          }
+        ],
+        "output": "- [ !] Backup 📅 2026-12-10 🔁 every week\n- [x!] Backup 📅 2026-12-03 🔁 every week ✅ 2026-12-03\n",
+        "result": {
+          "checked": true,
+          "next": {
+            "h": "7f863e19",
+            "n": 0
+          },
+          "status": {
+            "modifier": "!",
+            "symbol": "x",
+            "type": "DONE"
+          },
+          "task": {
+            "h": "af5c16c0",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [/!] Backup 📅 2026-12-03 🔁 every week\n",
+      "name": "task.setStatus/recurring-enters-done",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "symbol": "x",
+        "task": {
+          "h": "deadbeef",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.setStatus/stale",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "dd8dc24d",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 42,
+            "insert": " ",
+            "to": 43
+          }
+        ],
+        "inverse": [
+          {
+            "from": 42,
+            "insert": "x",
+            "to": 43
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [ !] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": false,
+          "status": {
+            "modifier": "!",
+            "symbol": " ",
+            "type": "TODO"
+          },
+          "task": {
+            "h": "262a4fb5",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.toggle/compound-keeps-modifier",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "222c8163",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 28,
+            "insert": "x",
+            "to": 29
+          }
+        ],
+        "inverse": [
+          {
+            "from": 28,
+            "insert": "/",
+            "to": 29
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [x] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "9b36464c",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.toggle/in-progress-to-done",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "a4b4fa81",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 58,
+            "insert": " ",
+            "to": 59
+          },
+          {
+            "from": 69,
+            "insert": "",
+            "to": 82
+          }
+        ],
+        "inverse": [
+          {
+            "from": 58,
+            "insert": "-",
+            "to": 59
+          },
+          {
+            "from": 69,
+            "insert": " ❌ 2026-12-01",
+            "to": 69
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [ ] Traduzir\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "d2ec0fd1",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.toggle/cancelled-reopens-and-unstamps",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "checked": true,
+        "task": {
+          "h": "a4b4fa81",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "checked": true,
+          "status": {
+            "symbol": "-",
+            "type": "CANCELLED"
+          },
+          "task": {
+            "h": "a4b4fa81",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.toggle/cancelled-is-checked",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "11e835ab",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.toggle/non-task-refused",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "72db9111",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "task_statuses": [
+          {
+            "name": "Aberta",
+            "next": "x",
+            "symbol": " ",
+            "type": "TODO"
+          },
+          {
+            "name": "Feita",
+            "next": " ",
+            "symbol": "x",
+            "type": "DONE"
+          },
+          {
+            "name": "Dúvida",
+            "next": "x",
+            "symbol": "?",
+            "type": "IN_PROGRESS"
+          }
+        ]
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 109,
+            "insert": "x",
+            "to": 110
+          }
+        ],
+        "inverse": [
+          {
+            "from": 109,
+            "insert": "?",
+            "to": 110
+          }
+        ],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [x] Talvez\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "1d7ba48c",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "task.toggle/custom-done-symbol",
+      "op": "task.toggle"
+    },
+    {
+      "args": {},
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+        "result": {
+          "callouts": [],
+          "headings": [
+            {
+              "level": 1,
+              "line": 1,
+              "text": "Status"
+            }
+          ],
+          "links": [],
+          "tasks": [
+            {
+              "addr": {
+                "h": "7f6af6cf",
+                "n": 0
+              },
+              "checked": false,
+              "depth": 0,
+              "line": 3,
+              "text": "Escrever"
+            },
+            {
+              "addr": {
+                "h": "222c8163",
+                "n": 0
+              },
+              "checked": false,
+              "depth": 0,
+              "line": 4,
+              "status": {
+                "symbol": "/",
+                "type": "IN_PROGRESS"
+              },
+              "text": "Revisar"
+            },
+            {
+              "addr": {
+                "h": "dd8dc24d",
+                "n": 0
+              },
+              "checked": true,
+              "depth": 0,
+              "line": 5,
+              "status": {
+                "modifier": "!",
+                "symbol": "x",
+                "type": "DONE"
+              },
+              "text": "Publicar"
+            },
+            {
+              "addr": {
+                "h": "a4b4fa81",
+                "n": 0
+              },
+              "checked": true,
+              "depth": 0,
+              "line": 6,
+              "meta": {
+                "cancelled": "2026-12-01"
+              },
+              "status": {
+                "symbol": "-",
+                "type": "CANCELLED"
+              },
+              "text": "Traduzir ❌ 2026-12-01"
+            },
+            {
+              "addr": {
+                "h": "11e835ab",
+                "n": 0
+              },
+              "checked": false,
+              "depth": 0,
+              "line": 7,
+              "status": {
+                "symbol": "i",
+                "type": "NON_TASK"
+              },
+              "text": "Nota informativa"
+            },
+            {
+              "addr": {
+                "h": "72db9111",
+                "n": 0
+              },
+              "checked": false,
+              "depth": 0,
+              "line": 8,
+              "status": {
+                "symbol": "?",
+                "type": "TODO"
+              },
+              "text": "Talvez"
+            }
+          ]
+        }
+      },
+      "input": "# Status\n\n- [ ] Escrever\n- [/] Revisar\n- [x!] Publicar\n- [-] Traduzir ❌ 2026-12-01\n- [i] Nota informativa\n- [?] Talvez\n",
+      "name": "note.outline/statuses",
+      "op": "note.outline"
+    },
+    {
+      "args": {},
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "format": "board",
+          "lanes": [
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "7c0dd416",
+                    "i": 0,
+                    "lane": "A fazer"
+                  },
+                  "checked": false,
+                  "text": "Escrever spec"
+                },
+                {
+                  "addr": {
+                    "h": "61e31287",
+                    "i": 1,
+                    "lane": "A fazer"
+                  },
+                  "checked": false,
+                  "text": "Sem caixa"
+                },
+                {
+                  "addr": {
+                    "h": "e054cd92",
+                    "i": 2,
+                    "lane": "A fazer"
+                  },
+                  "checked": false,
+                  "status": {
+                    "modifier": "!",
+                    "symbol": "/",
+                    "type": "IN_PROGRESS"
+                  },
+                  "text": "Migrar TUI"
+                }
+              ],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                {
+                  "addr": {
+                    "h": "7a4e865d",
+                    "i": 0,
+                    "lane": "Feito"
+                  },
+                  "checked": true,
+                  "text": "Planejar"
+                }
+              ],
+              "complete": true,
+              "title": "Feito"
+            }
+          ]
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.read/statuses",
+      "op": "board.read"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "7c0dd416",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "symbol": "/"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 15,
+            "insert": "/",
+            "to": 16
+          }
+        ],
+        "inverse": [
+          {
+            "from": 15,
+            "insert": " ",
+            "to": 16
+          }
+        ],
+        "output": "## A fazer\n\n- [/] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "55cc2c41",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "checked": false,
+          "status": {
+            "symbol": "/",
+            "type": "IN_PROGRESS"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setStatus/in-progress",
+      "op": "card.setStatus"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "61e31287",
+          "i": 1,
+          "lane": "A fazer"
+        },
+        "modifier": "?",
+        "symbol": "!"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 34,
+            "insert": "[!?] ",
+            "to": 34
+          }
+        ],
+        "inverse": [
+          {
+            "from": 34,
+            "insert": "",
+            "to": 39
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [!?] Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "3725c637",
+            "i": 1,
+            "lane": "A fazer"
+          },
+          "checked": false,
+          "status": {
+            "modifier": "?",
+            "symbol": "!",
+            "type": "TODO"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setStatus/no-checkbox",
+      "op": "card.setStatus"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "e054cd92",
+          "i": 2,
+          "lane": "A fazer"
+        },
+        "symbol": "-"
+      },
+      "ctx": {
+        "kind": "board",
+        "stamp": true,
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 47,
+            "insert": "-",
+            "to": 48
+          },
+          {
+            "from": 61,
+            "insert": " ❌ 2026-12-03",
+            "to": 61
+          }
+        ],
+        "inverse": [
+          {
+            "from": 47,
+            "insert": "/",
+            "to": 48
+          },
+          {
+            "from": 61,
+            "insert": "",
+            "to": 74
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [-!] Migrar TUI ❌ 2026-12-03\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "b711f3d9",
+            "i": 2,
+            "lane": "A fazer"
+          },
+          "checked": true,
+          "status": {
+            "modifier": "!",
+            "symbol": "-",
+            "type": "CANCELLED"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.setStatus/cancel-stamps",
+      "op": "card.setStatus"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "e054cd92",
+          "i": 2,
+          "lane": "A fazer"
+        }
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 47,
+            "insert": "x",
+            "to": 48
+          }
+        ],
+        "inverse": [
+          {
+            "from": 47,
+            "insert": "/",
+            "to": 48
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [x!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "d02ce1e5",
+            "i": 2,
+            "lane": "A fazer"
+          },
+          "checked": true,
+          "status": {
+            "modifier": "!",
+            "symbol": "x",
+            "type": "DONE"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.toggle/compound",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "e054cd92",
+          "i": 2,
+          "lane": "A fazer"
+        },
+        "to_lane": "Feito"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 44,
+            "insert": "",
+            "to": 62
+          },
+          {
+            "from": 102,
+            "insert": "- [x!] Migrar TUI\n",
+            "to": 102
+          }
+        ],
+        "inverse": [
+          {
+            "from": 44,
+            "insert": "- [/!] Migrar TUI\n",
+            "to": 44
+          },
+          {
+            "from": 84,
+            "insert": "",
+            "to": 102
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n- [x!] Migrar TUI\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "d02ce1e5",
+            "i": 1,
+            "lane": "Feito"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- Sem caixa\n- [/!] Migrar TUI\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.move/into-complete-keeps-modifier",
+      "op": "card.move"
+    },
+    {
+      "args": {
+        "done": true,
+        "from": "2026-12-03",
+        "to": "2026-12-09"
+      },
+      "ctx": {
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-03",
+          "items": [
+            {
+              "addr": {
+                "h": "4b7a1ed1",
+                "n": 0
+              },
+              "date": "2026-12-04",
+              "done": false,
+              "due": "2026-12-04",
+              "kind": "task",
+              "line": 1,
+              "note": "tarefas.md",
+              "order": 0,
+              "status": {
+                "symbol": "/",
+                "type": "IN_PROGRESS"
+              },
+              "title": "Revisar"
+            },
+            {
+              "addr": {
+                "h": "bd76bf7c",
+                "n": 0
+              },
+              "date": "2026-12-04",
+              "done": true,
+              "due": "2026-12-04",
+              "kind": "task",
+              "line": 2,
+              "note": "tarefas.md",
+              "order": 1,
+              "status": {
+                "symbol": "-",
+                "type": "CANCELLED"
+              },
+              "title": "Traduzir"
+            },
+            {
+              "addr": {
+                "h": "93d15f40",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": true,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 4,
+              "note": "tarefas.md",
+              "order": 2,
+              "status": {
+                "modifier": "!",
+                "symbol": "x",
+                "type": "DONE"
+              },
+              "title": "Publicar"
+            },
+            {
+              "addr": {
+                "h": "cddc747a",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 5,
+              "note": "tarefas.md",
+              "order": 3,
+              "status": {
+                "symbol": ">",
+                "type": "TODO"
+              },
+              "title": "Adiar"
+            }
+          ],
+          "to": "2026-12-09",
+          "today": "2026-12-03"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/statuses",
+      "notes": {
+        "tarefas.md": {
+          "text": "- [/] Revisar 📅 2026-12-04\n- [-] Traduzir 📅 2026-12-04\n- [i] Lembrete 📅 2026-12-04\n- [x!] Publicar 📅 2026-12-05\n- [>] Adiar 📅 2026-12-05\n"
+        }
+      },
+      "op": "agenda.read"
+    }
+  ]
+}
