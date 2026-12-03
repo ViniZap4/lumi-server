@@ -110,9 +110,10 @@ func requestHash(vaultID uuid.UUID, req OpsRequest) (string, error) {
 	type canon struct {
 		DryRun       bool     `json:"dry_run"`
 		IncludeEdits bool     `json:"include_edits"`
+		LinkStyle    string   `json:"link_style,omitempty"`
 		Ops          []OpCall `json:"ops"`
 	}
-	c := canon{DryRun: req.DryRun, IncludeEdits: req.IncludeEdits, Ops: make([]OpCall, len(req.Ops))}
+	c := canon{DryRun: req.DryRun, IncludeEdits: req.IncludeEdits, LinkStyle: req.LinkStyle, Ops: make([]OpCall, len(req.Ops))}
 	for i, o := range req.Ops {
 		c.Ops[i] = o
 		if len(o.Args) > 0 {
@@ -191,6 +192,11 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 	n := len(req.Ops)
 	if n == 0 || n > maxOpsPerRequest {
 		return failRequest(ops.ErrInvalidArgs, map[string]any{"reason": fmt.Sprintf("a request carries 1 to %d ops", maxOpsPerRequest)})
+	}
+	switch req.LinkStyle {
+	case "", ops.LinkStyleMarkdown, ops.LinkStyleWiki:
+	default:
+		return failRequest(ops.ErrInvalidArgs, map[string]any{"reason": "link_style must be markdown or wiki"})
 	}
 	if req.IdempotencyKey != "" && !validIdempotencyKey(req.IdempotencyKey) {
 		return failRequest(ops.ErrInvalidArgs, map[string]any{"reason": "idempotency_key must be 1-128 printable ASCII characters"})
@@ -869,7 +875,7 @@ func (rs *runState) execGroup(ctx context.Context, group []checkedOp) {
 		}
 	}
 	origMeta := jsonMeta(front)
-	base := ops.Ctx{Kind: kind, Frontmatter: ops.FrontmatterExternal, Meta: origMeta, Today: rs.today, Path: n.Path}
+	base := ops.Ctx{Kind: kind, Frontmatter: ops.FrontmatterExternal, Meta: origMeta, Today: rs.today, Path: n.Path, LinkStyle: rs.req.LinkStyle}
 
 	readOnly := true
 	for _, c := range group {

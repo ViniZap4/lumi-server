@@ -32,8 +32,11 @@ type MultiIn struct {
 
 // Step is one note's part of a multi plan, in wire form.
 type Step struct {
-	Note        string     `json:"note"`
-	Create      bool       `json:"create,omitempty"`
+	Note   string `json:"note"`
+	Create bool   `json:"create,omitempty"`
+	// MoveTo renames the note's file to this path (note.move); the step's
+	// edits apply to the note's text, whatever its path.
+	MoveTo      string     `json:"move_to,omitempty"`
 	Kind        string     `json:"kind,omitempty"`
 	Edits       []WireEdit `json:"edits"`
 	Inverse     []WireEdit `json:"inverse"`
@@ -50,6 +53,7 @@ type MultiOutput struct {
 type rawStep struct {
 	note   string
 	create bool
+	moveTo string
 	kind   string
 	text   string // the text the edits apply to ("" for a create)
 	edits  []Edit
@@ -160,6 +164,9 @@ func planNoteCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, nil, err
+	}
+	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(a.Path)), ".canvas") {
+		return nil, nil, errf(ErrInvalidArgs, "note.create makes markdown notes; use canvas.create for %q", a.Path)
 	}
 	p, err := cleanPath(a.Path, ".md")
 	if err != nil {
@@ -858,6 +865,19 @@ func planProjectStatus(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, a
 
 // ---- card.promote -------------------------------------------------------------
 
+// promoteLink is the card's link to the promoted note in ctx.link_style:
+// `[<title>](<rel/path.md>)` (markdown, the default) or the shortest
+// unambiguous `[[<KEY>-<n> <title>]]` (wiki).
+func promoteLink(in *MultiIn, ctx *Ctx, board, np, title string) string {
+	if ctx.LinkStyle == LinkStyleWiki {
+		ix := NewLinkIndex(append(linkFiles(in), np))
+		if t, ok := ix.ShortestWikiTarget(board, np); ok {
+			return "[[" + t + "]]"
+		}
+	}
+	return MarkdownLink(board, np, title, "", false)
+}
+
 var reFileUnsafe = regexp.MustCompile(`[\\/:*?"<>|\[\]#^]+`)
 
 func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
@@ -968,7 +988,8 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		id = bctx.nextBlockID()
 		ctx.idn = bctx.idn
 	}
-	repl := "[[" + name + "]]"
+	link := promoteLink(in, ctx, a.Board, np, title)
+	repl := link
 	if len(kept) > 0 {
 		repl += " " + strings.Join(kept, " ")
 	}
@@ -978,5 +999,5 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		es = append(es, e)
 	}
 	steps = append(steps, rawStep{note: a.Board, text: bn.Text, edits: es})
-	return steps, map[string]any{"note": np, "link": "[[" + name + "]]", "card": CardAddr{ID: id, Lane: b.Lanes[c.Lane].Title, H: Hash(b.Text[c.Start:c.TextStart] + repl), I: c.Index}}, nil
+	return steps, map[string]any{"note": np, "link": link, "card": CardAddr{ID: id, Lane: b.Lanes[c.Lane].Title, H: Hash(b.Text[c.Start:c.TextStart] + repl), I: c.Index}}, nil
 }

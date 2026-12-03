@@ -12,9 +12,9 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 | `GET /api/vaults/:vault/notes/:id/structure` | `note.read` | `board.read` (quadro) ou `canvas.read` (canvas); nota comum → `422 wrong_kind`; `ETag` e `If-None-Match` → `304` |
 
 ## Pedido e resposta
-- Corpo exatamente como §10.1: `idempotency_key`, `dry_run`, `confirm_token`, `include_edits`, `ops[] {op, note, epoch, args}`. Campos desconhecidos (inclusive `origin`) → `422 invalid_args`. No máximo 100 ops e 1 MiB.
+- Corpo exatamente como §10.1: `idempotency_key`, `dry_run`, `confirm_token`, `include_edits`, `link_style`, `ops[] {op, note, epoch, args}`. Campos desconhecidos (inclusive `origin`) → `422 invalid_args`. No máximo 100 ops e 1 MiB.
 - `note` é o id da nota ou o caminho (`.md` é acrescentado quando falta extensão). Ops de várias notas (`scope: multi`) não levam `note` nem `epoch`; nomeiam as notas nos `args` pelo caminho completo (`projetos/x/sprints/2026-S49.md`).
-- Resposta como §10.3. Cada resultado traz também `op`; ops de várias notas trazem `steps[] {note, id, create, kind, crdt_epoch, edits?, inverse?, meta?, meta_inverse?}`.
+- Resposta como §10.3. Cada resultado traz também `op`; ops de várias notas trazem `steps[] {note, id, create, move_to, kind, crdt_epoch, edits?, inverse?, meta?, meta_inverse?}`.
 - Erro de um op: objeto `{code, message_pt, details}` dentro de `results[]`. Um op que não foi aplicado porque outro op da mesma nota falhou leva o mesmo código e `details.aborted_by` (índice do op que falhou).
 - Erro do pedido inteiro (validação, permissão, limite, ou nenhum op aplicado): plano, como o resto da API, `{"error": "<código>", "message_pt", "details", "results": [...]}`. Status: `200` tudo certo, `207` parcial, senão o status do primeiro erro (§6).
 - Erros dos planejadores com endereço (`stale_address`, `ambiguous`) trazem `details.fresh`; os demais trazem `details.reason` (texto técnico em inglês, nunca analisado).
@@ -28,6 +28,14 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 6. Ops de várias notas: lê as notas que os `args` nomeiam, todo `project.md`, o backlog acima de um sprint e, em `project.status`, o backlog e os sprints do projeto (até 500 notas). Os passos rodam na ordem do planejador (inserir antes de apagar). Cada passo confere que o texto da nota é o que foi planejado; se o primeiro passo encontrar mudança, replaneja (até 3 vezes). Falha num passo posterior → o op falha com `details.applied_steps` e o pedido responde `207`. Criar: a nota nasce vazia (id = slug do nome do arquivo, sem colisão) e o corpo entra pelas edições do passo, com a origem do op.
 7. `ctx.today` usa `America/Sao_Paulo` (ou `-03:00` se a imagem não tiver zoneinfo). `ctx.seed` = `idempotency_key + "#" + índice do op` (sem chave: o id do changeset), então repetir o pedido gera os mesmos ids.
 8. Pânico num planejador (texto de usuário inesperado) vira `unparseable` no op; nunca derruba a sala.
+
+## Links (`note.move`, `links.convert`)
+- Ops de livro inteiro (`internal/notes/ops_links.go`): o planejador recebe todos os caminhos do livro (notas e anexos, estes pelo `SetAttachmentLister` = `files.Service.List`), o título de cada nota markdown (do banco) e o texto CRDT só das notas candidatas: a própria nota (`scope: note` / a nota movida) e as notas cujo arquivo em disco contém `[[` (para markdown), `](` (para wiki) ou o nome do arquivo de origem ou de destino (`note.move`, comparação sem acento/maiúsculas e com `%XX` decodificado). No máximo 5000 notas candidatas. Uma edição ao vivo ainda não espelhada em disco pode escapar do filtro (o espelho é imediato para escritas por op e com debounce para o WS).
+- `args.note` / `args.path` sem `.md` são completados com `.md` quando a nota existe.
+- `note.move`: o primeiro passo traz `move_to`; o executor confere que o texto é o planejado, move pelo caminho normal de renomear (`Update`: arquivo, `upsertMeta` → feed `vault.head`/`/changes`, federação `NoteMoved`, auditoria `note.move` com `old_path`/`new_path`) e aplica as reescritas dos links da própria nota; se elas falharem, move de volta. Os demais passos reescrevem os links das outras notas (e o `file` de nós de canvas). Anexos nunca são movidos. Precisa de `note.move` e `note.edit`.
+- O changeset guarda `moved_from` na entrada da nota movida. Desfazer reverte as reescritas (nota a nota, em ordem inversa) e por último move a nota de volta; exige que ela ainda esteja no caminho novo (senão `409 stale_address`) e que o antigo esteja livre (`409 conflict`). Desfazer o desfazer move de novo. Desfazer um move pede também `note.move`.
+- `link_style` (opcional no corpo do pedido: `markdown`, o padrão, ou `wiki`) vira `ctx.link_style` dos planejadores que escrevem links (`card.promote`). Entra no hash de idempotência.
+- `note.create` com caminho `.canvas` → `422 invalid_args` (use `canvas.create`).
 
 ## Busca (`search`)
 - O registro marca `search` como `executor: server`, `scope: vault`: não há planejador de texto, então o executor responde ele mesmo (`internal/notes/ops_search.go`). O op não leva `note` nem `epoch` (`422 invalid_args`); `args.book` é o seletor de livro do CLI e é ignorado (o livro é o da rota). Precisa de `note.read`.

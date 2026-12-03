@@ -112,13 +112,23 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		byPath[n.Path] = n
 		paths = append(paths, n.Path)
 	}
-	need := multiNeededPaths(c.call.Op, c.call.Args, paths)
+	args := c.call.Args
+	var need []string
+	in := ops.MultiIn{Notes: map[string]ops.NoteIn{}, Paths: paths}
+	epochs := map[string]string{}
+	if linkOps[c.call.Op] {
+		var oe *OpError
+		if in, args, epochs, oe = rs.linkInput(ctx, c, all, byPath); oe != nil {
+			rs.fail(c.idx, c.call, oe)
+			return false
+		}
+	} else {
+		need = multiNeededPaths(c.call.Op, c.call.Args, paths)
+	}
 	if len(need) > maxMultiNotes {
 		rs.fail(c.idx, c.call, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": fmt.Sprintf("the op would read more than %d notes", maxMultiNotes)}))
 		return false
 	}
-	in := ops.MultiIn{Notes: map[string]ops.NoteIn{}, Paths: paths}
-	epochs := map[string]string{}
 	for _, p := range need {
 		n, ok := byPath[p]
 		if !ok {
@@ -137,8 +147,8 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		in.Notes[p] = ops.NoteIn{Text: text, Kind: opKind(p, front), Meta: jsonMeta(front)}
 		epochs[p] = cur.CRDTEpoch
 	}
-	pctx := ops.Ctx{Frontmatter: ops.FrontmatterExternal, Today: rs.today, Seed: rs.seed(c.idx)}
-	out, oe := runMultiPlanner(c.call.Op, in, c.call.Args, pctx)
+	pctx := ops.Ctx{Frontmatter: ops.FrontmatterExternal, Today: rs.today, Seed: rs.seed(c.idx), LinkStyle: rs.req.LinkStyle}
+	out, oe := runMultiPlanner(c.call.Op, in, args, pctx)
 	if oe != nil {
 		rs.fail(c.idx, c.call, fromPlanError(oe))
 		return false
@@ -146,7 +156,7 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 	result := OpResult{OK: true, Op: c.call.Op, Result: out.Result}
 	withEdits := rs.req.DryRun || rs.req.IncludeEdits
 	stepResult := func(st ops.Step) StepResult {
-		sr := StepResult{Note: st.Note, Create: st.Create, Kind: st.Kind}
+		sr := StepResult{Note: st.Note, Create: st.Create, MoveTo: st.MoveTo, Kind: st.Kind}
 		if withEdits {
 			e, inv := st.Edits, st.Inverse
 			sr.Edits, sr.Inverse, sr.Meta, sr.MetaInverse = &e, &inv, st.Meta, st.MetaInverse
@@ -171,7 +181,13 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 	}
 	for k, st := range out.Steps {
 		sr := stepResult(st)
-		entry, err := rs.applyStep(ctx, st, byPath, running)
+		var entry csEntry
+		var err error
+		if st.MoveTo != "" {
+			entry, err = rs.applyMoveStep(ctx, st, byPath, running)
+		} else {
+			entry, err = rs.applyStep(ctx, st, byPath, running)
+		}
 		if err != nil {
 			if k == 0 && errors.Is(err, errStepBase) {
 				return true
@@ -200,10 +216,14 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		sr.ID, sr.CRDTEpoch = entry.NoteID, entry.Epoch
 		result.Steps = append(result.Steps, sr)
 		rs.entries = append(rs.entries, entry)
-		rs.csOps = append(rs.csOps, csOp{Op: c.call.Op, NoteID: entry.NoteID, Path: entry.Path, Address: opAddress(c.call.Args)})
+		rs.csOps = append(rs.csOps, csOp{Op: c.call.Op, NoteID: entry.NoteID, Path: entry.Path, Address: opAddress(args)})
 		rs.touch(entry.NoteID)
 		if next, err := ops.ApplyWire(running[st.Note], st.Edits); err == nil {
-			running[st.Note] = next
+			key := st.Note
+			if st.MoveTo != "" {
+				key = st.MoveTo
+			}
+			running[key] = next
 		}
 	}
 	rs.results[c.idx] = result

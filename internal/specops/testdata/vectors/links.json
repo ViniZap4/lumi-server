@@ -1,0 +1,1550 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "links",
+  "vectors": [
+    {
+      "args": {
+        "note": "Comece aqui.md",
+        "scope": "note",
+        "to": "markdown"
+      },
+      "expect": {
+        "outputs": {
+          "Comece aqui.md": "# Início\n\nVeja [Texto e citações](<Formatação/Texto e citações.md>) e [o guia](<Formatação/Texto e citações.md>).\nSeção: [Citações em bloco](<Formatação/Texto e citações.md#Citações em bloco>) e bloco [Blocos de reuso](<Componentes/Blocos reutilizáveis.md#^regra-de-ouro>).\nQuadro: [Quadro (v2)](<Projetos/Quadro (v2).md>). Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "result": {
+          "converted": 5,
+          "notes_changed": 1,
+          "skipped": [
+            {
+              "line": 5,
+              "note": "Comece aqui.md",
+              "reason": "ambiguous",
+              "text": "[[nota]]"
+            },
+            {
+              "line": 5,
+              "note": "Comece aqui.md",
+              "reason": "missing",
+              "text": "[[Nada aqui]]"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 16,
+                "insert": "Texto e citações](<Formatação/Texto e citações.md>)",
+                "to": 35
+              },
+              {
+                "from": 39,
+                "insert": "o guia](<Formatação/Texto e citações.md>)",
+                "to": 65
+              },
+              {
+                "from": 75,
+                "insert": "Citações em bloco](<Formatação/Texto e citações.md#Citações em bloco>)",
+                "to": 112
+              },
+              {
+                "from": 122,
+                "insert": "Blocos de reuso](<Componentes/Blocos reutilizáveis.md#^regra-de-ouro>)",
+                "to": 160
+              },
+              {
+                "from": 171,
+                "insert": "Quadro (v2)](<Projetos/Quadro (v2).md>)",
+                "to": 185
+              }
+            ],
+            "inverse": [
+              {
+                "from": 16,
+                "insert": "[Texto e citações]]",
+                "to": 67
+              },
+              {
+                "from": 71,
+                "insert": "[Texto e citações|o guia]]",
+                "to": 112
+              },
+              {
+                "from": 122,
+                "insert": "[Texto e citações#Citações em bloco]]",
+                "to": 192
+              },
+              {
+                "from": 202,
+                "insert": "[Blocos reutilizáveis#^regra-de-ouro]]",
+                "to": 272
+              },
+              {
+                "from": 283,
+                "insert": "[Quadro (v2)]]",
+                "to": 322
+              }
+            ],
+            "note": "Comece aqui.md"
+          }
+        ]
+      },
+      "name": "links.convert/note-markdown",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "# Início\n\nVeja [[Texto e citações]] e [[Texto e citações|o guia]].\nSeção: [[Texto e citações#Citações em bloco]] e bloco [[Blocos reutilizáveis#^regra-de-ouro]].\nQuadro: [[Quadro (v2)]]. Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "note": "Formatação/Alinhamento e mídia.md",
+        "scope": "note"
+      },
+      "expect": {
+        "outputs": {
+          "Formatação/Alinhamento e mídia.md": "Ver [Blocos de reuso](<../Componentes/Blocos reutilizáveis.md>) e [Texto e citações](<Texto e citações.md>).\n"
+        },
+        "result": {
+          "converted": 2,
+          "notes_changed": 1,
+          "skipped": []
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 5,
+                "insert": "Blocos de reuso](<../Componentes/Blocos reutilizáveis.md>)",
+                "to": 28
+              },
+              {
+                "from": 32,
+                "insert": "Texto e citações](<Texto e citações.md>)",
+                "to": 51
+              }
+            ],
+            "inverse": [
+              {
+                "from": 5,
+                "insert": "[Blocos reutilizáveis]]",
+                "to": 63
+              },
+              {
+                "from": 67,
+                "insert": "[Texto e citações]]",
+                "to": 107
+              }
+            ],
+            "note": "Formatação/Alinhamento e mídia.md"
+          }
+        ]
+      },
+      "name": "links.convert/default-to-markdown",
+      "notes": {
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Alinhamento e mídia.md": {
+          "text": "Ver [[Blocos reutilizáveis]] e [[Texto e citações]].\n"
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "note": "a/x.md",
+        "scope": "note"
+      },
+      "expect": {
+        "outputs": {
+          "a/x.md": "[Mapa](../Projetos/Mapa.canvas) · [Ação](../Ação.md) · [por quê](<../Ação.md#Por quê?>)\n"
+        },
+        "result": {
+          "converted": 3,
+          "notes_changed": 1,
+          "skipped": []
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 1,
+                "insert": "Mapa](../Projetos/Mapa.canvas)",
+                "to": 8
+              },
+              {
+                "from": 12,
+                "insert": "Ação](../Ação.md)",
+                "to": 19
+              },
+              {
+                "from": 23,
+                "insert": "por quê](<../Ação.md#Por quê?>)",
+                "to": 47
+              }
+            ],
+            "inverse": [
+              {
+                "from": 1,
+                "insert": "[Mapa]]",
+                "to": 31
+              },
+              {
+                "from": 35,
+                "insert": "[Ação]]",
+                "to": 52
+              },
+              {
+                "from": 56,
+                "insert": "[Ação#Por quê?|por quê]]",
+                "to": 87
+              }
+            ],
+            "note": "a/x.md"
+          }
+        ]
+      },
+      "name": "links.convert/bare-accents-canvas",
+      "notes": {
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        },
+        "a/x.md": {
+          "text": "[[Mapa]] · [[Ação]] · [[Ação#Por quê?|por quê]]\n"
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "include_embeds": true,
+        "note": "Comece aqui.md",
+        "scope": "note"
+      },
+      "expect": {
+        "outputs": {
+          "Comece aqui.md": "![[Componentes/Blocos reutilizáveis#^regra-de-ouro]] e ![[attachments/foto.png|300|center]] e ![[Nada.png]]\n"
+        },
+        "result": {
+          "converted": 2,
+          "notes_changed": 1,
+          "skipped": [
+            {
+              "line": 1,
+              "note": "Comece aqui.md",
+              "reason": "missing",
+              "text": "![[Nada.png]]"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 3,
+                "insert": "Componentes/",
+                "to": 3
+              },
+              {
+                "from": 46,
+                "insert": "attachments/",
+                "to": 46
+              }
+            ],
+            "inverse": [
+              {
+                "from": 3,
+                "insert": "",
+                "to": 15
+              },
+              {
+                "from": 58,
+                "insert": "",
+                "to": 70
+              }
+            ],
+            "note": "Comece aqui.md"
+          }
+        ]
+      },
+      "name": "links.convert/include-embeds-full-path",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "![[Blocos reutilizáveis#^regra-de-ouro]] e ![[foto.png|300|center]] e ![[Nada.png]]\n"
+        },
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "note": "Comece aqui.md",
+        "scope": "note",
+        "targets": [
+          {
+            "text": "[[Texto e citações|o guia]]"
+          }
+        ]
+      },
+      "expect": {
+        "outputs": {
+          "Comece aqui.md": "# Início\n\nVeja [[Texto e citações]] e [o guia](<Formatação/Texto e citações.md>).\nSeção: [[Texto e citações#Citações em bloco]] e bloco [[Blocos reutilizáveis#^regra-de-ouro]].\nQuadro: [[Quadro (v2)]]. Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "result": {
+          "converted": 1,
+          "notes_changed": 1,
+          "skipped": []
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 39,
+                "insert": "o guia](<Formatação/Texto e citações.md>)",
+                "to": 65
+              }
+            ],
+            "inverse": [
+              {
+                "from": 39,
+                "insert": "[Texto e citações|o guia]]",
+                "to": 80
+              }
+            ],
+            "note": "Comece aqui.md"
+          }
+        ]
+      },
+      "name": "links.convert/target-text",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "# Início\n\nVeja [[Texto e citações]] e [[Texto e citações|o guia]].\nSeção: [[Texto e citações#Citações em bloco]] e bloco [[Blocos reutilizáveis#^regra-de-ouro]].\nQuadro: [[Quadro (v2)]]. Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "note": "Comece aqui.md",
+        "scope": "note",
+        "targets": [
+          {
+            "col": 60,
+            "line": 4
+          }
+        ]
+      },
+      "expect": {
+        "outputs": {
+          "Comece aqui.md": "# Início\n\nVeja [[Texto e citações]] e [[Texto e citações|o guia]].\nSeção: [[Texto e citações#Citações em bloco]] e bloco [Blocos de reuso](<Componentes/Blocos reutilizáveis.md#^regra-de-ouro>).\nQuadro: [[Quadro (v2)]]. Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "result": {
+          "converted": 1,
+          "notes_changed": 1,
+          "skipped": []
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 122,
+                "insert": "Blocos de reuso](<Componentes/Blocos reutilizáveis.md#^regra-de-ouro>)",
+                "to": 160
+              }
+            ],
+            "inverse": [
+              {
+                "from": 122,
+                "insert": "[Blocos reutilizáveis#^regra-de-ouro]]",
+                "to": 192
+              }
+            ],
+            "note": "Comece aqui.md"
+          }
+        ]
+      },
+      "name": "links.convert/target-line-col",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "# Início\n\nVeja [[Texto e citações]] e [[Texto e citações|o guia]].\nSeção: [[Texto e citações#Citações em bloco]] e bloco [[Blocos reutilizáveis#^regra-de-ouro]].\nQuadro: [[Quadro (v2)]]. Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "scope": "book",
+        "to": "markdown"
+      },
+      "expect": {
+        "outputs": {
+          "Comece aqui.md": "# Início\n\nVeja [Texto e citações](<Formatação/Texto e citações.md>) e [o guia](<Formatação/Texto e citações.md>).\nSeção: [Citações em bloco](<Formatação/Texto e citações.md#Citações em bloco>) e bloco [Blocos de reuso](<Componentes/Blocos reutilizáveis.md#^regra-de-ouro>).\nQuadro: [Quadro (v2)](<Projetos/Quadro (v2).md>). Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n",
+          "Formatação/Alinhamento e mídia.md": "Ver [Blocos de reuso](<../Componentes/Blocos reutilizáveis.md>) e [Texto e citações](<Texto e citações.md>).\n"
+        },
+        "result": {
+          "converted": 7,
+          "notes_changed": 2,
+          "skipped": [
+            {
+              "line": 5,
+              "note": "Comece aqui.md",
+              "reason": "ambiguous",
+              "text": "[[nota]]"
+            },
+            {
+              "line": 5,
+              "note": "Comece aqui.md",
+              "reason": "missing",
+              "text": "[[Nada aqui]]"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 16,
+                "insert": "Texto e citações](<Formatação/Texto e citações.md>)",
+                "to": 35
+              },
+              {
+                "from": 39,
+                "insert": "o guia](<Formatação/Texto e citações.md>)",
+                "to": 65
+              },
+              {
+                "from": 75,
+                "insert": "Citações em bloco](<Formatação/Texto e citações.md#Citações em bloco>)",
+                "to": 112
+              },
+              {
+                "from": 122,
+                "insert": "Blocos de reuso](<Componentes/Blocos reutilizáveis.md#^regra-de-ouro>)",
+                "to": 160
+              },
+              {
+                "from": 171,
+                "insert": "Quadro (v2)](<Projetos/Quadro (v2).md>)",
+                "to": 185
+              }
+            ],
+            "inverse": [
+              {
+                "from": 16,
+                "insert": "[Texto e citações]]",
+                "to": 67
+              },
+              {
+                "from": 71,
+                "insert": "[Texto e citações|o guia]]",
+                "to": 112
+              },
+              {
+                "from": 122,
+                "insert": "[Texto e citações#Citações em bloco]]",
+                "to": 192
+              },
+              {
+                "from": 202,
+                "insert": "[Blocos reutilizáveis#^regra-de-ouro]]",
+                "to": 272
+              },
+              {
+                "from": 283,
+                "insert": "[Quadro (v2)]]",
+                "to": 322
+              }
+            ],
+            "note": "Comece aqui.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 5,
+                "insert": "Blocos de reuso](<../Componentes/Blocos reutilizáveis.md>)",
+                "to": 28
+              },
+              {
+                "from": 32,
+                "insert": "Texto e citações](<Texto e citações.md>)",
+                "to": 51
+              }
+            ],
+            "inverse": [
+              {
+                "from": 5,
+                "insert": "[Blocos reutilizáveis]]",
+                "to": 63
+              },
+              {
+                "from": 67,
+                "insert": "[Texto e citações]]",
+                "to": 107
+              }
+            ],
+            "note": "Formatação/Alinhamento e mídia.md"
+          }
+        ]
+      },
+      "name": "links.convert/book",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "# Início\n\nVeja [[Texto e citações]] e [[Texto e citações|o guia]].\nSeção: [[Texto e citações#Citações em bloco]] e bloco [[Blocos reutilizáveis#^regra-de-ouro]].\nQuadro: [[Quadro (v2)]]. Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Alinhamento e mídia.md": {
+          "text": "Ver [[Blocos reutilizáveis]] e [[Texto e citações]].\n"
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        },
+        "Projetos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}"
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "scope": "book"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "converted": 0,
+          "notes_changed": 0,
+          "skipped": [
+            {
+              "line": 5,
+              "note": "Comece aqui.md",
+              "reason": "ambiguous",
+              "text": "[[nota]]"
+            },
+            {
+              "line": 5,
+              "note": "Comece aqui.md",
+              "reason": "missing",
+              "text": "[[Nada aqui]]"
+            }
+          ]
+        },
+        "steps": []
+      },
+      "name": "links.convert/idempotent",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "# Início\n\nVeja [Texto e citações](<Formatação/Texto e citações.md>) e [o guia](<Formatação/Texto e citações.md>).\nSeção: [Citações em bloco](<Formatação/Texto e citações.md#Citações em bloco>) e bloco [Blocos de reuso](<Componentes/Blocos reutilizáveis.md#^regra-de-ouro>).\nQuadro: [Quadro (v2)](<Projetos/Quadro (v2).md>). Ambíguo: [[nota]]. Falta: [[Nada aqui]].\nEmbed: ![[Blocos reutilizáveis#^regra-de-ouro]] ![[foto.png|300]]\n`[[Texto e citações]]` fica.\n"
+        },
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "note": "n.md",
+        "scope": "note"
+      },
+      "ctx": {
+        "frontmatter": "inline"
+      },
+      "expect": {
+        "outputs": {
+          "n.md": "---\ntitle: N\nrelated: \"[[Texto e citações]]\"\n---\n[Texto e citações](<Formatação/Texto e citações.md>)\n"
+        },
+        "result": {
+          "converted": 1,
+          "notes_changed": 1,
+          "skipped": []
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 50,
+                "insert": "Texto e citações](<Formatação/Texto e citações.md>)",
+                "to": 69
+              }
+            ],
+            "inverse": [
+              {
+                "from": 50,
+                "insert": "[Texto e citações]]",
+                "to": 101
+              }
+            ],
+            "note": "n.md"
+          }
+        ]
+      },
+      "name": "links.convert/inline-frontmatter-untouched",
+      "notes": {
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        },
+        "n.md": {
+          "text": "---\ntitle: N\nrelated: \"[[Texto e citações]]\"\n---\n[[Texto e citações]]\n"
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ],
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "note": "🎉 festa.md",
+        "scope": "note"
+      },
+      "expect": {
+        "outputs": {
+          "🎉 festa.md": "🎉 [Texto e citações](<Formatação/Texto e citações.md>) 🎉 [Fim 😀](<🎉 festa.md#Fim 😀>)\n"
+        },
+        "result": {
+          "converted": 2,
+          "notes_changed": 1,
+          "skipped": []
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 4,
+                "insert": "Texto e citações](<Formatação/Texto e citações.md>)",
+                "to": 23
+              },
+              {
+                "from": 28,
+                "insert": "Fim 😀](<🎉 festa.md#Fim 😀>)",
+                "to": 46
+              }
+            ],
+            "inverse": [
+              {
+                "from": 4,
+                "insert": "[Texto e citações]]",
+                "to": 55
+              },
+              {
+                "from": 60,
+                "insert": "[🎉 festa#Fim 😀]]",
+                "to": 89
+              }
+            ],
+            "note": "🎉 festa.md"
+          }
+        ]
+      },
+      "name": "links.convert/non-bmp",
+      "notes": {
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        },
+        "🎉 festa.md": {
+          "text": "🎉 [[Texto e citações]] 🎉 [[🎉 festa#Fim 😀]]\n"
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ],
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "scope": "note"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "links.convert/scope-note-needs-note",
+      "op": "links.convert"
+    },
+    {
+      "args": {
+        "note": "nada.md",
+        "scope": "note"
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "name": "links.convert/note-not-found",
+      "op": "links.convert"
+    },
+    {
+      "args": {
+        "note": "Comece aqui.md",
+        "scope": "note",
+        "to": "wiki"
+      },
+      "expect": {
+        "outputs": {
+          "Comece aqui.md": "[[Texto e citações|o guia]] e [[Texto e citações#Citações em bloco|Texto e citações]]\n[[a/nota|nota]] [[Mapa.canvas|Mapa]] [[Ação]]\n[x](https://e.com/a.md) ![img](attachments/foto.png) [f](nada.md) [topo](#Início)\n"
+        },
+        "result": {
+          "converted": 5,
+          "notes_changed": 1,
+          "skipped": [
+            {
+              "line": 3,
+              "note": "Comece aqui.md",
+              "reason": "missing",
+              "text": "[f](nada.md)"
+            }
+          ]
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 1,
+                "insert": "[Texto e citações|o guia]]",
+                "to": 42
+              },
+              {
+                "from": 46,
+                "insert": "[Texto e citações#Citações em bloco|Texto e citações]]",
+                "to": 151
+              },
+              {
+                "from": 153,
+                "insert": "[a/nota|nota]]",
+                "to": 169
+              },
+              {
+                "from": 171,
+                "insert": "[Mapa.canvas|Mapa]]",
+                "to": 198
+              },
+              {
+                "from": 200,
+                "insert": "[Ação]]",
+                "to": 214
+              }
+            ],
+            "inverse": [
+              {
+                "from": 1,
+                "insert": "o guia](<Formatação/Texto e citações.md>)",
+                "to": 27
+              },
+              {
+                "from": 31,
+                "insert": "Texto e citações](Formata%C3%A7%C3%A3o/Texto%20e%20cita%C3%A7%C3%B5es.md#Cita%C3%A7%C3%B5es%20em%20bloco)",
+                "to": 85
+              },
+              {
+                "from": 87,
+                "insert": "nota](a/nota.md)",
+                "to": 101
+              },
+              {
+                "from": 103,
+                "insert": "Mapa](Projetos/Mapa.canvas)",
+                "to": 122
+              },
+              {
+                "from": 124,
+                "insert": "Ação](Ação.md)",
+                "to": 131
+              }
+            ],
+            "note": "Comece aqui.md"
+          }
+        ]
+      },
+      "name": "links.convert/to-wiki",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "[o guia](<Formatação/Texto e citações.md>) e [Texto e citações](Formata%C3%A7%C3%A3o/Texto%20e%20cita%C3%A7%C3%B5es.md#Cita%C3%A7%C3%B5es%20em%20bloco)\n[nota](a/nota.md) [Mapa](Projetos/Mapa.canvas) [Ação](Ação.md)\n[x](https://e.com/a.md) ![img](attachments/foto.png) [f](nada.md) [topo](#Início)\n"
+        },
+        "Componentes/Blocos reutilizáveis.md": {
+          "text": "# Blocos\n\nA regra. ^regra-de-ouro\n",
+          "meta": {
+            "title": "Blocos de reuso"
+          }
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "# Texto e citações\n\n## Citações em bloco\n\nUm bloco. ^bloco\n",
+          "meta": {
+            "title": "Texto e citações"
+          }
+        }
+      },
+      "op": "links.convert",
+      "paths": [
+        "attachments/foto.png",
+        "Formatação/img/g.png",
+        "Projetos/Mapa.canvas",
+        "a/nota.md",
+        "b/nota.md",
+        "Ação.md",
+        "Projetos/Quadro (v2).md"
+      ]
+    },
+    {
+      "args": {
+        "path": "Formatação/Texto e citações.md",
+        "to": "Guias/Texto e citações.md"
+      },
+      "expect": {
+        "outputs": {
+          "Comece aqui.md": "Veja [[Texto e citações]], [guia](<Guias/Texto e citações.md#Citações em bloco>) e ![[Guias/Texto e citações#^bloco|400]].\nOutro: [[Texto e citações|alias]] e [cod](`[[Formatação/Texto e citações]]`)\n",
+          "Formatação/Alinhamento e mídia.md": "Ver [[Texto e citações]] e [t](<../Guias/Texto e citações.md>) e [x](../Guias/Texto%20e%20cita%C3%A7%C3%B5es.md)\n",
+          "Guias/Texto e citações.md": "[[Alinhamento e mídia]] [img](../Formatação/img/g.png) [alin](<../Formatação/Alinhamento e mídia.md>) [raiz](../Comece%20aqui.md) [eu](<Texto e citações.md#Fim>) ![[foto.png]]\n",
+          "Mapa.canvas": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"file\",\"file\":\"Guias/Texto e citações.md\",\"x\":0,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}\n"
+        },
+        "result": {
+          "from": "Formatação/Texto e citações.md",
+          "rewritten": [
+            {
+              "count": 2,
+              "note": "Guias/Texto e citações.md"
+            },
+            {
+              "count": 3,
+              "note": "Comece aqui.md"
+            },
+            {
+              "count": 2,
+              "note": "Formatação/Alinhamento e mídia.md"
+            },
+            {
+              "count": 1,
+              "note": "Mapa.canvas"
+            }
+          ],
+          "to": "Guias/Texto e citações.md"
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 30,
+                "insert": "../Formatação/",
+                "to": 30
+              },
+              {
+                "from": 49,
+                "insert": "../Formatação/",
+                "to": 49
+              }
+            ],
+            "inverse": [
+              {
+                "from": 30,
+                "insert": "",
+                "to": 44
+              },
+              {
+                "from": 63,
+                "insert": "",
+                "to": 77
+              }
+            ],
+            "kind": "markdown",
+            "move_to": "Guias/Texto e citações.md",
+            "note": "Formatação/Texto e citações.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 35,
+                "insert": "Guias",
+                "to": 45
+              },
+              {
+                "from": 91,
+                "insert": "Guias",
+                "to": 101
+              },
+              {
+                "from": 142,
+                "insert": "",
+                "to": 153
+              }
+            ],
+            "inverse": [
+              {
+                "from": 35,
+                "insert": "Formatação",
+                "to": 40
+              },
+              {
+                "from": 86,
+                "insert": "Formatação",
+                "to": 91
+              },
+              {
+                "from": 132,
+                "insert": "Formatação/",
+                "to": 132
+              }
+            ],
+            "note": "Comece aqui.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 32,
+                "insert": "../Guias/",
+                "to": 32
+              },
+              {
+                "from": 60,
+                "insert": "../Guias/",
+                "to": 60
+              }
+            ],
+            "inverse": [
+              {
+                "from": 32,
+                "insert": "",
+                "to": 41
+              },
+              {
+                "from": 69,
+                "insert": "",
+                "to": 78
+              }
+            ],
+            "note": "Formatação/Alinhamento e mídia.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 47,
+                "insert": "Guias",
+                "to": 57
+              }
+            ],
+            "inverse": [
+              {
+                "from": 47,
+                "insert": "Formatação",
+                "to": 52
+              }
+            ],
+            "note": "Mapa.canvas"
+          }
+        ]
+      },
+      "name": "note.move/rewrites-inbound-own-canvas",
+      "notes": {
+        "Comece aqui.md": {
+          "text": "Veja [[Texto e citações]], [guia](<Formatação/Texto e citações.md#Citações em bloco>) e ![[Formatação/Texto e citações#^bloco|400]].\nOutro: [[Formatação/Texto e citações|alias]] e [cod](`[[Formatação/Texto e citações]]`)\n"
+        },
+        "Formatação/Alinhamento e mídia.md": {
+          "text": "Ver [[Texto e citações]] e [t](<Texto e citações.md>) e [x](Texto%20e%20cita%C3%A7%C3%B5es.md)\n"
+        },
+        "Formatação/Texto e citações.md": {
+          "text": "[[Alinhamento e mídia]] [img](img/g.png) [alin](<Alinhamento e mídia.md>) [raiz](../Comece%20aqui.md) [eu](<Texto e citações.md#Fim>) ![[foto.png]]\n"
+        },
+        "Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"file\",\"file\":\"Formatação/Texto e citações.md\",\"x\":0,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}\n"
+        }
+      },
+      "op": "note.move",
+      "paths": [
+        "Formatação/img/g.png",
+        "attachments/foto.png"
+      ]
+    },
+    {
+      "args": {
+        "path": "a/nota",
+        "to": "a/nota antiga"
+      },
+      "expect": {
+        "outputs": {
+          "a/nota antiga.md": "# Nota A\n",
+          "a/x.md": "[[nota antiga]] e [[nota antiga#Topo|topo]]\n",
+          "r.md": "[[nota antiga]] [[b/nota]] [n](<a/nota antiga.md>)\n"
+        },
+        "result": {
+          "from": "a/nota.md",
+          "rewritten": [
+            {
+              "count": 2,
+              "note": "a/x.md"
+            },
+            {
+              "count": 2,
+              "note": "r.md"
+            }
+          ],
+          "to": "a/nota antiga.md"
+        },
+        "steps": [
+          {
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "move_to": "a/nota antiga.md",
+            "note": "a/nota.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 6,
+                "insert": " antiga",
+                "to": 6
+              },
+              {
+                "from": 17,
+                "insert": " antiga",
+                "to": 17
+              }
+            ],
+            "inverse": [
+              {
+                "from": 6,
+                "insert": "",
+                "to": 13
+              },
+              {
+                "from": 24,
+                "insert": "",
+                "to": 31
+              }
+            ],
+            "note": "a/x.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 2,
+                "insert": "nota antig",
+                "to": 7
+              },
+              {
+                "from": 26,
+                "insert": "<a/nota antiga.md>",
+                "to": 35
+              }
+            ],
+            "inverse": [
+              {
+                "from": 2,
+                "insert": "a/not",
+                "to": 12
+              },
+              {
+                "from": 31,
+                "insert": "a/nota.md",
+                "to": 49
+              }
+            ],
+            "note": "r.md"
+          }
+        ]
+      },
+      "name": "note.move/rename-keeps-links-from-retargeting",
+      "notes": {
+        "a/nota.md": {
+          "text": "# Nota A\n"
+        },
+        "a/x.md": {
+          "text": "[[nota]] e [[nota#Topo|topo]]\n"
+        },
+        "r.md": {
+          "text": "[[a/nota]] [[b/nota]] [n](a/nota.md)\n"
+        }
+      },
+      "op": "note.move",
+      "paths": [
+        "b/nota.md"
+      ]
+    },
+    {
+      "args": {
+        "path": "rascunho/esboço.md",
+        "to": "Plano.md"
+      },
+      "expect": {
+        "outputs": {
+          "Plano.md": "rascunho\n",
+          "c/q.md": "[[docs/Plano]] e [[Plano]]\n"
+        },
+        "result": {
+          "from": "rascunho/esboço.md",
+          "rewritten": [
+            {
+              "count": 2,
+              "note": "c/q.md"
+            }
+          ],
+          "to": "Plano.md"
+        },
+        "steps": [
+          {
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "move_to": "Plano.md",
+            "note": "rascunho/esboço.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 2,
+                "insert": "docs/",
+                "to": 2
+              },
+              {
+                "from": 14,
+                "insert": "Plan",
+                "to": 19
+              }
+            ],
+            "inverse": [
+              {
+                "from": 2,
+                "insert": "",
+                "to": 7
+              },
+              {
+                "from": 19,
+                "insert": "esboç",
+                "to": 23
+              }
+            ],
+            "note": "c/q.md"
+          }
+        ]
+      },
+      "name": "note.move/new-name-would-capture-links",
+      "notes": {
+        "c/q.md": {
+          "text": "[[Plano]] e [[esboço]]\n"
+        },
+        "rascunho/esboço.md": {
+          "text": "rascunho\n"
+        }
+      },
+      "op": "note.move",
+      "paths": [
+        "docs/Plano.md"
+      ]
+    },
+    {
+      "args": {
+        "path": "n.md",
+        "to": "arquivo/"
+      },
+      "ctx": {
+        "frontmatter": "inline"
+      },
+      "expect": {
+        "outputs": {
+          "arquivo/n.md": "---\ntitle: N\nrel: \"[x](a.md)\"\n---\n[a](../a.md) [[a]]\n",
+          "o/p.md": "[n](../arquivo/n.md)\n"
+        },
+        "result": {
+          "from": "n.md",
+          "rewritten": [
+            {
+              "count": 1,
+              "note": "arquivo/n.md"
+            },
+            {
+              "count": 1,
+              "note": "o/p.md"
+            }
+          ],
+          "to": "arquivo/n.md"
+        },
+        "steps": [
+          {
+            "edits": [
+              {
+                "from": 38,
+                "insert": "../",
+                "to": 38
+              }
+            ],
+            "inverse": [
+              {
+                "from": 38,
+                "insert": "",
+                "to": 41
+              }
+            ],
+            "kind": "markdown",
+            "move_to": "arquivo/n.md",
+            "note": "n.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 7,
+                "insert": "arquivo/",
+                "to": 7
+              }
+            ],
+            "inverse": [
+              {
+                "from": 7,
+                "insert": "",
+                "to": 15
+              }
+            ],
+            "note": "o/p.md"
+          }
+        ]
+      },
+      "name": "note.move/into-folder-inline",
+      "notes": {
+        "a.md": {
+          "text": "a\n"
+        },
+        "n.md": {
+          "text": "---\ntitle: N\nrel: \"[x](a.md)\"\n---\n[a](a.md) [[a]]\n"
+        },
+        "o/p.md": {
+          "text": "[n](../n.md)\n"
+        }
+      },
+      "op": "note.move",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "path": "🎉.md",
+        "to": "d/🎉 festa.md"
+      },
+      "expect": {
+        "outputs": {
+          "d/🎉 festa.md": "😀 [[x]]\n",
+          "x.md": "😀 [f](<d/🎉 festa.md#Fim 😀>) [[🎉 festa]]\n"
+        },
+        "result": {
+          "from": "🎉.md",
+          "rewritten": [
+            {
+              "count": 2,
+              "note": "x.md"
+            }
+          ],
+          "to": "d/🎉 festa.md"
+        },
+        "steps": [
+          {
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "move_to": "d/🎉 festa.md",
+            "note": "🎉.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 8,
+                "insert": "d/🎉 festa",
+                "to": 10
+              },
+              {
+                "from": 27,
+                "insert": " festa",
+                "to": 27
+              }
+            ],
+            "inverse": [
+              {
+                "from": 8,
+                "insert": "🎉",
+                "to": 18
+              },
+              {
+                "from": 35,
+                "insert": "",
+                "to": 41
+              }
+            ],
+            "note": "x.md"
+          }
+        ]
+      },
+      "name": "note.move/non-bmp",
+      "notes": {
+        "d/y.md": {
+          "text": "y\n"
+        },
+        "x.md": {
+          "text": "😀 [f](<🎉.md#Fim 😀>) [[🎉]]\n"
+        },
+        "🎉.md": {
+          "text": "😀 [[x]]\n"
+        }
+      },
+      "op": "note.move",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "path": "a.md",
+        "to": "b.md"
+      },
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      },
+      "name": "note.move/conflict",
+      "notes": {
+        "a.md": {
+          "text": "a\n"
+        }
+      },
+      "op": "note.move",
+      "paths": [
+        "b.md"
+      ]
+    },
+    {
+      "args": {
+        "path": "a.md",
+        "to": "b.md"
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "name": "note.move/not-found",
+      "op": "note.move"
+    },
+    {
+      "args": {
+        "path": "a.md",
+        "to": "a.canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "note.move/kind-change",
+      "notes": {
+        "a.md": {
+          "text": "a\n"
+        }
+      },
+      "op": "note.move"
+    },
+    {
+      "args": {
+        "path": "mapas/ideias.canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "note.create/canvas-path",
+      "op": "note.create"
+    }
+  ]
+}

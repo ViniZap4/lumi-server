@@ -63,6 +63,10 @@ type Ctx struct {
 	Stamp *bool `json:"stamp,omitempty"`
 	// Path of the note (multi-note ops resolve relative paths from it).
 	Path string `json:"path,omitempty"`
+	// LinkStyle is how planners write links to notes (card.promote, …):
+	// "markdown" (default, `[Título](<rel/path.md>)`) or "wiki" (the
+	// shortest unambiguous `[[…]]`). Clients pass their link_format.
+	LinkStyle string `json:"link_style,omitempty"`
 
 	idn int
 }

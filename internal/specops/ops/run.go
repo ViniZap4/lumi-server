@@ -53,6 +53,8 @@ var planners = map[string]planner{
 // multi-note planners, by registry name.
 var multiPlanners = map[string]multiPlanner{
 	"note.create":    planNoteCreate,
+	"note.move":      planNoteMove,
+	"links.convert":  planLinksConvert,
 	"board.create":   planBoardCreate,
 	"canvas.create":  planCanvasCreate,
 	"card.promote":   planCardPromote,
@@ -93,6 +95,9 @@ func Run(name, text string, args json.RawMessage, ctx Ctx) (*Output, *OpError) {
 	if ctx.Frontmatter != FrontmatterExternal && ctx.Frontmatter != FrontmatterInline {
 		return nil, errf(ErrInvalidArgs, "ctx.frontmatter must be external or inline")
 	}
+	if err := checkLinkStyle(ctx); err != nil {
+		return nil, err
+	}
 	plan, err := p(text, args, &ctx)
 	if err != nil {
 		return nil, err
@@ -119,6 +124,9 @@ func RunMulti(name string, in MultiIn, args json.RawMessage, ctx Ctx) (*MultiOut
 	if ctx.Frontmatter == "" {
 		ctx.Frontmatter = FrontmatterExternal
 	}
+	if err := checkLinkStyle(ctx); err != nil {
+		return nil, err
+	}
 	if in.Notes == nil {
 		in.Notes = map[string]NoteIn{}
 	}
@@ -132,7 +140,7 @@ func RunMulti(name string, in MultiIn, args json.RawMessage, ctx Ctx) (*MultiOut
 		if nerr != nil {
 			return nil, errf("internal", "planner produced bad edits for %s: %v", s.note, nerr)
 		}
-		st := Step{Note: s.note, Create: s.create, Kind: s.kind, Edits: ToWire(s.text, es),
+		st := Step{Note: s.note, Create: s.create, MoveTo: s.moveTo, Kind: s.kind, Edits: ToWire(s.text, es),
 			Inverse: ToWire(Apply(s.text, es), Inverse(s.text, es))}
 		if !s.meta.empty() {
 			st.Meta = s.meta
@@ -147,4 +155,12 @@ func RunMulti(name string, in MultiIn, args json.RawMessage, ctx Ctx) (*MultiOut
 		out.Steps = append(out.Steps, st)
 	}
 	return out, nil
+}
+
+func checkLinkStyle(ctx Ctx) *OpError {
+	switch ctx.LinkStyle {
+	case "", LinkStyleMarkdown, LinkStyleWiki:
+		return nil
+	}
+	return errf(ErrInvalidArgs, "ctx.link_style must be markdown or wiki")
 }

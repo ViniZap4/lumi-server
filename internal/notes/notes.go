@@ -109,6 +109,9 @@ type Service struct {
 	// agentLayer and aiFeed serve `lpk_` agent requests (SetAgentLayer).
 	agentLayer AgentLayer
 	aiFeed     AIFeed
+
+	// attachments lists a book's attachments for link ops (SetAttachmentLister).
+	attachments AttachmentLister
 }
 
 // SetMirrorCheck wires "is this vault a read-only mirror here" (lazy init

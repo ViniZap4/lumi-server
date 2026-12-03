@@ -787,6 +787,18 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	})
 
 	filesSvc := files.NewService(fsMgr, vaultStore, noteStore, broker, auditStore, fedResolver, int64(cfg.maxFileMB)<<20)
+	// Link ops (note.move, links.convert) resolve attachments too.
+	notesSvc.SetAttachmentLister(func(ctx context.Context, vaultID uuid.UUID) ([]string, error) {
+		infos, _, err := filesSvc.List(ctx, vaultID, "")
+		if err != nil {
+			return nil, err
+		}
+		out := make([]string, len(infos))
+		for i, f := range infos {
+			out[i] = f.Path
+		}
+		return out, nil
+	})
 
 	// Fiber app. BodyLimit is set to 4 MiB to accommodate note bodies;
 	// auth/admin payloads are < 1 KiB so the larger cap costs nothing.

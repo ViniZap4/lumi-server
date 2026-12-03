@@ -20,8 +20,10 @@
 #   body → idempotency_mismatch) · changes · undo · undo after drift
 #   (exit 5) · stale address (exit 5) · unknown note (exit 4) · invalid
 #   args before the network (exit 2) · a Viewer writing (exit 8) · a
-#   stranger to the book (exit 8) · session client kind `tui` and op:tui
-#   origins in the update log and changesets.
+#   stranger to the book (exit 8) · note.move rewriting inbound and own
+#   links, undone in one step · links.convert · note.create refusing
+#   .canvas · session client kind `tui` and op:tui origins in the update
+#   log and changesets.
 #
 # Requires: docker (colima is fine), go (GOTOOLCHAIN go1.26.11 is used for
 # the server), curl, jq, the libyrs static library (`make libyrs`), and a
@@ -168,7 +170,7 @@ expect "the login session declared client tui" 1 "$(psql "select count(*) from s
 say "op --list"
 run ana op --list --json
 expect "op --list exit" 0 "$RC"
-expect "op --list has the 46 ops" 46 "$(jq '.data.ops | length' <<<"$OUT")"
+expect "op --list has the 48 ops" 48 "$(jq '.data.ops | length' <<<"$OUT")"
 
 say "read / outline / board"
 run ana read "E2E/$TASKS_PATH" --json
@@ -282,6 +284,30 @@ expect "note.edit exit" 0 "$RC"
 run ana undo "$CS_APPEND" --json
 expect "undo after drift exits 5" 5 "$RC"
 expect "undo after drift code" stale_address "$(jq -r .error.code <<<"$OUT")"
+
+say "links: note.move and links.convert (one changeset, one undo)"
+opsreq() { curl -sS -o "$WORK/lk.json" -w '%{http_code}' -X POST "$URL/api/vaults/$VID/ops" -H "X-Lumi-Token: $ATOK" -H 'Content-Type: application/json' -d "$1"; }
+R=$(opsreq '{"ops":[{"op":"note.create","args":{"path":"links/Alvo.md","text":"[irmã](<Irmã.md>)"}},{"op":"note.create","args":{"path":"links/Irmã.md","text":"Ver [a](<Alvo.md#Fim>) e [[Alvo]]"}},{"op":"note.create","args":{"path":"Raiz.md","text":"[[Alvo]] e [[links/Alvo|alvo]]"}}]}')
+expect "links fixtures" 200 "$R"
+R=$(opsreq '{"ops":[{"op":"note.move","args":{"path":"links/Alvo.md","to":"arquivo/Alvo antigo.md"}}]}')
+expect "note.move status" 200 "$R"
+CS_MV=$(jq -r .changeset_id "$WORK/lk.json")
+expect "note.move rewrote 3 notes" 3 "$(jq '.results[0].result.rewritten | length' "$WORK/lk.json")"
+run ana read "E2E/links/Irmã.md" --json
+expect "inbound markdown link rewritten" true "$(jq -r '.data.results[0].result.text | contains("[a](<../arquivo/Alvo antigo.md#Fim>) e [[Alvo antigo]]")' <<<"$OUT")"
+run ana read "E2E/arquivo/Alvo antigo.md" --json
+expect "own relative link rewritten" true "$(jq -r '.data.results[0].result.text | contains("[irmã](<../links/Irmã.md>)")' <<<"$OUT")"
+expect "move audited" true "$( [[ $(psql "select count(*) from audit_log where action='note.move'") -gt 0 ]] && echo true || echo false)"
+run ana undo "$CS_MV" --json
+expect "undo note.move exit" 0 "$RC"
+run ana read "E2E/links/Alvo.md" --json
+expect "undo moved it back" 0 "$RC"
+run ana read "E2E/Raiz.md" --json
+expect "undo restored inbound links" "[[Alvo]] e [[links/Alvo|alvo]]" "$(jq -j '.data.results[0].result.text' <<<"$OUT" | head -1)"
+R=$(opsreq '{"ops":[{"op":"links.convert","args":{"scope":"note","note":"Raiz.md","to":"markdown"}}]}')
+expect "links.convert" "200 2" "$R $(jq '.results[0].result.converted' "$WORK/lk.json")"
+R=$(opsreq '{"ops":[{"op":"note.create","args":{"path":"x.canvas"}}]}')
+expect "note.create .canvas is invalid_args" "422 invalid_args" "$R $(jq -r .error "$WORK/lk.json")"
 
 say "viewer and stranger"
 mkhome vera

@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -616,7 +616,7 @@
     {
       "name": "note.create",
       "version": 1,
-      "summary": "Create a markdown note (fails when the path exists).",
+      "summary": "Create a markdown note (fails when the path exists; a .canvas path is invalid_args: use canvas.create).",
       "summary_pt": "Nova nota",
       "caps": [
         "note.create"
@@ -798,6 +798,136 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "note.move",
+      "version": 1,
+      "summary": "Move or rename a note and rewrite every link to it in the book (markdown links, wikilinks, embeds, canvas file nodes) plus the moved note's own relative links, in one changeset.",
+      "summary_pt": "Mover / renomear nota (atualiza os links)",
+      "caps": [
+        "note.move",
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_move_note",
+        "cli": "note move",
+        "ex": "note move"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "to": {
+            "$ref": "#/$defs/path",
+            "description": "new book-relative path; the source extension is appended when missing; a trailing / moves into that folder keeping the file name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "to"
+        ]
+      },
+      "notes": "Steps: the moved note first (move_to + its own link rewrites), then one step per note whose links were rewritten. Attachments are never moved. Heading renames are out of scope."
+    },
+    {
+      "name": "links.convert",
+      "version": 1,
+      "summary": "Convert wikilinks to explicit markdown links (or markdown links to wikilinks) in one note or the whole book; ambiguous and missing targets are skipped and reported.",
+      "summary_pt": "Converter links",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_links_convert",
+        "cli": "links convert",
+        "ex": "links convert"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "enum": [
+              "markdown",
+              "wiki"
+            ],
+            "description": "default markdown"
+          },
+          "scope": {
+            "enum": [
+              "note",
+              "book"
+            ]
+          },
+          "note": {
+            "$ref": "#/$defs/path",
+            "description": "the note (scope note)"
+          },
+          "targets": {
+            "type": "array",
+            "maxItems": 200,
+            "description": "only these links: {line, col} (1-based; col in UTF-16 units, anywhere inside the link) or {text} (the link source exactly)",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "col": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "col"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "include_embeds": {
+            "type": "boolean",
+            "description": "also rewrite ![[…]] embeds to the full-path form (they have no markdown equivalent)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "scope"
+        ]
+      },
+      "notes": "result: {converted, skipped: [{note, line, text, reason: missing|ambiguous|unsupported}], notes_changed}. One hunk per link."
     },
     {
       "name": "task.toggle",
@@ -1234,7 +1364,7 @@
     {
       "name": "card.promote",
       "version": 1,
-      "summary": "Promote a card to a note (`<KEY>-<n> <title>.md`); the card becomes a link with a ^id.",
+      "summary": "Promote a card to a note (`<KEY>-<n> <title>.md`); the card becomes a link (ctx.link_style: markdown by default, or wiki) with a ^id.",
       "summary_pt": "Promover a nota",
       "caps": [
         "note.create",

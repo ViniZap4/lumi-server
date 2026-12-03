@@ -113,9 +113,12 @@ type OpsRequest struct {
 	DryRun         bool   `json:"dry_run,omitempty"`
 	// ConfirmToken is reserved for agent (`lpk_`) runs (§14); session
 	// callers never need one.
-	ConfirmToken *string  `json:"confirm_token,omitempty"`
-	IncludeEdits bool     `json:"include_edits,omitempty"`
-	Ops          []OpCall `json:"ops"`
+	ConfirmToken *string `json:"confirm_token,omitempty"`
+	IncludeEdits bool    `json:"include_edits,omitempty"`
+	// LinkStyle is the caller's link_format ("markdown", the default, or
+	// "wiki"): planners that write links (card.promote) use it (ctx.link_style).
+	LinkStyle string   `json:"link_style,omitempty"`
+	Ops       []OpCall `json:"ops"`
 }
 
 // OpCall is one op of a request.
@@ -158,6 +161,7 @@ type StepResult struct {
 	Note        string          `json:"note"`
 	ID          string          `json:"id,omitempty"`
 	Create      bool            `json:"create,omitempty"`
+	MoveTo      string          `json:"move_to,omitempty"`
 	Kind        string          `json:"kind,omitempty"`
 	CRDTEpoch   string          `json:"crdt_epoch,omitempty"`
 	Edits       *[]ops.WireEdit `json:"edits,omitempty"`
@@ -268,10 +272,13 @@ type csEdit struct {
 // csEntry is one note's part of a changeset, in apply order: per op, the
 // inverse batch; plus the frontmatter inverse.
 type csEntry struct {
-	NoteID      string         `json:"note_id"`
-	Path        string         `json:"path"`
-	Epoch       string         `json:"epoch,omitempty"`
-	Created     bool           `json:"created,omitempty"`
+	NoteID  string `json:"note_id"`
+	Path    string `json:"path"`
+	Epoch   string `json:"epoch,omitempty"`
+	Created bool   `json:"created,omitempty"`
+	// MovedFrom is set when the op moved the note (note.move) from this
+	// path to Path; a revert moves it back after reverting its edits.
+	MovedFrom   string         `json:"moved_from,omitempty"`
 	Batches     [][]csEdit     `json:"batches"`
 	MetaInverse *ops.MetaPatch `json:"meta_inverse,omitempty"`
 }

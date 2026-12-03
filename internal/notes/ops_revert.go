@@ -112,12 +112,15 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 		if !role.Capabilities.Has(need) {
 			return failRequest(codeForbidden, map[string]any{"capability": string(need)})
 		}
+		if e.MovedFrom != "" && !role.Capabilities.Has(domain.CapNoteMove) {
+			return failRequest(codeForbidden, map[string]any{"capability": string(domain.CapNoteMove)})
+		}
 		if agent != nil {
 			own := domain.CapNoteEdit
 			if e.Created {
 				own = domain.CapNoteCreate
 			}
-			if !agent.Ceiling.Has(own) {
+			if !agent.Ceiling.Has(own) || (e.MovedFrom != "" && !agent.Ceiling.Has(domain.CapNoteMove)) {
 				if agent.Policy == domain.AIPolicyRead {
 					return failRequest(codeAIPolicyReadOnly, nil)
 				}
@@ -227,6 +230,22 @@ func (s *Service) revertEntry(ctx context.Context, rs *runState, e csEntry) (OpR
 		return OpResult{OK: true}, nil, nil
 	}
 
+	if e.MovedFrom != "" {
+		// note.move: the note must still be where the op put it, and its
+		// old path free.
+		if n.Path != e.Path {
+			return OpResult{}, nil, newOpError(ops.ErrStaleAddress, map[string]any{"reason": "the note moved again since the changeset"})
+		}
+		if _, err := s.notes.GetByPath(ctx, rs.vaultID, e.MovedFrom); err == nil {
+			return OpResult{}, nil, newOpError(ops.ErrConflict, map[string]any{"path": e.MovedFrom})
+		} else if !errors.Is(err, domain.ErrNotFound) {
+			return OpResult{}, nil, newOpError(codeInternal, nil)
+		}
+		if len(e.Batches) == 0 {
+			return s.revertMove(ctx, rs, n, e, nil, nil)
+		}
+	}
+
 	pd, ok := s.docs.(plannedDocs)
 	if !ok {
 		return OpResult{}, nil, newOpError(codeCRDTUnavailable, nil)
@@ -273,5 +292,30 @@ func (s *Service) revertEntry(ctx context.Context, rs *runState, e csEntry) (OpR
 	if len(res.StateVector) > 0 {
 		r.StateVector = base64.StdEncoding.EncodeToString(res.StateVector)
 	}
+	if e.MovedFrom != "" {
+		return s.revertMove(ctx, rs, n, e, &r, entry)
+	}
 	return r, entry, nil
+}
+
+// revertMove moves a note back to where a note.move found it (after its
+// own rewrites were reverted). The redo entry moves it forward again.
+func (s *Service) revertMove(ctx context.Context, rs *runState, n domain.Note, e csEntry, r *OpResult, entry *csEntry) (OpResult, *csEntry, *OpError) {
+	back := e.MovedFrom
+	moved, err := s.Update(ctx, rs.vaultID, n.ID, UpdateInput{Path: &back, Actor: rs.caller.UserID, IP: rs.caller.IP, UA: rs.caller.UA})
+	if err != nil {
+		code := codeInternal
+		if errors.Is(err, domain.ErrConflict) {
+			code = ops.ErrConflict
+		}
+		return OpResult{}, nil, newOpError(code, map[string]any{"reason": "the note could not be moved back", "path": back})
+	}
+	if r == nil {
+		r = &OpResult{OK: true, CRDTEpoch: n.CRDTEpoch}
+	}
+	if entry == nil {
+		entry = &csEntry{NoteID: n.ID, Epoch: n.CRDTEpoch, Batches: [][]csEdit{}}
+	}
+	entry.Path, entry.MovedFrom = moved.Path, e.Path
+	return *r, entry, nil
 }

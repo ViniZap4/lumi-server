@@ -27,7 +27,8 @@
         "today": {"type": "string"},
         "seed": {"type": "string"},
         "stamp": {"type": "boolean"},
-        "path": {"type": "string"}
+        "path": {"type": "string"},
+        "link_style": {"enum": ["markdown", "wiki"]}
       }
     },
     "error": {
@@ -61,7 +62,7 @@
           {"type": "object", "required": ["steps", "outputs"], "additionalProperties": false,
            "properties": {
              "steps": {"type": "array", "items": {"type": "object", "required": ["note", "edits", "inverse"], "additionalProperties": false,
-               "properties": {"note": {"type": "string"}, "create": {"type": "boolean"}, "kind": {"type": "string"},
+               "properties": {"note": {"type": "string"}, "create": {"type": "boolean"}, "move_to": {"type": "string"}, "kind": {"type": "string"},
                  "edits": {"$ref": "#/$defs/edits"}, "inverse": {"$ref": "#/$defs/edits"},
                  "meta": {"$ref": "#/$defs/metaPatch"}, "meta_inverse": {"$ref": "#/$defs/metaPatch"}}}},
              "outputs": {"type": "object", "additionalProperties": {"type": "string"}},

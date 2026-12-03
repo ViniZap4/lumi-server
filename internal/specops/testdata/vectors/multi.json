@@ -958,6 +958,7 @@
         }
       },
       "ctx": {
+        "link_style": "wiki",
         "seed": "k1",
         "today": "2026-12-01"
       },
@@ -1048,6 +1049,190 @@
     },
     {
       "args": {
+        "board": "projetos/lumi-v3/backlog.md",
+        "card": {
+          "h": "c12131e0",
+          "i": 2,
+          "lane": "Ideias"
+        }
+      },
+      "ctx": {
+        "seed": "k1",
+        "today": "2026-12-01"
+      },
+      "expect": {
+        "outputs": {
+          "projetos/lumi-v3/backlog.md": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] [Mind map](<notas/LV3-8 Mind map.md>) @{2026-12-20} @ana ^zcp51x\n\n## Pronto\n\n",
+          "projetos/lumi-v3/notas/LV3-8 Mind map.md": "# Mind map\n\ncom layout radial\n"
+        },
+        "result": {
+          "card": {
+            "h": "78d9db02",
+            "i": 2,
+            "id": "zcp51x",
+            "lane": "Ideias"
+          },
+          "link": "[Mind map](<notas/LV3-8 Mind map.md>)",
+          "note": "projetos/lumi-v3/notas/LV3-8 Mind map.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Mind map\n\ncom layout radial\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 30
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "assignee": "ana",
+                "due": "2026-12-20",
+                "status": "Ideias",
+                "title": "Mind map"
+              }
+            },
+            "note": "projetos/lumi-v3/notas/LV3-8 Mind map.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 55,
+                "insert": "[Mind map](<notas/LV3-8 Mind map.md>) @{2026-12-20} @ana ^zcp51x",
+                "to": 101
+              }
+            ],
+            "inverse": [
+              {
+                "from": 55,
+                "insert": "Mind map @{2026-12-20} @ana\n\tcom layout radial",
+                "to": 119
+              }
+            ],
+            "note": "projetos/lumi-v3/backlog.md"
+          }
+        ]
+      },
+      "name": "card.promote/markdown-link",
+      "notes": {
+        "projetos/lumi-v3/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Busca FTS\n- [ ] Ink SVG ^ink001\n- [ ] Mind map @{2026-12-20} @ana\n\tcom layout radial\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "projetos/lumi-v3/project.md": {
+          "text": "",
+          "meta": {
+            "cadence": "2w",
+            "key": "LV3",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi v3"
+          }
+        }
+      },
+      "op": "card.promote",
+      "paths": [
+        "projetos/lumi-v3/notas/LV3-1 Algo.md",
+        "projetos/lumi-v3/notas/LV3-7 Outro.md"
+      ]
+    },
+    {
+      "args": {
+        "board": "quadro.md",
+        "card": {
+          "id": "abc123"
+        },
+        "folder": "posts",
+        "title": "Post sobre ops"
+      },
+      "ctx": {
+        "link_style": "wiki",
+        "seed": "k1",
+        "today": "2026-12-01"
+      },
+      "expect": {
+        "outputs": {
+          "posts/Post sobre ops.md": "# Post sobre ops\n",
+          "quadro.md": "## A\n\n- [ ] [[posts/Post sobre ops]] ^abc123\n"
+        },
+        "result": {
+          "card": {
+            "h": "5b91f26f",
+            "i": 0,
+            "id": "abc123",
+            "lane": "A"
+          },
+          "link": "[[posts/Post sobre ops]]",
+          "note": "posts/Post sobre ops.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Post sobre ops\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 17
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "status": "A",
+                "title": "Post sobre ops"
+              }
+            },
+            "note": "posts/Post sobre ops.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 12,
+                "insert": "[[posts/Post sobre ops]]",
+                "to": 25
+              }
+            ],
+            "inverse": [
+              {
+                "from": 12,
+                "insert": "Escrever post",
+                "to": 36
+              }
+            ],
+            "note": "quadro.md"
+          }
+        ]
+      },
+      "name": "card.promote/wiki-shortest-unambiguous",
+      "notes": {
+        "quadro.md": {
+          "text": "## A\n\n- [ ] Escrever post ^abc123\n",
+          "kind": "board"
+        }
+      },
+      "op": "card.promote",
+      "paths": [
+        "arquivo/Post sobre ops.md"
+      ]
+    },
+    {
+      "args": {
         "board": "quadro.md",
         "card": {
           "id": "abc123"
@@ -1055,6 +1240,7 @@
         "title": "Post sobre ops"
       },
       "ctx": {
+        "link_style": "wiki",
         "seed": "k1",
         "today": "2026-12-01"
       },
