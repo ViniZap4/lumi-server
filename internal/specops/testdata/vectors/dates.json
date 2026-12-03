@@ -1,0 +1,1820 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "dates",
+  "vectors": [
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "15e7280c",
+          "n": 0
+        },
+        "value": "2026-12-05"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 29,
+            "insert": " 📅 2026-12-05",
+            "to": 29
+          }
+        ],
+        "inverse": [
+          {
+            "from": 29,
+            "insert": "",
+            "to": 43
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel 📅 2026-12-05\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-05"
+          },
+          "target": {
+            "h": "2e3c23b9",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/add-due",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "541e3bc2",
+          "n": 0
+        },
+        "value": "2026-12-11"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 62,
+            "insert": "1",
+            "to": 63
+          }
+        ],
+        "inverse": [
+          {
+            "from": 62,
+            "insert": "0",
+            "to": 63
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-11]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-11"
+          },
+          "target": {
+            "h": "101b921f",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/dataview-keeps-form",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "id": "ana01"
+        },
+        "value": null
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 85,
+            "insert": "",
+            "to": 99
+          }
+        ],
+        "inverse": [
+          {
+            "from": 85,
+            "insert": " 📅 2026-12-04",
+            "to": 85
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {},
+          "target": {
+            "h": "86c170ba",
+            "id": "ana01",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/clear-due",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "scheduled",
+        "target": {
+          "id": "ana01"
+        },
+        "value": "2026-12-03"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 99,
+            "insert": " ⏳ 2026-12-03",
+            "to": 99
+          }
+        ],
+        "inverse": [
+          {
+            "from": 99,
+            "insert": "",
+            "to": 112
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ⏳ 2026-12-03 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-04",
+            "scheduled": "2026-12-03"
+          },
+          "target": {
+            "h": "6ca694ea",
+            "id": "ana01",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/add-before-block-id",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "start",
+        "target": {
+          "h": "15e7280c",
+          "n": 0
+        },
+        "value": "2026-12-01"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 29,
+            "insert": " 🛫 2026-12-01",
+            "to": 29
+          }
+        ],
+        "inverse": [
+          {
+            "from": 29,
+            "insert": "",
+            "to": 43
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel 🛫 2026-12-01\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "start": "2026-12-01"
+          },
+          "target": {
+            "h": "4ba2161f",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/start",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "time",
+        "target": {
+          "id": "ana01"
+        },
+        "value": "9:30"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 99,
+            "insert": " (@2026-12-04 09:30)",
+            "to": 99
+          }
+        ],
+        "inverse": [
+          {
+            "from": 99,
+            "insert": "",
+            "to": 119
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 (@2026-12-04 09:30) ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-04",
+            "remind": "2026-12-04 09:30"
+          },
+          "target": {
+            "h": "de936508",
+            "id": "ana01",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/time-creates-reminder",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "time",
+        "target": {
+          "h": "9becbeb8",
+          "n": 0
+        },
+        "value": "10:00"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 147,
+            "insert": " 10:00",
+            "to": 147
+          }
+        ],
+        "inverse": [
+          {
+            "from": 147,
+            "insert": "",
+            "to": 153
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08 10:00)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-08",
+            "remind": "2026-12-08 10:00"
+          },
+          "target": {
+            "h": "c5823373",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/time-on-dateonly-reminder",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "time",
+        "target": {
+          "h": "80c94c4d",
+          "n": 0
+        },
+        "value": "16:30"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 192,
+            "insert": "6:3",
+            "to": 195
+          }
+        ],
+        "inverse": [
+          {
+            "from": 192,
+            "insert": "5:0",
+            "to": 195
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 16:30)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-09",
+            "remind": "2026-12-09 16:30"
+          },
+          "target": {
+            "h": "7f47f191",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/change-reminder-time",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "time",
+        "target": {
+          "h": "80c94c4d",
+          "n": 0
+        },
+        "value": null
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 190,
+            "insert": "",
+            "to": 196
+          }
+        ],
+        "inverse": [
+          {
+            "from": 190,
+            "insert": " 15:00",
+            "to": 190
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-09",
+            "remind": "2026-12-09"
+          },
+          "target": {
+            "h": "128847d9",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/clear-time",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "time",
+        "target": {
+          "h": "15e7280c",
+          "n": 0
+        },
+        "value": "10:00"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/time-needs-due",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "remind",
+        "target": {
+          "h": "15e7280c",
+          "n": 0
+        },
+        "value": "2026-12-05 08:00"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 29,
+            "insert": " (@2026-12-05 08:00)",
+            "to": 29
+          }
+        ],
+        "inverse": [
+          {
+            "from": 29,
+            "insert": "",
+            "to": 49
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel (@2026-12-05 08:00)\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "remind": "2026-12-05 08:00"
+          },
+          "target": {
+            "h": "7d2f47bf",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/remind",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "remind",
+        "target": {
+          "h": "80c94c4d",
+          "n": 0
+        },
+        "value": "2026-12-08"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 189,
+            "insert": "8",
+            "to": 196
+          }
+        ],
+        "inverse": [
+          {
+            "from": 189,
+            "insert": "9 15:00",
+            "to": 190
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-08)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-09",
+            "remind": "2026-12-08"
+          },
+          "target": {
+            "h": "368abf1c",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/replace-reminder",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "recurrence",
+        "target": {
+          "id": "ana01"
+        },
+        "value": "every  week"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 99,
+            "insert": " 🔁 every week",
+            "to": 99
+          }
+        ],
+        "inverse": [
+          {
+            "from": 99,
+            "insert": "",
+            "to": 113
+          }
+        ],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 🔁 every week ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-04",
+            "recurrence": "every week"
+          },
+          "target": {
+            "h": "d1a9b109",
+            "id": "ana01",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/recurrence",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "recurrence",
+        "target": {
+          "id": "ana01"
+        },
+        "value": "every blue moon"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/bad-recurrence",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "id": "ana01"
+        },
+        "value": "2026-02-30"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/bad-date",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "end",
+        "target": {
+          "id": "ana01"
+        },
+        "value": "2026-12-30"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/end-is-for-notes",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "71860a7b",
+          "n": 0
+        },
+        "value": "2026-12-02"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/fenced-is-not-a-task",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "1c7e8279",
+          "n": 0
+        },
+        "value": "2026-12-10"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 21,
+            "insert": " 📅 2026-12-10",
+            "to": 21
+          }
+        ],
+        "inverse": [
+          {
+            "from": 21,
+            "insert": "",
+            "to": 35
+          }
+        ],
+        "output": "- [ ] 🚀 Lançar 👩‍💻 📅 2026-12-10\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-10"
+          },
+          "target": {
+            "h": "72c0852a",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] 🚀 Lançar 👩‍💻\n",
+      "name": "date.set/task/non-bmp",
+      "op": "date.set",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "id": "ana01"
+        },
+        "value": "2026-12-04"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-04"
+          },
+          "target": {
+            "h": "96b5e334",
+            "id": "ana01",
+            "n": 0
+          }
+        }
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "name": "date.set/task/idempotent",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "12ae19e8",
+          "i": 1,
+          "lane": "A fazer"
+        },
+        "value": "2026-12-08"
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 81,
+            "insert": "8",
+            "to": 82
+          }
+        ],
+        "inverse": [
+          {
+            "from": 81,
+            "insert": "7",
+            "to": 82
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-08\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-08"
+          },
+          "target": {
+            "h": "11ae1855",
+            "i": 1,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/emoji-keeps-form",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "1bfeae02",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "value": "2026-12-06"
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 40,
+            "insert": "6",
+            "to": 41
+          }
+        ],
+        "inverse": [
+          {
+            "from": 40,
+            "insert": "5",
+            "to": 41
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-06} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-06",
+            "priority": "p1"
+          },
+          "target": {
+            "h": "fc47df3d",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/kanban-due",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "time",
+        "target": {
+          "h": "1bfeae02",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "value": "14:00"
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 46,
+            "insert": " @@{14:00}",
+            "to": 46
+          }
+        ],
+        "inverse": [
+          {
+            "from": 46,
+            "insert": "",
+            "to": 56
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1 @@{14:00}\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-05",
+            "priority": "p1",
+            "time": "14:00"
+          },
+          "target": {
+            "h": "3a78e37f",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/add-time",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "e244de94",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "value": "2026-12-06"
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 32,
+            "insert": " @{2026-12-06}",
+            "to": 32
+          }
+        ],
+        "inverse": [
+          {
+            "from": 32,
+            "insert": "",
+            "to": 46
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR #p1 @{2026-12-06}\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-06",
+            "priority": "p1"
+          },
+          "target": {
+            "h": "3eb32409",
+            "i": 0,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/new-due-is-kanban",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "ba851c6b",
+          "i": 0,
+          "lane": "Feito"
+        },
+        "value": null
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 197,
+            "insert": "",
+            "to": 211
+          }
+        ],
+        "inverse": [
+          {
+            "from": 197,
+            "insert": " @{2026-12-01}",
+            "to": 197
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy\n\n",
+        "result": {
+          "dates": {},
+          "target": {
+            "h": "d639a03d",
+            "i": 0,
+            "lane": "Feito"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/clear-kanban-due",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "remind",
+        "target": {
+          "h": "d1611405",
+          "i": 2,
+          "lane": "A fazer"
+        },
+        "value": "2026-12-04 21:30"
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 141,
+            "insert": " (@2026-12-04 21:30)",
+            "to": 141
+          }
+        ],
+        "inverse": [
+          {
+            "from": 141,
+            "insert": "",
+            "to": 161
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week (@2026-12-04 21:30)\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-04",
+            "recurrence": "every week",
+            "remind": "2026-12-04 21:30",
+            "time": "22:00"
+          },
+          "target": {
+            "h": "7a13ad9b",
+            "i": 2,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/remind",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "recurrence",
+        "target": {
+          "h": "d1611405",
+          "i": 2,
+          "lane": "A fazer"
+        },
+        "value": null
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 127,
+            "insert": "",
+            "to": 141
+          }
+        ],
+        "inverse": [
+          {
+            "from": 127,
+            "insert": " 🔁 every week",
+            "to": 127
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00}\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-04",
+            "time": "22:00"
+          },
+          "target": {
+            "h": "7e685c4a",
+            "i": 2,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/clear-recurrence",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "h": "00000000",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "value": "2026-12-06"
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "date.set/card/stale",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "node": "t4"
+        },
+        "value": "2026-12-12"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 385,
+            "insert": " 📅 2026-12-12",
+            "to": 385
+          }
+        ],
+        "inverse": [
+          {
+            "from": 385,
+            "insert": "",
+            "to": 399
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas 📅 2026-12-12\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "dates": {
+            "due": "2026-12-12"
+          },
+          "target": {
+            "node": "t4"
+          }
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+      "name": "date.set/canvas/node-due",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "node": "t2"
+        },
+        "value": "2026-12-04"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 167,
+            "insert": "4",
+            "to": 168
+          }
+        ],
+        "inverse": [
+          {
+            "from": 167,
+            "insert": "3",
+            "to": 168
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-04\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "dates": {
+            "due": "2026-12-04"
+          },
+          "target": {
+            "node": "t2"
+          }
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+      "name": "date.set/canvas/node-change",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "node": "t5"
+        },
+        "value": "2026-12-04"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+      "name": "date.set/canvas/file-node",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "node": "zz"
+        },
+        "value": "2026-12-04"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+      "name": "date.set/canvas/missing-node",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "start",
+        "target": {
+          "note": true
+        },
+        "value": "2026-12-18"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "due": "2026-12-20",
+          "title": "Viagem"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "start": "2026-12-18"
+          }
+        },
+        "meta_inverse": {
+          "unset": [
+            "start"
+          ]
+        },
+        "output": "# Viagem\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-20",
+            "start": "2026-12-18"
+          },
+          "target": {
+            "note": true
+          }
+        }
+      },
+      "input": "# Viagem\n",
+      "name": "date.set/note/external",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "note": true
+        },
+        "value": "2026-12-20 9:00"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "due": "2026-12-20",
+          "title": "Viagem"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "due": "2026-12-20T09:00"
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "due": "2026-12-20"
+          }
+        },
+        "output": "# Viagem\n",
+        "result": {
+          "dates": {
+            "due": "2026-12-20",
+            "time": "09:00"
+          },
+          "target": {
+            "note": true
+          }
+        }
+      },
+      "input": "# Viagem\n",
+      "name": "date.set/note/external-datetime",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "due",
+        "target": {
+          "note": true
+        },
+        "value": null
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "due": "2026-12-20",
+          "title": "Viagem"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "unset": [
+            "due"
+          ]
+        },
+        "meta_inverse": {
+          "set": {
+            "due": "2026-12-20"
+          }
+        },
+        "output": "# Viagem\n",
+        "result": {
+          "dates": {},
+          "target": {
+            "note": true
+          }
+        }
+      },
+      "input": "# Viagem\n",
+      "name": "date.set/note/external-clear",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "field": "date",
+        "target": {
+          "note": true
+        },
+        "value": "2026-12-18"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 18,
+            "insert": "date: 2026-12-18\n",
+            "to": 18
+          }
+        ],
+        "inverse": [
+          {
+            "from": 18,
+            "insert": "",
+            "to": 35
+          }
+        ],
+        "output": "---\ntitle: Viagem\ndate: 2026-12-18\n---\n# Viagem\n",
+        "result": {
+          "dates": {
+            "date": "2026-12-18"
+          },
+          "target": {
+            "note": true
+          }
+        }
+      },
+      "input": "---\ntitle: Viagem\n---\n# Viagem\n",
+      "name": "date.set/note/inline",
+      "op": "date.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "field": "time",
+        "target": {
+          "note": true
+        },
+        "value": "10:00"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "due": "2026-12-20",
+          "title": "Viagem"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Viagem\n",
+      "name": "date.set/note/time-refused",
+      "op": "date.set"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "550c2e96",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "- [ ] Regar plantas 🔁 every week 📅 2026-12-14\n",
+            "to": 0
+          },
+          {
+            "from": 3,
+            "insert": "x",
+            "to": 4
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 48
+          },
+          {
+            "from": 51,
+            "insert": " ",
+            "to": 52
+          }
+        ],
+        "output": "- [ ] Regar plantas 🔁 every week 📅 2026-12-14\n- [x] Regar plantas 🔁 every week 📅 2026-12-07\n- [ ] Outra\n",
+        "result": {
+          "checked": true,
+          "next": {
+            "h": "5609f192",
+            "n": 0
+          },
+          "task": {
+            "h": "e3babcae",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] Regar plantas 🔁 every week 📅 2026-12-07\n- [ ] Outra\n",
+      "name": "task.toggle/recurring-inserts-next-above",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "id": "pg123"
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "stamp": true,
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "  - [ ] Pagar 🔁 every month 📅 2026-12-30 (@2026-12-30 09:00)\n",
+            "to": 0
+          },
+          {
+            "from": 5,
+            "insert": "x",
+            "to": 6
+          },
+          {
+            "from": 62,
+            "insert": " ✅ 2026-12-02",
+            "to": 62
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 63
+          },
+          {
+            "from": 68,
+            "insert": " ",
+            "to": 69
+          },
+          {
+            "from": 125,
+            "insert": "",
+            "to": 138
+          }
+        ],
+        "output": "  - [ ] Pagar 🔁 every month 📅 2026-12-30 (@2026-12-30 09:00)\n  - [x] Pagar 🔁 every month 📅 2026-11-30 (@2026-11-30 09:00) ✅ 2026-12-02 ^pg123\n",
+        "result": {
+          "checked": true,
+          "next": {
+            "h": "29afb435",
+            "n": 0
+          },
+          "task": {
+            "h": "6e7ab772",
+            "id": "pg123",
+            "n": 0
+          }
+        }
+      },
+      "input": "  - [ ] Pagar 🔁 every month 📅 2026-11-30 (@2026-11-30 09:00) ^pg123\n",
+      "name": "task.toggle/recurring-stamp-and-id",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "93deaf73",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "- [ ] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-12-30\n",
+            "to": 0
+          },
+          {
+            "from": 3,
+            "insert": "x",
+            "to": 4
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 61
+          },
+          {
+            "from": 64,
+            "insert": " ",
+            "to": 65
+          }
+        ],
+        "output": "- [ ] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-12-30\n- [x] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-11-01\n",
+        "result": {
+          "checked": true,
+          "next": {
+            "h": "9c3b6ad8",
+            "n": 0
+          },
+          "task": {
+            "h": "a9d80c8b",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] Cortar cabelo 🔁 every 4 weeks when done 📅 2026-11-01\n",
+      "name": "task.toggle/recurring-when-done",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "693818ba",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 3,
+            "insert": " ",
+            "to": 4
+          }
+        ],
+        "inverse": [
+          {
+            "from": 3,
+            "insert": "x",
+            "to": 4
+          }
+        ],
+        "output": "- [ ] Regar 🔁 every day 📅 2026-12-02\n",
+        "result": {
+          "checked": false,
+          "task": {
+            "h": "bdb5d052",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [x] Regar 🔁 every day 📅 2026-12-02\n",
+      "name": "task.toggle/recurring-uncheck-does-not-recur",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "302cedfc",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 3,
+            "insert": "x",
+            "to": 4
+          }
+        ],
+        "inverse": [
+          {
+            "from": 3,
+            "insert": " ",
+            "to": 4
+          }
+        ],
+        "output": "- [x] Sem data 🔁 every week\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "905f3a64",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] Sem data 🔁 every week\n",
+      "name": "task.toggle/recurring-without-date",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "8553ed41",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "- [ ] Diário 🔁 every weekday ⏳ 2026-12-07\r\n",
+            "to": 0
+          },
+          {
+            "from": 3,
+            "insert": "x",
+            "to": 4
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 44
+          },
+          {
+            "from": 47,
+            "insert": " ",
+            "to": 48
+          }
+        ],
+        "output": "- [ ] Diário 🔁 every weekday ⏳ 2026-12-07\r\n- [x] Diário 🔁 every weekday ⏳ 2026-12-04\r\n",
+        "result": {
+          "checked": true,
+          "next": {
+            "h": "8253e888",
+            "n": 0
+          },
+          "task": {
+            "h": "f2777739",
+            "n": 0
+          }
+        }
+      },
+      "input": "- [ ] Diário 🔁 every weekday ⏳ 2026-12-04\r\n",
+      "name": "task.toggle/recurring-crlf",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "d1611405",
+          "i": 2,
+          "lane": "A fazer"
+        }
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 83,
+            "insert": "- [ ] Backup semanal @{2026-12-11} @@{22:00} 🔁 every week\n\tconferir o disco\n",
+            "to": 83
+          },
+          {
+            "from": 86,
+            "insert": "x",
+            "to": 87
+          }
+        ],
+        "inverse": [
+          {
+            "from": 83,
+            "insert": "",
+            "to": 160
+          },
+          {
+            "from": 163,
+            "insert": " ",
+            "to": 164
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-11} @@{22:00} 🔁 every week\n\tconferir o disco\n- [x] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "card": {
+            "h": "c6f81b0d",
+            "i": 3,
+            "lane": "A fazer"
+          },
+          "checked": true,
+          "next": {
+            "h": "915215ef",
+            "i": 2,
+            "lane": "A fazer"
+          }
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "card.toggle/recurring-inserts-next-above",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "1bfeae02",
+          "i": 0,
+          "lane": "A fazer"
+        }
+      },
+      "ctx": {
+        "kind": "board",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 15,
+            "insert": "x",
+            "to": 16
+          }
+        ],
+        "inverse": [
+          {
+            "from": 15,
+            "insert": " ",
+            "to": 16
+          }
+        ],
+        "output": "## A fazer\n\n- [x] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+        "result": {
+          "card": {
+            "h": "d4b4c79a",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "checked": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+      "name": "card.toggle/not-recurring",
+      "op": "card.toggle"
+    },
+    {
+      "args": {
+        "algo": "timeline"
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 78,
+            "insert": "440,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":440,\"y\":880,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":880,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":880,\"y\":440,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":0,\"y\":88",
+            "to": 597
+          }
+        ],
+        "inverse": [
+          {
+            "from": 78,
+            "insert": "0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":20",
+            "to": 597
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":440,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":440,\"y\":880,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":880,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":880,\"y\":440,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":0,\"y\":880,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "moved": 6
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+      "name": "canvas.layout/timeline",
+      "op": "canvas.layout"
+    },
+    {
+      "args": {
+        "algo": "timeline",
+        "gap": 20,
+        "ids": [
+          "t1",
+          "t2"
+        ]
+      },
+      "ctx": {
+        "kind": "canvas"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 78,
+            "insert": "270,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":",
+            "to": 176
+          }
+        ],
+        "inverse": [
+          {
+            "from": 78,
+            "insert": "0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":30",
+            "to": 176
+          }
+        ],
+        "output": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":270,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+        "result": {
+          "moved": 2
+        }
+      },
+      "input": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}",
+      "name": "canvas.layout/timeline-ids",
+      "op": "canvas.layout"
+    }
+  ]
+}

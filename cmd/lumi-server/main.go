@@ -38,6 +38,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/agent"
 	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/auth"
+	"github.com/ViniZap4/lumi-server/internal/calendar"
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/federation"
@@ -600,6 +601,11 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// changesets live in Postgres; expired ones are purged hourly.
 	opsStore := pg.NewOpsStore(pool)
 	notesSvc.SetOps(opsStore)
+	// Dates layer (docs/SPEC-DATES.md): book settings (timezone, daily
+	// notes), lpc_ calendar tokens and the ICS feed over the agenda index.
+	calendarSvc := calendar.NewService(pg.NewCalendarStore(pool), fedResolver, notesSvc, auditStore, broker, cfg.publicBaseURL)
+	notesSvc.SetBookSettings(calendarSvc)
+	calendarHandlers := calendar.NewHandlers(calendarSvc, fedResolver)
 	go pruneOps(ctx, zlog, opsStore)
 	// AI layer (docs/SPEC-AI.md): `lpk_` agent tokens on the public API,
 	// book ai_policy, consents, runs/taint and human-only confirmations.
@@ -882,6 +888,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			federation.NewHandlers(federationSvc, fedResolver).RegisterPublic,
 			federation.NewRelayHandlers(federationSvc, relayLinks, zlog).Register,
 			publishHandlers.Register,
+			calendarHandlers.RegisterPublic,
 			func(r fiber.Router) { wsHandler.Register(r.Group("/api")) },
 		},
 		[]func(fiber.Router){
@@ -894,6 +901,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			notes.NewHandlers(notesSvc).RegisterOps,
 			files.NewHandlers(filesSvc).Register,
 			agent.NewHandlers(agentSvc, fedResolver).Register,
+			calendarHandlers.Register,
 			feed.NewHandler(broker).Register,
 			func(r fiber.Router) { invites.NewHandlers(invitesSvc).RegisterAuthed(r, fedResolver) },
 			federation.NewHandlers(federationSvc, fedResolver).RegisterAuthed,
@@ -1214,6 +1222,15 @@ func corsMiddleware(allowed []string) fiber.Handler {
 	}
 }
 
+// logPath keeps secrets out of the access log: a calendar feed URL
+// carries its lpc_ token in the path.
+func logPath(p string) string {
+	if strings.HasPrefix(p, "/api/calendars/"+domain.CalendarTokenPrefix) {
+		return "/api/calendars/" + domain.CalendarTokenPrefix + "…"
+	}
+	return p
+}
+
 func accessLog(zlog zerolog.Logger) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		start := time.Now()
@@ -1230,7 +1247,7 @@ func accessLog(zlog zerolog.Logger) fiber.Handler {
 		}
 		evt.
 			Str("method", c.Method()).
-			Str("path", c.Path()).
+			Str("path", logPath(c.Path())).
 			Int("status", c.Response().StatusCode()).
 			Int("bytes", bytes).
 			Dur("duration", time.Since(start)).

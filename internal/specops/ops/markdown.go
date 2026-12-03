@@ -261,8 +261,29 @@ func planTaskToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 			}
 		}
 	}
+	// Recurrence (SPEC-DATES §4): checking a recurring task inserts its
+	// next occurrence above it, in the same plan (one undo step).
+	at := i
+	var next []string
+	if want && !l.checked {
+		if nx, ok := nextOccurrenceLines([]string{l.s}, ctx.today()); ok {
+			rel := l.box - l.start
+			c := nx[0]
+			c = c[:rel] + " " + c[rel+l.boxLen:]
+			es = append(es, Edit{l.start, l.start, c + eolOf(text)})
+			next = nx
+			at = i + 1
+		}
+	}
 	plan := &Plan{Edits: es}
-	plan.Result = taskResult(Apply(text, mustNorm(text, es)), ctx, i)
+	after := Apply(text, mustNorm(text, es))
+	res := taskResult(after, ctx, at)
+	if next != nil {
+		if r := taskResult(after, ctx, i); r["task"] != nil {
+			res["next"] = r["task"]
+		}
+	}
+	plan.Result = res
 	return plan, nil
 }
 

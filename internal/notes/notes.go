@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -112,6 +113,12 @@ type Service struct {
 
 	// attachments lists a book's attachments for link ops (SetAttachmentLister).
 	attachments AttachmentLister
+
+	// bookSettings feeds book timezones and daily notes (SPEC-DATES);
+	// agenda is the lazily built agenda index (agenda.go).
+	bookSettings BookSettingsSource
+	agendaOnce   sync.Once
+	agenda       *agendaIndex
 }
 
 // SetMirrorCheck wires "is this vault a read-only mirror here" (lazy init

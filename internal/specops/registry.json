@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -344,7 +344,64 @@
         "lumi-wip",
         "lumi-view",
         "cadence",
-        "kanban-plugin"
+        "kanban-plugin",
+        "scheduled",
+        "date",
+        "remind",
+        "recurrence"
+      ]
+    },
+    "dateTarget": {
+      "type": "object",
+      "description": "SPEC-DATES §3.1: a task {h, n}|{id} (markdown), a card {lane, h, i}|{id} (board), a canvas text node {node}, or the note's frontmatter {note: true}",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/blockId"
+        },
+        "h": {
+          "$ref": "#/$defs/hash"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lane": {
+          "type": "string"
+        },
+        "i": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "node": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "const": true
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "h"
+          ]
+        },
+        {
+          "required": [
+            "node"
+          ]
+        },
+        {
+          "required": [
+            "note"
+          ]
+        }
       ]
     }
   },
@@ -932,7 +989,7 @@
     {
       "name": "task.toggle",
       "version": 1,
-      "summary": "Check or uncheck a task (one-character edit). Idempotent when `checked` is given.",
+      "summary": "Check or uncheck a task (one-character edit). Idempotent when `checked` is given. Checking a recurring item (🔁) inserts its next occurrence above it in the same plan.",
       "summary_pt": "Marcar tarefa",
       "caps": [
         "note.edit"
@@ -1175,7 +1232,7 @@
     {
       "name": "card.toggle",
       "version": 1,
-      "summary": "Check or uncheck a card. Idempotent when `checked` is given.",
+      "summary": "Check or uncheck a card. Idempotent when `checked` is given. Checking a recurring item (🔁) inserts its next occurrence above it in the same plan.",
       "summary_pt": "Concluir cartão",
       "caps": [
         "note.edit"
@@ -2205,7 +2262,7 @@
     {
       "name": "canvas.layout",
       "version": 1,
-      "summary": "Deterministic layout (grid, tree, radial) as one multi-hunk commit; only x/y change.",
+      "summary": "Deterministic layout (grid, tree, radial, timeline) as one multi-hunk commit; only x/y change.",
       "summary_pt": "Organizar canvas",
       "caps": [
         "note.edit"
@@ -2230,7 +2287,8 @@
             "enum": [
               "grid",
               "tree",
-              "radial"
+              "radial",
+              "timeline"
             ]
           },
           "root": {
@@ -2407,6 +2465,163 @@
           "item",
           "dir"
         ]
+      }
+    },
+    {
+      "name": "date.set",
+      "version": 1,
+      "summary": "Set or clear one date field (due, scheduled, start, time, remind, recurrence; end/date on notes) of a task, card, canvas text node or the note's frontmatter. Minimal token edit; an existing token keeps its form, a new one is canonical.",
+      "summary_pt": "Definir data",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown",
+        "board",
+        "canvas"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_date_set",
+        "cli": "date set",
+        "ex": "date set"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "$ref": "#/$defs/dateTarget"
+          },
+          "field": {
+            "enum": [
+              "due",
+              "scheduled",
+              "start",
+              "end",
+              "date",
+              "time",
+              "remind",
+              "recurrence"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "target",
+          "field",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "agenda.read",
+      "version": 1,
+      "summary": "Dated tasks, cards, canvas text nodes, notes with frontmatter dates and daily notes of the book in a date window (plus overdue and, on request, undated items), sorted by date and time.",
+      "summary_pt": "Agenda",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "vault",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_agenda",
+        "cli": "agenda",
+        "ex": "agenda"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/date"
+          },
+          "to": {
+            "$ref": "#/$defs/date"
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "tasks",
+                "cards",
+                "canvas",
+                "notes",
+                "daily"
+              ]
+            }
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "undated": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "notes": "A planner over the book's notes (local books, sealed books and the vectors run it as a multi-note planner over every note); the server answers it from its incrementally maintained agenda index with the same AgendaNote/FilterAgenda code."
+    },
+    {
+      "name": "daily.open",
+      "version": 1,
+      "summary": "The daily note of a date (default today): its path, creating it from the book's daily template when missing.",
+      "summary_pt": "Nota do dia",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_daily_open",
+        "cli": "daily",
+        "ex": "daily"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "template": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "additionalProperties": false
       }
     }
   ]

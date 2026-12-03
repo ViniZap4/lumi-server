@@ -1,0 +1,77 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "dates-concurrency",
+  "vectors": [
+    {
+      "a": {
+        "args": {
+          "field": "due",
+          "target": {
+            "h": "15e7280c",
+            "n": 0
+          },
+          "value": "2026-12-05"
+        },
+        "op": "date.set"
+      },
+      "b": {
+        "args": {
+          "task": {
+            "h": "15e7280c",
+            "n": 0
+          }
+        },
+        "op": "task.toggle"
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 29,
+            "insert": " 📅 2026-12-05",
+            "to": 29
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 13,
+            "insert": "x",
+            "to": 14
+          }
+        ],
+        "check": {
+          "lines": 11,
+          "tasks": [
+            {
+              "checked": true,
+              "text": "Pagar aluguel 📅 2026-12-05"
+            },
+            {
+              "checked": false,
+              "text": "Relatório [due:: 2026-12-10]"
+            },
+            {
+              "checked": false,
+              "text": "Ligar para Ana 📅 2026-12-04 ^ana01"
+            },
+            {
+              "checked": false,
+              "text": "Reunião 📅 2026-12-08 (@2026-12-08)"
+            },
+            {
+              "checked": false,
+              "text": "Consulta 📅 2026-12-09 (@2026-12-09 15:00)"
+            }
+          ]
+        },
+        "merged": "# Semana\n\n- [x] Pagar aluguel 📅 2026-12-05\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n"
+      },
+      "input": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n",
+      "kind": "concurrent",
+      "name": "concurrency/dates/set-due-vs-toggle"
+    }
+  ]
+}

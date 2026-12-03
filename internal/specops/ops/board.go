@@ -406,9 +406,22 @@ func planCardToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 		want = *a.Checked
 	}
 	es := checkEdits(b, c, want, ctx)
+	// Recurrence (SPEC-DATES §4): checking a recurring card inserts its
+	// next occurrence above it in the same lane, in the same plan.
+	idx, recurred := c.Index, false
+	if want && !c.Checked {
+		if copyText, ok := nextCardOccurrence(b, c, ctx.today()); ok {
+			es = append(es, Edit{c.Start, c.Start, copyText + b.EOL})
+			idx, recurred = c.Index+1, true
+		}
+	}
 	plan := &Plan{Edits: es}
 	after := Apply(b.Text, mustNorm(b.Text, es))
-	plan.Result = map[string]any{"checked": want, "card": cardAddrIn(after, b.Lanes[c.Lane].Title, c.Lane, c.Index)}
+	res := map[string]any{"checked": want, "card": cardAddrIn(after, b.Lanes[c.Lane].Title, c.Lane, idx)}
+	if recurred {
+		res["next"] = cardAddrIn(after, b.Lanes[c.Lane].Title, c.Lane, c.Index)
+	}
+	plan.Result = res
 	return plan, nil
 }
 
@@ -782,4 +795,31 @@ func planLaneSetWip(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 	}
 	withMeta(text, ctx, plan, p)
 	return plan, nil
+}
+
+// nextCardOccurrence is the text of a recurring card's next occurrence
+// (unchecked, dates shifted, no ^id), or ok=false.
+func nextCardOccurrence(b *Board, c *Card, today string) (string, bool) {
+	body := cardBody(b, c)
+	lines := strings.Split(body, "\n")
+	crs := make([]bool, len(lines))
+	for i, l := range lines {
+		if strings.HasSuffix(l, "\r") {
+			lines[i], crs[i] = l[:len(l)-1], true
+		}
+	}
+	nx, ok := nextOccurrenceLines(lines, today)
+	if !ok {
+		return "", false
+	}
+	if c.HasCheckbox {
+		rel := c.CheckOffset - c.Start
+		nx[0] = nx[0][:rel] + " " + nx[0][rel+c.CheckLen:]
+	}
+	for i := range nx {
+		if crs[i] {
+			nx[i] += "\r"
+		}
+	}
+	return strings.Join(nx, "\n"), true
 }

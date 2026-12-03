@@ -23,6 +23,8 @@ var MetaKeys = map[string]bool{
 	"title": true, "tags": true, "lumi": true, "status": true, "due": true, "start": true, "end": true,
 	"goal": true, "capacity": true, "key": true, "owner": true, "assignee": true, "workflow": true,
 	"lumi-wip": true, "lumi-view": true, "cadence": true, "kanban-plugin": true,
+	// SPEC-DATES §1 (note dates)
+	"scheduled": true, "date": true, "remind": true, "recurrence": true,
 }
 
 // ImmutableKeys can never be changed by an op.

@@ -28,7 +28,8 @@
         "seed": {"type": "string"},
         "stamp": {"type": "boolean"},
         "path": {"type": "string"},
-        "link_style": {"enum": ["markdown", "wiki"]}
+        "link_style": {"enum": ["markdown", "wiki"]},
+        "daily": {"type": "object", "additionalProperties": false, "properties": {"folder": {"type": "string"}, "format": {"type": "string"}, "template": {"type": "string"}}}
       }
     },
     "error": {

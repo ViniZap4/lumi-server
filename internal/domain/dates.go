@@ -1,0 +1,101 @@
+package domain
+
+import (
+	"strings"
+	"time"
+	_ "time/tzdata" // the runtime image has no zoneinfo; book time zones need it
+
+	"github.com/google/uuid"
+)
+
+// Dates, daily notes and calendar feeds (docs/SPEC-DATES.md, umbrella).
+
+// CalendarTokenPrefix marks a read-only calendar feed token.
+const CalendarTokenPrefix = "lpc_"
+
+// Limits.
+const (
+	CalendarTokensPerUser = 20
+	// CalendarBooksPerToken bounds a token's scope.
+	CalendarBooksPerToken = 50
+)
+
+// DefaultBookTimezone is the zone of a book that never chose one.
+const DefaultBookTimezone = "America/Sao_Paulo"
+
+// Audit actions (names and ids only).
+const (
+	ActionCalendarTokenCreate = "calendar_token.create"
+	ActionCalendarTokenRevoke = "calendar_token.revoke"
+	ActionBookSettingsSet     = "book_settings.set"
+)
+
+// CalendarToken is one `lpc_` token (calendar_tokens, migration 0017).
+// The secret is never stored; TokenHash is its sha256 hex.
+type CalendarToken struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  string
+	Prefix     string // lpc_ + the first 6 secret characters, for lists
+	Name       string
+	Books      []uuid.UUID
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	RevokedAt  *time.Time
+}
+
+// DailySettings is a book's daily-note setting (SPEC-DATES §5).
+type DailySettings struct {
+	Folder   string `json:"folder"`
+	Format   string `json:"format,omitempty"`
+	Template string `json:"template,omitempty"`
+}
+
+// BookSettings is vaults.book_settings (and <book>/.lumi/book.yaml for
+// local books). Zero values mean the defaults.
+type BookSettings struct {
+	Timezone string         `json:"timezone,omitempty"`
+	Daily    *DailySettings `json:"daily,omitempty"`
+}
+
+// DefaultDaily mirrors ops.DefaultDaily.
+var DefaultDaily = DailySettings{Folder: "Diário", Format: "YYYY-MM-DD"}
+
+// EffectiveDaily is the daily setting with defaults applied.
+func (b BookSettings) EffectiveDaily() DailySettings {
+	if b.Daily == nil {
+		return DefaultDaily
+	}
+	d := *b.Daily
+	if d.Format == "" {
+		d.Format = DefaultDaily.Format
+	}
+	d.Folder = strings.Trim(d.Folder, "/")
+	return d
+}
+
+// Zone is the book's timezone name with the default applied.
+func (b BookSettings) Zone() string {
+	if b.Timezone == "" {
+		return DefaultBookTimezone
+	}
+	return b.Timezone
+}
+
+// Location loads the book's zone (default America/Sao_Paulo).
+func (b BookSettings) Location() *time.Location {
+	if loc, err := time.LoadLocation(b.Zone()); err == nil {
+		return loc
+	}
+	loc, _ := time.LoadLocation(DefaultBookTimezone)
+	return loc
+}
+
+// ValidTimezone reports whether name is an IANA zone (not "Local").
+func ValidTimezone(name string) bool {
+	if name == "" || name == "Local" || len(name) > 64 {
+		return false
+	}
+	_, err := time.LoadLocation(name)
+	return err == nil
+}

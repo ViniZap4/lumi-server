@@ -377,6 +377,7 @@ type runState struct {
 	csID     string
 	seedBase string
 	today    string
+	daily    *ops.DailyConfig
 
 	results []OpResult
 	primary *OpError // first real failure, for the status
@@ -407,6 +408,14 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 		notes:   map[string]bool{},
 		today:   s.now().In(s.ops.tz).Format("2006-01-02"),
 	}
+	if s.bookSettings != nil {
+		// The book's zone (SPEC-DATES §5); the executor default otherwise.
+		bs := s.settingsFor(ctx, vaultID)
+		rs.today = s.now().In(bs.Location()).Format("2006-01-02")
+		rs.daily = dailyConfig(bs)
+	} else {
+		rs.daily = dailyConfig(domain.BookSettings{})
+	}
 	rs.csID = newChangesetID(s.now())
 	rs.seedBase = req.IdempotencyKey
 	if rs.seedBase == "" {
@@ -417,7 +426,11 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 	for i := 0; i < len(checked); {
 		c := checked[i]
 		if c.reg.Scope == specops.ScopeVault {
-			rs.execSearch(ctx, c)
+			if c.call.Op == "agenda.read" {
+				rs.execAgenda(ctx, c)
+			} else {
+				rs.execSearch(ctx, c)
+			}
 			i++
 			continue
 		}
@@ -875,7 +888,7 @@ func (rs *runState) execGroup(ctx context.Context, group []checkedOp) {
 		}
 	}
 	origMeta := jsonMeta(front)
-	base := ops.Ctx{Kind: kind, Frontmatter: ops.FrontmatterExternal, Meta: origMeta, Today: rs.today, Path: n.Path, LinkStyle: rs.req.LinkStyle}
+	base := ops.Ctx{Kind: kind, Frontmatter: ops.FrontmatterExternal, Meta: origMeta, Today: rs.today, Path: n.Path, LinkStyle: rs.req.LinkStyle, Daily: rs.daily}
 
 	readOnly := true
 	for _, c := range group {

@@ -1,0 +1,462 @@
+package calendar
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	"github.com/ViniZap4/lumi-server/internal/capguard"
+	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/notes"
+	"github.com/ViniZap4/lumi-server/internal/specops/ops"
+)
+
+var update = flag.Bool("update", false, "rewrite the ICS golden files")
+
+func golden(t *testing.T, name string, got []byte) {
+	t.Helper()
+	p := filepath.Join("testdata", name)
+	if *update {
+		if err := os.WriteFile(p, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatalf("%v (run with -update)", err)
+	}
+	if string(want) != string(got) {
+		t.Fatalf("%s differs:\n--- got ---\n%s\n--- want ---\n%s", name, got, want)
+	}
+}
+
+// checkRFC5545 checks the line rules every feed must meet.
+func checkRFC5545(t *testing.T, b []byte) {
+	t.Helper()
+	s := string(b)
+	if !strings.HasSuffix(s, "END:VCALENDAR\r\n") {
+		t.Fatal("not CRLF-terminated")
+	}
+	for i, l := range strings.Split(strings.TrimSuffix(s, "\r\n"), "\r\n") {
+		if strings.Contains(l, "\n") || strings.Contains(l, "\r") {
+			t.Fatalf("line %d holds a bare line break: %q", i, l)
+		}
+		if len(l) > 75 {
+			t.Fatalf("line %d longer than 75 octets: %q", i, l)
+		}
+		if !utf8.ValidString(l) {
+			t.Fatalf("line %d splits a UTF-8 sequence: %q", i, l)
+		}
+	}
+}
+
+func TestICSWriter(t *testing.T) {
+	sp, _ := time.LoadLocation("America/Sao_Paulo")
+	alarm := time.Date(2026, 12, 10, 9, 0, 0, 0, sp).UTC()
+	cal := Calendar{
+		Name: "Agenda, pessoal; lumi", Timezone: "America/Sao_Paulo",
+		Stamp: time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC),
+		Events: []Event{
+			{UID: "a@lumi", Summary: "Pagar aluguel", AllDay: true, Start: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC),
+				URL: "https://lumi.example/#/b/v/n/semana", RRule: "FREQ=MONTHLY", Alarm: &alarm},
+			{UID: "b@lumi", Summary: "Reunião: \"planejamento\", sprint; backslash \\ e\nnova linha",
+				Start: time.Date(2026, 12, 11, 14, 30, 0, 0, sp).UTC(), End: time.Date(2026, 12, 11, 15, 30, 0, 0, sp).UTC()},
+			{UID: "c@lumi", Summary: strings.Repeat("Viagem ção 👩‍💻 ", 8), AllDay: true,
+				Start: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)},
+		},
+	}
+	b := cal.Bytes()
+	checkRFC5545(t, b)
+	golden(t, "writer.ics", b)
+	// Unfolding gives back the escaped summary.
+	unfolded := strings.ReplaceAll(string(b), "\r\n ", "")
+	if !strings.Contains(unfolded, `SUMMARY:Reunião: "planejamento"\, sprint\; backslash \\ e\nnova linha`) {
+		t.Fatalf("escaping: %s", unfolded)
+	}
+	if !strings.Contains(unfolded, "DTSTART:20261211T173000Z") {
+		t.Fatal("São Paulo 14:30 is 17:30 UTC")
+	}
+	if !strings.Contains(unfolded, "SUMMARY:"+strings.Repeat("Viagem ção 👩‍💻 ", 8)[:len(strings.Repeat("Viagem ção 👩‍💻 ", 8))-1]) {
+		t.Fatal("folded summary does not unfold")
+	}
+}
+
+// ---- fakes ------------------------------------------------------------------
+
+type memStore struct {
+	mu       sync.Mutex
+	tokens   map[uuid.UUID]domain.CalendarToken
+	settings map[uuid.UUID]domain.BookSettings
+}
+
+func newMemStore() *memStore {
+	return &memStore{tokens: map[uuid.UUID]domain.CalendarToken{}, settings: map[uuid.UUID]domain.BookSettings{}}
+}
+
+func (m *memStore) CreateCalendarToken(_ context.Context, t domain.CalendarToken, max int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, x := range m.tokens {
+		if x.UserID == t.UserID && x.RevokedAt == nil {
+			n++
+		}
+	}
+	if n >= max {
+		return domain.ErrConflict
+	}
+	m.tokens[t.ID] = t
+	return nil
+}
+func (m *memStore) CalendarTokenByHash(_ context.Context, h string) (domain.CalendarToken, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, t := range m.tokens {
+		if t.TokenHash == h {
+			return t, nil
+		}
+	}
+	return domain.CalendarToken{}, domain.ErrNotFound
+}
+func (m *memStore) ListCalendarTokens(_ context.Context, u uuid.UUID) ([]domain.CalendarToken, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []domain.CalendarToken{}
+	for _, t := range m.tokens {
+		if t.UserID == u {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+func (m *memStore) RevokeCalendarToken(_ context.Context, u, id uuid.UUID, now time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.tokens[id]
+	if !ok || t.UserID != u {
+		return domain.ErrNotFound
+	}
+	if t.RevokedAt == nil {
+		t.RevokedAt = &now
+	}
+	m.tokens[id] = t
+	return nil
+}
+func (m *memStore) TouchCalendarToken(context.Context, uuid.UUID, time.Time) error { return nil }
+func (m *memStore) BookSettings(_ context.Context, v uuid.UUID) (domain.BookSettings, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.settings[v], nil
+}
+func (m *memStore) SetBookSettings(_ context.Context, v uuid.UUID, b domain.BookSettings) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.settings[v] = b
+	return nil
+}
+
+type memRoles struct {
+	mu sync.Mutex
+	m  map[[2]uuid.UUID]domain.Role
+}
+
+func (r *memRoles) RoleForUser(_ context.Context, v, u uuid.UUID) (domain.Role, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	role, ok := r.m[[2]uuid.UUID{v, u}]
+	if !ok {
+		return domain.Role{}, domain.ErrNotFound
+	}
+	return role, nil
+}
+func (r *memRoles) set(v, u uuid.UUID, name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if name == "" {
+		delete(r.m, [2]uuid.UUID{v, u})
+		return
+	}
+	r.m[[2]uuid.UUID{v, u}] = domain.Role{Name: name, Capabilities: domain.SeedRoles()[name]}
+}
+
+// fakeAgenda runs the shared planner over fixed notes per book.
+type fakeAgenda map[uuid.UUID]map[string]ops.NoteIn
+
+func (f fakeAgenda) Agenda(_ context.Context, v uuid.UUID, q ops.AgendaQuery, today string) ([]notes.AgendaEntry, bool, error) {
+	var all []ops.AgendaItem
+	for _, p := range []string{"Semana.md", "Quadro.md", "Viagem.md", "Mapa.canvas", "Diário/2026-12-02.md"} {
+		if n, ok := f[v][p]; ok {
+			all = append(all, ops.AgendaNote(p, n, ops.Ctx{Frontmatter: ops.FrontmatterExternal})...)
+		}
+	}
+	res := ops.FilterAgenda(all, q, today)
+	var out []notes.AgendaEntry
+	for _, it := range res["items"].([]ops.AgendaItem) {
+		out = append(out, notes.AgendaEntry{AgendaItem: it, NoteID: strings.TrimSuffix(strings.ToLower(it.Note), ".md")})
+	}
+	return out, false, nil
+}
+
+type fixture struct {
+	svc         *Service
+	store       *memStore
+	roles       *memRoles
+	user, other uuid.UUID
+	bookA       uuid.UUID
+	bookB       uuid.UUID
+}
+
+func newFixture(t *testing.T) *fixture {
+	f := &fixture{store: newMemStore(), roles: &memRoles{m: map[[2]uuid.UUID]domain.Role{}},
+		user: uuid.MustParse("11111111-1111-1111-1111-111111111111"), other: uuid.New(),
+		bookA: uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), bookB: uuid.MustParse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")}
+	f.roles.set(f.bookA, f.user, "Editor")
+	f.roles.set(f.bookB, f.user, "Viewer")
+	f.store.settings[f.bookB] = domain.BookSettings{Timezone: "Europe/Lisbon"}
+	ag := fakeAgenda{
+		f.bookA: {
+			"Semana.md": {Text: "- [ ] Pagar aluguel 🔁 every month 📅 2026-12-10 (@2026-12-10 08:30)\n- [x] Feita 📅 2026-12-01\n- [ ] Ligar 📅 2026-12-04 (@2026-12-04)\n- [ ] Sem data\n- [ ] Antiga 📅 2026-01-02\n"},
+			"Quadro.md": {Text: "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} @@{14:00} #p1\n", Kind: "board"},
+			"Viagem.md": {Text: "# Viagem\n", Meta: map[string]any{"title": "Viagem, Lisboa", "start": "2026-12-18", "end": "2026-12-22"}},
+			"Mapa.canvas": {Text: `{"nodes":[{"id":"n1","type":"text","text":"Kickoff 📅 2026-12-03","x":0,"y":0,"width":250,"height":60}],"edges":[]}`},
+			"Diário/2026-12-02.md": {Text: "# hoje\n"},
+		},
+		f.bookB: {
+			"Semana.md": {Text: "- [ ] Voo 📅 2026-12-20 (@2026-12-20 07:00) @@{09:15}\n"},
+		},
+	}
+	f.svc = NewService(f.store, f.roles, ag, nil, nil, "https://lumi.example/")
+	f.svc.SetClock(func() time.Time { return time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC) })
+	return f
+}
+
+func TestFeedGolden(t *testing.T) {
+	f := newFixture(t)
+	secret, tok, err := f.svc.Create(context.Background(), f.user, "Minha agenda", []uuid.UUID{f.bookA, f.bookB, f.bookA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ValidSecret(secret) || !strings.HasPrefix(tok.Prefix, "lpc_") || len(tok.Books) != 2 || tok.TokenHash == secret || strings.Contains(tok.TokenHash, secret) {
+		t.Fatalf("token: %+v", tok)
+	}
+	got, err := f.svc.Resolve(context.Background(), secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := f.svc.Feed(context.Background(), got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRFC5545(t, body)
+	golden(t, "feed.ics", body)
+	s := strings.ReplaceAll(string(body), "\r\n ", "")
+	for _, absent := range []string{"Sem data", "Antiga", "hoje", "Diário"} {
+		if strings.Contains(s, absent) {
+			t.Fatalf("feed lists %q", absent)
+		}
+	}
+
+	// Losing access to a book drops it from the feed on the next fetch.
+	f.roles.set(f.bookB, f.user, "")
+	body, _ = f.svc.Feed(context.Background(), got)
+	if strings.Contains(string(body), "Voo") {
+		t.Fatal("a book the user left is still in the feed")
+	}
+	// Revocation: the secret stops resolving.
+	if err := f.svc.Revoke(context.Background(), f.user, tok.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Resolve(context.Background(), secret); err == nil {
+		t.Fatal("revoked token still resolves")
+	}
+	// Someone else cannot revoke it.
+	if err := f.svc.Revoke(context.Background(), f.other, tok.ID); err == nil {
+		t.Fatal("another user revoked the token")
+	}
+}
+
+func TestCreateScope(t *testing.T) {
+	f := newFixture(t)
+	if _, _, err := f.svc.Create(context.Background(), f.other, "x", []uuid.UUID{f.bookA}); err == nil {
+		t.Fatal("a non-member scoped a token to the book")
+	}
+	if _, _, err := f.svc.Create(context.Background(), f.user, "x", nil); err == nil {
+		t.Fatal("no books")
+	}
+	for i := 0; i < domain.CalendarTokensPerUser; i++ {
+		if _, _, err := f.svc.Create(context.Background(), f.user, "x", []uuid.UUID{f.bookA}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := f.svc.Create(context.Background(), f.user, "x", []uuid.UUID{f.bookA}); err == nil {
+		t.Fatal("over the per-user cap")
+	}
+	for _, s := range []string{"", "lpc_", "lpk_" + strings.Repeat("a", 43), "lpc_" + strings.Repeat("*", 43), "lpc_" + strings.Repeat("a", 44)} {
+		if ValidSecret(s) {
+			t.Fatalf("ValidSecret(%q)", s)
+		}
+	}
+}
+
+func TestSettings(t *testing.T) {
+	f := newFixture(t)
+	v, err := f.svc.Settings(context.Background(), f.bookA)
+	if err != nil || v.Timezone != "America/Sao_Paulo" || v.Daily.Folder != "Diário" || v.Daily.Format != "YYYY-MM-DD" {
+		t.Fatalf("defaults: %+v %v", v, err)
+	}
+	tz := "Europe/Lisbon"
+	v, err = f.svc.UpdateSettings(context.Background(), f.user, f.bookA, SettingsPatch{Timezone: &tz, Daily: &domain.DailySettings{Folder: "/Dias/", Format: "YYYY/MM-DD", Template: "Modelos/Dia.md"}})
+	if err != nil || v.Timezone != tz || v.Daily.Folder != "Dias" || v.Daily.Format != "YYYY/MM-DD" {
+		t.Fatalf("patch: %+v %v", v, err)
+	}
+	bad := []SettingsPatch{
+		{Timezone: ptr("Mars/Olympus")},
+		{Timezone: ptr("Local")},
+		{Daily: &domain.DailySettings{Folder: "../fora"}},
+		{Daily: &domain.DailySettings{Folder: ".lumi"}},
+		{Daily: &domain.DailySettings{Format: "Diário"}},
+		{Daily: &domain.DailySettings{Format: "YYYY-MM"}},
+		{Daily: &domain.DailySettings{Format: "../YYYY-MM-DD"}},
+		{Daily: &domain.DailySettings{Template: "../x.md"}},
+	}
+	for i, p := range bad {
+		if _, err := f.svc.UpdateSettings(context.Background(), f.user, f.bookA, p); err == nil {
+			t.Fatalf("bad patch %d accepted", i)
+		}
+	}
+}
+
+func ptr(s string) *string { return &s }
+
+// ---- HTTP ----------------------------------------------------------------------
+
+func newApp(f *fixture, agent bool) (*fiber.App, *Handlers) {
+	h := NewHandlers(f.svc, f.roles)
+	app := fiber.New()
+	h.RegisterPublic(app)
+	authed := app.Group("/api", func(c *fiber.Ctx) error {
+		uid := f.user
+		if s := c.Get("X-Test-User"); s != "" {
+			uid = uuid.MustParse(s)
+		}
+		capguard.SetUserID(c, uid)
+		c.Locals("auth.user", &domain.User{ID: uid})
+		if agent {
+			capguard.SetAgent(c, &domain.AgentContext{})
+		}
+		return c.Next()
+	})
+	h.Register(authed)
+	return app, h
+}
+
+func call(t *testing.T, app *fiber.App, method, path, body string, hdr map[string]string) (*http.Response, string) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	resp, err := app.Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	return resp, string(b)
+}
+
+func TestHTTP(t *testing.T) {
+	f := newFixture(t)
+	app, h := newApp(f, false)
+	resp, body := call(t, app, "POST", "/api/calendars", `{"name":"Agenda","books":["`+f.bookA.String()+`"]}`, nil)
+	if resp.StatusCode != 201 {
+		t.Fatalf("create: %d %s", resp.StatusCode, body)
+	}
+	var created struct {
+		Token    string    `json:"token"`
+		Path     string    `json:"path"`
+		Calendar TokenView `json:"calendar"`
+	}
+	_ = json.Unmarshal([]byte(body), &created)
+	if created.Path != "/api/calendars/"+created.Token+".ics" || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("create body: %s", body)
+	}
+	resp, body = call(t, app, "GET", "/api/calendars", "", nil)
+	if resp.StatusCode != 200 || strings.Contains(body, created.Token) || !strings.Contains(body, created.Calendar.Prefix) {
+		t.Fatalf("list leaks the secret or misses the token: %s", body)
+	}
+
+	resp, body = call(t, app, "GET", created.Path, "", nil)
+	if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/calendar") ||
+		resp.Header.Get("Cache-Control") != "private, max-age=300" || resp.Header.Get("Set-Cookie") != "" ||
+		resp.Header.Get("Referrer-Policy") != "no-referrer" || !strings.HasPrefix(body, "BEGIN:VCALENDAR\r\n") {
+		t.Fatalf("feed: %d %v %q", resp.StatusCode, resp.Header, body[:min(len(body), 80)])
+	}
+	etag := resp.Header.Get("ETag")
+	if resp, _ = call(t, app, "GET", created.Path, "", map[string]string{"If-None-Match": etag}); resp.StatusCode != 304 {
+		t.Fatalf("conditional GET: %d", resp.StatusCode)
+	}
+	for _, p := range []string{"/api/calendars/" + created.Token, "/api/calendars/lpc_nope.ics", "/api/calendars/" + strings.Replace(created.Token, "lpc_", "lpk_", 1) + ".ics"} {
+		if resp, _ = call(t, app, "GET", p, "", nil); resp.StatusCode != 404 && resp.StatusCode != 401 {
+			t.Fatalf("%s: %d", p, resp.StatusCode)
+		}
+	}
+	// Per-token rate limit.
+	h.tokRL = newWindowLimiter(1, time.Minute)
+	call(t, app, "GET", created.Path, "", nil)
+	if resp, _ = call(t, app, "GET", created.Path, "", nil); resp.StatusCode != 429 || resp.Header.Get("Retry-After") == "" {
+		t.Fatalf("rate limit: %d", resp.StatusCode)
+	}
+	h.tokRL = newWindowLimiter(FeedPerTokenPerMinute, time.Minute)
+
+	// Revoke, then the feed is gone.
+	if resp, _ = call(t, app, "DELETE", "/api/calendars/"+created.Calendar.ID.String(), "", map[string]string{"X-Test-User": f.other.String()}); resp.StatusCode != 404 {
+		t.Fatalf("revoke by another user: %d", resp.StatusCode)
+	}
+	if resp, _ = call(t, app, "DELETE", "/api/calendars/"+created.Calendar.ID.String(), "", nil); resp.StatusCode != 204 {
+		t.Fatalf("revoke: %d", resp.StatusCode)
+	}
+	if resp, _ = call(t, app, "GET", created.Path, "", nil); resp.StatusCode != 404 {
+		t.Fatalf("revoked feed: %d", resp.StatusCode)
+	}
+
+	// Settings: readers read, only vault.manage writes.
+	if resp, body = call(t, app, "GET", "/api/vaults/"+f.bookB.String()+"/settings", "", nil); resp.StatusCode != 200 || !strings.Contains(body, "Europe/Lisbon") {
+		t.Fatalf("settings get: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ = call(t, app, "PATCH", "/api/vaults/"+f.bookB.String()+"/settings", `{"timezone":"UTC"}`, nil); resp.StatusCode != 403 {
+		t.Fatalf("viewer patched settings: %d", resp.StatusCode)
+	}
+	f.roles.set(f.bookA, f.user, "Admin")
+	if resp, body = call(t, app, "PATCH", "/api/vaults/"+f.bookA.String()+"/settings", `{"daily":{"folder":"Dias","format":"DD-MM-YYYY"}}`, nil); resp.StatusCode != 200 || !strings.Contains(body, `"folder":"Dias"`) {
+		t.Fatalf("admin patch: %d %s", resp.StatusCode, body)
+	}
+	if resp, _ = call(t, app, "PATCH", "/api/vaults/"+f.bookA.String()+"/settings", `{"timezone":"UTC","extra":1}`, nil); resp.StatusCode != 400 {
+		t.Fatalf("unknown field: %d", resp.StatusCode)
+	}
+}
+
+// An `lpk_` agent token never reaches the calendar token routes.
+func TestHTTP_AgentRefused(t *testing.T) {
+	f := newFixture(t)
+	app, _ := newApp(f, true)
+	for _, r := range [][2]string{{"GET", "/api/calendars"}, {"POST", "/api/calendars"}, {"DELETE", "/api/calendars/" + uuid.NewString()}, {"PATCH", "/api/vaults/" + f.bookA.String() + "/settings"}} {
+		resp, body := call(t, app, r[0], r[1], `{"books":["`+f.bookA.String()+`"]}`, nil)
+		if resp.StatusCode != 403 || !strings.Contains(body, "agent_forbidden") {
+			t.Fatalf("%s %s: %d %s", r[0], r[1], resp.StatusCode, body)
+		}
+	}
+}

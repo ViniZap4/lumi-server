@@ -1,0 +1,623 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "dates-multi",
+  "vectors": [
+    {
+      "args": {},
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {
+          "Diário/2026-12-02.md": ""
+        },
+        "result": {
+          "created": true,
+          "date": "2026-12-02",
+          "path": "Diário/2026-12-02.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "note": "Diário/2026-12-02.md"
+          }
+        ]
+      },
+      "name": "daily.open/create-empty",
+      "op": "daily.open"
+    },
+    {
+      "args": {
+        "date": "2026-12-03"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "created": false,
+          "date": "2026-12-03",
+          "path": "Diário/2026-12-03.md"
+        },
+        "steps": []
+      },
+      "name": "daily.open/exists",
+      "op": "daily.open",
+      "paths": [
+        "Diário/2026-12-03.md"
+      ]
+    },
+    {
+      "args": {
+        "date": "2026-12-05"
+      },
+      "ctx": {
+        "daily": {
+          "folder": "Diário",
+          "format": "YYYY-MM-DD",
+          "template": "Modelos/Diário.md"
+        },
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {
+          "Diário/2026-12-05.md": "# 2026-12-05\n\n## Tarefas\n\n- [ ] \n"
+        },
+        "result": {
+          "created": true,
+          "date": "2026-12-05",
+          "path": "Diário/2026-12-05.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# 2026-12-05\n\n## Tarefas\n\n- [ ] \n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 33
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "date": "2026-12-05",
+                "tags": [
+                  "diário"
+                ]
+              }
+            },
+            "note": "Diário/2026-12-05.md"
+          }
+        ]
+      },
+      "name": "daily.open/template-external",
+      "notes": {
+        "Modelos/Diário.md": {
+          "text": "# {{title}}\n\n## Tarefas\n\n- [ ] \n",
+          "meta": {
+            "date": "{{date}}",
+            "tags": [
+              "diário"
+            ]
+          }
+        }
+      },
+      "op": "daily.open"
+    },
+    {
+      "args": {
+        "date": "2026-03-09"
+      },
+      "ctx": {
+        "daily": {
+          "folder": "Dias",
+          "format": "YYYY/MM-DD",
+          "template": "Modelos/Dia.md"
+        },
+        "frontmatter": "inline",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {
+          "Dias/2026/03-09.md": "---\ndate: 2026-03-09\n---\n# 09/03\n"
+        },
+        "result": {
+          "created": true,
+          "date": "2026-03-09",
+          "path": "Dias/2026/03-09.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\ndate: 2026-03-09\n---\n# 09/03\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 33
+              }
+            ],
+            "kind": "markdown",
+            "note": "Dias/2026/03-09.md"
+          }
+        ]
+      },
+      "name": "daily.open/template-inline-nested-format",
+      "notes": {
+        "Modelos/Dia.md": {
+          "text": "---\ndate: {{date:YYYY-MM-DD}}\n---\n# {{date:DD/MM}}\n"
+        }
+      },
+      "op": "daily.open",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "date": "2026-12-05"
+      },
+      "ctx": {
+        "daily": {
+          "folder": "Diário",
+          "format": "YYYY-MM-DD",
+          "template": "Modelos/Diário.md"
+        },
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "name": "daily.open/missing-template",
+      "op": "daily.open"
+    },
+    {
+      "args": {
+        "from": "2026-12-02",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "h": "aa776dbc",
+                "n": 0
+              },
+              "assignees": [
+                "ana"
+              ],
+              "date": "2026-11-20",
+              "done": false,
+              "due": "2026-11-20",
+              "kind": "task",
+              "line": 1,
+              "note": "Antigo.md",
+              "order": 0,
+              "overdue": true,
+              "tags": [
+                "casa"
+              ],
+              "title": "Esquecida"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-03",
+              "done": false,
+              "kind": "daily",
+              "note": "Diário/2026-12-03.md",
+              "order": 0,
+              "title": "2026-12-03"
+            },
+            {
+              "addr": {
+                "node": "t2"
+              },
+              "date": "2026-12-03",
+              "done": false,
+              "due": "2026-12-03",
+              "kind": "canvas",
+              "note": "Mapa.canvas",
+              "order": 1,
+              "title": "Kickoff"
+            },
+            {
+              "addr": {
+                "node": "t6"
+              },
+              "color": "4",
+              "date": "2026-12-03",
+              "done": false,
+              "due": "2026-12-03",
+              "kind": "canvas",
+              "note": "Mapa.canvas",
+              "order": 3,
+              "title": "Retro"
+            },
+            {
+              "addr": {
+                "h": "96b5e334",
+                "id": "ana01",
+                "n": 0
+              },
+              "date": "2026-12-04",
+              "done": false,
+              "due": "2026-12-04",
+              "kind": "task",
+              "line": 5,
+              "note": "Semana.md",
+              "order": 2,
+              "title": "Ligar para Ana"
+            },
+            {
+              "addr": {
+                "h": "d1611405",
+                "i": 2,
+                "lane": "A fazer"
+              },
+              "board": "Quadro",
+              "date": "2026-12-04",
+              "done": false,
+              "due": "2026-12-04",
+              "kind": "card",
+              "lane": "A fazer",
+              "line": 5,
+              "note": "Quadro.md",
+              "order": 2,
+              "recurrence": "every week",
+              "time": "22:00",
+              "title": "Backup semanal"
+            },
+            {
+              "addr": {
+                "h": "1bfeae02",
+                "i": 0,
+                "lane": "A fazer"
+              },
+              "board": "Quadro",
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "card",
+              "lane": "A fazer",
+              "line": 3,
+              "note": "Quadro.md",
+              "order": 0,
+              "priority": "p1",
+              "title": "Revisar PR"
+            },
+            {
+              "addr": {
+                "h": "12ae19e8",
+                "i": 1,
+                "lane": "A fazer"
+              },
+              "board": "Quadro",
+              "date": "2026-12-07",
+              "done": false,
+              "due": "2026-12-07",
+              "kind": "card",
+              "lane": "A fazer",
+              "line": 4,
+              "note": "Quadro.md",
+              "order": 1,
+              "title": "Planejar sprint"
+            },
+            {
+              "addr": {
+                "h": "9becbeb8",
+                "n": 0
+              },
+              "date": "2026-12-08",
+              "done": false,
+              "due": "2026-12-08",
+              "kind": "task",
+              "line": 6,
+              "note": "Semana.md",
+              "order": 3,
+              "remind": "2026-12-08",
+              "title": "Reunião"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/week",
+      "notes": {
+        "Antigo.md": {
+          "text": "- [ ] Esquecida 📅 2026-11-20 #casa @ana\n- [x] Feita 📅 2026-11-21\n"
+        },
+        "Diário/2026-12-03.md": {
+          "text": "# 3 de dezembro\n- [ ] Sem data\n"
+        },
+        "Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Quadro.md": {
+          "text": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        },
+        "Semana.md": {
+          "text": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n"
+        },
+        "Viagem.md": {
+          "text": "# Viagem\n",
+          "meta": {
+            "end": "2026-12-22",
+            "start": "2026-12-18",
+            "title": "Viagem a Lisboa"
+          }
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "done": true,
+        "from": "2026-11-15",
+        "include": [
+          "tasks",
+          "cards"
+        ],
+        "overdue": false,
+        "to": "2026-11-30",
+        "undated": true
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-11-15",
+          "items": [
+            {
+              "addr": {
+                "h": "aa776dbc",
+                "n": 0
+              },
+              "assignees": [
+                "ana"
+              ],
+              "date": "2026-11-20",
+              "done": false,
+              "due": "2026-11-20",
+              "kind": "task",
+              "line": 1,
+              "note": "Antigo.md",
+              "order": 0,
+              "overdue": true,
+              "tags": [
+                "casa"
+              ],
+              "title": "Esquecida"
+            },
+            {
+              "addr": {
+                "h": "b412ca7d",
+                "n": 0
+              },
+              "date": "2026-11-21",
+              "done": true,
+              "due": "2026-11-21",
+              "kind": "task",
+              "line": 2,
+              "note": "Antigo.md",
+              "order": 1,
+              "title": "Feita"
+            },
+            {
+              "addr": {
+                "h": "d3185293",
+                "n": 0
+              },
+              "done": false,
+              "kind": "task",
+              "line": 2,
+              "note": "Diário/2026-12-03.md",
+              "order": 1,
+              "title": "Sem data"
+            },
+            {
+              "addr": {
+                "h": "15e7280c",
+                "n": 0
+              },
+              "done": false,
+              "kind": "task",
+              "line": 3,
+              "note": "Semana.md",
+              "order": 0,
+              "title": "Pagar aluguel"
+            }
+          ],
+          "to": "2026-11-30",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/undated-done-filtered",
+      "notes": {
+        "Antigo.md": {
+          "text": "- [ ] Esquecida 📅 2026-11-20 #casa @ana\n- [x] Feita 📅 2026-11-21\n"
+        },
+        "Diário/2026-12-03.md": {
+          "text": "# 3 de dezembro\n- [ ] Sem data\n"
+        },
+        "Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Quadro.md": {
+          "text": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        },
+        "Semana.md": {
+          "text": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n"
+        },
+        "Viagem.md": {
+          "text": "# Viagem\n",
+          "meta": {
+            "end": "2026-12-22",
+            "start": "2026-12-18",
+            "title": "Viagem a Lisboa"
+          }
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-20",
+        "include": [
+          "notes"
+        ],
+        "to": "2026-12-31"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-20",
+          "items": [
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-18",
+              "done": false,
+              "end": "2026-12-22",
+              "kind": "note",
+              "note": "Viagem.md",
+              "order": 0,
+              "start": "2026-12-18",
+              "title": "Viagem a Lisboa"
+            }
+          ],
+          "to": "2026-12-31",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/window-span",
+      "notes": {
+        "Antigo.md": {
+          "text": "- [ ] Esquecida 📅 2026-11-20 #casa @ana\n- [x] Feita 📅 2026-11-21\n"
+        },
+        "Diário/2026-12-03.md": {
+          "text": "# 3 de dezembro\n- [ ] Sem data\n"
+        },
+        "Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Quadro.md": {
+          "text": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        },
+        "Semana.md": {
+          "text": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n"
+        },
+        "Viagem.md": {
+          "text": "# Viagem\n",
+          "meta": {
+            "end": "2026-12-22",
+            "start": "2026-12-18",
+            "title": "Viagem a Lisboa"
+          }
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-08",
+        "to": "2026-12-02"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "agenda.read/bad-window",
+      "notes": {
+        "Antigo.md": {
+          "text": "- [ ] Esquecida 📅 2026-11-20 #casa @ana\n- [x] Feita 📅 2026-11-21\n"
+        },
+        "Diário/2026-12-03.md": {
+          "text": "# 3 de dezembro\n- [ ] Sem data\n"
+        },
+        "Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"Lançamento 📅 2026-12-10\",\"x\":0,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"Kickoff 📅 2026-12-03\",\"x\":300,\"y\":0,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"Beta 📅 2026-12-10 (@2026-12-10 09:00)\",\"x\":600,\"y\":0,\"width\":250,\"height\":60,\"color\":\"4\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"Ideias soltas\",\"x\":0,\"y\":200,\"width\":250,\"height\":60},\n\t\t{\"id\":\"t5\",\"type\":\"file\",\"file\":\"Diário/2026-12-02.md\",\"x\":300,\"y\":200,\"width\":400,\"height\":400},\n\t\t{\"id\":\"t6\",\"type\":\"text\",\"text\":\"Retro 📅 2026-12-03\",\"x\":600,\"y\":200,\"width\":250,\"height\":60,\"color\":\"4\"}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Quadro.md": {
+          "text": "## A fazer\n\n- [ ] Revisar PR @{2026-12-05} #p1\n- [ ] Planejar sprint 📅 2026-12-07\n- [ ] Backup semanal @{2026-12-04} @@{22:00} 🔁 every week\n\tconferir o disco\n\n\n## Feito\n\n**Complete**\n- [x] Deploy @{2026-12-01}\n\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        },
+        "Semana.md": {
+          "text": "# Semana\n\n- [ ] Pagar aluguel\n- [ ] Relatório [due:: 2026-12-10]\n- [ ] Ligar para Ana 📅 2026-12-04 ^ana01\n- [ ] Reunião 📅 2026-12-08 (@2026-12-08)\n- [ ] Consulta 📅 2026-12-09 (@2026-12-09 15:00)\n\n```\n- [ ] Exemplo 📅 2026-12-01\n```\n"
+        },
+        "Viagem.md": {
+          "text": "# Viagem\n",
+          "meta": {
+            "end": "2026-12-22",
+            "start": "2026-12-18",
+            "title": "Viagem a Lisboa"
+          }
+        }
+      },
+      "op": "agenda.read"
+    }
+  ]
+}

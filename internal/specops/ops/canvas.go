@@ -1253,8 +1253,8 @@ func planCanvasLayout(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpErr
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, err
 	}
-	if a.Algo != "grid" && a.Algo != "tree" && a.Algo != "radial" {
-		return nil, errf(ErrInvalidArgs, "algo is grid, tree or radial")
+	if a.Algo != "grid" && a.Algo != "tree" && a.Algo != "radial" && a.Algo != "timeline" {
+		return nil, errf(ErrInvalidArgs, "algo is grid, tree, radial or timeline")
 	}
 	p, err := needCanvas(text, ctx)
 	if err != nil {
@@ -1296,7 +1296,9 @@ func planCanvasLayout(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpErr
 		}
 	}
 	pos := map[string][2]float64{}
-	if len(targets) > 0 {
+	if len(targets) > 0 && a.Algo == "timeline" {
+		layoutTimeline(gap, targets, pos)
+	} else if len(targets) > 0 {
 		layoutNodes(a.Algo, a.Root, gap, targets, p.edges, pos)
 	}
 	d := p.data

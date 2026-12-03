@@ -48,6 +48,8 @@ var planners = map[string]planner{
 		return planOutlineIndent(t, r, c, true)
 	},
 	"outline.move": planOutlineMove,
+	// SPEC-DATES
+	"date.set": planDateSet,
 }
 
 // multi-note planners, by registry name.
@@ -64,6 +66,9 @@ var multiPlanners = map[string]multiPlanner{
 	"project.create": planProjectCreate,
 	"project.list":   planProjectList,
 	"project.status": planProjectStatus,
+	// SPEC-DATES
+	"agenda.read": planAgendaRead,
+	"daily.open":  planDailyOpen,
 }
 
 // Planners lists every op this package plans, sorted.

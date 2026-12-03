@@ -67,6 +67,9 @@ type Ctx struct {
 	// "markdown" (default, `[Título](<rel/path.md>)`) or "wiki" (the
 	// shortest unambiguous `[[…]]`). Clients pass their link_format.
 	LinkStyle string `json:"link_style,omitempty"`
+	// Daily is the book's daily-note setting (daily.open, agenda.read;
+	// SPEC-DATES §5). Nil = DefaultDaily.
+	Daily *DailyConfig `json:"daily,omitempty"`
 
 	idn int
 }

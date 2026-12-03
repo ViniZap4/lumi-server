@@ -93,7 +93,8 @@ func TestRegistryLoads(t *testing.T) {
 		if o.Executor != ExecutorPlanner {
 			t.Errorf("%s: executor %s", n, o.Executor)
 		}
-		if (o.Scope == ScopeMulti) != ops.IsMulti(n) {
+		// vault-scope planners (agenda.read) are multi-note planners over the book
+		if (o.Scope == ScopeMulti || o.Scope == ScopeVault) != ops.IsMulti(n) {
 			t.Errorf("%s: scope %s disagrees with the planner table", n, o.Scope)
 		}
 	}
