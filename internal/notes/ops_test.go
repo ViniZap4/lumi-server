@@ -400,6 +400,10 @@ func TestOps_Idempotency(t *testing.T) {
 
 func TestOps_RateLimit(t *testing.T) {
 	f := newOpsFixture(t)
+	// A frozen clock: the buckets refill at 10 tokens/s, and a slow -race
+	// run could otherwise refill one between draining and the next request.
+	frozen := time.Now()
+	f.svc.now = func() time.Time { return frozen }
 	m := f.note("N", "markdown", "x\n")
 	batch := make([]any, 100)
 	for i := range batch {
