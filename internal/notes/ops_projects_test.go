@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/specops/ops"
 )
 
 // Project management through the executor (docs/SPEC-PROJECTS.md): the
@@ -123,6 +124,121 @@ func TestOps_ProjectManagementFlow(t *testing.T) {
 	}
 }
 
+// Projects v2 (SPEC-PROJECTS §3.1, registry 1.6.0): issue.create lands
+// the card where it was typed (board + index), issue.move moves the card
+// and sets the issue's status in one changeset (one revert undoes both),
+// across boards too, and legacy cards convert with N card.promote ops in
+// one request (one changeset, sequential keys).
+func TestOps_ProjectsV2IssueMove(t *testing.T) {
+	f := newOpsFixture(t)
+	ctx := context.Background()
+	f.svc.SetBookSettings(staticSettings{})
+	run := func(key string, ops ...any) httpResp {
+		t.Helper()
+		r := f.ops(map[string]any{"idempotency_key": key, "ops": ops})
+		if r.status != 200 {
+			t.Fatalf("%s: %d %s", key, r.status, r.raw)
+		}
+		return r
+	}
+	byPath := func(p string) domain.Note {
+		t.Helper()
+		n, err := f.svc.notes.GetByPath(ctx, f.vault.ID, p)
+		if err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		return n
+	}
+	run("v2-1", op("project.create", "", map[string]any{"path": "proj/app", "key": "APP", "name": "App", "cadence": "1w"}))
+	run("v2-2", op("sprint.create", "", map[string]any{"project": "proj/app", "start": "2026-11-30", "name": "S1"}))
+	run("v2-3", op("issue.create", "", map[string]any{"project": "proj/app", "title": "Login", "board": "S1"}))
+	r := run("v2-4", op("issue.create", "", map[string]any{"project": "proj/app", "title": "Logout", "board": "proj/app/sprints/S1.md", "index": 0}))
+	var cr struct {
+		Path, Key, Board string
+	}
+	reJSON(r.body.Results[0].Result, &cr)
+	if cr.Key != "APP-2" || cr.Board != "proj/app/sprints/S1.md" {
+		t.Fatalf("issue.create board: %s", r.raw)
+	}
+	sprint := byPath("proj/app/sprints/S1.md")
+	if got := f.text(sprint.ID); strings.Index(got, "APP-2 Logout") > strings.Index(got, "APP-1 Login") {
+		t.Fatalf("index 0 did not land first: %q", got)
+	}
+	issue := byPath(cr.Path)
+	lanes := regexpLanes(f.text(sprint.ID))
+	if len(lanes) < 2 {
+		t.Fatalf("sprint lanes: %q", f.text(sprint.ID))
+	}
+
+	// within the sprint: the card moves to the second lane, the status follows
+	r = run("v2-5", op("issue.move", "", map[string]any{"issue": cr.Path, "to_lane": lanes[1]}))
+	if front, _ := f.disk(issue); front["status"] != lanes[1] {
+		t.Fatalf("status after issue.move: %v (%s)", front["status"], r.raw)
+	}
+	if r.body.ChangesetID == "" {
+		t.Fatalf("no changeset: %s", r.raw)
+	}
+	// one revert undoes the card move and the status
+	if rv := f.revert(r.body.ChangesetID); rv.status != 200 {
+		t.Fatalf("revert %d %s", rv.status, rv.raw)
+	}
+	if front, _ := f.disk(issue); front["status"] != lanes[0] {
+		t.Fatalf("status after revert: %v", front["status"])
+	}
+
+	// across boards, addressed by card + from: sprint -> backlog
+	r = run("v2-6", op("issue.move", "", map[string]any{"card": map[string]any{"lane": lanes[0], "h": opsHashOfLine(f.text(sprint.ID), "APP-2 Logout"), "i": 0},
+		"from": "proj/app/sprints/S1.md", "board": "backlog", "to_lane": "Pronto"}))
+	backlog := byPath("proj/app/backlog.md")
+	if got := f.text(backlog.ID); !strings.Contains(got, "[APP-2 Logout](<notas/APP-2 Logout.md>)") {
+		t.Fatalf("backlog after the move: %q (%s)", got, r.raw)
+	}
+	if got := f.text(sprint.ID); strings.Contains(got, "APP-2") {
+		t.Fatalf("sprint kept the card: %q", got)
+	}
+	if front, _ := f.disk(issue); front["status"] != "Pronto" {
+		t.Fatalf("status after the cross-board move: %v", front["status"])
+	}
+
+	// "Converter cartões em issues": two legacy cards, two card.promote ops, one changeset
+	run("v2-7", op("card.add", backlog.ID, map[string]any{"lane": "Ideias", "text": "Busca"}),
+		op("card.add", backlog.ID, map[string]any{"lane": "Ideias", "text": "Cache"}))
+	bt := f.text(backlog.ID)
+	r = run("v2-8",
+		op("card.promote", "", map[string]any{"board": "proj/app/backlog.md", "card": map[string]any{"lane": "Ideias", "h": opsHashOfLine(bt, "Busca"), "i": 0}}),
+		op("card.promote", "", map[string]any{"board": "proj/app/backlog.md", "card": map[string]any{"lane": "Ideias", "h": opsHashOfLine(bt, "Cache"), "i": 1}}))
+	if r.body.ChangesetID == "" || len(r.body.Results) != 2 {
+		t.Fatalf("promote batch: %s", r.raw)
+	}
+	for _, p := range []string{"proj/app/notas/APP-3 Busca.md", "proj/app/notas/APP-4 Cache.md"} {
+		n := byPath(p)
+		if front, _ := f.disk(n); front["lumi"] != "issue" {
+			t.Fatalf("%s is not an issue: %v", p, front)
+		}
+	}
+}
+
+// regexpLanes lists a board's lane titles in order.
+func regexpLanes(text string) []string {
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, "## ") {
+			out = append(out, strings.TrimSpace(l[3:]))
+		}
+	}
+	return out
+}
+
+// opsHashOfLine is the address hash of the single-line card containing s.
+func opsHashOfLine(text, s string) string {
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, "- ") && strings.Contains(l, s) {
+			return ops.Hash(l)
+		}
+	}
+	return ""
+}
+
 // Every multi op of the registry that takes a `project` reads the whole
 // project folder, or is known to need only project.md.
 func TestProjectWideOpsCoverRegistry(t *testing.T) {
@@ -147,12 +263,14 @@ func TestProjectWideOpsCoverRegistry(t *testing.T) {
 		if o.Scope != "multi" {
 			continue
 		}
-		if _, ok := o.Args.Properties["project"]; !ok {
+		_, hasProject := o.Args.Properties["project"]
+		_, hasIssue := o.Args.Properties["issue"]
+		if !hasProject && !hasIssue {
 			continue
 		}
 		n++
 		if !projectWideOps[o.Name] && !projectFileOps[o.Name] {
-			t.Errorf("%s takes a project but multiNeededPaths does not hand it the project folder", o.Name)
+			t.Errorf("%s takes a project or an issue but multiNeededPaths does not hand it the project folder", o.Name)
 		}
 	}
 	if n == 0 {
@@ -162,6 +280,17 @@ func TestProjectWideOpsCoverRegistry(t *testing.T) {
 	got := multiNeededPaths("issue.list", json.RawMessage(`{"project":"p"}`), all)
 	if len(got) != 4 {
 		t.Fatalf("issue.list needs %v", got)
+	}
+	// issue.move finds the project above the issue, or above the card's board
+	for _, args := range []string{`{"issue":"p/notas/P-1 A.md","to_lane":"X"}`, `{"card":{"id":"x"},"from":"p/sprints/S1.md"}`} {
+		if got := multiNeededPaths("issue.move", json.RawMessage(args), all); len(got) != 4 {
+			t.Fatalf("issue.move %s needs %v", args, got)
+		}
+	}
+	// a project at the book root: the whole book
+	root := []string{"project.md", "backlog.md", "notas/P-1 A.md", "outro/x.md"}
+	if got := multiNeededPaths("issue.move", json.RawMessage(`{"issue":"notas/P-1 A.md"}`), root); len(got) != 4 {
+		t.Fatalf("issue.move at the root needs %v", got)
 	}
 }
 

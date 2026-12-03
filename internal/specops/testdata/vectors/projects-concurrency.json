@@ -1,0 +1,380 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "projects-concurrency",
+  "vectors": [
+    {
+      "a": {
+        "args": {
+          "issue": "proj/app/notas/APP-2 Logout.md",
+          "to_lane": "Fazendo"
+        },
+        "op": "issue.move"
+      },
+      "b": {
+        "args": {
+          "card": {
+            "h": "c6923c4f",
+            "i": 1,
+            "lane": "Fazendo"
+          },
+          "text": "Extra revisado [est:: 1] ➕ 2026-12-02"
+        },
+        "op": "card.edit"
+      },
+      "ctx": {
+        "kind": "board",
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 65
+          },
+          {
+            "from": 140,
+            "insert": "- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n",
+            "to": 140
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 117,
+            "insert": "revisado ",
+            "to": 117
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "[[APP-3 Perfil]] ^p3",
+                "Extra revisado [est:: 1] ➕ 2026-12-02",
+                "[APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra revisado [est:: 1] ➕ 2026-12-02\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Feito\n\n**Complete**\n"
+      },
+      "input": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+      "kind": "concurrent",
+      "name": "board/issue-move-and-card-edit",
+      "note": "proj/app/sprints/2026-S49.md",
+      "notes": {
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      }
+    },
+    {
+      "a": {
+        "args": {
+          "issue": "proj/app/notas/APP-2 Logout.md",
+          "to_lane": "Fazendo"
+        },
+        "op": "issue.move"
+      },
+      "b": {
+        "args": {
+          "card": {
+            "id": "o2"
+          },
+          "text": "[APP-2 Logout](<../notas/APP-2 Logout.md>) urgente ^o2"
+        },
+        "op": "card.edit"
+      },
+      "ctx": {
+        "kind": "board",
+        "seed": "p1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "a_edits": [
+          {
+            "from": 12,
+            "insert": "",
+            "to": 65
+          },
+          {
+            "from": 140,
+            "insert": "- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n",
+            "to": 140
+          }
+        ],
+        "b_edits": [
+          {
+            "from": 61,
+            "insert": "urgente ",
+            "to": 61
+          }
+        ],
+        "check": {
+          "board": [
+            {
+              "cards": [],
+              "title": "A fazer"
+            },
+            {
+              "cards": [
+                "[[APP-3 Perfil]] ^p3",
+                "Extra [est:: 1] ➕ 2026-12-02",
+                "[APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2"
+              ],
+              "title": "Fazendo"
+            },
+            {
+              "cards": [],
+              "title": "Feito"
+            }
+          ]
+        },
+        "merged": "## A fazer\n\nurgente \n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Feito\n\n**Complete**\n"
+      },
+      "input": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+      "kind": "concurrent",
+      "name": "board/hazard-issue-move-vs-edit-same-card",
+      "note": "proj/app/sprints/2026-S49.md",
+      "notes": {
+        "Modelos/Projeto/Issue.md": {
+          "text": "# {{key}} {{title}}\n\n## Critérios\n\n- [ ] \n",
+          "meta": {
+            "title": "Issue"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [APP-5 Docs](<notas/APP-5 Docs.md>) ^d5\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "start": "2026-11-23",
+            "status": "aberto",
+            "target": "2026-12-06",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n\n- [x] Escopo\n- [ ] Lançar\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/milestones/GA.md": {
+          "text": "# GA\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "GA"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Logout.md": {
+          "text": "# Logout\n",
+          "meta": {
+            "assignee": "ana",
+            "epic": "[[Auth]]",
+            "est": 2,
+            "lumi": "issue",
+            "status": "A fazer",
+            "title": "Logout"
+          }
+        },
+        "proj/app/notas/APP-3 Perfil.md": {
+          "text": "# Perfil\n",
+          "meta": {
+            "due": "2026-12-04",
+            "est": 5,
+            "lumi": "issue",
+            "milestone": "GA",
+            "status": "Fazendo",
+            "title": "Perfil"
+          }
+        },
+        "proj/app/notas/APP-5 Docs.md": {
+          "text": "# Docs\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Ideias",
+            "title": "Docs"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "proj/app/sprints/2026-S49.md": {
+          "text": "## A fazer\n\n- [ ] [APP-2 Logout](<../notas/APP-2 Logout.md>) ^o2\n\n## Fazendo\n\n- [/] [[APP-3 Perfil]] ^p3\n- [ ] Extra [est:: 1] ➕ 2026-12-02\n\n## Feito\n\n**Complete**\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-12-06",
+            "goal": "Perfil",
+            "lumi": "sprint",
+            "start": "2026-11-30",
+            "status": "active"
+          }
+        }
+      },
+      "tags": [
+        "hazard"
+      ]
+    }
+  ]
+}

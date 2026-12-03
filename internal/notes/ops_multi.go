@@ -52,7 +52,7 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 	_ = json.Unmarshal(raw, &a)
 	str := func(k string) string { v, _ := a[k].(string); return strings.TrimSpace(v) }
 	set := map[string]bool{}
-	for _, k := range []string{"sprint", "backlog", "next", "board", "note"} {
+	for _, k := range []string{"sprint", "backlog", "next", "board", "note", "from"} {
 		if v := str(k); v != "" {
 			set[v] = true
 		}
@@ -62,8 +62,14 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 	if proj == "." {
 		proj = ""
 	}
-	if name == "issue.set" {
-		proj = issueProjectDir(str("issue"), all)
+	wide := proj != "" || str("project") != ""
+	if anchor := projectAnchor(name, str); anchor != "" {
+		// issue.set / issue.move find their project above the issue (or,
+		// for issue.move, above the board holding the card)
+		// a project at the book root reads the whole book, like the
+		// planners' projectRoot (bounded by maxMultiNotes)
+		proj = issueProjectDir(anchor, all)
+		wide = proj != "" || hasPath(all, "project.md")
 	}
 	for _, p := range all {
 		base := path.Base(p)
@@ -75,7 +81,7 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 		case base == "backlog.md" && path.Dir(p) == "." && sprint != "":
 			set[p] = true
 		}
-		if projectWideOps[name] && (proj != "" || str("project") != "") {
+		if projectWideOps[name] && wide {
 			// SPEC-PROJECTS: every note of the project folder (backlog,
 			// sprints, milestones, epics, issues). A project at the book
 			// root reads the whole book (bounded by maxMultiNotes).
@@ -92,12 +98,37 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 }
 
 // projectWideOps read a whole project folder (docs/SPEC-PROJECTS.md).
-// Every multi op taking a `project` is here unless projectFileOps lists
-// it (TestProjectWideOpsCoverRegistry keeps the two in step with the
-// registry).
+// Every multi op taking a `project` or an `issue` is here unless
+// projectFileOps lists it (TestProjectWideOpsCoverRegistry keeps the two
+// in step with the registry).
 var projectWideOps = map[string]bool{
 	"project.status": true, "roadmap.read": true, "milestone.create": true, "epic.create": true,
-	"issue.create": true, "issue.set": true, "issue.list": true,
+	"issue.create": true, "issue.set": true, "issue.list": true, "issue.move": true,
+}
+
+// projectAnchor is the path an op locates its project from when it takes
+// no `project`: the issue (issue.set, issue.move) or the board holding the
+// card (issue.move with card + from).
+func projectAnchor(name string, str func(string) string) string {
+	switch name {
+	case "issue.set":
+		return str("issue")
+	case "issue.move":
+		if v := str("issue"); v != "" {
+			return v
+		}
+		return str("from")
+	}
+	return ""
+}
+
+func hasPath(all []string, p string) bool {
+	for _, x := range all {
+		if x == p {
+			return true
+		}
+	}
+	return false
 }
 
 // projectFileOps take a `project` but read only its project.md (every

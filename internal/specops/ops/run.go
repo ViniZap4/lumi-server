@@ -83,6 +83,7 @@ var multiPlanners = map[string]multiPlanner{
 	"epic.create":      planEpicCreate,
 	"issue.create":     planIssueCreate,
 	"issue.set":        planIssueSet,
+	"issue.move":       planIssueMove,
 	"roadmap.read":     planRoadmapRead,
 	"issue.list":       planIssueList,
 }
@@ -187,4 +188,28 @@ func checkLinkStyle(ctx Ctx) *OpError {
 		return nil
 	}
 	return errf(ErrInvalidArgs, "ctx.link_style must be markdown or wiki")
+}
+
+// RunOnNote plans op for one note of a concurrency pair: a single-note op
+// runs on text; a multi-note op runs over notes and yields the edits of
+// its step on note (none when it does not touch it). Used by the
+// concurrency vectors (ops/vectors, `note` + `notes`).
+func RunOnNote(name, text string, args json.RawMessage, ctx Ctx, notes map[string]NoteIn, note string) (*Output, *OpError) {
+	if !IsMulti(name) {
+		return Run(name, text, args, ctx)
+	}
+	if n, ok := notes[note]; !ok || n.Text != text {
+		return nil, errf(ErrInvalidArgs, "concurrency pair: notes[%q] must hold the input", note)
+	}
+	out, err := RunMulti(name, MultiIn{Notes: notes}, args, ctx)
+	if err != nil {
+		return nil, err
+	}
+	o := &Output{Edits: []WireEdit{}, Inverse: []WireEdit{}, Result: out.Result}
+	for _, s := range out.Steps {
+		if s.Note == note && !s.Create {
+			o.Edits, o.Inverse = s.Edits, s.Inverse
+		}
+	}
+	return o, nil
 }

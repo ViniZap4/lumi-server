@@ -86,6 +86,8 @@
       "properties": {
         "name": {"type": "string"}, "kind": {"const": "concurrent"}, "input": {"type": "string"}, "ctx": {"$ref": "#/$defs/ctx"},
         "tags": {"type": "array", "items": {"type": "string"}},
+        "note": {"type": "string", "description": "multi-note pair: the path of the note `input` is; a multi op (a or b) is planned over `notes` and contributes the edits of its step on this note"},
+        "notes": {"type": "object", "additionalProperties": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, "kind": {"type": "string"}, "meta": {"type": "object"}}}},
         "a": {"type": "object", "required": ["op", "args"], "properties": {"op": {"type": "string"}, "args": {"type": "object"}}},
         "b": {"type": "object", "required": ["op", "args"], "properties": {"op": {"type": "string"}, "args": {"type": "object"}}},
         "expect": {"type": "object", "required": ["a_edits", "b_edits", "merged", "check"], "additionalProperties": false,

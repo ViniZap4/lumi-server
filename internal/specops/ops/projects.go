@@ -1039,6 +1039,22 @@ var issueSetFields = map[string]bool{
 	"priority": true, "labels": true, "tags": true, "epic": true, "milestone": true, "sprint": true,
 }
 
+// findBoard resolves one of the project's boards: the backlog (its path,
+// "backlog" or "backlog.md") or a sprint (findSprint).
+func (p *pmProject) findBoard(in *MultiIn, ctx *Ctx, v string) string {
+	v = strings.TrimSpace(v)
+	if p.backlog != "" && (v == p.backlog || v == strings.TrimSuffix(p.backlog, ".md") || v == "backlog" || v == "backlog.md") {
+		return p.backlog
+	}
+	return p.findSprint(in, ctx, v)
+}
+
+// insertCardAt plans inserting one card body at index of lane.
+func insertCardAt(b *Board, lane *Lane, index int, body string) Edit {
+	ins := cardInsertion(b, lane, index, nil)
+	return Edit{ins.at, ins.at, ins.before + body + ins.after}
+}
+
 // findSprint resolves a sprint by path or name.
 func (p *pmProject) findSprint(in *MultiIn, ctx *Ctx, v string) string {
 	v = strings.TrimSpace(v)
@@ -1065,7 +1081,9 @@ func planIssueCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		Epic      string  `json:"epic"`
 		Milestone string  `json:"milestone"`
 		Sprint    string  `json:"sprint"`
+		Board     string  `json:"board"`
 		Lane      string  `json:"lane"`
+		Index     *int    `json:"index"`
 		Body      string  `json:"body"`
 		Card      *bool   `json:"card"`
 		Template  string  `json:"template"`
@@ -1100,9 +1118,20 @@ func planIssueCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	// the card's board and lane
 	withCard := a.Card == nil || *a.Card
 	board := p.backlog
+	if a.Sprint != "" && a.Board != "" {
+		return nil, nil, errf(ErrInvalidArgs, "pass sprint or board, not both")
+	}
+	if a.Index != nil && *a.Index < 0 {
+		return nil, nil, errf(ErrInvalidArgs, "index must be ≥ 0")
+	}
 	if a.Sprint != "" {
 		if board = p.findSprint(in, ctx, a.Sprint); board == "" {
 			return nil, nil, errf(ErrNotFound, "sprint %q not found in %s", a.Sprint, p.file)
+		}
+	}
+	if a.Board != "" {
+		if board = p.findBoard(in, ctx, a.Board); board == "" {
+			return nil, nil, errf(ErrNotFound, "board %q is not the backlog or a sprint of %s", a.Board, p.file)
 		}
 	}
 	var b *Board
@@ -1206,12 +1235,16 @@ func planIssueCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		id := bctx.nextBlockID()
 		ctx.idn = bctx.idn
 		line := promoteLink(in, ctx, board, np, key+" "+title) + " ^" + id
-		ins := insertCards(b, lane, []string{cardLines(line, false, b.Marker, b.Indent, b.EOL)})
+		at := len(lane.Cards)
+		if a.Index != nil {
+			at = min(*a.Index, at)
+		}
+		ins := insertCardAt(b, lane, at, cardLines(line, false, b.Marker, b.Indent, b.EOL))
 		steps = append(steps, rawStep{note: board, text: bn.Text, edits: []Edit{ins}})
 		after := ParseKanban(Apply(bn.Text, []Edit{ins}))
 		for _, l := range after.Lanes {
-			if l.Index == lane.Index && len(l.Cards) > 0 {
-				res["card"] = addrOf(after, l.Cards[len(l.Cards)-1])
+			if l.Index == lane.Index && at < len(l.Cards) {
+				res["card"] = addrOf(after, l.Cards[at])
 			}
 		}
 		res["board"] = board
