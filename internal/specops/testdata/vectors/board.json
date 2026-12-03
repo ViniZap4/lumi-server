@@ -2495,6 +2495,574 @@
     },
     {
       "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 201,
+            "insert": ",\"show-checkboxes\":true",
+            "to": 201
+          }
+        ],
+        "inverse": [
+          {
+            "from": 201,
+            "insert": "",
+            "to": 224
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.settings.set/show-key-absent",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": false
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 220,
+            "insert": "fals",
+            "to": 223
+          }
+        ],
+        "inverse": [
+          {
+            "from": 220,
+            "insert": "tru",
+            "to": 224
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":false}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": false
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+      "name": "board.settings.set/hide-key-present",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 220,
+            "insert": "tru",
+            "to": 224
+          }
+        ],
+        "inverse": [
+          {
+            "from": 220,
+            "insert": "fals",
+            "to": 223
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":false}\n```\n%%",
+      "name": "board.settings.set/show-again",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+      "name": "board.settings.set/same-value-noop",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": false
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": false
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.settings.set/hide-key-absent-noop",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": false
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "## A\n\n- [ ] a\n",
+        "result": {
+          "key": "show-checkboxes",
+          "value": false
+        }
+      },
+      "input": "## A\n\n- [ ] a\n",
+      "name": "board.settings.set/hide-block-absent-noop",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 237,
+            "insert": "tru",
+            "to": 241
+          }
+        ],
+        "inverse": [
+          {
+            "from": 237,
+            "insert": "fals",
+            "to": 240
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"basic\",\"lane-width\":272,\"show-checkboxes\":true,\"date-format\":\"YYYY-MM-DD\",\"tag-colors\":[{\"tagKey\":\"#p1\",\"color\":\"red\"}]}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"basic\",\"lane-width\":272,\"show-checkboxes\":false,\"date-format\":\"YYYY-MM-DD\",\"tag-colors\":[{\"tagKey\":\"#p1\",\"color\":\"red\"}]}\n```\n%%",
+      "name": "board.settings.set/other-keys-untouched",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 267,
+            "insert": ",\"show-checkboxes\":true",
+            "to": 267
+          }
+        ],
+        "inverse": [
+          {
+            "from": 267,
+            "insert": "",
+            "to": 290
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"new-card-insertion-method\":\"append\",\"x\":{\"show-checkboxes\":true},\"show-checkboxes\":true}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"new-card-insertion-method\":\"append\",\"x\":{\"show-checkboxes\":true}}\n```\n%%",
+      "name": "board.settings.set/append-after-unknown-keys",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 226,
+            "insert": ",\n  \"show-checkboxes\": true",
+            "to": 226
+          }
+        ],
+        "inverse": [
+          {
+            "from": 226,
+            "insert": "",
+            "to": 253
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\n  \"kanban-plugin\": \"board\",\n  \"lane-width\": 300,\n  \"show-checkboxes\": true\n}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\n  \"kanban-plugin\": \"board\",\n  \"lane-width\": 300\n}\n```\n%%",
+      "name": "board.settings.set/pretty-json-style",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 178,
+            "insert": "\"show-checkboxes\":true",
+            "to": 178
+          }
+        ],
+        "inverse": [
+          {
+            "from": 178,
+            "insert": "",
+            "to": 200
+          }
+        ],
+        "output": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"show-checkboxes\":true}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{}\n```\n%%",
+      "name": "board.settings.set/empty-object",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 14,
+            "insert": "\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%\n",
+            "to": 14
+          }
+        ],
+        "inverse": [
+          {
+            "from": 14,
+            "insert": "",
+            "to": 94
+          }
+        ],
+        "output": "## A\n\n- [ ] a\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%\n",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A\n\n- [ ] a\n",
+      "name": "board.settings.set/block-absent",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 13,
+            "insert": "\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+            "to": 13
+          }
+        ],
+        "inverse": [
+          {
+            "from": 13,
+            "insert": "",
+            "to": 93
+          }
+        ],
+        "output": "## A\n\n- [ ] a\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A\n\n- [ ] a",
+      "name": "board.settings.set/block-absent-no-final-break",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 45,
+            "insert": "%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%\n",
+            "to": 45
+          }
+        ],
+        "inverse": [
+          {
+            "from": 45,
+            "insert": "",
+            "to": 124
+          }
+        ],
+        "output": "## A\n\n- [ ] a\n\n***\n\n## Archive\n\n- [x] velho\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%\n",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A\n\n- [ ] a\n\n***\n\n## Archive\n\n- [x] velho\n\n",
+      "name": "board.settings.set/block-absent-after-archive",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 44,
+            "insert": "\n%% kanban:settings\n```\n{\"kanban-plugin\":\"basic\",\"show-checkboxes\":true}\n```\n%%\n",
+            "to": 44
+          }
+        ],
+        "inverse": [
+          {
+            "from": 44,
+            "insert": "",
+            "to": 124
+          }
+        ],
+        "output": "---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] a\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"basic\",\"show-checkboxes\":true}\n```\n%%\n",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "---\nkanban-plugin: basic\n---\n\n## A\n\n- [ ] a\n",
+      "name": "board.settings.set/block-absent-inline-basic",
+      "op": "board.settings.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 17,
+            "insert": "\r\n%% kanban:settings\r\n```\r\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\r\n```\r\n%%\r\n",
+            "to": 17
+          }
+        ],
+        "inverse": [
+          {
+            "from": 17,
+            "insert": "",
+            "to": 103
+          }
+        ],
+        "output": "## A\r\n\r\n- [ ] a\r\n\r\n%% kanban:settings\r\n```\r\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\r\n```\r\n%%\r\n",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "## A\r\n\r\n- [ ] a\r\n",
+      "name": "board.settings.set/crlf",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 233,
+            "insert": ",\"show-checkboxes\":true",
+            "to": 233
+          }
+        ],
+        "inverse": [
+          {
+            "from": 233,
+            "insert": "",
+            "to": 256
+          }
+        ],
+        "output": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"show-checkboxes\":true}\n```\n%%",
+        "result": {
+          "key": "show-checkboxes",
+          "value": true
+        }
+      },
+      "input": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.settings.set/inline-file",
+      "op": "board.settings.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "unparseable"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",}\n```\n%%",
+      "name": "board.settings.set/unparseable-block",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "lane-width",
+        "value": 300
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.settings.set/key-not-allowed",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": "yes"
+      },
+      "ctx": {
+        "kind": "board"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "## A fazer\n\n- [ ] Escrever spec\n- [ ] Revisar PR @{2026-12-05} #p1\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\tcom detalhes\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.settings.set/wrong-value-type",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
+        "key": "show-checkboxes",
+        "value": true
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "wrong_kind"
+        }
+      },
+      "input": "# nota\n",
+      "name": "board.settings.set/wrong-kind",
+      "op": "board.settings.set"
+    },
+    {
+      "args": {
         "checked": true,
         "lane": "Feito",
         "text": "Fechado"

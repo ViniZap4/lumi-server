@@ -492,3 +492,38 @@ func TestOps_BoardWip(t *testing.T) {
 		t.Fatalf("front %v", front)
 	}
 }
+
+// board.settings.set writes the Obsidian Kanban settings block in the
+// body (only the edited key), is idempotent, and reverts.
+func TestOps_BoardSettings(t *testing.T) {
+	f := newOpsFixture(t)
+	body := boardBody + "\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\",\"lane-width\":272}\n```\n%%\n"
+	b := f.note("Quadro", "board", body)
+	set := func(v bool) httpResp {
+		return f.ops(map[string]any{"ops": []any{op("board.settings.set", b.ID, map[string]any{"key": "show-checkboxes", "value": v})}})
+	}
+	r := set(true)
+	if r.status != 200 {
+		t.Fatalf("%d %s", r.status, r.raw)
+	}
+	want := strings.Replace(body, `"lane-width":272}`, `"lane-width":272,"show-checkboxes":true}`, 1)
+	if got := f.text(b.ID); got != want {
+		t.Fatalf("text %q", got)
+	}
+	if _, disk := f.disk(b); disk != want {
+		t.Fatalf("disk %q", disk)
+	}
+	if again := set(true); again.status != 200 || f.text(b.ID) != want {
+		t.Fatalf("not idempotent: %d %s", again.status, again.raw)
+	}
+	if rv := f.revert(r.body.ChangesetID); rv.status != 200 {
+		t.Fatalf("revert %d %s", rv.status, rv.raw)
+	}
+	if got := f.text(b.ID); got != body {
+		t.Fatalf("after revert %q", got)
+	}
+	bad := f.ops(map[string]any{"ops": []any{op("board.settings.set", b.ID, map[string]any{"key": "lane-width", "value": 300})}})
+	if bad.status == 200 {
+		t.Fatalf("lane-width accepted: %s", bad.raw)
+	}
+}

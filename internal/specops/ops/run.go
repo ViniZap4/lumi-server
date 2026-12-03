@@ -31,6 +31,7 @@ var planners = map[string]planner{
 	"lane.move":          planLaneMove,
 	"lane.delete":        planLaneDelete,
 	"lane.setWip":        planLaneSetWip,
+	"board.settings.set": planBoardSettingsSet,
 	"sprint.status":      planSprintStatus,
 	"canvas.read":        planCanvasRead,
 	"canvas.node.add":    planCanvasNodeAdd,
