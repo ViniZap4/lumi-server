@@ -12,6 +12,8 @@
 
 # Rust build artefacts under the vendored y-crdt submodule.
 /third_party/y-crdt/target/
+# Patched copy of y-crdt that `make libyrs` builds (scripts/yrs-patched-src.sh).
+/third_party/y-crdt-patched/
 
 # Local env
 .env

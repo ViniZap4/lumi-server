@@ -1,0 +1,27 @@
+yffi: ytransaction_state_diff_v1 carries pending structs and deletes
+
+Yjs' encodeStateAsUpdate (and the y-protocols SyncStep2 built on it)
+merges the pending structs and the pending delete set into the update.
+ytransaction_state_diff_v1 used Store::encode_diff, which drops both, so a
+snapshot taken while an update waited for its dependencies lost that
+update for good (lumi compacts the update log into such a snapshot). It
+now calls ReadTxn::encode_state_as_update_v1, which merges them like Yjs.
+
+diff --git a/yffi/src/lib.rs b/yffi/src/lib.rs
+index dcbe0f2..66174f8 100644
+--- a/yffi/src/lib.rs
++++ b/yffi/src/lib.rs
+@@ -911,9 +911,10 @@ pub unsafe extern "C" fn ytransaction_state_diff_v1(
+         }
+     };
+ 
+-    let mut encoder = EncoderV1::new();
+-    txn.encode_diff(&sv, &mut encoder);
+-    let binary = encoder.to_vec().into_boxed_slice();
++    // Like Yjs' encodeStateAsUpdate (and y-protocols' SyncStep2), carry the pending
++    // structs and delete ranges too: a snapshot taken while an update waits for its
++    // dependencies must not lose it.
++    let binary = txn.encode_state_as_update_v1(&sv).into_boxed_slice();
+     *len = binary.len() as u32;
+     Box::into_raw(binary) as *mut c_char
+ }

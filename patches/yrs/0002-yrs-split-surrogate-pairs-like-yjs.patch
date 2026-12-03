@@ -1,0 +1,183 @@
+yrs: split a string inside a surrogate pair the way Yjs does
+
+Yjs indexes text in UTF-16 units, so a remote update can cut between the
+two halves of a surrogate pair (a delete of one half, an origin or right
+origin between them, a struct that starts mid-pair). Yjs splits its item
+and turns both halves into U+FFFD (ContentString.splice, yjs#248). yrs's
+split_str mapped the offset past the pair, so the left block held more
+UTF-16 units than its length and the right one fewer: wrong text, an
+empty string in the encoded state, or a panic on a later edit.
+
+split_str now returns Cow halves and replaces a cut pair by U+FFFD on
+both sides, keeping each side's UTF-16 length; encode_slice uses it too.
+Lumi: CRDT protocol §15.3.
+
+diff --git a/yrs/src/block.rs b/yrs/src/block.rs
+index b8197dd..b02f1bb 100644
+--- a/yrs/src/block.rs
++++ b/yrs/src/block.rs
+@@ -16,6 +16,7 @@ use crate::utils::OptionExt;
+ use crate::{Any, Doc, IdSet, Options, Out, Transact};
+ use serde::{Deserialize, Serialize};
+ use smallstr::SmallString;
++use std::borrow::Cow;
+ use std::collections::HashSet;
+ use std::convert::TryFrom;
+ use std::fmt::Formatter;
+@@ -1563,25 +1564,41 @@ impl Deref for SplittableString {
+     }
+ }
+ 
+-pub(crate) fn split_str(str: &str, offset: usize, kind: OffsetKind) -> (&str, &str) {
+-    fn map_utf16_offset(str: &str, offset: u32) -> u32 {
+-        let mut off = 0;
+-        let mut i = 0;
+-        for c in str.chars() {
+-            if i >= offset {
+-                break;
+-            }
+-            off += c.len_utf8() as u32;
+-            i += c.len_utf16() as u32;
+-        }
+-        off
+-    }
+-
++/// Splits `str` at `offset`. A UTF-16 offset that falls between the two halves of
++/// a surrogate pair cannot be represented in a Rust string, so - like Yjs'
++/// `ContentString.splice` (yjs#248) - both halves are replaced by U+FFFD. Each side
++/// then keeps exactly the UTF-16 length it was cut at, which the block lengths and
++/// clocks depend on, and the result matches what every Yjs peer holds.
++pub(crate) fn split_str(str: &str, offset: usize, kind: OffsetKind) -> (Cow<'_, str>, Cow<'_, str>) {
+     let off = match kind {
+         OffsetKind::Bytes => offset,
+-        OffsetKind::Utf16 => map_utf16_offset(str, offset as u32) as usize,
++        OffsetKind::Utf16 => {
++            let mut off = 0;
++            let mut i = 0;
++            for c in str.chars() {
++                if i >= offset {
++                    break;
++                }
++                let w = c.len_utf16();
++                if i + w > offset {
++                    // `offset` cuts the surrogate pair of `c` in half
++                    let mut left = String::with_capacity(off + 3);
++                    left.push_str(&str[..off]);
++                    left.push('\u{FFFD}');
++                    let rest = &str[off + c.len_utf8()..];
++                    let mut right = String::with_capacity(rest.len() + 3);
++                    right.push('\u{FFFD}');
++                    right.push_str(rest);
++                    return (Cow::Owned(left), Cow::Owned(right));
++                }
++                off += c.len_utf8();
++                i += w;
++            }
++            off
++        }
+     };
+-    str.split_at(off)
++    let (left, right) = str.split_at(off);
++    (Cow::Borrowed(left), Cow::Borrowed(right))
+ }
+ 
+ /// An enum describing the type of a user data content stored as part of one or more
+@@ -1800,16 +1817,15 @@ impl ItemContent {
+                     let (_, right) = split_str(&s, start as usize, OffsetKind::Utf16);
+                     right
+                 } else {
+-                    &s
++                    Cow::Borrowed(s.as_str())
+                 };
+-                let slice = if end != 0 {
++                if end != 0 {
+                     let (left, _) =
+                         split_str(&slice, (end - start + 1) as usize, OffsetKind::Utf16);
+-                    left
++                    encoder.write_string(&left)
+                 } else {
+-                    slice
+-                };
+-                encoder.write_string(slice)
++                    encoder.write_string(&slice)
++                }
+             }
+             ItemContent::Embed(s) => encoder.write_json(s),
+             ItemContent::JSON(s) => {
+@@ -1929,8 +1945,8 @@ impl ItemContent {
+             ItemContent::String(string) => {
+                 // compute offset given in unicode code points into byte position
+                 let (left, right) = split_str(&string, offset, encoding);
+-                let left: SplittableString = left.into();
+-                let right: SplittableString = right.into();
++                let left: SplittableString = left.as_ref().into();
++                let right: SplittableString = right.as_ref().into();
+ 
+                 //TODO: do we need that in Rust?
+                 //let split_point = left.chars().last().unwrap();
+@@ -2335,6 +2351,25 @@ mod test {
+         assert_eq!(b, "ありがとうございます");
+     }
+ 
++    #[test]
++    fn split_str_inside_surrogate_pair() {
++        // Like Yjs (yjs#248): both halves of a cut pair become U+FFFD and each side
++        // keeps the UTF-16 length it was cut at.
++        let (a, b) = split_str("a😀b", 2, OffsetKind::Utf16);
++        assert_eq!(a, "a\u{FFFD}");
++        assert_eq!(b, "\u{FFFD}b");
++        assert_eq!(a.encode_utf16().count(), 2);
++        assert_eq!(b.encode_utf16().count(), 2);
++
++        let (a, b) = split_str("😀😀", 3, OffsetKind::Utf16);
++        assert_eq!(a, "😀\u{FFFD}");
++        assert_eq!(b, "\u{FFFD}");
++
++        let (a, b) = split_str("a😀b", 3, OffsetKind::Utf16);
++        assert_eq!(a, "a😀");
++        assert_eq!(b, "b");
++    }
++
+     #[test]
+     fn size_of_types() {
+         use super::*;
+diff --git a/yrs/src/update.rs b/yrs/src/update.rs
+index e350538..1129712 100644
+--- a/yrs/src/update.rs
++++ b/yrs/src/update.rs
+@@ -1559,6 +1559,35 @@ mod test {
+         assert_eq!(dtxt.get_string(&dst.transact()), "abij");
+     }
+ 
++    #[test]
++    fn remote_delete_inside_surrogate_pair() {
++        // Yjs indexes text in UTF-16 units and lets a peer delete one half of a pair; both
++        // halves then become U+FFFD (yjs#248). yrs must split the same way, keeping each
++        // block's length equal to its content.
++        let options = Options {
++            offset_kind: crate::OffsetKind::Utf16,
++            ..Options::with_client_id(ClientID::new(7))
++        };
++        let doc = Doc::with_options(options);
++        let txt = doc.get_or_insert_text("text");
++        txt.insert(&mut doc.transact_mut(), 0, "a😀b");
++        let mut ds = IdSet::new();
++        ds.insert(ID::new(ClientID::new(7), 2), 1); // the low half
++        let mut update = Update::new();
++        update.delete_set = ds;
++        doc.transact_mut().apply_update(update).unwrap();
++        assert_eq!(txt.get_string(&doc.transact()), "a\u{FFFD}b");
++        assert_eq!(txt.len(&doc.transact()), 3);
++
++        let state = doc.transact().encode_state_as_update_v1(&StateVector::default());
++        let copy = Doc::with_client_id(8);
++        let ctxt = copy.get_or_insert_text("text");
++        copy.transact_mut()
++            .apply_update(Update::decode_v1(&state).unwrap())
++            .unwrap();
++        assert_eq!(ctxt.get_string(&copy.transact()), "a\u{FFFD}b");
++    }
++
+     fn update_with_skips() -> Update {
+         Update {
+             blocks: UpdateBlocks {

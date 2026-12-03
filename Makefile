@@ -3,11 +3,14 @@
 DATABASE_URL ?= postgres://lumi:lumi@localhost:5432/lumi?sslmode=disable
 
 # ---- CRDT native lib (yrs) -------------------------------------------------
-# yffi from vendor/y-crdt produces libyrs.a (static) + libyrs.dylib/.so.
+# yffi from third_party/y-crdt produces libyrs.a (static) + libyrs.dylib/.so.
 # We copy the static lib + C header into internal/crdt/lib so the cgo wrapper
 # has a stable, repository-local search path that does not change per build
-# environment. The submodule is pinned to v0.26.0.
-YRS_DIR     := third_party/y-crdt
+# environment. The submodule is pinned to v0.26.0 and stays a clean upstream
+# checkout: the build compiles a copy with lumi's fixes applied
+# (patches/yrs, see its README.md; the Dockerfile does the same).
+YRS_SRC     := third_party/y-crdt
+YRS_DIR     := third_party/y-crdt-patched
 YRS_OUT     := $(YRS_DIR)/target/release
 CRDT_LIBDIR := internal/crdt/lib
 CRDT_INCDIR := internal/crdt/include
@@ -20,7 +23,8 @@ else
 endif
 
 libyrs:
-	cargo build --release -p yffi --manifest-path $(YRS_DIR)/Cargo.toml
+	sh scripts/yrs-patched-src.sh $(YRS_SRC) $(YRS_DIR)
+	cargo build --release --locked -p yffi --manifest-path $(YRS_DIR)/Cargo.toml
 	mkdir -p $(CRDT_LIBDIR) $(CRDT_INCDIR)
 	cp $(YRS_OUT)/libyrs.a $(CRDT_LIBDIR)/libyrs.a
 	# Go >= 1.26 refuses archives with embedded LLVM bitcode (Rust std ships it).
@@ -36,8 +40,8 @@ libyrs:
 	rm -f $(CRDT_INCDIR)/libyrs.h.bak
 
 libyrs-clean:
-	rm -rf $(CRDT_LIBDIR) $(CRDT_INCDIR)
-	cargo clean --manifest-path $(YRS_DIR)/Cargo.toml || true
+	rm -rf $(CRDT_LIBDIR) $(CRDT_INCDIR) $(YRS_DIR)
+	cargo clean --manifest-path $(YRS_SRC)/Cargo.toml || true
 
 run: | $(CRDT_LIBDIR)/libyrs.a
 	go run ./cmd/lumi-server

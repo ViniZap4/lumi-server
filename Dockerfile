@@ -3,9 +3,11 @@
 # Multi-stage build for lumi-server v2.
 #
 # Phase 2+ requires cgo (yrs/yffi for the CRDT engine):
-#   1. `yrs` stage: libyrs.a built by a pinned official Rust image. It only
-#      depends on third_party/y-crdt, so Docker reuses it when only Go code
-#      changes. (Replaces `curl sh.rustup.rs | sh` with a floating "stable".)
+#   1. `yrs` stage: libyrs.a built by a pinned official Rust image from
+#      third_party/y-crdt plus lumi's fixes (patches/yrs, applied to a copy
+#      by scripts/yrs-patched-src.sh, as `make libyrs` does). It only depends
+#      on those, so Docker reuses it when only Go code changes. (Replaces
+#      `curl sh.rustup.rs | sh` with a floating "stable".)
 #   2. `builder` stage: Go links the static lib (same steps as `make libyrs`).
 #   3. Runtime: distroless/cc (glibc + libgcc_s: libyrs is Rust and needs
 #      libgcc_s.so.1 for unwinding; distroless/base lacks it), pinned by digest. Ships migrations/ (LUMI_MIGRATIONS_DIR) so
@@ -21,10 +23,12 @@
 FROM rust:1.100.0-bookworm AS yrs
 WORKDIR /src
 COPY third_party/y-crdt ./third_party/y-crdt
-COPY scripts/strip-lto.sh ./scripts/strip-lto.sh
-RUN cargo build --release --locked -p yffi --manifest-path third_party/y-crdt/Cargo.toml \
+COPY patches/yrs ./patches/yrs
+COPY scripts/strip-lto.sh scripts/yrs-patched-src.sh ./scripts/
+RUN sh scripts/yrs-patched-src.sh third_party/y-crdt third_party/y-crdt-patched \
+    && cargo build --release --locked -p yffi --manifest-path third_party/y-crdt-patched/Cargo.toml \
     && rustup component add llvm-tools \
-    && sh scripts/strip-lto.sh third_party/y-crdt/target/release/libyrs.a
+    && sh scripts/strip-lto.sh third_party/y-crdt-patched/target/release/libyrs.a
 
 # ---- Go build --------------------------------------------------------------
 FROM golang:1.26.11-bookworm AS builder
@@ -39,10 +43,9 @@ RUN go mod download
 COPY . .
 
 # Same result as `make libyrs`, with the archive from the yrs stage.
-COPY --from=yrs /src/third_party/y-crdt/target/release/libyrs.a internal/crdt/lib/libyrs.a
-RUN mkdir -p internal/crdt/include \
-    && cp third_party/y-crdt/tests-ffi/include/libyrs.h internal/crdt/include/libyrs.h \
-    && sed -i -E \
+COPY --from=yrs /src/third_party/y-crdt-patched/target/release/libyrs.a internal/crdt/lib/libyrs.a
+COPY --from=yrs /src/third_party/y-crdt-patched/tests-ffi/include/libyrs.h internal/crdt/include/libyrs.h
+RUN sed -i -E \
         -e 's|^typedef YDoc YDoc;|/* typedef YDoc YDoc; — removed for cgo */|' \
         -e 's|^typedef Branch Branch;|/* typedef Branch Branch; — removed for cgo */|' \
         -e 's|^typedef YSubscription YSubscription;|/* typedef YSubscription YSubscription; — removed for cgo */|' \

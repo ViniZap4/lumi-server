@@ -1,0 +1,64 @@
+yrs: stash a straddling delete range from the local state, not its start
+
+TransactionMut::apply_delete applies the part of a range [clock, end) below
+the local state of the client and keeps the rest for later. It stashed
+(clock, end - state), i.e. [clock, clock + end - state), instead of
+[state, end) as Yjs does (readAndApplyDeleteSet: addToDeleteSet(unapplied,
+client, state, clockEnd - state)). Once the missing items arrived, yrs
+deleted already-deleted clocks and left [state, end) alive: the replica
+diverged from every Yjs peer. Lumi: CRDT protocol §15.2.
+
+Upstream: y-crdt/y-crdt (not filed yet), present since at least 0.18.
+
+diff --git a/yrs/src/transaction.rs b/yrs/src/transaction.rs
+index c804cf4..7131969 100644
+--- a/yrs/src/transaction.rs
++++ b/yrs/src/transaction.rs
+@@ -616,7 +616,9 @@ impl<'doc> TransactionMut<'doc> {
+ 
+                     if clock < state {
+                         if state < clock_end {
+-                            unapplied.insert(ID::new(*client, clock), clock_end - state);
++                            // [clock, state) is applied below; only [state, clock_end) waits
++                            // for its items (Yjs: addToDeleteSet(unapplied, client, state, ..)).
++                            unapplied.insert(ID::new(*client, state), clock_end - state);
+                         }
+                         // We can ignore the case of GC and Delete structs, because we are going to skip them
+                         if let Some(mut index) = blocks.find_pivot(clock) {
+diff --git a/yrs/src/update.rs b/yrs/src/update.rs
+index 93b49b4..e350538 100644
+--- a/yrs/src/update.rs
++++ b/yrs/src/update.rs
+@@ -1533,6 +1533,32 @@ mod test {
+         assert_eq!(joined, expected); // we joined current and pending state, they should be equal
+     }
+ 
++    #[test]
++    fn pending_delete_straddling_local_state() {
++        // A delete range [2, 8) arrives while the replica holds clocks 0..5 only: [2, 5) is
++        // deleted at once and only [5, 8) may wait for its items (Yjs: readAndApplyDeleteSet
++        // stashes [state, end)). Stashing [2, 5) instead left "fgh" alive.
++        let src = Doc::with_client_id(1);
++        let txt = src.get_or_insert_text("text");
++        let mut encode = |f: &dyn Fn(&mut crate::TransactionMut)| {
++            let mut txn = src.transact_mut();
++            f(&mut txn);
++            txn.encode_update_v1()
++        };
++        let u1 = encode(&|txn| txt.insert(txn, 0, "abcde"));
++        let u2 = encode(&|txn| txt.insert(txn, 5, "fghij"));
++        let u3 = encode(&|txn| txt.remove_range(txn, 2, 6));
++        assert_eq!(txt.get_string(&src.transact()), "abij");
++
++        let dst = Doc::with_client_id(2);
++        let dtxt = dst.get_or_insert_text("text");
++        for u in [&u1, &u3, &u2] {
++            let mut txn = dst.transact_mut();
++            txn.apply_update(Update::decode_v1(u).unwrap()).unwrap();
++        }
++        assert_eq!(dtxt.get_string(&dst.transact()), "abij");
++    }
++
+     fn update_with_skips() -> Update {
+         Update {
+             blocks: UpdateBlocks {

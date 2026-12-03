@@ -41,6 +41,7 @@ import "C"
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"runtime"
@@ -380,10 +381,36 @@ func fingerprintLocked(doc *C.YDoc) ([]byte, error) {
 	}
 	out = append(out, 0xff)
 	if ds := C.ytransaction_pending_ds(txn); ds != nil {
+		out = appendIDSet(out, ds)
 		C.ydelete_set_destroy(ds)
-		out = append(out, 1)
 	}
 	return out, nil
+}
+
+// appendIDSet appends the ranges of a pending delete set, so a delete-only
+// update that only grows the stash still counts as a change (and is
+// persisted) instead of looking like a re-delivery.
+func appendIDSet(out []byte, ds *C.YIdSet) []byte {
+	out = append(out, 1)
+	n := int(ds.entries_count)
+	if n == 0 || ds.client_ids == nil || ds.ranges == nil {
+		return out
+	}
+	clients := unsafe.Slice(ds.client_ids, n)
+	seqs := unsafe.Slice(ds.ranges, n)
+	for i := 0; i < n; i++ {
+		out = binary.LittleEndian.AppendUint64(out, uint64(clients[i]))
+		m := int(seqs[i].len)
+		out = binary.LittleEndian.AppendUint32(out, uint32(m))
+		if m == 0 || seqs[i].seq == nil {
+			continue
+		}
+		for _, r := range unsafe.Slice(seqs[i].seq, m) {
+			out = binary.LittleEndian.AppendUint32(out, uint32(r.start))
+			out = binary.LittleEndian.AppendUint32(out, uint32(r.end))
+		}
+	}
+	return out
 }
 
 // isEmptyUpdateV1 reports whether update is the canonical lib0-v1 empty

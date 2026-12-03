@@ -24,5 +24,6 @@
 # Host build artefacts: the image builds libyrs itself (and a host .a may
 # be the wrong architecture); the cargo target dir is huge.
 /third_party/y-crdt/target/
+/third_party/y-crdt-patched/
 /internal/crdt/lib/
 /internal/crdt/include/
