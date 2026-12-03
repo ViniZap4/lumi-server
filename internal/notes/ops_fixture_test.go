@@ -211,7 +211,7 @@ func newOpsFixture(t *testing.T) *opsFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vault := domain.Vault{ID: uuid.New(), Slug: "v"}
+	vault := domain.Vault{ID: uuid.New(), Slug: "v", Name: "Livro"}
 	if _, err := mgr.EnsureVaultDir(vault.Slug); err != nil {
 		t.Fatal(err)
 	}

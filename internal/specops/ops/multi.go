@@ -156,37 +156,6 @@ func cleanPath(p string, ext string) (string, *OpError) {
 
 // ---- creates ------------------------------------------------------------
 
-func planNoteCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
-	var a struct {
-		Path string         `json:"path"`
-		Text string         `json:"text"`
-		Meta map[string]any `json:"meta"`
-	}
-	if err := decodeArgs(raw, &a); err != nil {
-		return nil, nil, err
-	}
-	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(a.Path)), ".canvas") {
-		return nil, nil, errf(ErrInvalidArgs, "note.create makes markdown notes; use canvas.create for %q", a.Path)
-	}
-	p, err := cleanPath(a.Path, ".md")
-	if err != nil {
-		return nil, nil, err
-	}
-	if in.exists(p) {
-		return nil, nil, errf(ErrConflict, "%s exists", p)
-	}
-	if len(a.Meta) > 0 {
-		if err := validateMetaPatch(MetaPatch{Set: a.Meta}); err != nil {
-			return nil, nil, err
-		}
-	}
-	body := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(a.Text)
-	if body != "" && !strings.HasSuffix(body, "\n") {
-		body += "\n"
-	}
-	return []rawStep{createStep(p, "markdown", body, a.Meta, ctx)}, map[string]any{"path": p}, nil
-}
-
 func planBoardCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
 	var a struct {
 		Path     string   `json:"path"`
@@ -882,11 +851,12 @@ var reFileUnsafe = regexp.MustCompile(`[\\/:*?"<>|\[\]#^]+`)
 
 func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
 	var a struct {
-		Board  string   `json:"board"`
-		Card   CardAddr `json:"card"`
-		Title  string   `json:"title"`
-		Folder string   `json:"folder"`
-		Key    string   `json:"key"`
+		Board    string   `json:"board"`
+		Card     CardAddr `json:"card"`
+		Title    string   `json:"title"`
+		Folder   string   `json:"folder"`
+		Key      string   `json:"key"`
+		Template string   `json:"template"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, nil, err
@@ -918,11 +888,7 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	if title == "" {
 		title = strings.Join(strings.Fields(plain.String()), " ")
 	}
-	title = strings.TrimSpace(reFileUnsafe.ReplaceAllString(title, " "))
-	title = strings.Join(strings.Fields(title), " ")
-	if r := []rune(title); len(r) > 80 {
-		title = strings.TrimSpace(string(r[:80]))
-	}
+	title = promoteTitle(title)
 	if title == "" {
 		return nil, nil, errf(ErrInvalidArgs, "the card has no title; pass title")
 	}
@@ -933,14 +899,29 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 			key, _ = noteMeta(pn, ctx)["key"].(string)
 		}
 	}
-	folder := a.Folder
+	// folder: the argument, else the project's notas, else the rule
+	// marked promote_target, else the board's folder
+	folder := strings.Trim(a.Folder, "/")
 	if folder == "" {
-		if root != "" {
+		switch k := PromoteRule(ctx.Rules); {
+		case root != "":
 			folder = path.Join(root, "notas")
-		} else {
+		case k >= 0:
+			folder = ruleFolder(ctx.Rules[k].Folder)
+		default:
 			folder = path.Dir(a.Board)
 		}
 	}
+	if folder == "." {
+		folder = ""
+	}
+	rule := ctx.matchRule(folder)
+	tplPath, tpl, err := promoteTemplate(in, ctx, a.Template, rule)
+	if err != nil {
+		return nil, nil, err
+	}
+	vars := ctx.templateVars(title, folder)
+	vars.Task = strings.Join(strings.Fields(plain.String()), " ")
 	name := title
 	if key != "" {
 		if !reProjectKey.MatchString(key) {
@@ -960,6 +941,8 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 			}
 		}
 		name = key + "-" + strconv.Itoa(n+1) + " " + title
+	} else if rule != nil && rule.Name != "" {
+		name = RuleFileName(rule.Name, vars)
 	}
 	np, perr := cleanPath(path.Join(folder, name), ".md")
 	if perr != nil {
@@ -968,6 +951,12 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	if in.exists(np) {
 		return nil, nil, errf(ErrConflict, "%s exists", np)
 	}
+	id := cardID(b, c)
+	if id == "" {
+		id = bctx.nextBlockID()
+		ctx.idn = bctx.idn
+	}
+	vars.Source = sourceLink(in, ctx, np, a.Board, agendaNoteTitle(a.Board, noteMeta(bn, bctx)), id)
 	// new note
 	m := metaOf(content)
 	meta := map[string]any{"title": title, "status": b.Lanes[c.Lane].Title}
@@ -977,17 +966,25 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	if len(m.Assignees) > 0 {
 		meta["assignee"] = m.Assignees[0]
 	}
-	body := "# " + title + "\n"
+	cont := ""
 	if parts := strings.SplitN(c.Text, "\n", 2); len(parts) == 2 && strings.TrimSpace(parts[1]) != "" {
-		body += "\n" + strings.TrimRight(parts[1], " \t\n") + "\n"
+		cont = strings.TrimRight(parts[1], " \t\n") + "\n"
 	}
-	steps := []rawStep{createStep(np, "markdown", body, meta, ctx)}
+	cr := tplCreate{path: np, kind: "markdown", tplPath: tplPath, tpl: tpl, vars: vars, own: meta}
+	if tpl != nil {
+		cr.extra = cont
+	} else {
+		cr.fallback = "# " + title + "\n"
+		if cont != "" {
+			cr.fallback += "\n" + cont
+		}
+	}
+	st, cur, oerr := cr.build(ctx)
+	if oerr != nil {
+		return nil, nil, oerr
+	}
+	steps := []rawStep{st}
 	// the card becomes a link + its tokens + ^id
-	id := cardID(b, c)
-	if id == "" {
-		id = bctx.nextBlockID()
-		ctx.idn = bctx.idn
-	}
 	link := promoteLink(in, ctx, a.Board, np, title)
 	repl := link
 	if len(kept) > 0 {
@@ -999,5 +996,12 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		es = append(es, e)
 	}
 	steps = append(steps, rawStep{note: a.Board, text: bn.Text, edits: es})
-	return steps, map[string]any{"note": np, "link": link, "card": CardAddr{ID: id, Lane: b.Lanes[c.Lane].Title, H: Hash(b.Text[c.Start:c.TextStart] + repl), I: c.Index}}, nil
+	res := map[string]any{"note": np, "link": link, "card": CardAddr{ID: id, Lane: b.Lanes[c.Lane].Title, H: Hash(b.Text[c.Start:c.TextStart] + repl), I: c.Index}}
+	if tplPath != "" {
+		res["template"] = tplPath
+	}
+	if cur >= 0 {
+		res["cursor"] = cur
+	}
+	return steps, res, nil
 }

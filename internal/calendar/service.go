@@ -111,18 +111,47 @@ func (s *Service) BookSettings(ctx context.Context, vaultID uuid.UUID) (domain.B
 
 // SettingsView is the settings with defaults applied.
 type SettingsView struct {
-	Timezone string               `json:"timezone"`
-	Daily    domain.DailySettings `json:"daily"`
+	Timezone  string                   `json:"timezone"`
+	Daily     domain.DailySettings     `json:"daily"`
+	Templates domain.TemplatesSettings `json:"templates"`
+	Rules     []domain.FolderRule      `json:"rules"`
 }
 
 func viewOf(b domain.BookSettings) SettingsView {
-	return SettingsView{Timezone: b.Zone(), Daily: b.EffectiveDaily()}
+	rules := b.Rules
+	if rules == nil {
+		rules = []domain.FolderRule{}
+	}
+	return SettingsView{Timezone: b.Zone(), Daily: b.EffectiveDaily(),
+		Templates: domain.TemplatesSettings{Folder: b.TemplatesFolder()}, Rules: rules}
 }
 
 // SettingsPatch is PATCH /api/vaults/:vault/settings (absent = keep).
+// `rules` replaces the whole list (SPEC-TEMPLATES §3).
 type SettingsPatch struct {
-	Timezone *string               `json:"timezone"`
-	Daily    *domain.DailySettings `json:"daily"`
+	Timezone  *string                   `json:"timezone"`
+	Daily     *domain.DailySettings     `json:"daily"`
+	Templates *domain.TemplatesSettings `json:"templates"`
+	Rules     *[]domain.FolderRule      `json:"rules"`
+}
+
+// normalizeTemplates validates templates.folder and rules with the shared
+// spec code (paths inside the book, at most 50 rules, kinds, one promote
+// target) and returns them normalised.
+func normalizeTemplates(folder string, rules []domain.FolderRule) (string, []domain.FolderRule, error) {
+	in := make([]ops.FolderRule, len(rules))
+	for i, r := range rules {
+		in[i] = ops.FolderRule(r)
+	}
+	f, out, err := ops.NormalizeTemplateSettings(folder, in)
+	if err != nil {
+		return "", nil, fmt.Errorf("%w: %s", domain.ErrValidation, err.Error())
+	}
+	res := make([]domain.FolderRule, len(out))
+	for i, r := range out {
+		res[i] = domain.FolderRule(r)
+	}
+	return f, res, nil
 }
 
 func validFolder(p string) bool {
@@ -177,11 +206,37 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 		}
 		b.Daily = &d
 	}
+	if p.Templates != nil || p.Rules != nil {
+		folder := ""
+		if b.Templates != nil {
+			folder = b.Templates.Folder
+		}
+		if p.Templates != nil {
+			folder = p.Templates.Folder
+		}
+		rules := b.Rules
+		if p.Rules != nil {
+			rules = *p.Rules
+		}
+		f, rs, err := normalizeTemplates(folder, rules)
+		if err != nil {
+			return SettingsView{}, err
+		}
+		b.Templates = nil
+		if f != "" {
+			b.Templates = &domain.TemplatesSettings{Folder: f}
+		}
+		b.Rules = rs
+		if len(rs) == 0 {
+			b.Rules = nil
+		}
+	}
 	if err := s.store.SetBookSettings(ctx, vaultID, b); err != nil {
 		return SettingsView{}, err
 	}
 	vid := vaultID
-	s.record(ctx, userID, &vid, domain.ActionBookSettingsSet, map[string]any{"timezone": p.Timezone != nil, "daily": p.Daily != nil})
+	s.record(ctx, userID, &vid, domain.ActionBookSettingsSet, map[string]any{"timezone": p.Timezone != nil, "daily": p.Daily != nil,
+		"templates": p.Templates != nil, "rules": p.Rules != nil})
 	if s.feed != nil {
 		s.feed.VaultUpdated(vaultID, "settings")
 	}

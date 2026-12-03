@@ -460,3 +460,48 @@ func TestHTTP_AgentRefused(t *testing.T) {
 		}
 	}
 }
+
+// Templates folder and folder rules (SPEC-TEMPLATES §3): validated by the
+// shared spec code, normalised, the whole list replaced.
+func TestSettingsTemplatesRules(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	v, err := f.svc.Settings(ctx, f.bookA)
+	if err != nil || v.Templates.Folder != "Modelos" || v.Rules == nil || len(v.Rules) != 0 {
+		t.Fatalf("defaults: %+v %v", v, err)
+	}
+	rules := []domain.FolderRule{
+		{Folder: "/Projetos/", Template: "Modelos/Projeto", Name: "{{date:YYYY-MM-DD}} {{title}}"},
+		{Folder: "Inbox", PromoteTarget: true},
+	}
+	v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Templates: &domain.TemplatesSettings{Folder: "_tpl/"}, Rules: &rules})
+	if err != nil || v.Templates.Folder != "_tpl" || len(v.Rules) != 2 || v.Rules[0].Folder != "Projetos" || v.Rules[0].Template != "Modelos/Projeto.md" {
+		t.Fatalf("patch: %+v %v", v, err)
+	}
+	// A daily-only patch keeps the rules.
+	if v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Timezone: ptr("UTC")}); err != nil || len(v.Rules) != 2 {
+		t.Fatalf("keep: %+v %v", v, err)
+	}
+	many := make([]domain.FolderRule, 51)
+	for i := range many {
+		many[i] = domain.FolderRule{Folder: "r" + string(rune('a'+i%26)) + string(rune('a'+i/26))}
+	}
+	bad := []SettingsPatch{
+		{Rules: &[]domain.FolderRule{{Folder: "../fora"}}},
+		{Rules: &[]domain.FolderRule{{Folder: "A"}, {Folder: "A/"}}},
+		{Rules: &[]domain.FolderRule{{Folder: "A", Template: "../x.md"}}},
+		{Rules: &[]domain.FolderRule{{Folder: "A", Kind: "canvas", Template: "T.md"}}},
+		{Rules: &[]domain.FolderRule{{Folder: "A", PromoteTarget: true}, {Folder: "B", PromoteTarget: true}}},
+		{Rules: &many},
+		{Templates: &domain.TemplatesSettings{Folder: ".lumi"}},
+	}
+	for i, p := range bad {
+		if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, p); err == nil {
+			t.Fatalf("bad patch %d accepted", i)
+		}
+	}
+	// An empty list clears the rules.
+	if v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Rules: &[]domain.FolderRule{}}); err != nil || len(v.Rules) != 0 || v.Templates.Folder != "_tpl" {
+		t.Fatalf("clear: %+v %v", v, err)
+	}
+}

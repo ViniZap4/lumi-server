@@ -51,11 +51,41 @@ type DailySettings struct {
 	Template string `json:"template,omitempty"`
 }
 
+// TemplatesSettings is the book's templates setting (SPEC-TEMPLATES §3).
+type TemplatesSettings struct {
+	Folder string `json:"folder"`
+}
+
+// DefaultTemplatesFolder mirrors ops.DefaultTemplatesFolder.
+const DefaultTemplatesFolder = "Modelos"
+
+// FolderRule is one folder rule (SPEC-TEMPLATES §3); the shape of
+// ops.FolderRule.
+type FolderRule struct {
+	Folder        string `json:"folder"`
+	Template      string `json:"template,omitempty"`
+	Name          string `json:"name,omitempty"`
+	Kind          string `json:"kind,omitempty"`
+	PromoteTarget bool   `json:"promote_target,omitempty"`
+}
+
 // BookSettings is vaults.book_settings (and <book>/.lumi/book.yaml for
 // local books). Zero values mean the defaults.
 type BookSettings struct {
-	Timezone string         `json:"timezone,omitempty"`
-	Daily    *DailySettings `json:"daily,omitempty"`
+	Timezone  string             `json:"timezone,omitempty"`
+	Daily     *DailySettings     `json:"daily,omitempty"`
+	Templates *TemplatesSettings `json:"templates,omitempty"`
+	Rules     []FolderRule       `json:"rules,omitempty"`
+}
+
+// TemplatesFolder is the templates folder with the default applied.
+func (b BookSettings) TemplatesFolder() string {
+	if b.Templates != nil {
+		if f := strings.Trim(strings.TrimSpace(b.Templates.Folder), "/"); f != "" {
+			return f
+		}
+	}
+	return DefaultTemplatesFolder
 }
 
 // DefaultDaily mirrors ops.DefaultDaily.

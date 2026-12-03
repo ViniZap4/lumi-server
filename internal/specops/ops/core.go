@@ -70,6 +70,19 @@ type Ctx struct {
 	// Daily is the book's daily-note setting (daily.open, agenda.read;
 	// SPEC-DATES §5). Nil = DefaultDaily.
 	Daily *DailyConfig `json:"daily,omitempty"`
+	// Now is the wall clock in the book's zone, `YYYY-MM-DDTHH:MM[:SS]`
+	// (a zone suffix is ignored): {{time}} in templates (SPEC-TEMPLATES).
+	// Absent = no clock ({{time}} is left as written).
+	Now string `json:"now,omitempty"`
+	// Book is the book's name ({{book}}).
+	Book string `json:"book,omitempty"`
+	// Templates is the book setting `templates` (nil = folder "Modelos").
+	Templates *TemplatesConfig `json:"templates,omitempty"`
+	// Rules are the book's folder rules (SPEC-TEMPLATES §3).
+	Rules []FolderRule `json:"rules,omitempty"`
+	// Template is the template note a single-note op names
+	// (template.insert); the runner reads it.
+	Template *TemplateNote `json:"template,omitempty"`
 
 	idn int
 }
@@ -87,6 +100,9 @@ func (c *Ctx) stamp() bool {
 func (c *Ctx) today() string {
 	if c.Today != "" {
 		return c.Today
+	}
+	if m := reCtxNow.FindStringSubmatch(c.Now); m != nil && isoDate(m[1]) {
+		return m[1]
 	}
 	return time.Now().Format("2006-01-02")
 }

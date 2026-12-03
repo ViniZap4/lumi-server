@@ -29,7 +29,14 @@
         "stamp": {"type": "boolean"},
         "path": {"type": "string"},
         "link_style": {"enum": ["markdown", "wiki"]},
-        "daily": {"type": "object", "additionalProperties": false, "properties": {"folder": {"type": "string"}, "format": {"type": "string"}, "template": {"type": "string"}}}
+        "daily": {"type": "object", "additionalProperties": false, "properties": {"folder": {"type": "string"}, "format": {"type": "string"}, "template": {"type": "string"}}},
+        "now": {"type": "string", "description": "SPEC-TEMPLATES: wall clock YYYY-MM-DDTHH:MM[:SS] in the book's zone"},
+        "book": {"type": "string"},
+        "templates": {"type": "object", "additionalProperties": false, "properties": {"folder": {"type": "string"}}},
+        "rules": {"type": "array", "items": {"type": "object", "required": ["folder"], "additionalProperties": false,
+          "properties": {"folder": {"type": "string"}, "template": {"type": "string"}, "name": {"type": "string"}, "kind": {"enum": ["note", "board", "canvas"]}, "promote_target": {"type": "boolean"}}}},
+        "template": {"type": "object", "required": ["path", "text"], "additionalProperties": false,
+          "properties": {"path": {"type": "string"}, "text": {"type": "string"}, "kind": {"type": "string"}, "meta": {"type": "object"}}}
       }
     },
     "error": {

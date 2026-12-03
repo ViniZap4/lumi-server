@@ -891,18 +891,12 @@ func planAgendaRead(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 
 // ---- daily.open ----------------------------------------------------------------
 
-var reTplDate = regexp.MustCompile(`\{\{date(?::([^}]*))?\}\}`)
-
-// RenderDailyTemplate substitutes {{date}}, {{date:FORMAT}} and {{title}}.
+// RenderDailyTemplate substitutes {{date}} (in the daily format),
+// {{date:FORMAT}} and {{title}} through the shared renderer (no clock:
+// {{time}} is left as written; {{cursor}} is removed).
 func RenderDailyTemplate(s, date, format, title string) string {
-	s = reTplDate.ReplaceAllStringFunc(s, func(m string) string {
-		f := reTplDate.FindStringSubmatch(m)[1]
-		if f == "" {
-			f = format
-		}
-		return FormatDaily(date, f)
-	})
-	return strings.ReplaceAll(s, "{{title}}", title)
+	out, _ := RenderTemplate(s, TemplateVars{Title: title, Date: date, DateFormat: format})
+	return out
 }
 
 func planDailyOpen(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
@@ -931,38 +925,28 @@ func planDailyOpen(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, 
 	if a.Template != "" {
 		tpl = a.Template
 	}
-	title := strings.TrimSuffix(path.Base(p), ".md")
-	body := ""
-	var meta map[string]any
+	vars := ctx.templateVars(strings.TrimSuffix(path.Base(p), ".md"), dirOfPath(p))
+	vars.Date, vars.DateFormat = a.Date, cfg.Format
+	c := tplCreate{path: p, kind: "markdown", vars: vars}
 	if tpl != "" {
-		tp, err := cleanPath(tpl, ".md")
+		tp, tn, err := resolveTemplate(in, tpl, ctx)
 		if err != nil {
 			return nil, nil, err
 		}
-		tn, nerr := in.note(tp)
-		if nerr != nil {
-			return nil, nil, nerr
+		if _, _, k := templateParts(tp, tn, ctx); k == "canvas" {
+			return nil, nil, errf(ErrInvalidArgs, "a daily note cannot use the canvas template %s", tp)
 		}
-		body = RenderDailyTemplate(tn.Text, a.Date, cfg.Format, title)
-		if !ctx.inline() && len(tn.Meta) > 0 {
-			meta = map[string]any{}
-			for k, v := range tn.Meta {
-				if s, ok := v.(string); ok {
-					v = RenderDailyTemplate(s, a.Date, cfg.Format, title)
-				}
-				meta[k] = v
-			}
-		}
+		c.tplPath, c.tpl = tp, &tn
 	}
-	st := rawStep{note: p, create: true, kind: "markdown"}
-	if body != "" {
-		st.edits = []Edit{{0, 0, body}}
+	st, cur, oerr := c.build(ctx)
+	if oerr != nil {
+		return nil, nil, oerr
 	}
-	if len(meta) > 0 {
-		mp := MetaPatch{Set: meta}
-		st.meta = &mp
+	res := map[string]any{"path": p, "date": a.Date, "created": true}
+	if cur >= 0 {
+		res["cursor"] = cur
 	}
-	return []rawStep{st}, map[string]any{"path": p, "date": a.Date, "created": true}, nil
+	return []rawStep{st}, res, nil
 }
 
 // ---- canvas timeline layout ---------------------------------------------------

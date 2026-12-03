@@ -378,6 +378,13 @@ type runState struct {
 	seedBase string
 	today    string
 	daily    *ops.DailyConfig
+	// SPEC-TEMPLATES: the book's clock, name, templates folder and rules,
+	// and the template notes read for template.insert (by op index).
+	now       string
+	book      string
+	templates *ops.TemplatesConfig
+	rules     []ops.FolderRule
+	tplNotes  map[int]*ops.TemplateNote
 
 	results []OpResult
 	primary *OpError // first real failure, for the status
@@ -407,14 +414,19 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 		results: make([]OpResult, len(checked)),
 		notes:   map[string]bool{},
 		today:   s.now().In(s.ops.tz).Format("2006-01-02"),
+		now:     s.now().In(s.ops.tz).Format("2006-01-02T15:04:05"),
 	}
+	bs := domain.BookSettings{}
 	if s.bookSettings != nil {
 		// The book's zone (SPEC-DATES §5); the executor default otherwise.
-		bs := s.settingsFor(ctx, vaultID)
+		bs = s.settingsFor(ctx, vaultID)
 		rs.today = s.now().In(bs.Location()).Format("2006-01-02")
-		rs.daily = dailyConfig(bs)
-	} else {
-		rs.daily = dailyConfig(domain.BookSettings{})
+		rs.now = s.now().In(bs.Location()).Format("2006-01-02T15:04:05")
+	}
+	rs.daily = dailyConfig(bs)
+	rs.templates, rs.rules = templatesConfig(bs)
+	if v, err := s.vaults.GetByID(ctx, vaultID); err == nil {
+		rs.book = v.Name
 	}
 	rs.csID = newChangesetID(s.now())
 	rs.seedBase = req.IdempotencyKey
@@ -828,6 +840,7 @@ func (rs *runState) planGroup(text string, group []checkedOp, base ops.Ctx) (*gr
 		ctx := base
 		ctx.Meta = meta
 		ctx.Seed = rs.seed(c.idx)
+		ctx.Template = rs.tplNotes[c.idx]
 		out, oe := runPlanner(c.call.Op, cur, c.call.Args, ctx)
 		if oe != nil {
 			return nil, &planFailure{at: i, err: fromPlanError(oe)}
@@ -888,7 +901,9 @@ func (rs *runState) execGroup(ctx context.Context, group []checkedOp) {
 		}
 	}
 	origMeta := jsonMeta(front)
-	base := ops.Ctx{Kind: kind, Frontmatter: ops.FrontmatterExternal, Meta: origMeta, Today: rs.today, Path: n.Path, LinkStyle: rs.req.LinkStyle, Daily: rs.daily}
+	base := rs.planCtx()
+	base.Kind, base.Meta, base.Path = kind, origMeta, n.Path
+	rs.loadInsertTemplates(ctx, group, base)
 
 	readOnly := true
 	for _, c := range group {

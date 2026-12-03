@@ -52,7 +52,7 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 	_ = json.Unmarshal(raw, &a)
 	str := func(k string) string { v, _ := a[k].(string); return strings.TrimSpace(v) }
 	set := map[string]bool{}
-	for _, k := range []string{"sprint", "backlog", "next", "board"} {
+	for _, k := range []string{"sprint", "backlog", "next", "board", "note"} {
 		if v := str(k); v != "" {
 			set[v] = true
 		}
@@ -124,11 +124,7 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		}
 	} else {
 		need = multiNeededPaths(c.call.Op, c.call.Args, paths)
-		if c.call.Op == "daily.open" {
-			if tp := dailyTemplatePath(c.call.Args, rs.daily); tp != "" {
-				need = append(need, tp)
-			}
-		}
+		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, paths)...)
 	}
 	if len(need) > maxMultiNotes {
 		rs.fail(c.idx, c.call, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": fmt.Sprintf("the op would read more than %d notes", maxMultiNotes)}))
@@ -152,7 +148,8 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		in.Notes[p] = ops.NoteIn{Text: text, Kind: opKind(p, front), Meta: jsonMeta(front)}
 		epochs[p] = cur.CRDTEpoch
 	}
-	pctx := ops.Ctx{Frontmatter: ops.FrontmatterExternal, Today: rs.today, Seed: rs.seed(c.idx), LinkStyle: rs.req.LinkStyle, Daily: rs.daily}
+	pctx := rs.planCtx()
+	pctx.Seed = rs.seed(c.idx)
 	out, oe := runMultiPlanner(c.call.Op, in, args, pctx)
 	if oe != nil {
 		rs.fail(c.idx, c.call, fromPlanError(oe))

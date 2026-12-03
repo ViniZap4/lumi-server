@@ -51,6 +51,8 @@ var planners = map[string]planner{
 	"outline.move": planOutlineMove,
 	// SPEC-DATES
 	"date.set": planDateSet,
+	// SPEC-TEMPLATES
+	"template.insert": planTemplateInsert,
 }
 
 // multi-note planners, by registry name.
@@ -70,6 +72,9 @@ var multiPlanners = map[string]multiPlanner{
 	// SPEC-DATES
 	"agenda.read": planAgendaRead,
 	"daily.open":  planDailyOpen,
+	// SPEC-TEMPLATES
+	"template.list": planTemplateList,
+	"task.promote":  planTaskPromote,
 }
 
 // Planners lists every op this package plans, sorted.

@@ -12,9 +12,7 @@ package notes
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"strings"
 	"sync"
 
 	"github.com/google/uuid"
@@ -195,21 +193,4 @@ func (rs *runState) execAgenda(ctx context.Context, c checkedOp) {
 		res["truncated"] = true
 	}
 	rs.results[c.idx] = OpResult{OK: true, Op: c.call.Op, Result: res}
-}
-
-// dailyTemplatePath is the template daily.open reads (args, else the
-// book setting), as a note path.
-func dailyTemplatePath(raw json.RawMessage, daily *ops.DailyConfig) string {
-	var a struct {
-		Template string `json:"template"`
-	}
-	_ = json.Unmarshal(raw, &a)
-	p := a.Template
-	if p == "" && daily != nil {
-		p = daily.Template
-	}
-	if p != "" && !strings.HasSuffix(p, ".md") {
-		p += ".md"
-	}
-	return p
 }

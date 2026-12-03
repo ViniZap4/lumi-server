@@ -1,0 +1,2925 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "templates",
+  "vectors": [
+    {
+      "args": {
+        "path": "Notas/Ideia",
+        "template": "Projeto"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Notas/Ideia.md": "# Ideia\n\nCriado em 03 de dezembro de 2026 às 14:05 no livro Pessoal.\n\n## Próximos passos\n\n- [ ] \n"
+        },
+        "result": {
+          "cursor": 96,
+          "path": "Notas/Ideia.md",
+          "template": "Modelos/Projeto.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Ideia\n\nCriado em 03 de dezembro de 2026 às 14:05 no livro Pessoal.\n\n## Próximos passos\n\n- [ ] \n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 97
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "status": "ativo",
+                "tags": [
+                  "projeto"
+                ]
+              }
+            },
+            "note": "Notas/Ideia.md"
+          }
+        ]
+      },
+      "name": "note.create/template-bare-name",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "meta": {
+          "due": "2026-12-20",
+          "tags": [
+            "lumi"
+          ]
+        },
+        "path": "Projetos/Lumi",
+        "text": "Contexto inicial."
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Projetos/2026-12-03 Lumi.md": "# Lumi\n\nCriado em 03 de dezembro de 2026 às 14:05 no livro Pessoal.\n\n## Próximos passos\n\n- [ ] \n\nContexto inicial.\n"
+        },
+        "result": {
+          "cursor": 95,
+          "path": "Projetos/2026-12-03 Lumi.md",
+          "rule": "Projetos",
+          "template": "Modelos/Projeto.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Lumi\n\nCriado em 03 de dezembro de 2026 às 14:05 no livro Pessoal.\n\n## Próximos passos\n\n- [ ] \n\nContexto inicial.\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 115
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "due": "2026-12-20",
+                "status": "ativo",
+                "tags": [
+                  "projeto",
+                  "lumi"
+                ]
+              }
+            },
+            "note": "Projetos/2026-12-03 Lumi.md"
+          }
+        ]
+      },
+      "name": "note.create/rule-name-template-text-meta",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Projetos/Arquivo/Velho.md"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Projetos/Arquivo/Velho.md": ""
+        },
+        "result": {
+          "path": "Projetos/Arquivo/Velho.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "note": "Projetos/Arquivo/Velho.md"
+          }
+        ]
+      },
+      "name": "note.create/rule-longest-prefix",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Projetos/Cru",
+        "rules": false
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Projetos/Cru.md": ""
+        },
+        "result": {
+          "path": "Projetos/Cru.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "note": "Projetos/Cru.md"
+          }
+        ]
+      },
+      "name": "note.create/rules-off",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Quadros/Sprint"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Quadros/Sprint.md": "\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Feito\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+        },
+        "result": {
+          "kind": "board",
+          "path": "Quadros/Sprint.md",
+          "rule": "Quadros"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Feito\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 98
+              }
+            ],
+            "kind": "board",
+            "meta": {
+              "set": {
+                "kanban-plugin": "board"
+              }
+            },
+            "note": "Quadros/Sprint.md"
+          }
+        ]
+      },
+      "name": "note.create/rule-board-kind",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Mapas/Plano \"A\""
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Mapas/Plano \"A\".canvas": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# Plano \\\"A\\\"\\nMapas\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "result": {
+          "kind": "canvas",
+          "path": "Mapas/Plano \"A\".canvas",
+          "rule": "Mapas",
+          "template": "Modelos/Mapa.canvas"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# Plano \\\"A\\\"\\nMapas\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 124
+              }
+            ],
+            "kind": "canvas",
+            "note": "Mapas/Plano \"A\".canvas"
+          }
+        ]
+      },
+      "name": "note.create/rule-canvas-template-json-escaped",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Mapas/Notas.md"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Mapas/Notas.md": ""
+        },
+        "result": {
+          "path": "Mapas/Notas.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "note": "Mapas/Notas.md"
+          }
+        ]
+      },
+      "name": "note.create/explicit-extension-skips-rule-kind",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "kind": "canvas",
+        "path": "Livre/Quadro branco"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Livre/Quadro branco.canvas": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}"
+        },
+        "result": {
+          "kind": "canvas",
+          "path": "Livre/Quadro branco.canvas"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 28
+              }
+            ],
+            "kind": "canvas",
+            "note": "Livre/Quadro branco.canvas"
+          }
+        ]
+      },
+      "name": "note.create/kind-canvas-empty",
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "kind": "board",
+        "path": "Quadros/Novo"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "frontmatter": "inline",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Quadros/Novo.md": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Feito\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%"
+        },
+        "result": {
+          "kind": "board",
+          "path": "Quadros/Novo.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\n\nkanban-plugin: board\n\n---\n\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Feito\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 129
+              }
+            ],
+            "kind": "board",
+            "note": "Quadros/Novo.md"
+          }
+        ]
+      },
+      "name": "note.create/kind-board-inline",
+      "op": "note.create",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "path": "Bordo/Hoje",
+        "template": "Diário de bordo"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "frontmatter": "inline",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Bordo/Hoje.md": "---\naliases:\n  - bordo\ntitle: \"Hoje — qui, 3 dez\"\n---\n# Hoje\nquinta-feira\n"
+        },
+        "result": {
+          "path": "Bordo/Hoje.md",
+          "template": "Modelos/Diário de bordo.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\naliases:\n  - bordo\ntitle: \"Hoje — qui, 3 dez\"\n---\n# Hoje\nquinta-feira\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 74
+              }
+            ],
+            "kind": "markdown",
+            "note": "Bordo/Hoje.md"
+          }
+        ]
+      },
+      "name": "note.create/inline-template-frontmatter-pt-names",
+      "notes": {
+        "Modelos/Diário de bordo.md": {
+          "text": "---\nid: x\ntitle: \"{{title}} — {{date:ddd, D MMM}}\"\naliases: [bordo]\n---\n# {{title}}\n{{date:dddd}}\n"
+        }
+      },
+      "op": "note.create",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "path": "Cru",
+        "template": "Cru"
+      },
+      "ctx": {
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Cru.md": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} 2026-12-03 {{cursor:x}}\n"
+        },
+        "result": {
+          "path": "Cru.md",
+          "template": "Modelos/Cru.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} 2026-12-03 {{cursor:x}}\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 78
+              }
+            ],
+            "kind": "markdown",
+            "note": "Cru.md"
+          }
+        ]
+      },
+      "name": "note.create/no-clock-unknown-left",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "a/{{date}}",
+        "template": "Modelos/T"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "a/{{date}}.md": "{{date}}|a||\n"
+        },
+        "result": {
+          "path": "a/{{date}}.md",
+          "template": "Modelos/T.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "{{date}}|a||\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 13
+              }
+            ],
+            "kind": "markdown",
+            "note": "a/{{date}}.md"
+          }
+        ]
+      },
+      "name": "note.create/values-not-rescanned",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Outro"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "",
+            "template": "Modelos/T.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Outro.md": "Outro|||\n"
+        },
+        "result": {
+          "path": "Outro.md",
+          "rule": "",
+          "template": "Modelos/T.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "Outro|||\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 9
+              }
+            ],
+            "kind": "markdown",
+            "note": "Outro.md"
+          }
+        ]
+      },
+      "name": "note.create/root-rule",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Modelos/Novo"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "",
+            "template": "Modelos/T.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Modelos/Novo.md": ""
+        },
+        "result": {
+          "path": "Modelos/Novo.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [],
+            "inverse": [],
+            "kind": "markdown",
+            "note": "Modelos/Novo.md"
+          }
+        ]
+      },
+      "name": "note.create/templates-folder-exempt",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "x",
+        "template": "Nada"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "name": "note.create/template-not-found",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "kind": "note",
+        "path": "x.canvas"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "note.create/kind-vs-extension",
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "x.md",
+        "template": "Mapa"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "note.create/canvas-template-md-path",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create"
+    },
+    {
+      "args": {
+        "path": "Projetos/Lumi"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      },
+      "name": "note.create/conflict-after-rule-name",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "note.create",
+      "paths": [
+        "Projetos/2026-12-03 Lumi.md"
+      ]
+    },
+    {
+      "args": {},
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "folder": "Modelos",
+          "templates": [
+            {
+              "kind": "markdown",
+              "name": "Cru",
+              "path": "Modelos/Cru.md",
+              "preview": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}"
+            },
+            {
+              "kind": "canvas",
+              "name": "Mapa",
+              "path": "Modelos/Mapa.canvas"
+            },
+            {
+              "kind": "markdown",
+              "name": "Post",
+              "path": "Modelos/Post.md",
+              "preview": "# {{title}}\n\nDe: {{source}}"
+            },
+            {
+              "kind": "markdown",
+              "name": "Projeto",
+              "path": "Modelos/Projeto.md",
+              "preview": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}"
+            },
+            {
+              "kind": "board",
+              "name": "Quadro",
+              "path": "Modelos/Quadro.md",
+              "preview": "## A fazer\n\n\n\n## Fazendo"
+            },
+            {
+              "kind": "markdown",
+              "name": "Sub/Ata",
+              "path": "Modelos/Sub/Ata.md",
+              "preview": "# Ata\n1\n2\n3\n4\n5\n6\n7"
+            },
+            {
+              "kind": "markdown",
+              "name": "T",
+              "path": "Modelos/T.md",
+              "preview": "{{title}}|{{folder}}|{{source}}|{{task}}"
+            },
+            {
+              "kind": "markdown",
+              "name": "Tarefa",
+              "path": "Modelos/Tarefa.md",
+              "preview": "Origem: {{source}}\n\n> {{task}}"
+            }
+          ]
+        },
+        "steps": []
+      },
+      "name": "template.list/default-folder",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/Quadro.md": {
+          "text": "\n## A fazer\n\n\n\n## Fazendo\n\n\n\n## Feito\n\n\n\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        },
+        "Modelos/Sub/Ata.md": {
+          "text": "\n\n# Ata\n1\n2\n3\n4\n5\n6\n7\n8\n9\n"
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        },
+        "Notas/x.md": {
+          "text": "nada"
+        }
+      },
+      "op": "template.list"
+    },
+    {
+      "args": {},
+      "ctx": {
+        "templates": {
+          "folder": "_tpl/"
+        }
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "folder": "_tpl",
+          "templates": [
+            {
+              "kind": "markdown",
+              "name": "a",
+              "path": "_tpl/a.md",
+              "preview": "A"
+            }
+          ]
+        },
+        "steps": []
+      },
+      "name": "template.list/folder-setting",
+      "notes": {
+        "Modelos/b.md": {
+          "text": "B"
+        },
+        "_tpl/a.md": {
+          "text": "A"
+        }
+      },
+      "op": "template.list"
+    },
+    {
+      "args": {
+        "note": "Semana.md",
+        "task": {
+          "h": "4ee3487f",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Ligar para Ana sobre o orçamento.md": "# Ligar para Ana sobre o orçamento\n\n- detalhe 1\n  - sub\n- detalhe 2\n",
+          "Semana.md": "# Semana\n\n- [ ] [Ligar para Ana sobre o orçamento](<Ligar para Ana sobre o orçamento.md>) 📅 2026-12-04 ⏳ 2026-12-03 (@2026-12-04 09:30) 🔁 every week #trabalho @ana ^rryi7u\n\n- [ ] Outra\n"
+        },
+        "result": {
+          "link": "[Ligar para Ana sobre o orçamento](<Ligar para Ana sobre o orçamento.md>)",
+          "note": "Ligar para Ana sobre o orçamento.md",
+          "task": {
+            "h": "73ecd1d3",
+            "id": "rryi7u",
+            "n": 0
+          }
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Ligar para Ana sobre o orçamento\n\n- detalhe 1\n  - sub\n- detalhe 2\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 68
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "due": "2026-12-04",
+                "recurrence": "every week",
+                "remind": "2026-12-04T09:30",
+                "scheduled": "2026-12-03",
+                "tags": [
+                  "trabalho"
+                ],
+                "title": "Ligar para Ana sobre o orçamento"
+              }
+            },
+            "note": "Ligar para Ana sobre o orçamento.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 16,
+                "insert": "[Ligar para Ana sobre o orçamento](<Ligar para Ana sobre o orçamento.md>) 📅 2026-12-04 ⏳ 2026-12-03 (@2026-12-04 09:30) 🔁 every week #trabalho @ana ^rryi7u",
+                "to": 162
+              }
+            ],
+            "inverse": [
+              {
+                "from": 16,
+                "insert": "Ligar para Ana sobre o orçamento 📅 2026-12-04 ⏳ 2026-12-03 (@2026-12-04 09:30) 🔁 every week #trabalho @ana\n  - detalhe 1\n    - sub\n  - detalhe 2",
+                "to": 173
+              }
+            ],
+            "note": "Semana.md"
+          }
+        ]
+      },
+      "name": "task.promote/basic",
+      "notes": {
+        "Semana.md": {
+          "text": "# Semana\n\n- [ ] Ligar para Ana sobre o orçamento 📅 2026-12-04 ⏳ 2026-12-03 (@2026-12-04 09:30) 🔁 every week #trabalho @ana\n  - detalhe 1\n    - sub\n  - detalhe 2\n\n- [ ] Outra\n"
+        }
+      },
+      "op": "task.promote",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "note": "Diário/2026-12-03.md",
+        "task": {
+          "id": "lv1"
+        }
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "link_style": "wiki",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Diário/2026-12-03.md": "- [x] [[Comprar livro de Go]] ^lv1\n",
+          "Inbox/Comprar livro de Go.md": "Origem: [[2026-12-03#^lv1]]\n\n> Comprar livro de Go\n"
+        },
+        "result": {
+          "link": "[[Comprar livro de Go]]",
+          "note": "Inbox/Comprar livro de Go.md",
+          "task": {
+            "h": "bf391aec",
+            "id": "lv1",
+            "n": 0
+          },
+          "template": "Modelos/Tarefa.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "Origem: [[2026-12-03#^lv1]]\n\n> Comprar livro de Go\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 51
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "tags": [
+                  "tarefa"
+                ],
+                "title": "Comprar livro de Go"
+              }
+            },
+            "note": "Inbox/Comprar livro de Go.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 6,
+                "insert": "[[Comprar livro de Go]]",
+                "to": 25
+              }
+            ],
+            "inverse": [
+              {
+                "from": 6,
+                "insert": "Comprar livro de Go",
+                "to": 29
+              }
+            ],
+            "note": "Diário/2026-12-03.md"
+          }
+        ]
+      },
+      "name": "task.promote/promote-target-rule-template-wiki",
+      "notes": {
+        "Diário/2026-12-03.md": {
+          "text": "- [x] Comprar livro de Go ^lv1\n"
+        },
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        }
+      },
+      "op": "task.promote",
+      "paths": [
+        "Arquivo/outra.md"
+      ]
+    },
+    {
+      "args": {
+        "folder": "Projetos",
+        "note": "Notas/Lista.md",
+        "task": {
+          "h": "693b414c",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "frontmatter": "inline",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/P.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Notas/Lista.md": "---\ntitle: Lista\n---\n- [ ] [Projeto novo](<../Projetos/2026-12-03 Projeto novo.md>) #ideia ^rryi7u\n",
+          "Projetos/2026-12-03 Projeto novo.md": "---\ntags:\n  - p\n  - ideia\ntitle: Projeto novo\n---\n[Lista](../Notas/Lista.md#^rryi7u) | Projeto novo\n\ncom tab\n"
+        },
+        "result": {
+          "link": "[Projeto novo](<../Projetos/2026-12-03 Projeto novo.md>)",
+          "note": "Projetos/2026-12-03 Projeto novo.md",
+          "task": {
+            "h": "61c0dd27",
+            "id": "rryi7u",
+            "n": 0
+          },
+          "template": "Modelos/P.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "---\ntags:\n  - p\n  - ideia\ntitle: Projeto novo\n---\n[Lista](../Notas/Lista.md#^rryi7u) | Projeto novo\n\ncom tab\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 109
+              }
+            ],
+            "kind": "markdown",
+            "note": "Projetos/2026-12-03 Projeto novo.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 27,
+                "insert": "[Projeto novo](<../Projetos/2026-12-03 Projeto novo.md>) #ideia ^rryi7u",
+                "to": 55
+              }
+            ],
+            "inverse": [
+              {
+                "from": 27,
+                "insert": "Projeto novo #ideia\n\tcom tab",
+                "to": 98
+              }
+            ],
+            "note": "Notas/Lista.md"
+          }
+        ]
+      },
+      "name": "task.promote/inline-folder-name-rule-nested-tab",
+      "notes": {
+        "Modelos/P.md": {
+          "text": "---\ntags: [p]\n---\n{{source}} | {{task}}\n"
+        },
+        "Notas/Lista.md": {
+          "text": "---\ntitle: Lista\n---\n- [ ] Projeto novo #ideia\n\tcom tab\n"
+        }
+      },
+      "op": "task.promote",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "note": "a/b.md",
+        "task": {
+          "h": "0b8a1373",
+          "n": 0
+        },
+        "title": "Viagem: plano/rota"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "a/Viagem plano rota.md": "# Viagem plano rota\n",
+          "a/b.md": "- [ ] [Viagem plano rota](<Viagem plano rota.md>) 📅 2026-12-09 ^rryi7u\n"
+        },
+        "result": {
+          "link": "[Viagem plano rota](<Viagem plano rota.md>)",
+          "note": "a/Viagem plano rota.md",
+          "task": {
+            "h": "fb445df3",
+            "id": "rryi7u",
+            "n": 0
+          }
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Viagem plano rota\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 20
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "due": "2026-12-09",
+                "title": "Viagem plano rota"
+              }
+            },
+            "note": "a/Viagem plano rota.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 6,
+                "insert": "[Viagem plano rota](<Viagem plano rota.md>) 📅 2026-12-09 ^rryi7u",
+                "to": 21
+              }
+            ],
+            "inverse": [
+              {
+                "from": 6,
+                "insert": "x 📅 2026-12-09",
+                "to": 71
+              }
+            ],
+            "note": "a/b.md"
+          }
+        ]
+      },
+      "name": "task.promote/title-arg",
+      "notes": {
+        "a/b.md": {
+          "text": "- [ ] x 📅 2026-12-09\n"
+        }
+      },
+      "op": "task.promote"
+    },
+    {
+      "args": {
+        "note": "Semana.md",
+        "task": {
+          "h": "00000000",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "name": "task.promote/stale",
+      "notes": {
+        "Semana.md": {
+          "text": "# Semana\n\n- [ ] Ligar para Ana sobre o orçamento 📅 2026-12-04 ⏳ 2026-12-03 (@2026-12-04 09:30) 🔁 every week #trabalho @ana\n  - detalhe 1\n    - sub\n  - detalhe 2\n\n- [ ] Outra\n"
+        }
+      },
+      "op": "task.promote"
+    },
+    {
+      "args": {
+        "note": "q.md",
+        "task": {
+          "id": "c1"
+        }
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "wrong_kind"
+        }
+      },
+      "name": "task.promote/board-wrong-kind",
+      "notes": {
+        "q.md": {
+          "text": "## A\n\n- [ ] c ^c1\n",
+          "kind": "board"
+        }
+      },
+      "op": "task.promote"
+    },
+    {
+      "args": {
+        "note": "Semana.md",
+        "task": {
+          "h": "4ee3487f",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      },
+      "name": "task.promote/conflict",
+      "notes": {
+        "Semana.md": {
+          "text": "# Semana\n\n- [ ] Ligar para Ana sobre o orçamento 📅 2026-12-04 ⏳ 2026-12-03 (@2026-12-04 09:30) 🔁 every week #trabalho @ana\n  - detalhe 1\n    - sub\n  - detalhe 2\n\n- [ ] Outra\n"
+        }
+      },
+      "op": "task.promote",
+      "paths": [
+        "Ligar para Ana sobre o orçamento.md"
+      ]
+    },
+    {
+      "args": {
+        "board": "quadro.md",
+        "card": {
+          "id": "abc123"
+        },
+        "folder": "posts"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "posts",
+            "name": "{{date:YYYY}} {{title}}",
+            "template": "Modelos/Post.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "posts/2026 Escrever post.md": "# Escrever post\n\nDe: [quadro](../quadro.md#^abc123)\n\ncom rascunho\n",
+          "quadro.md": "## A\n\n- [ ] [Escrever post](<posts/2026 Escrever post.md>) @{2026-12-20} ^abc123\n"
+        },
+        "result": {
+          "card": {
+            "h": "d2b30845",
+            "i": 0,
+            "id": "abc123",
+            "lane": "A"
+          },
+          "link": "[Escrever post](<posts/2026 Escrever post.md>)",
+          "note": "posts/2026 Escrever post.md",
+          "template": "Modelos/Post.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# Escrever post\n\nDe: [quadro](../quadro.md#^abc123)\n\ncom rascunho\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 66
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "due": "2026-12-20",
+                "status": "A",
+                "tags": [
+                  "post"
+                ],
+                "title": "Escrever post"
+              }
+            },
+            "note": "posts/2026 Escrever post.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 12,
+                "insert": "[Escrever post](<posts/2026 Escrever post.md>) @{2026-12-20} ^abc123",
+                "to": 61
+              }
+            ],
+            "inverse": [
+              {
+                "from": 12,
+                "insert": "Escrever post @{2026-12-20} ^abc123\n\tcom rascunho",
+                "to": 80
+              }
+            ],
+            "note": "quadro.md"
+          }
+        ]
+      },
+      "name": "card.promote/rule-template-name",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        },
+        "quadro.md": {
+          "text": "## A\n\n- [ ] Escrever post @{2026-12-20} ^abc123\n\tcom rascunho\n",
+          "kind": "board"
+        }
+      },
+      "op": "card.promote"
+    },
+    {
+      "args": {
+        "board": "q/quadro.md",
+        "card": {
+          "h": "874b65a1",
+          "i": 0,
+          "lane": "A"
+        },
+        "template": "T"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "now": "2026-12-03T14:05:09",
+        "rules": [
+          {
+            "folder": "Projetos",
+            "name": "{{date:YYYY-MM-DD}} {{title}}",
+            "template": "Modelos/Projeto.md"
+          },
+          {
+            "folder": "Projetos/Arquivo"
+          },
+          {
+            "folder": "Quadros",
+            "kind": "board"
+          },
+          {
+            "folder": "Mapas/",
+            "kind": "canvas",
+            "template": "Modelos/Mapa.canvas"
+          },
+          {
+            "folder": "Inbox",
+            "promote_target": true,
+            "template": "Modelos/Tarefa.md"
+          }
+        ],
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Inbox/Ler artigo.md": "Ler artigo|Inbox|[quadro](../q/quadro.md#^rryi7u)|Ler artigo\n",
+          "q/quadro.md": "## A\n\n- [ ] [Ler artigo](<../Inbox/Ler artigo.md>) ^rryi7u\n"
+        },
+        "result": {
+          "card": {
+            "h": "9d40007c",
+            "i": 0,
+            "id": "rryi7u",
+            "lane": "A"
+          },
+          "link": "[Ler artigo](<../Inbox/Ler artigo.md>)",
+          "note": "Inbox/Ler artigo.md",
+          "template": "Modelos/T.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "Ler artigo|Inbox|[quadro](../q/quadro.md#^rryi7u)|Ler artigo\n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 61
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "status": "A",
+                "title": "Ler artigo"
+              }
+            },
+            "note": "Inbox/Ler artigo.md"
+          },
+          {
+            "edits": [
+              {
+                "from": 12,
+                "insert": "[Ler artigo](<../Inbox/Ler artigo.md>) ^rryi7u",
+                "to": 22
+              }
+            ],
+            "inverse": [
+              {
+                "from": 12,
+                "insert": "Ler artigo",
+                "to": 58
+              }
+            ],
+            "note": "q/quadro.md"
+          }
+        ]
+      },
+      "name": "card.promote/promote-target-explicit-template",
+      "notes": {
+        "Modelos/Cru.md": {
+          "text": "{{nope}} {{title:x}} {{book}} {{time}} {{date:HH:mm}} {{date}} {{cursor:x}}\n"
+        },
+        "Modelos/Mapa.canvas": {
+          "text": "{\n\t\"nodes\":[\n\t\t{\"id\":\"n1\",\"type\":\"text\",\"text\":\"# {{title}}\\n{{folder}}\",\"x\":0,\"y\":0,\"width\":250,\"height\":60}\n\t],\n\t\"edges\":[]\n}"
+        },
+        "Modelos/Post.md": {
+          "text": "# {{title}}\n\nDe: {{source}}\n",
+          "meta": {
+            "tags": [
+              "post"
+            ]
+          }
+        },
+        "Modelos/Projeto.md": {
+          "text": "# {{title}}\n\nCriado em {{date:DD [de] MMMM [de] YYYY}} às {{time}} no livro {{book}}.\n\n## Próximos passos\n\n- [ ] {{cursor}}\n",
+          "meta": {
+            "created_at": "2026-11-01T10:00:00Z",
+            "id": "projeto",
+            "status": "ativo",
+            "tags": [
+              "projeto"
+            ],
+            "title": "Projeto"
+          }
+        },
+        "Modelos/T.md": {
+          "text": "{{title}}|{{folder}}|{{source}}|{{task}}\n"
+        },
+        "Modelos/Tarefa.md": {
+          "text": "Origem: {{source}}\n\n> {{task}}\n",
+          "meta": {
+            "tags": [
+              "tarefa"
+            ],
+            "title": "{{title}}"
+          }
+        },
+        "q/quadro.md": {
+          "text": "## A\n\n- [ ] Ler artigo\n",
+          "kind": "board"
+        }
+      },
+      "op": "card.promote"
+    },
+    {
+      "args": {
+        "date": "2026-12-05"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "daily": {
+          "folder": "Diário",
+          "format": "YYYY-MM-DD",
+          "template": "Modelos/Dia.md"
+        },
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "outputs": {
+          "Diário/2026-12-05.md": "# sábado, 5 de dezembro\n\n14:05 — \n"
+        },
+        "result": {
+          "created": true,
+          "cursor": 33,
+          "date": "2026-12-05",
+          "path": "Diário/2026-12-05.md"
+        },
+        "steps": [
+          {
+            "create": true,
+            "edits": [
+              {
+                "from": 0,
+                "insert": "# sábado, 5 de dezembro\n\n14:05 — \n",
+                "to": 0
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "insert": "",
+                "to": 34
+              }
+            ],
+            "kind": "markdown",
+            "meta": {
+              "set": {
+                "tags": [
+                  "diário",
+                  "2026"
+                ]
+              }
+            },
+            "note": "Diário/2026-12-05.md"
+          }
+        ]
+      },
+      "name": "daily.open/renderer-names-time-cursor",
+      "notes": {
+        "Modelos/Dia.md": {
+          "text": "# {{date:dddd, D [de] MMMM}}\n\n{{time}} — {{cursor}}\n",
+          "meta": {
+            "tags": [
+              "diário",
+              "{{date:YYYY}}"
+            ],
+            "title": "Dia"
+          }
+        }
+      },
+      "op": "daily.open"
+    },
+    {
+      "args": {
+        "template": "Ata"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "kind": "markdown",
+        "meta": {
+          "tags": [
+            "trabalho"
+          ],
+          "title": "Reunião semanal"
+        },
+        "now": "2026-12-03T14:05:09",
+        "path": "Trabalho/Reunião.md",
+        "seed": "t1",
+        "template": {
+          "meta": {
+            "status": "aberta",
+            "tags": [
+              "ata",
+              "trabalho"
+            ],
+            "title": "Ata"
+          },
+          "path": "Modelos/Ata.md",
+          "text": "## Ata {{date:DD/MM}}\n\n- Presentes: {{cursor}}\n- Livro: {{book}} ({{folder}})\n"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 26,
+            "insert": "\n## Ata 03/12\n\n- Presentes: \n- Livro: Pessoal (Trabalho)\n",
+            "to": 26
+          }
+        ],
+        "inverse": [
+          {
+            "from": 26,
+            "insert": "",
+            "to": 83
+          }
+        ],
+        "meta": {
+          "set": {
+            "status": "aberta",
+            "tags": [
+              "trabalho",
+              "ata"
+            ]
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "tags": [
+              "trabalho"
+            ]
+          },
+          "unset": [
+            "status"
+          ]
+        },
+        "output": "# Reunião\n\nPauta inicial.\n\n## Ata 03/12\n\n- Presentes: \n- Livro: Pessoal (Trabalho)\n",
+        "result": {
+          "cursor": 54,
+          "from": 27,
+          "template": "Modelos/Ata.md",
+          "to": 83
+        }
+      },
+      "input": "# Reunião\n\nPauta inicial.\n",
+      "name": "template.insert/append-meta-merge",
+      "op": "template.insert"
+    },
+    {
+      "args": {
+        "at": {
+          "line": 5
+        },
+        "template": "Modelos/Linha.md"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "frontmatter": "inline",
+        "kind": "markdown",
+        "now": "2026-12-03T14:05:09",
+        "path": "Diário.md",
+        "seed": "t1",
+        "template": {
+          "path": "Modelos/Linha.md",
+          "text": "---\ntags: [x]\n---\nInserido {{title}}\n"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 18,
+            "insert": "tags:\n  - x\n",
+            "to": 18
+          },
+          {
+            "from": 29,
+            "insert": "Inserido Diário\n",
+            "to": 29
+          }
+        ],
+        "inverse": [
+          {
+            "from": 18,
+            "insert": "",
+            "to": 30
+          },
+          {
+            "from": 41,
+            "insert": "",
+            "to": 57
+          }
+        ],
+        "output": "---\ntitle: Diário\ntags:\n  - x\n---\n# Hoje\nInserido Diário\nlinha 2\n",
+        "result": {
+          "from": 41,
+          "template": "Modelos/Linha.md",
+          "to": 57
+        }
+      },
+      "input": "---\ntitle: Diário\n---\n# Hoje\nlinha 2\n",
+      "name": "template.insert/at-line-inline",
+      "op": "template.insert",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "at": {
+          "line": 2
+        },
+        "template": "Modelos/Linha.md"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "frontmatter": "inline",
+        "kind": "markdown",
+        "now": "2026-12-03T14:05:09",
+        "path": "Diário.md",
+        "seed": "t1",
+        "template": {
+          "path": "Modelos/Linha.md",
+          "text": "---\ntags: [x]\n---\nInserido {{title}}\n"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 18,
+            "insert": "tags:\n  - x\n",
+            "to": 18
+          },
+          {
+            "from": 22,
+            "insert": "Inserido Diário\n",
+            "to": 22
+          }
+        ],
+        "inverse": [
+          {
+            "from": 18,
+            "insert": "",
+            "to": 30
+          },
+          {
+            "from": 34,
+            "insert": "",
+            "to": 50
+          }
+        ],
+        "output": "---\ntitle: Diário\ntags:\n  - x\n---\nInserido Diário\n# Hoje\n",
+        "result": {
+          "from": 34,
+          "template": "Modelos/Linha.md",
+          "to": 50
+        }
+      },
+      "input": "---\ntitle: Diário\n---\n# Hoje\n",
+      "name": "template.insert/at-line-in-frontmatter-clamped",
+      "op": "template.insert",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "at": {
+          "cursor": 7
+        },
+        "template": "C"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "kind": "markdown",
+        "now": "2026-12-03T14:05:09",
+        "path": "Notas/x.md",
+        "seed": "t1",
+        "template": {
+          "path": "Modelos/C.md",
+          "text": "[{{cursor}}]"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 7,
+            "insert": "[]",
+            "to": 7
+          }
+        ],
+        "inverse": [
+          {
+            "from": 7,
+            "insert": "",
+            "to": 9
+          }
+        ],
+        "output": "Olá 😀 []mundo\n",
+        "result": {
+          "cursor": 8,
+          "from": 7,
+          "template": "Modelos/C.md",
+          "to": 9
+        }
+      },
+      "input": "Olá 😀 mundo\n",
+      "name": "template.insert/at-cursor-non-bmp",
+      "op": "template.insert",
+      "tags": [
+        "non-bmp"
+      ]
+    },
+    {
+      "args": {
+        "at": {
+          "cursor": 0
+        },
+        "template": "Topo"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "frontmatter": "inline",
+        "kind": "markdown",
+        "now": "2026-12-03T14:05:09",
+        "path": "y.md",
+        "seed": "t1",
+        "template": {
+          "path": "Modelos/Topo.md",
+          "text": "---\ntags: [a]\n---\nTopo\n"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 0,
+            "insert": "---\ntags:\n  - a\n---\nTopo\n",
+            "to": 0
+          }
+        ],
+        "inverse": [
+          {
+            "from": 0,
+            "insert": "",
+            "to": 25
+          }
+        ],
+        "output": "---\ntags:\n  - a\n---\nTopo\ncorpo\n",
+        "result": {
+          "from": 20,
+          "template": "Modelos/Topo.md",
+          "to": 25
+        }
+      },
+      "input": "corpo\n",
+      "name": "template.insert/no-frontmatter-at-zero-inline",
+      "op": "template.insert",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "at": {
+          "line": 2
+        },
+        "template": "Ata"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "kind": "markdown",
+        "meta": {
+          "tags": [
+            "trabalho"
+          ],
+          "title": "Reunião semanal"
+        },
+        "now": "2026-12-03T14:05:09",
+        "path": "Trabalho/Reunião.md",
+        "seed": "t1",
+        "template": {
+          "meta": {
+            "status": "aberta",
+            "tags": [
+              "ata",
+              "trabalho"
+            ],
+            "title": "Ata"
+          },
+          "path": "Modelos/Ata.md",
+          "text": "## Ata {{date:DD/MM}}\n\n- Presentes: {{cursor}}\n- Livro: {{book}} ({{folder}})\n"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 11,
+            "insert": "## Ata 03/12\r\n\r\n- Presentes: \r\n- Livro: Pessoal (Trabalho)\r\n",
+            "to": 11
+          }
+        ],
+        "inverse": [
+          {
+            "from": 11,
+            "insert": "",
+            "to": 71
+          }
+        ],
+        "meta": {
+          "set": {
+            "status": "aberta",
+            "tags": [
+              "trabalho",
+              "ata"
+            ]
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "tags": [
+              "trabalho"
+            ]
+          },
+          "unset": [
+            "status"
+          ]
+        },
+        "output": "# Reunião\r\n## Ata 03/12\r\n\r\n- Presentes: \r\n- Livro: Pessoal (Trabalho)\r\n",
+        "result": {
+          "cursor": 40,
+          "from": 11,
+          "template": "Modelos/Ata.md",
+          "to": 71
+        }
+      },
+      "input": "# Reunião\r\n",
+      "name": "template.insert/crlf-note",
+      "op": "template.insert"
+    },
+    {
+      "args": {
+        "template": "Outro"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "kind": "markdown",
+        "meta": {
+          "tags": [
+            "trabalho"
+          ],
+          "title": "Reunião semanal"
+        },
+        "now": "2026-12-03T14:05:09",
+        "path": "Trabalho/Reunião.md",
+        "seed": "t1",
+        "template": {
+          "meta": {
+            "status": "aberta",
+            "tags": [
+              "ata",
+              "trabalho"
+            ],
+            "title": "Ata"
+          },
+          "path": "Modelos/Ata.md",
+          "text": "## Ata {{date:DD/MM}}\n\n- Presentes: {{cursor}}\n- Livro: {{book}} ({{folder}})\n"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "input": "x\n",
+      "name": "template.insert/template-not-handed",
+      "op": "template.insert"
+    },
+    {
+      "args": {
+        "template": "Mapa"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "kind": "markdown",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "template": {
+          "path": "Modelos/Mapa.canvas",
+          "text": "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "template.insert/canvas-template",
+      "op": "template.insert"
+    },
+    {
+      "args": {
+        "template": "Ata"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "kind": "board",
+        "now": "2026-12-03T14:05:09",
+        "seed": "t1",
+        "template": {
+          "meta": {
+            "status": "aberta",
+            "tags": [
+              "ata",
+              "trabalho"
+            ],
+            "title": "Ata"
+          },
+          "path": "Modelos/Ata.md",
+          "text": "## Ata {{date:DD/MM}}\n\n- Presentes: {{cursor}}\n- Livro: {{book}} ({{folder}})\n"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "wrong_kind"
+        }
+      },
+      "input": "## A\n",
+      "name": "template.insert/board-wrong-kind",
+      "op": "template.insert"
+    },
+    {
+      "args": {
+        "at": {
+          "cursor": 0,
+          "line": 1
+        },
+        "template": "C"
+      },
+      "ctx": {
+        "book": "Pessoal",
+        "kind": "markdown",
+        "now": "2026-12-03T14:05:09",
+        "path": "Notas/x.md",
+        "seed": "t1",
+        "template": {
+          "path": "Modelos/C.md",
+          "text": "[{{cursor}}]"
+        },
+        "today": "2026-12-03"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "template.insert/both-positions",
+      "op": "template.insert"
+    }
+  ]
+}
