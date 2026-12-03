@@ -20,6 +20,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/favicons"
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/invites"
@@ -147,6 +148,7 @@ func TestAgentToken_EveryRouteOfTheAPI(t *testing.T) {
 			audit.NewHandlers(nil, res).Register,
 			notesH.Register,
 			notesH.RegisterOps,
+			favicons.NewHandlers(nil).Register,
 			agent.NewHandlers(agentSvc, res).Register,
 			feed.NewHandler(nil).Register,
 			func(r fiber.Router) { invites.NewHandlers(nil).RegisterAuthed(r, nil) },
@@ -162,7 +164,7 @@ func TestAgentToken_EveryRouteOfTheAPI(t *testing.T) {
 			continue
 		}
 		key := rt.Method + " " + rt.Path
-		path := strings.NewReplacer(":vault", vault.String(), ":id", "n1", ":user", uuid.NewString(), ":role", uuid.NewString(), ":slug", "s", ":token", "t").Replace(rt.Path)
+		path := strings.NewReplacer(":vault", vault.String(), ":id", "n1", ":user", uuid.NewString(), ":role", uuid.NewString(), ":slug", "s", ":token", "t", ":host", "example.com").Replace(rt.Path)
 		req := httptest.NewRequest(rt.Method, path, strings.NewReader("{}"))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+secret)

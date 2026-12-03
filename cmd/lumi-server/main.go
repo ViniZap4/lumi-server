@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -41,6 +42,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/calendar"
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/favicons"
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/files"
@@ -243,6 +245,7 @@ type config struct {
 	metricsVaultLabels bool          // LUMI_METRICS_VAULT_LABELS
 	publishEnabled     bool          // LUMI_PUBLISH_ENABLED
 	maxFileMB          int           // LUMI_MAX_FILE_MB (attachments, default 25)
+	faviconCacheDir    string        // LUMI_FAVICON_CACHE_DIR (default <LUMI_ROOT>/.cache/favicons)
 }
 
 func loadConfig() (config, error) {
@@ -319,6 +322,12 @@ func loadConfig() (config, error) {
 	c.publishEnabled = envBool("LUMI_PUBLISH_ENABLED", false)
 	if c.maxFileMB, err = envInt("LUMI_MAX_FILE_MB", files.DefaultMaxMB); err != nil {
 		return config{}, err
+	}
+	c.faviconCacheDir = strings.TrimSpace(os.Getenv("LUMI_FAVICON_CACHE_DIR"))
+	if c.faviconCacheDir == "" && c.root != "" {
+		// Hidden: fswatch and the vault scan skip dot directories, and no
+		// vault slug can start with a dot.
+		c.faviconCacheDir = filepath.Join(c.root, ".cache", "favicons")
 	}
 	if c.admin, err = loadAdminConfig(c); err != nil {
 		return config{}, err
@@ -792,6 +801,12 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		Feed:          broker,
 	})
 
+	faviconSvc, err := favicons.NewService(cfg.faviconCacheDir, zlog)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	go faviconSvc.RunJanitor(ctx, 6*time.Hour)
+
 	filesSvc := files.NewService(fsMgr, vaultStore, noteStore, broker, auditStore, fedResolver, int64(cfg.maxFileMB)<<20)
 	// Link ops (note.move, links.convert) resolve attachments too.
 	notesSvc.SetAttachmentLister(func(ctx context.Context, vaultID uuid.UUID) ([]string, error) {
@@ -900,6 +915,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			notes.NewHandlers(notesSvc).Register,
 			notes.NewHandlers(notesSvc).RegisterOps,
 			files.NewHandlers(filesSvc).Register,
+			favicons.NewHandlers(faviconSvc).Register,
 			agent.NewHandlers(agentSvc, fedResolver).Register,
 			calendarHandlers.Register,
 			feed.NewHandler(broker).Register,
