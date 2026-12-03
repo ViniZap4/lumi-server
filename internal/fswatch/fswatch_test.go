@@ -166,10 +166,15 @@ func TestDebounceCoalesces(t *testing.T) {
 
 	// Simulate vim's atomic-save burst: rapid-fire writes that should
 	// fold into a single handler invocation.
+	start := time.Now()
 	for i := 0; i < 5; i++ {
 		_ = os.WriteFile(notePath, []byte("iter\n"), 0o644)
 		time.Sleep(10 * time.Millisecond)
 	}
+	// On a starved runner the 10 ms sleeps can stretch past the window and
+	// the "burst" is no longer one: allow one more event per window it took.
+	burst := time.Since(start)
+	allowed := int64(2) + int64(burst/(400*time.Millisecond))
 
 	// Wait for the debounce timer to fire.
 	if _, ok := rec.waitForEvent(3 * time.Second); !ok {
@@ -187,8 +192,8 @@ func TestDebounceCoalesces(t *testing.T) {
 		}
 	}
 done:
-	if count > 2 {
-		t.Fatalf("expected <=2 coalesced events, got %d", count)
+	if count > allowed {
+		t.Fatalf("expected <=%d coalesced events (burst took %s), got %d", allowed, burst, count)
 	}
 }
 
