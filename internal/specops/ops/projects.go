@@ -1046,7 +1046,14 @@ func (p *pmProject) findBoard(in *MultiIn, ctx *Ctx, v string) string {
 	if p.backlog != "" && (v == p.backlog || v == strings.TrimSuffix(p.backlog, ".md") || v == "backlog" || v == "backlog.md") {
 		return p.backlog
 	}
-	return p.findSprint(in, ctx, v)
+	if s := p.findSprint(in, ctx, v); s != "" {
+		return s
+	}
+	// a sprint name a client completed into a path ("S1" → "S1.md")
+	if t := strings.TrimSuffix(v, ".md"); t != v && !strings.Contains(t, "/") {
+		return p.findSprint(in, ctx, t)
+	}
+	return ""
 }
 
 // insertCardAt plans inserting one card body at index of lane.

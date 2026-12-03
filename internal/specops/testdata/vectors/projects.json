@@ -7542,7 +7542,7 @@
     },
     {
       "args": {
-        "board": "2026-S49",
+        "board": "2026-S49.md",
         "issue": "proj/app/notas/APP-5 Docs",
         "to_index": 0,
         "to_lane": "A fazer"
