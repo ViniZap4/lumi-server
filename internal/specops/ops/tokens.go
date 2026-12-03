@@ -37,6 +37,7 @@ var (
 	reTokEst      = regexp.MustCompile(`\[est::[ \t]*([0-9]+(?:\.[0-9]+)?)[ \t]*\]`)
 	reTokDone     = regexp.MustCompile(`✅[ \t]*(\d{4}-\d{2}-\d{2})`)
 	reTokCreated  = regexp.MustCompile(`➕[ \t]*(\d{4}-\d{2}-\d{2})`)
+	reTokCancel   = regexp.MustCompile(`❌[ \t]*(\d{4}-\d{2}-\d{2})`)
 	reTokTag      = regexp.MustCompile(`#([\p{L}\p{N}_/-]+)`)
 	reTokUser     = regexp.MustCompile(`@([A-Za-z0-9_][A-Za-z0-9_.-]*)`)
 	reTokID       = regexp.MustCompile(`[ \t]\^([A-Za-z0-9-]+)[ \t]*$`)
@@ -82,6 +83,7 @@ func ParseTokens(line string) []Token {
 	add("est", reTokEst, true)
 	add("done", reTokDone, true)
 	add("created", reTokCreated, true)
+	add("cancelled", reTokCancel, true)
 	for _, m := range reTokTag.FindAllStringSubmatchIndex(masked, -1) {
 		if !tokBoundary(line, m[0]) || taken[m[0]] {
 			continue
@@ -145,6 +147,7 @@ type CardMeta struct {
 	Est       *float64 `json:"est,omitempty"`
 	Created   string   `json:"created,omitempty"`
 	Done      string   `json:"done,omitempty"`
+	Cancelled string   `json:"cancelled,omitempty"`
 	ID        string   `json:"id,omitempty"`
 }
 
@@ -172,6 +175,8 @@ func metaOf(line string) CardMeta {
 			m.Created = t.Value
 		case "done":
 			m.Done = t.Value
+		case "cancelled":
+			m.Cancelled = t.Value
 		case "id":
 			m.ID = t.Value
 		}
@@ -181,7 +186,7 @@ func metaOf(line string) CardMeta {
 
 func (m CardMeta) isZero() bool {
 	return m.Due == "" && m.Time == "" && m.Priority == "" && len(m.Tags) == 0 && len(m.Assignees) == 0 &&
-		m.Est == nil && m.Created == "" && m.Done == "" && m.ID == ""
+		m.Est == nil && m.Created == "" && m.Done == "" && m.Cancelled == "" && m.ID == ""
 }
 
 // MetaChange is card.setMeta / task meta args.
@@ -193,6 +198,8 @@ type MetaChange struct {
 		Est      nullable `json:"est"`
 		Created  nullable `json:"created"`
 		Done     nullable `json:"done"`
+		// Cancelled is the ❌ stamp (status changes; not a card.setMeta arg).
+		Cancelled nullable `json:"-"`
 	} `json:"set"`
 	Tags      *addRemove `json:"tags,omitempty"`
 	Assignees *addRemove `json:"assignees,omitempty"`
@@ -259,6 +266,8 @@ func tokenText(field, v string) string {
 		return "➕ " + v
 	case "done":
 		return "✅ " + v
+	case "cancelled":
+		return "❌ " + v
 	}
 	return ""
 }
@@ -305,7 +314,7 @@ func planLineMeta(line string, ch MetaChange) ([]Edit, *OpError) {
 		}
 		if !n.Null {
 			switch field {
-			case "due", "created", "done":
+			case "due", "created", "done", "cancelled":
 				if !isoDate(n.S) {
 					return errf(ErrInvalidArgs, "%s must be YYYY-MM-DD", field)
 				}
@@ -390,7 +399,7 @@ func planLineMeta(line string, ch MetaChange) ([]Edit, *OpError) {
 	for _, f := range []struct {
 		name string
 		n    *nullable
-	}{{"est", &ch.Set.Est}, {"created", &ch.Set.Created}, {"done", &ch.Set.Done}} {
+	}{{"est", &ch.Set.Est}, {"created", &ch.Set.Created}, {"done", &ch.Set.Done}, {"cancelled", &ch.Set.Cancelled}} {
 		if err := scalar(f.name, f.n); err != nil {
 			return nil, err
 		}

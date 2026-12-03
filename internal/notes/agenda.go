@@ -12,6 +12,7 @@ package notes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 
@@ -45,6 +46,29 @@ func (s *Service) settingsFor(ctx context.Context, vaultID uuid.UUID) domain.Boo
 	return b
 }
 
+// taskStatuses is the book's status registry for planners (nil = the
+// default registry).
+func taskStatuses(b domain.BookSettings) []ops.TaskStatus {
+	if len(b.TaskStatuses) == 0 {
+		return nil
+	}
+	out := make([]ops.TaskStatus, len(b.TaskStatuses))
+	for i, t := range b.TaskStatuses {
+		out[i] = ops.TaskStatus{Symbol: t.Symbol, Name: t.Name, Type: t.Type, Next: t.Next, Icon: t.Icon, Tone: t.Tone}
+	}
+	return out
+}
+
+// statusKey fingerprints a registry (the agenda index rebuilds a book when
+// it changes, like the daily setting).
+func statusKey(ts []ops.TaskStatus) string {
+	if len(ts) == 0 {
+		return ""
+	}
+	raw, _ := json.Marshal(ts)
+	return string(raw)
+}
+
 func dailyConfig(b domain.BookSettings) *ops.DailyConfig {
 	d := b.EffectiveDaily()
 	return &ops.DailyConfig{Folder: d.Folder, Format: d.Format, Template: d.Template}
@@ -64,9 +88,10 @@ type agendaNoteEntry struct {
 }
 
 type bookAgenda struct {
-	mu    sync.Mutex
-	daily ops.DailyConfig
-	notes map[string]agendaNoteEntry
+	mu       sync.Mutex
+	daily    ops.DailyConfig
+	statuses string // statusKey of the registry the entries were built with
+	notes    map[string]agendaNoteEntry
 }
 
 type agendaIndex struct {
@@ -130,18 +155,21 @@ func (s *Service) agendaItems(ctx context.Context, vaultID uuid.UUID) ([]ops.Age
 	if err != nil {
 		return nil, nil, false, err
 	}
-	daily := dailyConfig(s.settingsFor(ctx, vaultID))
+	bs := s.settingsFor(ctx, vaultID)
+	daily := dailyConfig(bs)
+	statuses := taskStatuses(bs)
 	b := s.agendaBook(vaultID)
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.daily != *daily {
+	if b.daily != *daily || b.statuses != statusKey(statuses) {
 		b.daily = *daily
+		b.statuses = statusKey(statuses)
 		b.notes = map[string]agendaNoteEntry{}
 	}
 	seen := make(map[string]bool, len(all))
 	ids := make(map[string]string, len(all))
 	var items []ops.AgendaItem
-	pctx := ops.Ctx{Frontmatter: ops.FrontmatterExternal, Daily: daily}
+	pctx := ops.Ctx{Frontmatter: ops.FrontmatterExternal, Daily: daily, TaskStatuses: statuses}
 	for _, n := range all {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, false, err

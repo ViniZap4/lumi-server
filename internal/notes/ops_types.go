@@ -298,7 +298,7 @@ type csOp struct {
 }
 
 // addressKeys are the args that address a target (no free text).
-var addressKeys = []string{"card", "task", "item", "lane", "id", "ids", "from", "to", "parent", "after", "board", "sprint", "backlog", "next", "path", "project", "cards"}
+var addressKeys = []string{"card", "task", "item", "lane", "id", "ids", "from", "to", "parent", "after", "board", "sprint", "backlog", "next", "path", "project", "cards", "issue", "field"}
 
 func opAddress(raw json.RawMessage) map[string]any {
 	var m map[string]any

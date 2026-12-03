@@ -58,7 +58,13 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 		}
 	}
 	sprint := str("sprint")
-	proj := strings.TrimSuffix(str("project"), "/")
+	proj := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(str("project"), "/"), "project.md"), "/")
+	if proj == "." {
+		proj = ""
+	}
+	if name == "issue.set" {
+		proj = issueProjectDir(str("issue"), all)
+	}
 	for _, p := range all {
 		base := path.Base(p)
 		switch {
@@ -69,8 +75,11 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 		case base == "backlog.md" && path.Dir(p) == "." && sprint != "":
 			set[p] = true
 		}
-		if name == "project.status" && proj != "" {
-			if p == path.Join(proj, "backlog.md") || strings.HasPrefix(p, path.Join(proj, "sprints")+"/") {
+		if projectWideOps[name] && (proj != "" || str("project") != "") {
+			// SPEC-PROJECTS: every note of the project folder (backlog,
+			// sprints, milestones, epics, issues). A project at the book
+			// root reads the whole book (bounded by maxMultiNotes).
+			if proj == "" || strings.HasPrefix(p, proj+"/") {
 				set[p] = true
 			}
 		}
@@ -80,6 +89,32 @@ func multiNeededPaths(name string, raw json.RawMessage, all []string) []string {
 		out = append(out, p)
 	}
 	return out
+}
+
+// projectWideOps read a whole project folder (docs/SPEC-PROJECTS.md).
+var projectWideOps = map[string]bool{
+	"project.status": true, "roadmap.read": true, "milestone.create": true, "epic.create": true,
+	"issue.create": true, "issue.set": true,
+}
+
+// issueProjectDir is the folder above an issue holding project.md (up to
+// three levels, like the planners' projectRoot), or "".
+func issueProjectDir(issue string, all []string) string {
+	if issue == "" {
+		return ""
+	}
+	has := make(map[string]bool, len(all))
+	for _, p := range all {
+		has[p] = true
+	}
+	d := path.Dir(issue)
+	for i := 0; i < 3 && d != "." && d != "/"; i++ {
+		if has[d+"/project.md"] {
+			return d
+		}
+		d = path.Dir(d)
+	}
+	return ""
 }
 
 // execMulti runs one multi-note op.

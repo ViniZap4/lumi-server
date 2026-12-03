@@ -36,7 +36,10 @@
         "rules": {"type": "array", "items": {"type": "object", "required": ["folder"], "additionalProperties": false,
           "properties": {"folder": {"type": "string"}, "template": {"type": "string"}, "name": {"type": "string"}, "kind": {"enum": ["note", "board", "canvas"]}, "promote_target": {"type": "boolean"}}}},
         "template": {"type": "object", "required": ["path", "text"], "additionalProperties": false,
-          "properties": {"path": {"type": "string"}, "text": {"type": "string"}, "kind": {"type": "string"}, "meta": {"type": "object"}}}
+          "properties": {"path": {"type": "string"}, "text": {"type": "string"}, "kind": {"type": "string"}, "meta": {"type": "object"}}},
+        "task_statuses": {"type": "array", "items": {"type": "object", "required": ["symbol", "name", "type", "next"], "additionalProperties": false,
+          "properties": {"symbol": {"type": "string"}, "name": {"type": "string"}, "type": {"enum": ["TODO", "IN_PROGRESS", "DONE", "CANCELLED", "NON_TASK"]},
+            "next": {"type": "string"}, "icon": {"type": "string"}, "tone": {"type": "string"}}}}
       }
     },
     "error": {

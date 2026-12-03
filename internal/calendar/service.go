@@ -115,6 +115,10 @@ type SettingsView struct {
 	Daily     domain.DailySettings     `json:"daily"`
 	Templates domain.TemplatesSettings `json:"templates"`
 	Rules     []domain.FolderRule      `json:"rules"`
+	// TaskStatuses is the effective registry (the defaults when the book
+	// never chose one); TaskStatusesCustom tells them apart.
+	TaskStatuses       []domain.TaskStatus `json:"task_statuses"`
+	TaskStatusesCustom bool                `json:"task_statuses_custom"`
 }
 
 func viewOf(b domain.BookSettings) SettingsView {
@@ -122,8 +126,15 @@ func viewOf(b domain.BookSettings) SettingsView {
 	if rules == nil {
 		rules = []domain.FolderRule{}
 	}
-	return SettingsView{Timezone: b.Zone(), Daily: b.EffectiveDaily(),
-		Templates: domain.TemplatesSettings{Folder: b.TemplatesFolder()}, Rules: rules}
+	v := SettingsView{Timezone: b.Zone(), Daily: b.EffectiveDaily(),
+		Templates: domain.TemplatesSettings{Folder: b.TemplatesFolder()}, Rules: rules,
+		TaskStatuses: b.TaskStatuses, TaskStatusesCustom: len(b.TaskStatuses) > 0}
+	if len(b.TaskStatuses) == 0 {
+		for _, t := range ops.DefaultTaskStatuses {
+			v.TaskStatuses = append(v.TaskStatuses, domain.TaskStatus{Symbol: t.Symbol, Name: t.Name, Type: t.Type, Next: t.Next, Icon: t.Icon, Tone: t.Tone})
+		}
+	}
+	return v
 }
 
 // SettingsPatch is PATCH /api/vaults/:vault/settings (absent = keep).
@@ -133,6 +144,9 @@ type SettingsPatch struct {
 	Daily     *domain.DailySettings     `json:"daily"`
 	Templates *domain.TemplatesSettings `json:"templates"`
 	Rules     *[]domain.FolderRule      `json:"rules"`
+	// TaskStatuses replaces the registry; [] restores the defaults (null or
+	// absent keeps it).
+	TaskStatuses *[]domain.TaskStatus `json:"task_statuses"`
 }
 
 // normalizeTemplates validates templates.folder and rules with the shared
@@ -152,6 +166,20 @@ func normalizeTemplates(folder string, rules []domain.FolderRule) (string, []dom
 		res[i] = domain.FolderRule(r)
 	}
 	return f, res, nil
+}
+
+// validTaskStatuses checks a registry with the planners' rule
+// (ops.ValidateTaskStatuses: 1–64 entries, unique one-character symbols,
+// a TODO space and a DONE x, next naming an entry, short icon/tone tokens).
+func validTaskStatuses(ts []domain.TaskStatus) error {
+	list := make([]ops.TaskStatus, len(ts))
+	for i, t := range ts {
+		list[i] = ops.TaskStatus{Symbol: t.Symbol, Name: strings.TrimSpace(t.Name), Type: t.Type, Next: t.Next, Icon: t.Icon, Tone: t.Tone}
+	}
+	if msg := ops.ValidateTaskStatuses(list); msg != "" {
+		return fmt.Errorf("%w: task_statuses: %s", domain.ErrValidation, msg)
+	}
+	return nil
 }
 
 func validFolder(p string) bool {
@@ -231,12 +259,28 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 			b.Rules = nil
 		}
 	}
+	if p.TaskStatuses != nil {
+		ts := *p.TaskStatuses
+		if len(ts) == 0 {
+			b.TaskStatuses = nil
+		} else {
+			if err := validTaskStatuses(ts); err != nil {
+				return SettingsView{}, err
+			}
+			clean := make([]domain.TaskStatus, len(ts))
+			for i, t := range ts {
+				t.Name = strings.TrimSpace(t.Name)
+				clean[i] = t
+			}
+			b.TaskStatuses = clean
+		}
+	}
 	if err := s.store.SetBookSettings(ctx, vaultID, b); err != nil {
 		return SettingsView{}, err
 	}
 	vid := vaultID
 	s.record(ctx, userID, &vid, domain.ActionBookSettingsSet, map[string]any{"timezone": p.Timezone != nil, "daily": p.Daily != nil,
-		"templates": p.Templates != nil, "rules": p.Rules != nil})
+		"templates": p.Templates != nil, "rules": p.Rules != nil, "task_statuses": p.TaskStatuses != nil})
 	if s.feed != nil {
 		s.feed.VaultUpdated(vaultID, "settings")
 	}

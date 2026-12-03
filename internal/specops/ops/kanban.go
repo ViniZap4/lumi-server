@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 )
 
 // Card is one board card. Offsets are bytes into Board.Text.
@@ -19,11 +18,13 @@ type Card struct {
 	Raw         string
 	Marker      string
 	HasCheckbox bool
-	CheckOffset int // byte offset of the checkbox character, or -1
-	CheckLen    int // byte length of the checkbox character
-	Checked     bool
-	TextStart   int // after marker + checkbox
-	TextEnd     int // end of the last line's content (no EOL)
+	CheckOffset int    // byte offset of the checkbox character, or -1
+	CheckLen    int    // byte length of the checkbox character
+	Checked     bool   // done under the default registry (DONE / CANCELLED)
+	Status      string // the status character ("" without a checkbox)
+	Modifier    string // "" or ! ? * (compound marker)
+	TextStart   int    // after marker + checkbox
+	TextEnd     int    // end of the last line's content (no EOL)
 	Text        string
 	Indent      string
 }
@@ -106,17 +107,11 @@ func itemMatch(s string) (n int, marker string, box, boxLen int, ok bool) {
 		return 0, "", -1, 0, false
 	}
 	n, marker, box = i, s[:1], -1
-	if i < len(s) && s[i] == '[' {
-		r, sz := utf8.DecodeRuneInString(s[i+1:])
-		if sz > 0 && r != '\n' && r != '\r' && r < 0x10000 && r != utf8.RuneError {
-			j := i + 1 + sz
-			if j < len(s) && s[j] == ']' && (j+1 == len(s) || s[j+1] == ' ' || s[j+1] == '\t') {
-				box, boxLen = i+1, sz
-				n = j + 1
-				if n < len(s) && (s[n] == ' ' || s[n] == '\t') {
-					n++
-				}
-			}
+	if cb, ok := ParseCheckbox(s, i); ok {
+		box, boxLen = cb.Box, cb.BoxLen
+		n = cb.End
+		if n < len(s) && (s[n] == ' ' || s[n] == '\t') {
+			n++
 		}
 	}
 	return n, marker, box, boxLen, true
@@ -297,7 +292,11 @@ func ParseKanban(text string) *Board {
 			if box >= 0 {
 				cd.CheckOffset = l.start + box
 				cd.CheckLen = boxLen
-				cd.Checked = l.s[box:box+boxLen] != " "
+				cd.Status = l.s[box : box+boxLen]
+				if cb, ok := ParseCheckbox(l.s, box-1); ok {
+					cd.Modifier = cb.Modifier
+				}
+				cd.Checked = defaultStatusSet.Of(cd.Status).Done()
 			}
 			if _, seen := markers[marker]; !seen {
 				markerOrder = append(markerOrder, marker)

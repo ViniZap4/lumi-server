@@ -83,8 +83,12 @@ type Ctx struct {
 	// Template is the template note a single-note op names
 	// (template.insert); the runner reads it.
 	Template *TemplateNote `json:"template,omitempty"`
+	// TaskStatuses is the book's status registry (book_settings
+	// task_statuses; SPEC-PROJECTS §2). Empty = DefaultTaskStatuses.
+	TaskStatuses []TaskStatus `json:"task_statuses,omitempty"`
 
-	idn int
+	idn       int
+	statusSet *StatusSet
 }
 
 func (c *Ctx) inline() bool { return c.Frontmatter == FrontmatterInline }
