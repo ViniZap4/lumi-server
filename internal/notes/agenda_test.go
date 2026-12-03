@@ -15,15 +15,17 @@ import (
 
 type agendaOut struct {
 	Items []struct {
-		Kind   string `json:"kind"`
-		Note   string `json:"note"`
-		NoteID string `json:"note_id"`
-		Title  string `json:"title"`
-		Date   string `json:"date"`
-		Due    string `json:"due"`
-		Time   string `json:"time"`
-		Lane   string `json:"lane"`
-		Done   bool   `json:"done"`
+		Kind     string `json:"kind"`
+		Note     string `json:"note"`
+		NoteID   string `json:"note_id"`
+		Title    string `json:"title"`
+		Date     string `json:"date"`
+		Due      string `json:"due"`
+		Time     string `json:"time"`
+		Lane     string `json:"lane"`
+		Done     bool   `json:"done"`
+		Linked   string `json:"linked_note"`
+		LinkedID string `json:"linked_note_id"`
 	} `json:"items"`
 	Today string `json:"today"`
 }
@@ -113,6 +115,49 @@ func TestOps_AgendaIndex(t *testing.T) {
 	stranger := uuid.New()
 	if r := f.do("POST", "/api/vaults/"+f.vault.ID.String()+"/ops", map[string]any{"ops": []any{op("agenda.read", "", map[string]any{"from": "2026-12-02", "to": "2026-12-08"})}}, map[string]string{"X-Test-User": stranger.String()}); r.status != 403 {
 		t.Fatalf("stranger: %d", r.status)
+	}
+}
+
+// A promoted task keeps its date tokens and the new note gets the same
+// dates in its frontmatter: the index answers ONE item, the task, with
+// linked_note (SPEC-DATES §3.2). Once the dates differ both are listed.
+func TestOps_AgendaDedupesPromoted(t *testing.T) {
+	f := newOpsFixture(t)
+	f.svc.now = func() time.Time { return time.Date(2026, 12, 3, 15, 0, 0, 0, time.UTC) }
+	f.svc.SetBookSettings(staticSettings{})
+	week := map[string]any{"from": "2026-12-02", "to": "2026-12-08"}
+	s := f.note("Semana", "markdown", "- [ ] Ligar 📅 2026-12-04\n")
+	if _, out := f.agenda(week); titles(out) != "2026-12-04 Ligar" {
+		t.Fatalf("before promote: %s", titles(out))
+	}
+	r := f.ops(map[string]any{"ops": []any{op("task.promote", "", map[string]any{
+		"note": s.Path, "task": map[string]any{"h": ops.Hash("- [ ] Ligar 📅 2026-12-04"), "n": 0},
+	})}})
+	if r.status != 200 || !r.body.Results[0].OK {
+		t.Fatalf("promote: %d %s", r.status, r.raw)
+	}
+	np := r.body.Results[0].Result.(map[string]any)["note"].(string)
+	n, err := f.svc.notes.GetByPath(context.Background(), f.vault.ID, np)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.BumpContent(context.Background(), f.vault.ID, s.ID)
+	_, out := f.agenda(week)
+	if len(out.Items) != 1 || out.Items[0].Kind != "task" || out.Items[0].Linked != np || out.Items[0].LinkedID != n.ID || out.Items[0].NoteID != s.ID {
+		t.Fatalf("after promote want one task linking %s: %+v", np, out.Items)
+	}
+	// Only notes asked for: no task stands for the note, so it is listed.
+	if _, out := f.agenda(map[string]any{"from": "2026-12-02", "to": "2026-12-08", "include": []string{"notes"}}); len(out.Items) != 1 || out.Items[0].Kind != "note" {
+		t.Fatalf("notes only: %+v", out.Items)
+	}
+	// The user moves the note's due: both items come back.
+	r = f.ops(map[string]any{"ops": []any{op("date.set", n.ID, map[string]any{"target": map[string]any{"note": true}, "field": "due", "value": "2026-12-06"})}})
+	if r.status != 200 || !r.body.Results[0].OK {
+		t.Fatalf("date.set: %d %s", r.status, r.raw)
+	}
+	_, out = f.agenda(week)
+	if len(out.Items) != 2 || out.Items[0].Linked != "" || out.Items[1].Kind != "note" || out.Items[1].Date != "2026-12-06" {
+		t.Fatalf("dates differ, want both: %+v", out.Items)
 	}
 }
 

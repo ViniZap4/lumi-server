@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"sync"
 
 	"github.com/google/uuid"
@@ -75,10 +76,12 @@ func dailyConfig(b domain.BookSettings) *ops.DailyConfig {
 }
 
 // AgendaEntry is one agenda item plus the note id (items name notes by
-// path, like the local planner).
+// path, like the local planner) and, for a task or card standing for a
+// promoted note, that note's id.
 type AgendaEntry struct {
 	ops.AgendaItem
-	NoteID string `json:"note_id"`
+	NoteID       string `json:"note_id"`
+	LinkedNoteID string `json:"linked_note_id,omitempty"`
 }
 
 type agendaNoteEntry struct {
@@ -122,17 +125,28 @@ func (s *Service) ForgetAgenda(vaultID uuid.UUID) {
 }
 
 // Agenda answers agenda.read for one book: the index refreshed, then
+// ops.LinkAgenda over the whole book (a task or card linking a note with
+// the same due or remind stands for it: the promoted-item dedupe) and
 // ops.FilterAgenda. today is the book's local date.
 func (s *Service) Agenda(ctx context.Context, vaultID uuid.UUID, q ops.AgendaQuery, today string) ([]AgendaEntry, bool, error) {
 	items, ids, truncated, err := s.agendaItems(ctx, vaultID)
 	if err != nil {
 		return nil, false, err
 	}
+	paths := make([]string, 0, len(ids))
+	for p := range ids {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	ops.LinkAgenda(items, paths)
 	res := ops.FilterAgenda(items, q, today)
 	sel := res["items"].([]ops.AgendaItem)
 	out := make([]AgendaEntry, len(sel))
 	for i, it := range sel {
 		out[i] = AgendaEntry{AgendaItem: it, NoteID: ids[it.Note]}
+		if it.LinkedNote != "" {
+			out[i].LinkedNoteID = ids[it.LinkedNote]
+		}
 	}
 	if t, _ := res["truncated"].(bool); t {
 		truncated = true

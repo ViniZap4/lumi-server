@@ -618,6 +618,368 @@
         }
       },
       "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-02",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "h": "5c8e49ac",
+                "id": "t1",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 3,
+              "linked_note": "Projetos/Comprar presente.md",
+              "note": "Tarefas.md",
+              "order": 0,
+              "title": "[Comprar presente](Projetos/Comprar%20presente.md)"
+            },
+            {
+              "addr": {
+                "h": "f465a93a",
+                "n": 0
+              },
+              "date": "2026-12-06",
+              "done": false,
+              "due": "2026-12-06",
+              "kind": "task",
+              "line": 4,
+              "note": "Tarefas.md",
+              "order": 1,
+              "title": "Pagar conta"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/dedupe-promoted-task",
+      "notes": {
+        "Projetos/Comprar presente.md": {
+          "text": "# Comprar presente\n\nOrigem: [Tarefas](../Tarefas.md#^t1)\n",
+          "meta": {
+            "due": "2026-12-05",
+            "title": "Comprar presente"
+          }
+        },
+        "Tarefas.md": {
+          "text": "# Tarefas\n\n- [ ] [Comprar presente](Projetos/Comprar%20presente.md) 📅 2026-12-05 ^t1\n- [ ] Pagar conta 📅 2026-12-06\n"
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-02",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "h": "b7e07bcf",
+                "i": 0,
+                "lane": "A fazer"
+              },
+              "board": "Quadro",
+              "date": "2026-12-06",
+              "done": false,
+              "kind": "card",
+              "lane": "A fazer",
+              "line": 3,
+              "linked_note": "Notas/Planejar viagem.md",
+              "note": "Quadro.md",
+              "order": 0,
+              "remind": "2026-12-06 09:00",
+              "time": "09:00",
+              "title": "[[Planejar viagem]]"
+            },
+            {
+              "addr": {
+                "h": "8e8e8870",
+                "i": 1,
+                "lane": "A fazer"
+              },
+              "board": "Quadro",
+              "date": "2026-12-07",
+              "done": false,
+              "due": "2026-12-07",
+              "kind": "card",
+              "lane": "A fazer",
+              "line": 4,
+              "note": "Quadro.md",
+              "order": 1,
+              "title": "Outra"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/dedupe-promoted-card-wiki-remind",
+      "notes": {
+        "Notas/Planejar viagem.md": {
+          "text": "# Planejar viagem\n",
+          "meta": {
+            "remind": "2026-12-06T09:00"
+          }
+        },
+        "Quadro.md": {
+          "text": "## A fazer\n\n- [ ] [[Planejar viagem]] (@2026-12-06 09:00)\n- [ ] Outra 📅 2026-12-07\n\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-02",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "h": "943658ed",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 1,
+              "note": "Tarefas.md",
+              "order": 0,
+              "title": "[[Relatório]]"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-07",
+              "done": false,
+              "due": "2026-12-07",
+              "kind": "note",
+              "note": "Relatório.md",
+              "order": 0,
+              "title": "Relatório"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/dedupe-dates-differ-keeps-both",
+      "notes": {
+        "Relatório.md": {
+          "text": "# Relatório\n",
+          "meta": {
+            "due": "2026-12-07"
+          }
+        },
+        "Tarefas.md": {
+          "text": "- [ ] [[Relatório]] 📅 2026-12-05\n"
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "from": "2026-12-02",
+        "include": [
+          "notes"
+        ],
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-04",
+              "done": false,
+              "due": "2026-12-04",
+              "kind": "note",
+              "note": "Orçamento.md",
+              "order": 0,
+              "title": "Orçamento"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "note",
+              "note": "Relatório.md",
+              "order": 0,
+              "title": "Relatório"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/dedupe-only-when-task-selected",
+      "notes": {
+        "Orçamento.md": {
+          "text": "# Orçamento\n",
+          "meta": {
+            "due": "2026-12-04"
+          }
+        },
+        "Relatório.md": {
+          "text": "# Relatório\n",
+          "meta": {
+            "due": "2026-12-05"
+          }
+        },
+        "Tarefas.md": {
+          "text": "- [ ] [[Relatório]] 📅 2026-12-05\n- [x] [Orçamento](Orçamento.md) 📅 2026-12-04\n"
+        }
+      },
+      "op": "agenda.read"
+    },
+    {
+      "args": {
+        "done": true,
+        "from": "2026-12-02",
+        "to": "2026-12-08"
+      },
+      "ctx": {
+        "frontmatter": "external",
+        "today": "2026-12-02"
+      },
+      "expect": {
+        "outputs": {},
+        "result": {
+          "from": "2026-12-02",
+          "items": [
+            {
+              "addr": {
+                "h": "db75d778",
+                "n": 0
+              },
+              "date": "2026-12-04",
+              "done": true,
+              "due": "2026-12-04",
+              "kind": "task",
+              "line": 3,
+              "linked_note": "Orçamento.md",
+              "note": "Tarefas.md",
+              "order": 2,
+              "title": "[Orçamento](<Orçamento.md>)"
+            },
+            {
+              "addr": {
+                "note": true
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "note",
+              "note": "Ata.md",
+              "order": 0,
+              "title": "Ata"
+            },
+            {
+              "addr": {
+                "h": "e321d57a",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 1,
+              "note": "Tarefas.md",
+              "order": 0,
+              "title": "![[Ata]]"
+            },
+            {
+              "addr": {
+                "h": "66b1647e",
+                "n": 0
+              },
+              "date": "2026-12-05",
+              "done": false,
+              "due": "2026-12-05",
+              "kind": "task",
+              "line": 2,
+              "note": "Tarefas.md",
+              "order": 1,
+              "title": "[[Fantasma]]"
+            }
+          ],
+          "to": "2026-12-08",
+          "today": "2026-12-02"
+        },
+        "steps": []
+      },
+      "name": "agenda.read/dedupe-ignores-embeds-and-unresolved",
+      "notes": {
+        "Ata.md": {
+          "text": "# Ata\n",
+          "meta": {
+            "due": "2026-12-05"
+          }
+        },
+        "Orçamento.md": {
+          "text": "# Orçamento\n",
+          "meta": {
+            "due": "2026-12-04"
+          }
+        },
+        "Tarefas.md": {
+          "text": "- [ ] ![[Ata]] 📅 2026-12-05\n- [ ] [[Fantasma]] 📅 2026-12-05\n- [x] [Orçamento](<Orçamento.md>) 📅 2026-12-04\n"
+        }
+      },
+      "op": "agenda.read"
     }
   ]
 }

@@ -608,6 +608,35 @@ type AgendaItem struct {
 	// Status is the task/card marker when it is not plain GFM
 	// (SPEC-PROJECTS §2): IN_PROGRESS shows as "em andamento".
 	Status *StatusView `json:"status,omitempty"`
+	// LinkedNote is the note a task or card links to when that note is
+	// an agenda item of its own with the same due or remind (a promoted
+	// item, SPEC-DATES §3.2): the note's item is folded into this one.
+	LinkedNote string `json:"linked_note,omitempty"`
+	// links are the item's link targets as written (LinkAgenda resolves
+	// them against the book's paths).
+	links []agendaLink
+}
+
+// agendaLink is one link of a task or card's text, unresolved.
+type agendaLink struct {
+	wiki   bool
+	target string // wikilink target or markdown destination
+}
+
+// itemLinks lists the non-embed links of a task or card's text.
+func itemLinks(text string) []agendaLink {
+	var out []agendaLink
+	for _, l := range ScanLinks(text, 0) {
+		if l.Embed {
+			continue
+		}
+		if l.Wiki {
+			out = append(out, agendaLink{wiki: true, target: l.Target})
+		} else {
+			out = append(out, agendaLink{target: l.Dest})
+		}
+	}
+	return out
 }
 
 func (it *AgendaItem) setDates(d Dates) {
@@ -707,7 +736,8 @@ func AgendaNote(p string, n NoteIn, ctx Ctx) []AgendaItem {
 				title, tags, people := agendaTitle(segs[0].s)
 				it := AgendaItem{Kind: "card", Addr: addrOf(b, c), Line: strings.Count(text[:c.Start], "\n") + 1,
 					Title: title, Tags: tags, Assignees: people, Lane: l.Title, Board: board,
-					Done: nc.cardDone(c) || l.Complete || d.Done != "" || d.Cancelled != ""}
+					Done:  nc.cardDone(c) || l.Complete || d.Done != "" || d.Cancelled != "",
+					links: itemLinks(text[c.TextStart:c.TextEnd])}
 				if c.HasCheckbox {
 					st := nc.statuses().Of(c.Status)
 					if !st.IsTask() {
@@ -761,7 +791,8 @@ func AgendaNote(p string, n NoteIn, ctx Ctx) []AgendaItem {
 				continue // NON_TASK markers are not agenda items
 			}
 			it := AgendaItem{Kind: "task", Addr: lineAddrOf(ls, i, isTask), Line: i + 1, Title: title, Tags: tags, Assignees: people,
-				Done: st.Done() || d.Done != "" || d.Cancelled != "", Status: statusView(nc.statuses(), l.status, l.mod)}
+				Done: st.Done() || d.Done != "" || d.Cancelled != "", Status: statusView(nc.statuses(), l.status, l.mod),
+				links: itemLinks(text[l.contentStart:l.cEnd])}
 			it.setDates(d)
 			add(it)
 		}
@@ -807,7 +838,59 @@ func ParseAgendaQuery(raw json.RawMessage) (AgendaQuery, *OpError) {
 var agendaKinds = map[string]bool{"tasks": true, "cards": true, "canvas": true, "notes": true, "daily": true}
 var kindGroup = map[string]string{"task": "tasks", "card": "cards", "canvas": "canvas", "note": "notes", "daily": "daily"}
 
-// FilterAgenda selects and sorts items for a query (SPEC-DATES §3.2).
+// LinkAgenda sets LinkedNote on every task and card whose text links
+// (wikilink or markdown link, resolved by the shared resolver relative to
+// the item's note) to a note that is a "note" agenda item with the same
+// due or the same remind (SPEC-DATES §3.2, dedupe). paths are the book's
+// files (the resolver's index). Run it over every item of the book before
+// FilterAgenda, which then drops the linked notes' own items.
+func LinkAgenda(items []AgendaItem, paths []string) {
+	notes := map[string]int{}
+	for i := range items {
+		if items[i].Kind == "note" {
+			notes[items[i].Note] = i
+		}
+	}
+	if len(notes) == 0 {
+		return
+	}
+	var ix *LinkIndex
+	for i := range items {
+		it := &items[i]
+		it.LinkedNote = ""
+		if (it.Kind != "task" && it.Kind != "card") || len(it.links) == 0 {
+			continue
+		}
+		if ix == nil {
+			ix = NewLinkIndex(paths)
+		}
+		for _, l := range it.links {
+			var p string
+			var ok bool
+			if l.wiki {
+				p, _, ok = ix.Resolve(it.Note, l.target, nil)
+			} else {
+				p, ok = ix.ResolveMarkdown(it.Note, l.target)
+			}
+			if !ok || p == it.Note {
+				continue
+			}
+			j, isNote := notes[p]
+			if !isNote {
+				continue
+			}
+			n := &items[j]
+			if (it.Due != "" && it.Due == n.Due) || (it.Remind != "" && it.Remind == n.Remind) {
+				it.LinkedNote = p
+				break
+			}
+		}
+	}
+}
+
+// FilterAgenda selects and sorts items for a query (SPEC-DATES §3.2). A
+// "note" item is dropped when a selected task or card stands for it
+// (LinkedNote, set by LinkAgenda).
 func FilterAgenda(items []AgendaItem, q AgendaQuery, today string) map[string]any {
 	inc := map[string]bool{}
 	for _, k := range q.Include {
@@ -854,6 +937,22 @@ func FilterAgenda(items []AgendaItem, q AgendaQuery, today string) map[string]an
 			out = append(out, it)
 		}
 	}
+	linked := map[string]bool{}
+	for _, it := range out {
+		if it.LinkedNote != "" {
+			linked[it.LinkedNote] = true
+		}
+	}
+	if len(linked) > 0 {
+		kept := out[:0]
+		for _, it := range out {
+			if it.Kind == "note" && linked[it.Note] {
+				continue
+			}
+			kept = append(kept, it)
+		}
+		out = kept
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if (a.Date == "") != (b.Date == "") {
@@ -896,6 +995,7 @@ func planAgendaRead(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 	for _, k := range keys {
 		all = append(all, AgendaNote(k, in.Notes[k], *ctx)...)
 	}
+	LinkAgenda(all, linkFiles(in))
 	return nil, FilterAgenda(all, q, ctx.today()), nil
 }
 
