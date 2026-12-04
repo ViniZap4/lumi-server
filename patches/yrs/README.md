@@ -34,5 +34,12 @@ fails against an unpatched `libyrs.a`.
    description header.
 3. `make libyrs && go test ./internal/crdt/`.
 
-Upstream reports for these bugs had not been filed as of 2026-12-03. Drop
-a patch once the release that fixes the bug is vendored.
+Upstream status (2026-12-03):
+- `0001`: fixed upstream by y-crdt#628, first shipped in yrs 0.28.0.
+- `0002`: fixed upstream by y-crdt#715, first shipped in yrs 0.28.1.
+- `0003` (yffi `state_diff` drops pending data): reported as y-crdt/y-crdt#794.
+- The editor-side surrogate issue (web `pair-safe-edits.ts`): reported as
+  yjs/y-codemirror.next#45.
+
+Drop a patch once the release that fixes the bug is vendored. Bumping
+`third_party/y-crdt` to 0.28.1 or later retires `0001` and `0002`.
