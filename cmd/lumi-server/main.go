@@ -843,7 +843,9 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		Immutable: true,
 	})
 
-	app.Use(requestBodyGuard(apiBodyLimit, files.IsUploadRoute))
+	app.Use(requestBodyGuard(apiBodyLimit, func(method, path string) bool {
+		return files.IsUploadRoute(method, path) || notes.IsImportRoute(method, path)
+	}))
 	app.Use(requestid.New())
 	app.Use(recover.New())
 	app.Use(securityHeaders())
@@ -897,6 +899,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 					Protocol:     feed.Protocol,
 					PublicKey:    federationSvc.PublicKeyHex(),
 					Registration: cfg.registration,
+					MaxFileMB:    cfg.maxFileMB,
 				}))
 			},
 			invites.NewHandlers(invitesSvc).RegisterPublic,
@@ -914,6 +917,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			audit.NewHandlers(auditStore, fedResolver).Register,
 			notes.NewHandlers(notesSvc).Register,
 			notes.NewHandlers(notesSvc).RegisterOps,
+			notes.NewHandlers(notesSvc).RegisterImport,
 			files.NewHandlers(filesSvc).Register,
 			favicons.NewHandlers(faviconSvc).Register,
 			agent.NewHandlers(agentSvc, fedResolver).Register,
@@ -953,6 +957,9 @@ type serverInfo struct {
 	Protocol     int    `json:"protocol"`
 	PublicKey    string `json:"public_key"` // hex Ed25519, as /api/federation/identity
 	Registration string `json:"registration"`
+	// MaxFileMB is LUMI_MAX_FILE_MB: clients size attachment uploads (and
+	// the link job's manifest) against it (SPEC-LIVROS-SERVIDORES §2.2).
+	MaxFileMB int `json:"max_file_mb"`
 }
 
 func infoHandler(info serverInfo) fiber.Handler {

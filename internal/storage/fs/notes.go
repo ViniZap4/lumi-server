@@ -119,3 +119,37 @@ func (m *Manager) MoveNote(slug, oldPath, newPath string) error {
 	}
 	return nil
 }
+
+// WriteNoteRaw writes a note file's bytes exactly as given (frontmatter
+// included, nothing re-encoded) and creates missing folders. Used by the
+// batch import, which preserves the on-disk format byte for byte.
+func (m *Manager) WriteNoteRaw(slug, relativePath string, data []byte) error {
+	full, err := m.NotePath(slug, relativePath)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(full), noteDirPerm); err != nil {
+		return fmt.Errorf("storage/fs: ensure note dir: %w", err)
+	}
+	if err := AtomicWrite(full, data, noteFilePerm); err != nil {
+		return fmt.Errorf("storage/fs: write note: %w", err)
+	}
+	return nil
+}
+
+// ReadNoteRaw returns a note file's bytes as stored. A missing file is
+// domain.ErrNotFound.
+func (m *Manager) ReadNoteRaw(slug, relativePath string) ([]byte, error) {
+	full, err := m.NotePath(slug, relativePath)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(full)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, domain.ErrNotFound
+		}
+		return nil, fmt.Errorf("storage/fs: read note: %w", err)
+	}
+	return data, nil
+}

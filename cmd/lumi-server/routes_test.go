@@ -127,7 +127,7 @@ func TestRegisterRoutes_InfoPublicEventsAuthed(t *testing.T) {
 		authCalls++
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
 	}
-	info := serverInfo{Name: "lumi.work.com", Version: "1.2.3", Protocol: 1, PublicKey: "ab12", Registration: "invite-only"}
+	info := serverInfo{Name: "lumi.work.com", Version: "1.2.3", Protocol: 1, PublicKey: "ab12", Registration: "invite-only", MaxFileMB: 25}
 	registerRoutes(app, requireAuth,
 		[]func(fiber.Router){func(r fiber.Router) { r.Get("/api/info", infoHandler(info)) }},
 		[]func(fiber.Router){func(r fiber.Router) { r.Get("/events", func(c *fiber.Ctx) error { return nil }) }},
@@ -137,7 +137,7 @@ func TestRegisterRoutes_InfoPublicEventsAuthed(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	want := `{"name":"lumi.work.com","version":"1.2.3","protocol":1,"public_key":"ab12","registration":"invite-only"}`
+	want := `{"name":"lumi.work.com","version":"1.2.3","protocol":1,"public_key":"ab12","registration":"invite-only","max_file_mb":25}`
 	if resp.StatusCode != fiber.StatusOK || authCalls != 0 || string(body) != want {
 		t.Fatalf("info: status=%d authCalls=%d body=%s", resp.StatusCode, authCalls, body)
 	}

@@ -22,3 +22,13 @@ func TestAllowlist_NoFilesRoutes(t *testing.T) {
 		}
 	}
 }
+
+// Batch import (docs/SPEC-LIVROS-SERVIDORES.md §2.4) is session-only.
+func TestAllowlist_NoImportRoute(t *testing.T) {
+	v := "0b4f6a52-6d1c-4d4b-9a59-5d6f3c9b7e10"
+	for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
+		if _, _, ok := matchRoute(m, "/api/vaults/"+v+"/import"); ok {
+			t.Errorf("%s import is on the agent allowlist", m)
+		}
+	}
+}

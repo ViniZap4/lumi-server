@@ -119,6 +119,9 @@ type Service struct {
 	bookSettings BookSettingsSource
 	agendaOnce   sync.Once
 	agenda       *agendaIndex
+
+	// imp is the batch import state (import.go).
+	imp importSvc
 }
 
 // SetMirrorCheck wires "is this vault a read-only mirror here" (lazy init

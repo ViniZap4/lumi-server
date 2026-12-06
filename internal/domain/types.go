@@ -229,8 +229,9 @@ const (
 	ActionNoteEdit           = "note.edit"
 	ActionNoteMove           = "note.move"
 	ActionNoteDelete         = "note.delete"
-	ActionFilePut            = "file.put"    // attachment uploaded or replaced (SPEC.md "Files")
-	ActionFileDelete         = "file.delete" // attachment removed
+	ActionFilePut            = "file.put"     // attachment uploaded or replaced (SPEC.md "Files")
+	ActionFileDelete         = "file.delete"  // attachment removed
+	ActionImportBatch        = "import.batch" // a batch import ran (counts only; docs/SPEC-LIVROS-SERVIDORES.md §2.4)
 	ActionFederationInvite   = "federation.invite"
 	ActionFederationAccept   = "federation.accept"
 	ActionFederationRevoke   = "federation.revoke"
