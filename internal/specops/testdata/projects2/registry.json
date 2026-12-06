@@ -1,0 +1,951 @@
+{
+  "in_use": [
+    {
+      "name": "counts-only-removed-ids",
+      "values": [
+        "todo",
+        "doing",
+        "doing",
+        "review",
+        "bloqueado"
+      ],
+      "removed": [
+        "doing",
+        "review"
+      ],
+      "expect": {
+        "doing": 2,
+        "review": 1
+      }
+    },
+    {
+      "name": "nothing-removed",
+      "values": [
+        "todo"
+      ],
+      "removed": [],
+      "expect": {}
+    },
+    {
+      "name": "removed-but-unused",
+      "values": [
+        "todo"
+      ],
+      "removed": [
+        "review"
+      ],
+      "expect": {}
+    }
+  ],
+  "reads": [
+    {
+      "name": "id",
+      "kind": "status",
+      "value": "doing",
+      "expect": {
+        "category": "active",
+        "id": "doing",
+        "known": true
+      }
+    },
+    {
+      "name": "display-name-folded",
+      "kind": "status",
+      "value": "FAZENDO",
+      "expect": {
+        "category": "active",
+        "id": "doing",
+        "known": true
+      }
+    },
+    {
+      "name": "accent-folded-name",
+      "kind": "status",
+      "value": "revisao",
+      "expect": {
+        "category": "active",
+        "id": "review",
+        "known": true
+      }
+    },
+    {
+      "name": "unknown-reads-as-todo",
+      "kind": "status",
+      "value": "bloqueado",
+      "expect": {
+        "category": "todo",
+        "known": false
+      }
+    },
+    {
+      "name": "empty-reads-as-todo",
+      "kind": "status",
+      "value": "",
+      "expect": {
+        "category": "todo",
+        "known": false
+      }
+    },
+    {
+      "name": "custom-entry",
+      "statuses": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        },
+        {
+          "id": "refinar",
+          "name": "Refinar",
+          "category": "backlog"
+        }
+      ],
+      "kind": "status",
+      "value": "refinar",
+      "expect": {
+        "category": "backlog",
+        "id": "refinar",
+        "known": true
+      }
+    },
+    {
+      "name": "canceled",
+      "kind": "status",
+      "value": "Cancelado",
+      "expect": {
+        "category": "canceled",
+        "id": "canceled",
+        "known": true
+      }
+    },
+    {
+      "name": "type-level",
+      "kind": "type",
+      "value": "bug",
+      "expect": {
+        "id": "bug",
+        "known": true,
+        "level": 2
+      }
+    },
+    {
+      "name": "type-by-folded-name",
+      "kind": "type",
+      "value": "épico",
+      "expect": {
+        "id": "epic",
+        "known": true,
+        "level": 0
+      }
+    },
+    {
+      "name": "unknown-type-reads-with-the-default-level",
+      "kind": "type",
+      "value": "story",
+      "expect": {
+        "known": false,
+        "level": 2
+      }
+    },
+    {
+      "name": "custom-types",
+      "types": [
+        {
+          "id": "story",
+          "name": "História",
+          "level": 1
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "kind": "type",
+      "value": "história",
+      "expect": {
+        "id": "story",
+        "known": true,
+        "level": 1
+      }
+    },
+    {
+      "name": "unknown-type-with-a-custom-default",
+      "types": [
+        {
+          "id": "story",
+          "name": "História",
+          "level": 1,
+          "default": true
+        }
+      ],
+      "kind": "type",
+      "value": "x",
+      "expect": {
+        "known": false,
+        "level": 1
+      }
+    }
+  ],
+  "statuses": [
+    {
+      "name": "defaults",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": true
+    },
+    {
+      "name": "the-default-need-not-be-in-backlog",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog"
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo",
+          "default": true
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": true
+    },
+    {
+      "name": "several-share-a-category",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        },
+        {
+          "id": "refinar",
+          "name": "Refinar",
+          "category": "backlog"
+        }
+      ],
+      "expect": true
+    },
+    {
+      "name": "empty",
+      "list": null,
+      "expect": false
+    },
+    {
+      "name": "one-entry",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "more-than-12",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        },
+        {
+          "id": "s0",
+          "name": "S",
+          "category": "todo"
+        },
+        {
+          "id": "s1",
+          "name": "S",
+          "category": "todo"
+        },
+        {
+          "id": "s2",
+          "name": "S",
+          "category": "todo"
+        },
+        {
+          "id": "s3",
+          "name": "S",
+          "category": "todo"
+        },
+        {
+          "id": "s4",
+          "name": "S",
+          "category": "todo"
+        },
+        {
+          "id": "s5",
+          "name": "S",
+          "category": "todo"
+        },
+        {
+          "id": "s6",
+          "name": "S",
+          "category": "todo"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "duplicate-id",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        },
+        {
+          "id": "todo",
+          "name": "Outra",
+          "category": "todo"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "uppercase-id",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "Done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "unknown-category",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "wip"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "no-done-entry",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "no-todo-entry",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "active"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "two-defaults",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo",
+          "default": true
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "no-default",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog"
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "empty-name",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "",
+          "category": "active"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "bad-tone",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active",
+          "tone": "Not A Tone"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "good-tone-and-icon",
+      "list": [
+        {
+          "id": "backlog",
+          "name": "Backlog",
+          "category": "backlog",
+          "default": true
+        },
+        {
+          "id": "todo",
+          "name": "A fazer",
+          "category": "todo"
+        },
+        {
+          "id": "doing",
+          "name": "Fazendo",
+          "category": "active",
+          "icon": "◐",
+          "tone": "3"
+        },
+        {
+          "id": "review",
+          "name": "Revisão",
+          "category": "active"
+        },
+        {
+          "id": "done",
+          "name": "Feito",
+          "category": "done"
+        },
+        {
+          "id": "canceled",
+          "name": "Cancelado",
+          "category": "canceled"
+        }
+      ],
+      "expect": true
+    }
+  ],
+  "types": [
+    {
+      "name": "defaults",
+      "list": [
+        {
+          "id": "epic",
+          "name": "Épico",
+          "level": 0
+        },
+        {
+          "id": "feature",
+          "name": "Feature",
+          "level": 1
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        },
+        {
+          "id": "bug",
+          "name": "Bug",
+          "level": 2
+        },
+        {
+          "id": "chore",
+          "name": "Manutenção",
+          "level": 2
+        }
+      ],
+      "expect": true
+    },
+    {
+      "name": "one-type",
+      "list": [
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 0,
+          "default": true
+        }
+      ],
+      "expect": true
+    },
+    {
+      "name": "empty",
+      "list": null,
+      "expect": false
+    },
+    {
+      "name": "level-4",
+      "list": [
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 4,
+          "default": true
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "negative-level",
+      "list": [
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": -1,
+          "default": true
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "duplicate-id",
+      "list": [
+        {
+          "id": "epic",
+          "name": "Épico",
+          "level": 0
+        },
+        {
+          "id": "feature",
+          "name": "Feature",
+          "level": 1
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        },
+        {
+          "id": "bug",
+          "name": "Bug",
+          "level": 2
+        },
+        {
+          "id": "chore",
+          "name": "Manutenção",
+          "level": 2
+        },
+        {
+          "id": "bug",
+          "name": "Outro",
+          "level": 2
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "no-default",
+      "list": [
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "two-defaults",
+      "list": [
+        {
+          "id": "a",
+          "name": "A",
+          "level": 1,
+          "default": true
+        },
+        {
+          "id": "b",
+          "name": "B",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "bad-id",
+      "list": [
+        {
+          "id": "Task!",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": false
+    }
+  ],
+  "version": 1
+}

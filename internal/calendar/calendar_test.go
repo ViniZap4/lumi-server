@@ -3,6 +3,7 @@ package calendar
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"io"
 	"net/http"
@@ -547,5 +548,165 @@ func TestSettingsTemplatesRules(t *testing.T) {
 	// An empty list clears the rules.
 	if v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Rules: &[]domain.FolderRule{}}); err != nil || len(v.Rules) != 0 || v.Templates.Folder != "_tpl" {
 		t.Fatalf("clear: %+v %v", v, err)
+	}
+}
+
+// fakeUsage answers the issue index questions of a settings change.
+type fakeUsage struct {
+	status, typ []string
+	v1          int
+}
+
+func (u fakeUsage) IssueFieldValues(_ context.Context, _ uuid.UUID, field string) ([]string, error) {
+	if field == "status" {
+		return u.status, nil
+	}
+	return u.typ, nil
+}
+func (u fakeUsage) V1ProjectCount(context.Context, uuid.UUID) (int, error) { return u.v1, nil }
+
+// Projects v2 settings (docs/SPEC-PROJECTS-V2.md §4, §9): defaults in the
+// view, validated registries, key prefix, folders, the model switch and the
+// server-owned issues.seq.
+func TestSettingsProjectsV2(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.svc.SetProjectsUsage(fakeUsage{})
+	v, err := f.svc.Settings(ctx, f.bookA)
+	if err != nil || v.Projects.Model != 1 || v.Projects.Folders.Issues != "Issues" || v.Projects.Folders.Projects != "Projetos" ||
+		v.Issues.Prefix != "ISS" || v.Issues.Seq != 0 || v.IssueStatusesCustom || len(v.IssueStatuses) != 6 || v.IssueTypesCustom || len(v.IssueTypes) != 5 {
+		t.Fatalf("defaults: %+v %v", v, err)
+	}
+	two, one := 2, 1
+	v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{
+		Projects: &ProjectsPatch{Model: &two, Overview: ptrBool(true), Folders: &domain.ProjectFolders{Issues: "/Tickets/"}},
+		Issues:   &IssuesPatch{Prefix: ptr("LUMI")},
+	})
+	if err != nil || v.Projects.Model != 2 || !v.Projects.Overview || v.Projects.Folders.Issues != "Tickets" || v.Projects.Folders.Cycles != "Ciclos" || v.Issues.Prefix != "LUMI" {
+		t.Fatalf("patch: %+v %v", v, err)
+	}
+	// the counter is the server's: raised, never lowered, never patched
+	if err := f.svc.RaiseIssueSeq(ctx, f.bookA, 41); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RaiseIssueSeq(ctx, f.bookA, 7); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ = f.svc.Settings(ctx, f.bookA); v.Issues.Seq != 41 || v.Issues.Prefix != "LUMI" {
+		t.Fatalf("seq %+v", v.Issues)
+	}
+	seq := 3
+	if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Issues: &IssuesPatch{Seq: &seq}}); err == nil {
+		t.Fatal("issues.seq was patched")
+	}
+	if v, _ = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Issues: &IssuesPatch{Prefix: ptr("WEB")}}); v.Issues.Seq != 41 || v.Issues.Prefix != "WEB" {
+		t.Fatalf("a prefix patch dropped the counter: %+v", v.Issues)
+	}
+	for i, p := range []SettingsPatch{
+		{Issues: &IssuesPatch{Prefix: ptr("lumi")}},
+		{Issues: &IssuesPatch{Prefix: ptr("1AB")}},
+		{Issues: &IssuesPatch{Prefix: ptr("TOOLONGPREFIX")}},
+		{Projects: &ProjectsPatch{Folders: &domain.ProjectFolders{Issues: "../fora"}}},
+		{Projects: &ProjectsPatch{Folders: &domain.ProjectFolders{Cycles: ".lumi"}}},
+		{Projects: &ProjectsPatch{Model: ptrInt(3)}},
+	} {
+		if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, p); err == nil {
+			t.Errorf("bad patch %d accepted", i)
+		}
+	}
+	// back to model 1 is always allowed; model 2 is refused while v1 projects remain
+	if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Projects: &ProjectsPatch{Model: &one}}); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.SetProjectsUsage(fakeUsage{v1: 2})
+	if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{Projects: &ProjectsPatch{Model: &two}}); err == nil {
+		t.Fatal("model 2 accepted with v1 projects left")
+	}
+}
+
+func ptrBool(b bool) *bool { return &b }
+func ptrInt(i int) *int    { return &i }
+
+// The two registries: validated like task_statuses, [] restores the
+// defaults, and dropping an id that issues use is 409 in_use unless forced.
+func TestSettingsIssueRegistries(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	custom := []domain.IssueStatus{
+		{ID: "backlog", Name: " Backlog ", Category: "backlog", Default: true},
+		{ID: "todo", Name: "A fazer", Category: "todo"},
+		{ID: "review", Name: "Revisão", Category: "active", Icon: "eye", Tone: "info"},
+		{ID: "done", Name: "Feito", Category: "done"},
+	}
+	v, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{IssueStatuses: &custom})
+	if err != nil || !v.IssueStatusesCustom || len(v.IssueStatuses) != 4 || v.IssueStatuses[0].Name != "Backlog" {
+		t.Fatalf("custom statuses: %+v %v", v, err)
+	}
+	types := []domain.IssueType{{ID: "epic", Name: "Épico", Level: 0}, {ID: "task", Name: "Tarefa", Level: 1, Default: true}}
+	if v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{IssueTypes: &types}); err != nil || !v.IssueTypesCustom || len(v.IssueTypes) != 2 {
+		t.Fatalf("custom types: %+v %v", v, err)
+	}
+	bad := [][]domain.IssueStatus{
+		{{ID: "a", Name: "A", Category: "todo", Default: true}},                                                        // one entry
+		{{ID: "a", Name: "A", Category: "todo", Default: true}, {ID: "b", Name: "B", Category: "active"}},              // no done
+		{{ID: "a", Name: "A", Category: "todo", Default: true}, {ID: "a", Name: "B", Category: "done"}},                // duplicate id
+		{{ID: "a", Name: "A", Category: "todo"}, {ID: "b", Name: "B", Category: "done"}},                               // no default
+		{{ID: "a", Name: "A", Category: "later", Default: true}, {ID: "b", Name: "B", Category: "done"}},               // unknown category
+		{{ID: "A B", Name: "A", Category: "todo", Default: true}, {ID: "b", Name: "B", Category: "done"}},              // bad id
+		{{ID: "a", Name: "A", Category: "todo", Default: true, Icon: "a\x01"}, {ID: "b", Name: "B", Category: "done"}}, // control character in the icon
+	}
+	for i, l := range bad {
+		l := l
+		if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{IssueStatuses: &l}); err == nil {
+			t.Errorf("bad statuses %d accepted", i)
+		}
+	}
+	for i, l := range [][]domain.IssueType{
+		{{ID: "a", Name: "A", Level: 4, Default: true}},
+		{{ID: "a", Name: "A", Level: 1}},
+		{{ID: "a", Name: "A", Level: 1, Default: true}, {ID: "b", Name: "B", Level: 1, Default: true}},
+	} {
+		l := l
+		if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{IssueTypes: &l}); err == nil {
+			t.Errorf("bad types %d accepted", i)
+		}
+	}
+
+	// in use: removing `review` while issues use it
+	f.svc.SetProjectsUsage(fakeUsage{status: []string{"review", "review", "done"}, typ: []string{"epic", "bug"}})
+	without := []domain.IssueStatus{custom[0], custom[1], custom[3]}
+	_, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{IssueStatuses: &without})
+	var inUse *InUseError
+	if !errors.As(err, &inUse) || inUse.InUse["review"] != 2 || inUse.Field != "status" {
+		t.Fatalf("want in_use {review: 2}, got %v", err)
+	}
+	// the HTTP answer is 409 {in_use}
+	f.roles.set(f.bookA, f.user, "Admin")
+	app, _ := newApp(f, false)
+	body, _ := json.Marshal(map[string]any{"issue_statuses": without})
+	resp, raw := call(t, app, "PATCH", "/api/vaults/"+f.bookA.String()+"/settings", string(body), nil)
+	var out struct {
+		Error string         `json:"error"`
+		InUse map[string]int `json:"in_use"`
+	}
+	_ = json.Unmarshal([]byte(raw), &out)
+	if resp.StatusCode != 409 || out.Error != "in_use" || out.InUse["review"] != 2 {
+		t.Fatalf("http: %d %s", resp.StatusCode, raw)
+	}
+	// force goes through; restoring the defaults checks too (the type "bug" is a default id)
+	forced := SettingsPatch{IssueStatuses: &without, Force: true}
+	if v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, forced); err != nil || len(v.IssueStatuses) != 3 {
+		t.Fatalf("force: %+v %v", v, err)
+	}
+	// types: "epic" is kept, "bug" was never in the custom registry; reset to defaults keeps both
+	empty := []domain.IssueType{}
+	if v, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{IssueTypes: &empty}); err != nil || v.IssueTypesCustom || len(v.IssueTypes) != 5 {
+		t.Fatalf("reset types: %+v %v", v, err)
+	}
+	// removing the last custom `task` entry for one without `epic` while epics exist
+	noEpic := []domain.IssueType{{ID: "task", Name: "Tarefa", Level: 2, Default: true}}
+	_, err = f.svc.UpdateSettings(ctx, f.user, f.bookA, SettingsPatch{IssueTypes: &noEpic})
+	if !errors.As(err, &inUse) || inUse.InUse["epic"] != 1 || inUse.Field != "type" {
+		t.Fatalf("want in_use {epic: 1}, got %v", err)
 	}
 }

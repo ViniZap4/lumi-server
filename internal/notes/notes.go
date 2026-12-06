@@ -120,8 +120,22 @@ type Service struct {
 	agendaOnce   sync.Once
 	agenda       *agendaIndex
 
+	// issues is the projects v2 issue index (issue_index.go);
+	// followerCheck says a vault is a federated follower (its home server
+	// owns the issue key counter).
+	issueOnce     sync.Once
+	issues        *issueIdx
+	followerCheck func(ctx context.Context, vaultID uuid.UUID) bool
+
 	// imp is the batch import state (import.go).
 	imp importSvc
+}
+
+// SetFollowerCheck wires "is this vault a federated follower here": a
+// follower refuses issue.create and project.migrate, so two servers never
+// mint the same issue key (SPEC-PROJECTS-V2 §7). nil = never.
+func (s *Service) SetFollowerCheck(fn func(ctx context.Context, vaultID uuid.UUID) bool) {
+	s.followerCheck = fn
 }
 
 // SetMirrorCheck wires "is this vault a read-only mirror here" (lazy init

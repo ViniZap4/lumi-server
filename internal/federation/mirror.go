@@ -354,3 +354,20 @@ func PlanPromotion(stateJSON []byte, baseURL string) (PromotionPlan, error) {
 	sort.Strings(plan.Dropped)
 	return plan, nil
 }
+
+// IsFollowerVault reports whether this server holds the vault as a
+// federated follower (any mode, link not severed): the home server owns the
+// vault's issue key counter, so a follower refuses key-minting ops
+// (SPEC-PROJECTS-V2 §7).
+func (s *Service) IsFollowerVault(ctx context.Context, vaultID uuid.UUID) bool {
+	rows, err := s.federations.ListForVault(ctx, vaultID)
+	if err != nil {
+		return false
+	}
+	for _, r := range rows {
+		if r.Role == "follower" && r.PromotedAt == nil && r.Status == "active" {
+			return true
+		}
+	}
+	return false
+}

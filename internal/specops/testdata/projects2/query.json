@@ -1,0 +1,705 @@
+{
+  "match": [
+    {
+      "name": "default-is-open",
+      "query": "",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "status-all",
+      "query": "status:all",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-44",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "type",
+      "query": "type:bug",
+      "expect": [
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "type-negated",
+      "query": "type:!epic",
+      "expect": [
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "type-or-list",
+      "query": "type:feature,epic",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "type-by-folded-name",
+      "query": "type:Épico",
+      "expect": [
+        "LUMI-30"
+      ]
+    },
+    {
+      "name": "status-category-backlog",
+      "query": "status:backlog",
+      "expect": [
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45"
+      ]
+    },
+    {
+      "name": "status-category-todo",
+      "query": "status:todo",
+      "expect": [
+        "LUMI-42",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "status-id",
+      "query": "status:doing",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "status-done",
+      "query": "status:done",
+      "expect": [
+        "LUMI-44"
+      ]
+    },
+    {
+      "name": "status-negated-needs-no-open-default",
+      "query": "status:!done",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "project",
+      "query": "project:Web",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "project-quoted-title",
+      "query": "project:\"Apple macOS\"",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "project-or",
+      "query": "project:web,apple",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "project-none",
+      "query": "project:none",
+      "expect": [
+        "LUMI-45"
+      ]
+    },
+    {
+      "name": "assignee-me",
+      "query": "assignee:me",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "assignee-user",
+      "query": "assignee:ana",
+      "expect": [
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "assignee-none",
+      "query": "assignee:none",
+      "expect": [
+        "LUMI-30",
+        "LUMI-42",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "cycle-current",
+      "query": "cycle:current",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "cycle-next-empty",
+      "query": "cycle:next",
+      "expect": []
+    },
+    {
+      "name": "cycle-none",
+      "query": "cycle:none",
+      "expect": [
+        "LUMI-30",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "cycle-by-name",
+      "query": "cycle:\"2026-12 sem 2\"",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "release",
+      "query": "release:v0.3.0",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "parent-key",
+      "query": "parent:LUMI-30",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "parent-none-roots",
+      "query": "parent:none",
+      "expect": [
+        "LUMI-30",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "label",
+      "query": "label:sync",
+      "expect": [
+        "LUMI-41",
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "priority-or",
+      "query": "priority:p0,p1",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "due-overdue-open-only",
+      "query": "due:overdue",
+      "expect": []
+    },
+    {
+      "name": "due-within-7-days",
+      "query": "due:7d",
+      "expect": [
+        "LUMI-41",
+        "LUMI-42"
+      ]
+    },
+    {
+      "name": "due-none",
+      "query": "due:none",
+      "expect": [
+        "LUMI-30",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "due-exact",
+      "query": "due:2026-12-09",
+      "expect": [
+        "LUMI-42"
+      ]
+    },
+    {
+      "name": "text-title-folded",
+      "query": "cache icones",
+      "expect": [
+        "LUMI-42"
+      ]
+    },
+    {
+      "name": "text-matches-the-key",
+      "query": "lumi-4",
+      "expect": [
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "terms-are-anded",
+      "query": "assignee:me type:feature",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "closed-tasks",
+      "query": "status:all type:task",
+      "expect": [
+        "LUMI-100",
+        "LUMI-44",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "roots-of-epics",
+      "query": "type:epic status:all parent:none",
+      "expect": [
+        "LUMI-30"
+      ]
+    }
+  ],
+  "me": "vinizap",
+  "notes": {
+    "Ciclos/2026-11 sem 4.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-06",
+        "lumi": "cycle",
+        "start": "2026-11-30",
+        "status": "closed",
+        "title": "2026-11 sem 4"
+      }
+    },
+    "Ciclos/2026-12 sem 2.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-13",
+        "lumi": "cycle",
+        "start": "2026-12-07",
+        "status": "active",
+        "title": "2026-12 sem 2"
+      }
+    },
+    "Ciclos/2026-12 sem 3.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-20",
+        "lumi": "cycle",
+        "start": "2026-12-14",
+        "status": "planned",
+        "title": "2026-12 sem 3"
+      }
+    },
+    "Issues/LUMI-100 Documentar API.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-100",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Documentar API",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-30 Configurações.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-30",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]"
+        ],
+        "rank": "C",
+        "status": "doing",
+        "title": "Configurações",
+        "type": "epic"
+      }
+    },
+    "Issues/LUMI-41 S3 Escopo de conta.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "vinizap",
+        "cycle": "[[2026-12 sem 2]]",
+        "due": "2026-12-14",
+        "est": 5,
+        "key": "LUMI-41",
+        "labels": [
+          "spec",
+          "sync"
+        ],
+        "lumi": "issue",
+        "parent": "[[LUMI-30 Configurações]]",
+        "priority": "p1",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]",
+          "[[Apple]]"
+        ],
+        "rank": "F",
+        "release": "[[v0.3.0]]",
+        "status": "doing",
+        "title": "S3 Escopo de conta",
+        "type": "feature"
+      }
+    },
+    "Issues/LUMI-42 Cache de ícones.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-09",
+        "key": "LUMI-42",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "H",
+        "status": "todo",
+        "title": "Cache de ícones",
+        "type": "chore"
+      }
+    },
+    "Issues/LUMI-43 Crash ao abrir canvas.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "ana",
+        "key": "LUMI-43",
+        "labels": [
+          "sync"
+        ],
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Crash ao abrir canvas",
+        "type": "bug"
+      }
+    },
+    "Issues/LUMI-44 Tela de login.md": {
+      "text": "# x\n",
+      "meta": {
+        "closed_at": "2026-12-01",
+        "cycle": "[[2026-11 sem 4]]",
+        "est": 3,
+        "key": "LUMI-44",
+        "lumi": "issue",
+        "parent": "[[LUMI-41 S3 Escopo de conta]]",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "N",
+        "status": "done",
+        "title": "Tela de login",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-45 Sem projeto.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-45",
+        "lumi": "issue",
+        "projects": [],
+        "status": "backlog",
+        "title": "Sem projeto",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-46 Sem rank.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-46",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "status": "todo",
+        "title": "Sem rank",
+        "type": "task"
+      }
+    },
+    "Projetos/Apple.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Apple macOS"
+      }
+    },
+    "Projetos/Server.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Server"
+      }
+    },
+    "Projetos/Visão geral.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "scope": "all",
+        "status": "active",
+        "title": "Visão geral"
+      }
+    },
+    "Projetos/Web.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Web"
+      }
+    },
+    "Releases/v0.3.0.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-20",
+        "lumi": "release",
+        "status": "open",
+        "title": "v0.3.0"
+      }
+    }
+  },
+  "parse": [
+    {
+      "name": "empty",
+      "query": "",
+      "expect": {
+        "terms": []
+      }
+    },
+    {
+      "name": "or-list-and-and",
+      "query": "type:bug,chore status:open",
+      "expect": {
+        "terms": [
+          {
+            "field": "type",
+            "values": [
+              "bug",
+              "chore"
+            ]
+          },
+          {
+            "field": "status",
+            "values": [
+              "open"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "negation",
+      "query": "type:!epic",
+      "expect": {
+        "terms": [
+          {
+            "field": "type",
+            "values": [
+              "epic"
+            ],
+            "negate": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "negated-list",
+      "query": "type:!epic,feature",
+      "expect": {
+        "terms": [
+          {
+            "field": "type",
+            "values": [
+              "epic",
+              "feature"
+            ],
+            "negate": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "quoted-value-with-a-space",
+      "query": "project:\"Apple macOS\"",
+      "expect": {
+        "terms": [
+          {
+            "field": "project",
+            "values": [
+              "Apple macOS"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "quoted-comma-stays",
+      "query": "label:\"a,b\",c",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "a,b",
+              "c"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "bare-words-and-quoted-phrase",
+      "query": "login \"canvas aberto\"",
+      "expect": {
+        "terms": [],
+        "text": [
+          "login",
+          "canvas aberto"
+        ]
+      }
+    },
+    {
+      "name": "unknown-field-is-text",
+      "query": "foo:bar",
+      "expect": {
+        "terms": [],
+        "text": [
+          "foo:bar"
+        ]
+      }
+    },
+    {
+      "name": "empty-value-is-text",
+      "query": "status:",
+      "expect": {
+        "terms": [],
+        "text": [
+          "status:"
+        ]
+      }
+    },
+    {
+      "name": "field-names-fold-case",
+      "query": "TYPE:Bug",
+      "expect": {
+        "terms": [
+          {
+            "field": "type",
+            "values": [
+              "Bug"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "dates-and-priorities",
+      "query": "due:7d,overdue priority:p0,p1 assignee:me",
+      "expect": {
+        "terms": [
+          {
+            "field": "due",
+            "values": [
+              "7d",
+              "overdue"
+            ]
+          },
+          {
+            "field": "priority",
+            "values": [
+              "p0",
+              "p1"
+            ]
+          },
+          {
+            "field": "assignee",
+            "values": [
+              "me"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "two-terms-of-one-field-are-anded",
+      "query": "label:a label:b",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "a"
+            ]
+          },
+          {
+            "field": "label",
+            "values": [
+              "b"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "today": "2026-12-08",
+  "version": 1
+}

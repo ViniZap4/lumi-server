@@ -11,8 +11,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -71,6 +73,73 @@ type Service struct {
 	// events' deep links; "" omits URL.
 	webBase string
 	now     func() time.Time
+
+	// usage answers the projects v2 questions a settings change asks of the
+	// issue index (registry ids in use, v1 projects left); nil = no check.
+	usage ProjectsUsage
+	// setMu serialises book settings writes in this process (the settings
+	// patch and the executor's issues.seq raise are read-modify-write).
+	setMu sync.Mutex
+}
+
+// ProjectsUsage is what the calendar settings ask of the issue index
+// (notes.Service): the raw values issues use for one registry field, and
+// how many v1 projects the book still has.
+type ProjectsUsage interface {
+	IssueFieldValues(ctx context.Context, vaultID uuid.UUID, field string) ([]string, error)
+	V1ProjectCount(ctx context.Context, vaultID uuid.UUID) (int, error)
+}
+
+// SetProjectsUsage wires the issue index checks of the registries and of
+// the model switch.
+func (s *Service) SetProjectsUsage(u ProjectsUsage) { s.usage = u }
+
+// RaiseIssueSeq raises issues.seq to n when it is lower (the executor
+// calls it under the book's key lock; the mark never goes down).
+func (s *Service) RaiseIssueSeq(ctx context.Context, vaultID uuid.UUID, n int) error {
+	s.setMu.Lock()
+	defer s.setMu.Unlock()
+	b, err := s.store.BookSettings(ctx, vaultID)
+	if err != nil {
+		return err
+	}
+	if b.Issues != nil && b.Issues.Seq >= n {
+		return nil
+	}
+	iss := domain.IssuesSettings{}
+	if b.Issues != nil {
+		iss = *b.Issues
+	}
+	iss.Seq = n
+	b.Issues = &iss
+	return s.store.SetBookSettings(ctx, vaultID, b)
+}
+
+// SetProjectsModel sets projects.model (the migration's finish and its
+// revert); other projects settings are kept.
+func (s *Service) SetProjectsModel(ctx context.Context, vaultID uuid.UUID, model int) error {
+	s.setMu.Lock()
+	defer s.setMu.Unlock()
+	b, err := s.store.BookSettings(ctx, vaultID)
+	if err != nil {
+		return err
+	}
+	p := domain.ProjectsSettings{}
+	if b.Projects != nil {
+		p = *b.Projects
+	}
+	p.Model = model
+	if model != 2 {
+		p.Model = 0
+	}
+	b.Projects = &p
+	if err := s.store.SetBookSettings(ctx, vaultID, b); err != nil {
+		return err
+	}
+	if s.feed != nil {
+		s.feed.VaultUpdated(vaultID, "settings")
+	}
+	return nil
 }
 
 // NewService builds the service.
@@ -119,6 +188,38 @@ type SettingsView struct {
 	// never chose one); TaskStatusesCustom tells them apart.
 	TaskStatuses       []domain.TaskStatus `json:"task_statuses"`
 	TaskStatusesCustom bool                `json:"task_statuses_custom"`
+	// Projects v2 (SPEC-PROJECTS-V2 §4, §9) with the defaults applied;
+	// issues.seq is reported, never patched.
+	Projects            ProjectsView          `json:"projects"`
+	Issues              domain.IssuesSettings `json:"issues"`
+	IssueStatuses       []domain.IssueStatus  `json:"issue_statuses"`
+	IssueStatusesCustom bool                  `json:"issue_statuses_custom"`
+	IssueTypes          []domain.IssueType    `json:"issue_types"`
+	IssueTypesCustom    bool                  `json:"issue_types_custom"`
+}
+
+// ProjectsView is projects.* with the defaults applied.
+type ProjectsView struct {
+	Model    int                   `json:"model"`
+	Overview bool                  `json:"overview"`
+	Folders  domain.ProjectFolders `json:"folders"`
+}
+
+func effectiveFolders(f *domain.ProjectFolders) domain.ProjectFolders {
+	out := domain.ProjectFolders{Projects: "Projetos", Issues: "Issues", Cycles: "Ciclos", Releases: "Releases"}
+	if f == nil {
+		return out
+	}
+	pick := func(v string, dst *string) {
+		if v = strings.Trim(strings.TrimSpace(v), "/"); v != "" {
+			*dst = v
+		}
+	}
+	pick(f.Projects, &out.Projects)
+	pick(f.Issues, &out.Issues)
+	pick(f.Cycles, &out.Cycles)
+	pick(f.Releases, &out.Releases)
+	return out
 }
 
 func viewOf(b domain.BookSettings) SettingsView {
@@ -134,6 +235,30 @@ func viewOf(b domain.BookSettings) SettingsView {
 			v.TaskStatuses = append(v.TaskStatuses, domain.TaskStatus{Symbol: t.Symbol, Name: t.Name, Type: t.Type, Next: t.Next, Icon: t.Icon, Tone: t.Tone})
 		}
 	}
+	v.Projects = ProjectsView{Model: b.ProjectsModel(), Folders: effectiveFolders(nil)}
+	if b.Projects != nil {
+		v.Projects.Overview = b.Projects.Overview
+		v.Projects.Folders = effectiveFolders(b.Projects.Folders)
+	}
+	v.Issues = domain.IssuesSettings{Prefix: "ISS"}
+	if b.Issues != nil {
+		v.Issues.Seq = b.Issues.Seq
+		if b.Issues.Prefix != "" {
+			v.Issues.Prefix = b.Issues.Prefix
+		}
+	}
+	v.IssueStatuses, v.IssueStatusesCustom = b.IssueStatuses, len(b.IssueStatuses) > 0
+	if !v.IssueStatusesCustom {
+		for _, st := range ops.DefaultIssueStatuses() {
+			v.IssueStatuses = append(v.IssueStatuses, domain.IssueStatus(st))
+		}
+	}
+	v.IssueTypes, v.IssueTypesCustom = b.IssueTypes, len(b.IssueTypes) > 0
+	if !v.IssueTypesCustom {
+		for _, ty := range ops.DefaultIssueTypes() {
+			v.IssueTypes = append(v.IssueTypes, domain.IssueType(ty))
+		}
+	}
 	return v
 }
 
@@ -147,6 +272,52 @@ type SettingsPatch struct {
 	// TaskStatuses replaces the registry; [] restores the defaults (null or
 	// absent keeps it).
 	TaskStatuses *[]domain.TaskStatus `json:"task_statuses"`
+	// Projects v2 (vault.manage, never an agent: SPEC-PROJECTS-V2 §7). The
+	// registries replace the list; [] restores the defaults. Dropping an id
+	// that issues still use answers 409 {in_use} unless Force.
+	Projects      *ProjectsPatch        `json:"projects"`
+	Issues        *IssuesPatch          `json:"issues"`
+	IssueStatuses *[]domain.IssueStatus `json:"issue_statuses"`
+	IssueTypes    *[]domain.IssueType   `json:"issue_types"`
+	Force         bool                  `json:"force"`
+}
+
+// ProjectsPatch is projects.* in a patch (absent = keep).
+type ProjectsPatch struct {
+	Model    *int                   `json:"model"`
+	Overview *bool                  `json:"overview"`
+	Folders  *domain.ProjectFolders `json:"folders"`
+}
+
+// IssuesPatch is issues.* in a patch. Seq is accepted only to refuse it:
+// the mark belongs to the server.
+type IssuesPatch struct {
+	Prefix *string `json:"prefix"`
+	Seq    *int    `json:"seq"`
+}
+
+// InUseError is a registry change refused because issues still use a
+// removed id (409 {in_use: {<id>: count}}).
+type InUseError struct {
+	Field string
+	InUse map[string]int
+}
+
+func (e *InUseError) Error() string { return "registry id in use: " + e.Field }
+
+var reIssuePrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,9}$`)
+
+// projectFolder validates one folders.* value (inside the book, no hidden
+// segments, at most 3 levels; "" = the default).
+func projectFolder(v string) (string, bool) {
+	v = strings.Trim(strings.TrimSpace(v), "/")
+	if v == "" {
+		return "", true
+	}
+	if !validFolder(v) || strings.Count(v, "/") > 2 {
+		return "", false
+	}
+	return v, true
 }
 
 // normalizeTemplates validates templates.folder and rules with the shared
@@ -200,6 +371,8 @@ func validFolder(p string) bool {
 
 // UpdateSettings validates and writes a patch.
 func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID, p SettingsPatch) (SettingsView, error) {
+	s.setMu.Lock()
+	defer s.setMu.Unlock()
 	b, err := s.store.BookSettings(ctx, vaultID)
 	if err != nil {
 		return SettingsView{}, err
@@ -275,12 +448,17 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 			b.TaskStatuses = clean
 		}
 	}
+	if err := s.patchProjects(ctx, vaultID, &b, p); err != nil {
+		return SettingsView{}, err
+	}
 	if err := s.store.SetBookSettings(ctx, vaultID, b); err != nil {
 		return SettingsView{}, err
 	}
 	vid := vaultID
 	s.record(ctx, userID, &vid, domain.ActionBookSettingsSet, map[string]any{"timezone": p.Timezone != nil, "daily": p.Daily != nil,
-		"templates": p.Templates != nil, "rules": p.Rules != nil, "task_statuses": p.TaskStatuses != nil})
+		"templates": p.Templates != nil, "rules": p.Rules != nil, "task_statuses": p.TaskStatuses != nil,
+		"projects": p.Projects != nil, "issues": p.Issues != nil,
+		"issue_statuses": p.IssueStatuses != nil, "issue_types": p.IssueTypes != nil, "force": p.Force})
 	if s.feed != nil {
 		s.feed.VaultUpdated(vaultID, "settings")
 	}
@@ -514,3 +692,195 @@ func (s *Service) events(vid uuid.UUID, items []notes.AgendaEntry, loc *time.Loc
 	}
 	return out
 }
+
+// patchProjects applies and validates the projects v2 part of a settings
+// patch (SPEC-PROJECTS-V2 §4, §9): the model switch, folders, key prefix and
+// the two registries. issues.seq is refused; a removed registry id that
+// issues still use is an InUseError unless p.Force.
+func (s *Service) patchProjects(ctx context.Context, vaultID uuid.UUID, b *domain.BookSettings, p SettingsPatch) error {
+	if p.Projects != nil {
+		cur := domain.ProjectsSettings{}
+		if b.Projects != nil {
+			cur = *b.Projects
+		}
+		if m := p.Projects.Model; m != nil {
+			if *m != 1 && *m != 2 {
+				return fmt.Errorf("%w: projects.model is 1 or 2", domain.ErrValidation)
+			}
+			if *m == 2 && cur.Model != 2 && s.usage != nil {
+				// the supported path to model 2 is project.migrate; a bare switch
+				// would hide the v1 projects the book still has
+				n, err := s.usage.V1ProjectCount(ctx, vaultID)
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					return fmt.Errorf("%w: projects.model: %d v1 project(s) are not migrated (project.migrate)", domain.ErrValidation, n)
+				}
+			}
+			cur.Model = *m
+			if *m != 2 {
+				cur.Model = 0
+			}
+		}
+		if p.Projects.Overview != nil {
+			cur.Overview = *p.Projects.Overview
+		}
+		if f := p.Projects.Folders; f != nil {
+			var nf domain.ProjectFolders
+			var ok [4]bool
+			nf.Projects, ok[0] = projectFolder(f.Projects)
+			nf.Issues, ok[1] = projectFolder(f.Issues)
+			nf.Cycles, ok[2] = projectFolder(f.Cycles)
+			nf.Releases, ok[3] = projectFolder(f.Releases)
+			for _, k := range ok {
+				if !k {
+					return fmt.Errorf("%w: projects.folders: invalid folder", domain.ErrValidation)
+				}
+			}
+			if nf == (domain.ProjectFolders{}) {
+				cur.Folders = nil
+			} else {
+				cur.Folders = &nf
+			}
+		}
+		if cur == (domain.ProjectsSettings{}) {
+			b.Projects = nil
+		} else {
+			b.Projects = &cur
+		}
+	}
+	if p.Issues != nil {
+		if p.Issues.Seq != nil {
+			return fmt.Errorf("%w: issues.seq is maintained by the server", domain.ErrValidation)
+		}
+		if pf := p.Issues.Prefix; pf != nil {
+			v := strings.TrimSpace(*pf)
+			if v != "" && !reIssuePrefix.MatchString(v) {
+				return fmt.Errorf("%w: issues.prefix is 1 to 10 characters, A-Z and 0-9, starting with a letter", domain.ErrValidation)
+			}
+			cur := domain.IssuesSettings{}
+			if b.Issues != nil {
+				cur = *b.Issues
+			}
+			cur.Prefix = v
+			if cur == (domain.IssuesSettings{}) {
+				b.Issues = nil
+			} else {
+				b.Issues = &cur
+			}
+		}
+	}
+	if p.IssueStatuses != nil {
+		list := *p.IssueStatuses
+		if len(list) == 0 {
+			if err := s.registryInUse(ctx, vaultID, "status", p.Force, droppedIDs(allIDs(b.IssueStatuses, statusID), defaultStatusIDs(), defaultStatusIDs())); err != nil {
+				return err
+			}
+			b.IssueStatuses = nil
+		} else {
+			conv := make([]ops.IssueStatus, len(list))
+			for i, x := range list {
+				x.Name = strings.TrimSpace(x.Name)
+				list[i] = x
+				conv[i] = ops.IssueStatus(x)
+			}
+			if msg := ops.ValidateIssueStatuses(conv); msg != "" {
+				return fmt.Errorf("%w: issue_statuses: %s", domain.ErrValidation, msg)
+			}
+			removed := droppedIDs(allIDs(b.IssueStatuses, statusID), defaultStatusIDs(), allIDs(list, statusID))
+			if err := s.registryInUse(ctx, vaultID, "status", p.Force, removed); err != nil {
+				return err
+			}
+			b.IssueStatuses = list
+		}
+	}
+	if p.IssueTypes != nil {
+		list := *p.IssueTypes
+		if len(list) == 0 {
+			if err := s.registryInUse(ctx, vaultID, "type", p.Force, droppedIDs(allIDs(b.IssueTypes, typeID), defaultTypeIDs(), defaultTypeIDs())); err != nil {
+				return err
+			}
+			b.IssueTypes = nil
+		} else {
+			conv := make([]ops.IssueType, len(list))
+			for i, x := range list {
+				x.Name = strings.TrimSpace(x.Name)
+				list[i] = x
+				conv[i] = ops.IssueType(x)
+			}
+			if msg := ops.ValidateIssueTypes(conv); msg != "" {
+				return fmt.Errorf("%w: issue_types: %s", domain.ErrValidation, msg)
+			}
+			removed := droppedIDs(allIDs(b.IssueTypes, typeID), defaultTypeIDs(), allIDs(list, typeID))
+			if err := s.registryInUse(ctx, vaultID, "type", p.Force, removed); err != nil {
+				return err
+			}
+			b.IssueTypes = list
+		}
+	}
+	return nil
+}
+
+func allIDs[T any](list []T, id func(T) string) []string {
+	out := make([]string, len(list))
+	for i, x := range list {
+		out[i] = id(x)
+	}
+	return out
+}
+
+// droppedIDs are the ids in force (the custom list, else the defaults)
+// that the next list no longer has.
+func droppedIDs(custom, defaults, next []string) []string {
+	old := custom
+	if len(old) == 0 {
+		old = defaults
+	}
+	keep := map[string]bool{}
+	for _, v := range next {
+		keep[v] = true
+	}
+	var out []string
+	for _, v := range old {
+		if !keep[v] {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// registryInUse refuses dropping ids that issues still use (§4.1): the
+// supported path is issue.remap first.
+func (s *Service) registryInUse(ctx context.Context, vaultID uuid.UUID, field string, force bool, removed []string) error {
+	if force || s.usage == nil || len(removed) == 0 {
+		return nil
+	}
+	values, err := s.usage.IssueFieldValues(ctx, vaultID, field)
+	if err != nil {
+		return err
+	}
+	if in := ops.RegistryInUse(values, removed); len(in) > 0 {
+		return &InUseError{Field: field, InUse: in}
+	}
+	return nil
+}
+
+func defaultStatusIDs() []string {
+	var out []string
+	for _, d := range ops.DefaultIssueStatuses() {
+		out = append(out, d.ID)
+	}
+	return out
+}
+
+func defaultTypeIDs() []string {
+	var out []string
+	for _, d := range ops.DefaultIssueTypes() {
+		out = append(out, d.ID)
+	}
+	return out
+}
+
+func statusID(x domain.IssueStatus) string { return x.ID }
+func typeID(x domain.IssueType) string     { return x.ID }

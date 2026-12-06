@@ -179,3 +179,24 @@ func eraseNoteOpsTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, noteID st
 	_, err := tx.Exec(ctx, `DELETE FROM op_requests WHERE vault_id = $1 AND note_ids @> ARRAY[$2]::text[]`, vaultID, noteID)
 	return err
 }
+
+// RunNoteIDs lists the distinct notes an agent run has already written
+// (changesets of the token's run; SPEC-PROJECTS-V2 §7 bulk confirmation).
+func (s *OpsStore) RunNoteIDs(ctx context.Context, tokenID uuid.UUID, runID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT DISTINCT n FROM changesets, unnest(note_ids) AS n
+ WHERE agent_token_id = $1 AND run_id = $2 AND expires_at > NOW()`, tokenID, runID)
+	if err != nil {
+		return nil, fmt.Errorf("ops store: run notes: %w", errMap(err))
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("ops store: run notes: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}

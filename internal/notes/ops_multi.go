@@ -133,7 +133,11 @@ func hasPath(all []string, p string) bool {
 
 // projectFileOps take a `project` but read only its project.md (every
 // project.md is always handed over).
-var projectFileOps = map[string]bool{"sprint.create": true}
+//
+// project.set and project.migrate are projects-v2 ops: they are planned over
+// the issue index (ops_projects.go), so on the legacy reader they only reach
+// the planner that answers unsupported_model.
+var projectFileOps = map[string]bool{"sprint.create": true, "project.set": true, "project.migrate": true}
 
 // issueProjectDir is the folder above an issue holding project.md (up to
 // three levels, like the planners' projectRoot), or "".
@@ -157,6 +161,16 @@ func issueProjectDir(issue string, all []string) string {
 
 // execMulti runs one multi-note op.
 func (rs *runState) execMulti(ctx context.Context, c checkedOp) {
+	flow := rs.projectsFlow(c.call.Op)
+	if flow == flowRefuse {
+		rs.fail(c.idx, c.call, newOpError(ops.ErrUnsupportedModel, map[string]any{"projects_model": rs.bs.ProjectsModel()}))
+		return
+	}
+	if flow != flowLegacy && !c.reg.Read {
+		// keys (issues.seq) and ranks are minted from the current rows:
+		// one writer at a time per book (SPEC-PROJECTS-V2 §5, §7)
+		defer rs.s.lockProjects(rs.vaultID)()
+	}
 	const attempts = 3
 	for try := 0; ; try++ {
 		retry := rs.execMultiOnce(ctx, c)
@@ -189,7 +203,24 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 	var need []string
 	in := ops.MultiIn{Notes: map[string]ops.NoteIn{}, Paths: paths}
 	epochs := map[string]string{}
-	if linkOps[c.call.Op] {
+	flow := rs.projectsFlow(c.call.Op)
+	limit := maxMultiNotes
+	pctx := rs.planCtx()
+	if flow != flowLegacy {
+		rs.freshProjects(ctx, &pctx)
+		if !c.reg.Read && mintsKey(c) && s.followerCheck != nil && s.followerCheck(ctx, rs.vaultID) {
+			rs.fail(c.idx, c.call, newOpError(codeForbidden, map[string]any{"reason": "federated follower: the home server mints issue keys"}))
+			return false
+		}
+	}
+	if flow != flowLegacy {
+		var oe *OpError
+		if in, need, oe = rs.projectsInput(ctx, c, flow, all, byPath, paths); oe != nil {
+			rs.fail(c.idx, c.call, oe)
+			return false
+		}
+		limit = maxProjectsRead
+	} else if linkOps[c.call.Op] {
 		var oe *OpError
 		if in, args, epochs, oe = rs.linkInput(ctx, c, all, byPath); oe != nil {
 			rs.fail(c.idx, c.call, oe)
@@ -199,8 +230,8 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		need = multiNeededPaths(c.call.Op, c.call.Args, paths)
 		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, paths)...)
 	}
-	if len(need) > maxMultiNotes {
-		rs.fail(c.idx, c.call, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": fmt.Sprintf("the op would read more than %d notes", maxMultiNotes)}))
+	if len(need) > limit {
+		rs.fail(c.idx, c.call, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": fmt.Sprintf("the op would read more than %d notes", limit)}))
 		return false
 	}
 	for _, p := range need {
@@ -221,7 +252,6 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		in.Notes[p] = ops.NoteIn{Text: text, Kind: opKind(p, front), Meta: jsonMeta(front)}
 		epochs[p] = cur.CRDTEpoch
 	}
-	pctx := rs.planCtx()
 	pctx.Seed = rs.seed(c.idx)
 	out, oe := runMultiPlanner(c.call.Op, in, args, pctx)
 	if oe != nil {
@@ -251,13 +281,34 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 	}
 
 	running := map[string]string{}
+	loaded := map[string]bool{}
 	for p, n := range in.Notes {
 		running[p] = n.Text
+		loaded[p] = flow == flowLegacy
+	}
+	for _, p := range need {
+		loaded[p] = true
+	}
+	if flow != flowLegacy {
+		// the key counter moves before anything is written: a key lost to a
+		// failed apply is skipped, never handed out twice
+		if err := rs.raiseSeq(ctx, out.Steps); err != nil {
+			rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+			return false
+		}
 	}
 	for k, st := range out.Steps {
 		sr := stepResult(st)
 		var entry csEntry
 		var err error
+		if flow != flowLegacy && !loaded[st.Note] && !st.Create && (len(st.Edits) > 0 || st.MoveTo != "") {
+			// an index row carries no text: read it for a step that edits it
+			if n, ok := byPath[st.Note]; ok {
+				if text, _, _, rerr := s.readText(ctx, rs.vaultID, n.ID); rerr == nil {
+					running[st.Note], loaded[st.Note] = text, true
+				}
+			}
+		}
 		if st.MoveTo != "" {
 			entry, err = rs.applyMoveStep(ctx, st, byPath, running)
 		} else {
@@ -299,6 +350,13 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 				key = st.MoveTo
 			}
 			running[key] = next
+		}
+	}
+	if flow == flowMigrate && finishedMigration(out.Result) {
+		if err := rs.finishMigration(ctx); err != nil {
+			rs.fail(c.idx, c.call, newOpError(codeInternal, map[string]any{"reason": "projects.model not written", "applied_steps": len(out.Steps)}))
+			rs.results[c.idx].Steps = result.Steps
+			return false
 		}
 	}
 	rs.results[c.idx] = result

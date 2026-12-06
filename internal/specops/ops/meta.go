@@ -28,6 +28,11 @@ var MetaKeys = map[string]bool{
 	// SPEC-PROJECTS (milestones, epics, issues, table views)
 	"milestone": true, "epic": true, "sprint": true, "priority": true, "labels": true, "target": true,
 	"color": true, "est": true, "columns": true,
+	// SPEC-PROJECTS-V2 §3 (issues as notes, projects as views)
+	"type": true, "projects": true, "parent": true, "rank": true, "cycle": true, "release": true,
+	"closed_at": true, "aliases": true, "scope": true, "filter": true, "released_at": true,
+	// written only by project.migrate (SPEC-PROJECTS-V2 §9)
+	"legacy": true, "legacy_key": true, "legacy_workflow": true,
 }
 
 // ImmutableKeys can never be changed by an op.
@@ -167,11 +172,22 @@ func parseYAMLScalar(s string) any {
 
 var (
 	reYAMLNum   = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
+	reYAMLInt   = regexp.MustCompile(`^[+-]?[0-9]+$|^0[xXoObB][0-9a-fA-F]+$`)
 	reYAMLPlain = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}_ ./()+-]*$`)
 )
 
+// yamlNumberLike: a plain scalar a YAML reader (or Obsidian's properties)
+// would take for a number: ranks like `1e5`, `0x1F` or `007` must be quoted.
+func yamlNumberLike(s string) bool {
+	if reYAMLNum.MatchString(s) || reYAMLInt.MatchString(s) {
+		return true
+	}
+	_, err := strconv.ParseFloat(s, 64)
+	return err == nil
+}
+
 func yamlString(s string) string {
-	if reYAMLPlain.MatchString(s) && !strings.HasSuffix(s, " ") && !reYAMLNum.MatchString(s) &&
+	if reYAMLPlain.MatchString(s) && !strings.HasSuffix(s, " ") && !yamlNumberLike(s) &&
 		!isYAMLKeyword(s) && !isoDate(s) {
 		return s
 	}

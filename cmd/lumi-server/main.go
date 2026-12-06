@@ -614,6 +614,9 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// notes), lpc_ calendar tokens and the ICS feed over the agenda index.
 	calendarSvc := calendar.NewService(pg.NewCalendarStore(pool), fedResolver, notesSvc, auditStore, broker, cfg.publicBaseURL)
 	notesSvc.SetBookSettings(calendarSvc)
+	// Projects v2 (docs/SPEC-PROJECTS-V2.md): the settings ask the issue
+	// index whether a registry id is in use or v1 projects remain.
+	calendarSvc.SetProjectsUsage(notesSvc)
 	calendarHandlers := calendar.NewHandlers(calendarSvc, fedResolver)
 	go pruneOps(ctx, zlog, opsStore)
 	// AI layer (docs/SPEC-AI.md): `lpk_` agent tokens on the public API,
@@ -742,6 +745,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	federationSvc.SetMirrorStore(fedStore)
 	federationSvc.SetVaultDeleter(vaultsSvc)
 	notesSvc.SetMirrorCheck(federationSvc.IsMirrorVault)
+	notesSvc.SetFollowerCheck(federationSvc.IsFollowerVault)
 	isMirror = federationSvc.IsMirrorVault
 	isMirrorLate = federationSvc.IsMirrorVault
 	federationSvc.SetControlPlane(federation.ControlPlaneDeps{

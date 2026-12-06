@@ -31,6 +31,14 @@ type BookSettingsSource interface {
 	BookSettings(ctx context.Context, vaultID uuid.UUID) (domain.BookSettings, error)
 }
 
+// SettingsWriter is what the executor writes back to a book's settings
+// beyond reading them (calendar.Service): the issues.seq high-water mark
+// and projects.model (the migration's finish and its revert).
+type SettingsWriter interface {
+	RaiseIssueSeq(ctx context.Context, vaultID uuid.UUID, n int) error
+	SetProjectsModel(ctx context.Context, vaultID uuid.UUID, model int) error
+}
+
 // SetBookSettings wires the book settings (timezone, daily notes). nil =
 // defaults for every book.
 func (s *Service) SetBookSettings(src BookSettingsSource) { s.bookSettings = src }
@@ -121,6 +129,7 @@ func (s *Service) agendaBook(vaultID uuid.UUID) *bookAgenda {
 
 // ForgetAgenda drops a book's index (book deleted, access model changed).
 func (s *Service) ForgetAgenda(vaultID uuid.UUID) {
+	s.forgetIssues(vaultID)
 	if s.agenda == nil {
 		return
 	}

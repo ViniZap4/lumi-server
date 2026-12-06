@@ -32,7 +32,7 @@ var planners = map[string]planner{
 	"lane.delete":        planLaneDelete,
 	"lane.setWip":        planLaneSetWip,
 	"board.settings.set": planBoardSettingsSet,
-	"sprint.status":      planSprintStatus,
+	"sprint.status":      v1OnlySingle(planSprintStatus),
 	"canvas.read":        planCanvasRead,
 	"canvas.node.add":    planCanvasNodeAdd,
 	"canvas.node.update": planCanvasNodeUpdate,
@@ -61,17 +61,17 @@ var planners = map[string]planner{
 // multi-note planners, by registry name.
 var multiPlanners = map[string]multiPlanner{
 	"note.create":    planNoteCreate,
-	"note.move":      planNoteMove,
+	"note.move":      planNoteMoveAliased,
 	"links.convert":  planLinksConvert,
 	"board.create":   planBoardCreate,
 	"canvas.create":  planCanvasCreate,
 	"card.promote":   planCardPromote,
-	"sprint.create":  planSprintCreate,
-	"sprint.plan":    planSprintPlan,
-	"sprint.close":   planSprintClose,
-	"project.create": planProjectCreate,
-	"project.list":   planProjectList,
-	"project.status": planProjectStatus,
+	"sprint.create":  v1Only(planSprintCreate),
+	"sprint.plan":    v1Only(planSprintPlan),
+	"sprint.close":   v1Only(planSprintClose),
+	"project.create": byModel(planProjectCreate, planProjectCreate2),
+	"project.list":   byModel(planProjectList, planProjectList2),
+	"project.status": byModel(planProjectStatus, planProjectStatus2),
 	// SPEC-DATES
 	"agenda.read": planAgendaRead,
 	"daily.open":  planDailyOpen,
@@ -79,13 +79,65 @@ var multiPlanners = map[string]multiPlanner{
 	"template.list": planTemplateList,
 	"task.promote":  planTaskPromote,
 	// SPEC-PROJECTS
-	"milestone.create": planMilestoneCreate,
-	"epic.create":      planEpicCreate,
-	"issue.create":     planIssueCreate,
-	"issue.set":        planIssueSet,
-	"issue.move":       planIssueMove,
-	"roadmap.read":     planRoadmapRead,
-	"issue.list":       planIssueList,
+	"milestone.create": v1Only(planMilestoneCreate),
+	"epic.create":      v1Only(planEpicCreate),
+	"issue.create":     byModel(planIssueCreate, planIssueCreate2),
+	"issue.set":        byModel(planIssueSet, planIssueSet2),
+	"issue.move":       byModel(planIssueMove, planIssueMove2),
+	"roadmap.read":     byModel(planRoadmapRead, planRoadmapRead2),
+	"issue.list":       byModel(planIssueList, planIssueList2),
+	// SPEC-PROJECTS-V2 (projects.model 2 only)
+	"issue.rerank":    v2Only(planIssueRerank),
+	"issue.relink":    v2Only(planIssueRelink),
+	"issue.remap":     v2Only(planIssueRemap),
+	"project.set":     v2Only(planProjectSet),
+	"cycle.create":    v2Only(planCycleCreate),
+	"cycle.set":       v2Only(planCycleSet),
+	"cycle.plan":      v2Only(planCyclePlan),
+	"cycle.close":     v2Only(planCycleClose),
+	"release.create":  v2Only(planReleaseCreate),
+	"release.set":     v2Only(planReleaseSet),
+	"project.migrate": planProjectMigrate,
+}
+
+// byModel picks the planner by the book's projects.model: the v1 planner
+// (SPEC-PROJECTS) unless ctx.projects.model is 2 (SPEC-PROJECTS-V2).
+func byModel(v1, v2 multiPlanner) multiPlanner {
+	return func(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
+		if ctx.model2() {
+			return v2(in, raw, ctx)
+		}
+		return v1(in, raw, ctx)
+	}
+}
+
+// v2Only is a planner that exists only on model-2 books.
+func v2Only(p multiPlanner) multiPlanner {
+	return func(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
+		if !ctx.model2() {
+			return nil, nil, errf(ErrUnsupportedModel, "this op needs projects.model 2")
+		}
+		return p(in, raw, ctx)
+	}
+}
+
+// v1Only is a v1 multi-note planner: a model-2 book answers unsupported_model.
+func v1Only(p multiPlanner) multiPlanner {
+	return func(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
+		if ctx.model2() {
+			return nil, nil, errf(ErrUnsupportedModel, "this op belongs to projects.model 1")
+		}
+		return p(in, raw, ctx)
+	}
+}
+
+func v1OnlySingle(p planner) planner {
+	return func(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError) {
+		if ctx.model2() {
+			return nil, errf(ErrUnsupportedModel, "this op belongs to projects.model 1")
+		}
+		return p(text, raw, ctx)
+	}
 }
 
 // Planners lists every op this package plans, sorted.

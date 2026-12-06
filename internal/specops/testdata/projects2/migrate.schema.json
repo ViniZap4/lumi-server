@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumi.dev/spec/vectors/projects2/migrate.schema.json",
+  "title": "lumi projects v2 vectors: migrate",
+  "description": "project.migrate phases (SPEC-PROJECTS-V2 9)",
+  "type": "object",
+  "required": [
+    "version",
+    "today",
+    "cases"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "today": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1
+    }
+  }
+}

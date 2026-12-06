@@ -1,0 +1,2048 @@
+{
+  "cases": [
+    {
+      "name": "dry-run-all-writes-nothing",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {},
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "dry_run": true,
+          "needs_mapping": [
+            {
+              "path": "proj/app/notas/APP-3 Odd.md",
+              "value": "Bloqueado"
+            }
+          ],
+          "prefix": "APP",
+          "projects": [
+            {
+              "conflicts": [],
+              "creates": [
+                "Ciclos/2026-S48.md",
+                "Issues/APP-5 Avulso.md",
+                "Issues/APP-6 Ajuste.md",
+                "Releases/Beta.md"
+              ],
+              "dry_run": true,
+              "edits": [
+                "proj/app/backlog.md",
+                "proj/app/epicos/Auth.md",
+                "proj/app/milestones/Beta.md",
+                "proj/app/notas/APP-1 Login.md",
+                "proj/app/notas/APP-2 Bug.md",
+                "proj/app/notas/APP-3 Odd.md",
+                "proj/app/sprints/2026-S48.md"
+              ],
+              "merges": [],
+              "moves": [],
+              "needs_mapping": [
+                {
+                  "path": "proj/app/notas/APP-3 Odd.md",
+                  "value": "Bloqueado"
+                }
+              ],
+              "promoted_cards": [
+                {
+                  "board": "proj/app/backlog.md",
+                  "key": "APP-5",
+                  "path": "Issues/APP-5 Avulso.md",
+                  "title": "Avulso"
+                },
+                {
+                  "board": "proj/app/sprints/2026-S48.md",
+                  "key": "APP-6",
+                  "path": "Issues/APP-6 Ajuste.md",
+                  "title": "Ajuste"
+                }
+              ],
+              "seq": 6,
+              "unlinked_cards": []
+            },
+            {
+              "conflicts": [],
+              "creates": [
+                "Releases/Beta.md"
+              ],
+              "dry_run": true,
+              "edits": [
+                "web/milestones/Beta.md",
+                "web/notas/WEB-1 Tema.md"
+              ],
+              "merges": [],
+              "moves": [],
+              "needs_mapping": [],
+              "promoted_cards": [],
+              "seq": 6,
+              "unlinked_cards": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "dry-run-one-project",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "proj/app",
+        "dry_run": true
+      },
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "creates": [
+            "Ciclos/2026-S48.md",
+            "Issues/APP-5 Avulso.md",
+            "Issues/APP-6 Ajuste.md",
+            "Releases/Beta.md"
+          ],
+          "dry_run": true,
+          "edits": [
+            "proj/app/backlog.md",
+            "proj/app/epicos/Auth.md",
+            "proj/app/milestones/Beta.md",
+            "proj/app/notas/APP-1 Login.md",
+            "proj/app/notas/APP-2 Bug.md",
+            "proj/app/notas/APP-3 Odd.md",
+            "proj/app/sprints/2026-S48.md"
+          ],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [
+            {
+              "path": "proj/app/notas/APP-3 Odd.md",
+              "value": "Bloqueado"
+            }
+          ],
+          "promoted_cards": [
+            {
+              "board": "proj/app/backlog.md",
+              "key": "APP-5",
+              "path": "Issues/APP-5 Avulso.md",
+              "title": "Avulso"
+            },
+            {
+              "board": "proj/app/sprints/2026-S48.md",
+              "key": "APP-6",
+              "path": "Issues/APP-6 Ajuste.md",
+              "title": "Ajuste"
+            }
+          ],
+          "seq": 6,
+          "unlinked_cards": []
+        }
+      }
+    },
+    {
+      "name": "needs-a-mapping-for-an-unknown-status",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "proj/app"
+      },
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      }
+    },
+    {
+      "name": "converts-one-project-in-place",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "proj/app",
+        "map": {
+          "Bloqueado": "review"
+        }
+      },
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Ciclos/2026-S48.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# 2026-S48\n\n## App\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 19,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "end": "2026-11-29",
+                "lumi": "cycle",
+                "start": "2026-11-23",
+                "status": "closed",
+                "title": "2026-S48"
+              }
+            }
+          },
+          {
+            "note": "Issues/APP-5 Avulso.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Avulso\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 9,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "est": 2,
+                "key": "APP-5",
+                "lumi": "issue",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "6",
+                "status": "backlog",
+                "title": "Avulso",
+                "type": "task"
+              }
+            }
+          },
+          {
+            "note": "Issues/APP-6 Ajuste.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Ajuste\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 9,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "cycle": "[[Ciclos/2026-S48]]",
+                "est": 2,
+                "key": "APP-6",
+                "lumi": "issue",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "Q",
+                "status": "done",
+                "title": "Ajuste",
+                "type": "task"
+              }
+            }
+          },
+          {
+            "note": "Releases/Beta.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Beta\n\n## App\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 15,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "due": "2026-12-01",
+                "lumi": "release",
+                "status": "open",
+                "title": "Beta"
+              }
+            }
+          },
+          {
+            "note": "proj/app/backlog.md",
+            "edits": [
+              {
+                "from": 17,
+                "to": 33,
+                "insert": "[Avulso](<../../Issues/APP-5 Avulso.md>) [est:: 2] ^rtu20i"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 17,
+                "to": 75,
+                "insert": "Avulso [est:: 2]"
+              }
+            ]
+          },
+          {
+            "note": "proj/app/epicos/Auth.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "APP-4",
+                "lumi": "issue",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "u",
+                "release": "[[Releases/Beta]]",
+                "status": "todo",
+                "type": "epic"
+              },
+              "unset": [
+                "milestone"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "lumi": "epic",
+                "milestone": "[Beta](../milestones/Beta.md)",
+                "status": "aberto"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "release",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/milestones/Beta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy": "release",
+                "release": "[[Releases/Beta]]"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "legacy",
+                "release"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/notas/APP-1 Login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "cycle": "[[Ciclos/2026-S48]]",
+                "key": "APP-1",
+                "parent": "[[Auth]]",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "G",
+                "release": "[[Releases/Beta]]",
+                "status": "done",
+                "type": "task"
+              },
+              "unset": [
+                "epic"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "epic": "[Auth](../epicos/Auth.md)",
+                "status": "Feito"
+              },
+              "unset": [
+                "cycle",
+                "key",
+                "parent",
+                "projects",
+                "rank",
+                "release",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/notas/APP-2 Bug.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "APP-2",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "a",
+                "status": "doing",
+                "type": "bug"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "Fazendo"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/notas/APP-3 Odd.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "APP-3",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "k",
+                "status": "review",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "Bloqueado"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/sprints/2026-S48.md",
+            "edits": [
+              {
+                "from": 93,
+                "to": 109,
+                "insert": "[Ajuste](<../../../Issues/APP-6 Ajuste.md>) [est:: 2] ^qmyac0"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 93,
+                "to": 154,
+                "insert": "Ajuste [est:: 2]"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "creates": [
+            "Ciclos/2026-S48.md",
+            "Issues/APP-5 Avulso.md",
+            "Issues/APP-6 Ajuste.md",
+            "Releases/Beta.md"
+          ],
+          "dry_run": false,
+          "edits": [
+            "proj/app/backlog.md",
+            "proj/app/epicos/Auth.md",
+            "proj/app/milestones/Beta.md",
+            "proj/app/notas/APP-1 Login.md",
+            "proj/app/notas/APP-2 Bug.md",
+            "proj/app/notas/APP-3 Odd.md",
+            "proj/app/sprints/2026-S48.md"
+          ],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [],
+          "promoted_cards": [
+            {
+              "board": "proj/app/backlog.md",
+              "key": "APP-5",
+              "path": "Issues/APP-5 Avulso.md",
+              "title": "Avulso"
+            },
+            {
+              "board": "proj/app/sprints/2026-S48.md",
+              "key": "APP-6",
+              "path": "Issues/APP-6 Ajuste.md",
+              "title": "Ajuste"
+            }
+          ],
+          "seq": 6,
+          "unlinked_cards": []
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "cards-are-not-promoted-on-request",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "proj/app",
+        "map": {
+          "Bloqueado": "review"
+        },
+        "promote_cards": false
+      },
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Ciclos/2026-S48.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# 2026-S48\n\n## App\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 19,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "end": "2026-11-29",
+                "lumi": "cycle",
+                "start": "2026-11-23",
+                "status": "closed",
+                "title": "2026-S48"
+              }
+            }
+          },
+          {
+            "note": "Releases/Beta.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Beta\n\n## App\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 15,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "due": "2026-12-01",
+                "lumi": "release",
+                "status": "open",
+                "title": "Beta"
+              }
+            }
+          },
+          {
+            "note": "proj/app/epicos/Auth.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "APP-4",
+                "lumi": "issue",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "s",
+                "release": "[[Releases/Beta]]",
+                "status": "todo",
+                "type": "epic"
+              },
+              "unset": [
+                "milestone"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "lumi": "epic",
+                "milestone": "[Beta](../milestones/Beta.md)",
+                "status": "aberto"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "release",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/milestones/Beta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy": "release",
+                "release": "[[Releases/Beta]]"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "legacy",
+                "release"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/notas/APP-1 Login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "cycle": "[[Ciclos/2026-S48]]",
+                "key": "APP-1",
+                "parent": "[[Auth]]",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "8",
+                "release": "[[Releases/Beta]]",
+                "status": "done",
+                "type": "task"
+              },
+              "unset": [
+                "epic"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "epic": "[Auth](../epicos/Auth.md)",
+                "status": "Feito"
+              },
+              "unset": [
+                "cycle",
+                "key",
+                "parent",
+                "projects",
+                "rank",
+                "release",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/notas/APP-2 Bug.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "APP-2",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "N",
+                "status": "doing",
+                "type": "bug"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "Fazendo"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "proj/app/notas/APP-3 Odd.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "APP-3",
+                "projects": [
+                  "[[Projetos/App]]"
+                ],
+                "rank": "d",
+                "status": "review",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "Bloqueado"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "creates": [
+            "Ciclos/2026-S48.md",
+            "Releases/Beta.md"
+          ],
+          "dry_run": false,
+          "edits": [
+            "proj/app/epicos/Auth.md",
+            "proj/app/milestones/Beta.md",
+            "proj/app/notas/APP-1 Login.md",
+            "proj/app/notas/APP-2 Bug.md",
+            "proj/app/notas/APP-3 Odd.md"
+          ],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [],
+          "promoted_cards": [],
+          "seq": 4,
+          "unlinked_cards": [
+            {
+              "board": "proj/app/backlog.md",
+              "text": "Avulso [est:: 2]"
+            },
+            {
+              "board": "proj/app/sprints/2026-S48.md",
+              "text": "Ajuste [est:: 2]"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "unknown-project",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "proj/nada"
+      },
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "name": "already-on-model-2",
+      "op": "project.migrate",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {},
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "unsupported_model"
+        }
+      }
+    },
+    {
+      "name": "second-project-merges-the-release-by-name",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "web"
+      },
+      "notes": {
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] Avulso [est:: 2]\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "lumi": "epic",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "aberto",
+            "title": "Auth"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "epic": "[Auth](../epicos/Auth.md)",
+            "est": 3,
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Login"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "status": "Fazendo",
+            "title": "Bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Bloqueado",
+            "title": "Odd"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] Ajuste [est:: 2]\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta](../milestones/Beta.md)",
+            "status": "Pronto",
+            "title": "Tema"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Releases/Beta.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Beta\n\n## Web\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 15,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "due": "2026-11-30",
+                "lumi": "release",
+                "status": "open",
+                "title": "Beta"
+              }
+            }
+          },
+          {
+            "note": "web/milestones/Beta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy": "release",
+                "release": "[[Releases/Beta]]"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "legacy",
+                "release"
+              ]
+            }
+          },
+          {
+            "note": "web/notas/WEB-1 Tema.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "WEB-1",
+                "projects": [
+                  "[[Projetos/Web]]"
+                ],
+                "rank": "V",
+                "release": "[[Releases/Beta]]",
+                "status": "todo",
+                "type": "task"
+              },
+              "unset": [
+                "milestone"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "milestone": "[Beta](../milestones/Beta.md)",
+                "status": "Pronto"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "release",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "creates": [
+            "Releases/Beta.md"
+          ],
+          "dry_run": false,
+          "edits": [
+            "web/milestones/Beta.md",
+            "web/notas/WEB-1 Tema.md"
+          ],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [],
+          "promoted_cards": [],
+          "seq": 3,
+          "unlinked_cards": []
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "finish-moves-the-project-notes-and-flips-the-book",
+      "op": "project.migrate",
+      "ctx": {
+        "projects": {
+          "prefix": "APP"
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "finish": true
+      },
+      "notes": {
+        "Ciclos/2026-S48.md": {
+          "text": "# 2026-S48\n\n## App\n",
+          "kind": "markdown",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "cycle",
+            "start": "2026-11-23",
+            "status": "closed",
+            "title": "2026-S48"
+          }
+        },
+        "Issues/APP-5 Avulso.md": {
+          "text": "# Avulso\n",
+          "kind": "markdown",
+          "meta": {
+            "est": 2,
+            "key": "APP-5",
+            "lumi": "issue",
+            "projects": [
+              "[[Projetos/App]]"
+            ],
+            "rank": "6",
+            "status": "backlog",
+            "title": "Avulso",
+            "type": "task"
+          }
+        },
+        "Issues/APP-6 Ajuste.md": {
+          "text": "# Ajuste\n",
+          "kind": "markdown",
+          "meta": {
+            "cycle": "[[Ciclos/2026-S48]]",
+            "est": 2,
+            "key": "APP-6",
+            "lumi": "issue",
+            "projects": [
+              "[[Projetos/App]]"
+            ],
+            "rank": "Q",
+            "status": "done",
+            "title": "Ajuste",
+            "type": "task"
+          }
+        },
+        "Releases/Beta.md": {
+          "text": "# Beta\n\n## App\n\n## Web\n",
+          "kind": "markdown",
+          "meta": {
+            "due": "2026-11-30",
+            "lumi": "release",
+            "status": "open",
+            "title": "Beta"
+          }
+        },
+        "proj/app/backlog.md": {
+          "text": "## Ideias\n\n- [ ] [Avulso](<../../Issues/APP-5 Avulso.md>) [est:: 2] ^rtu20i\n\n## Pronto\n\n",
+          "kind": "board"
+        },
+        "proj/app/epicos/Auth.md": {
+          "text": "# Auth\n",
+          "meta": {
+            "color": "4",
+            "key": "APP-4",
+            "lumi": "issue",
+            "projects": [
+              "[[Projetos/App]]"
+            ],
+            "rank": "u",
+            "release": "[[Releases/Beta]]",
+            "status": "todo",
+            "title": "Auth",
+            "type": "epic"
+          }
+        },
+        "proj/app/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-12-01",
+            "legacy": "release",
+            "lumi": "milestone",
+            "release": "[[Releases/Beta]]",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "proj/app/notas/APP-1 Login.md": {
+          "text": "# Login\n",
+          "meta": {
+            "cycle": "[[Ciclos/2026-S48]]",
+            "est": 3,
+            "key": "APP-1",
+            "lumi": "issue",
+            "parent": "[[Auth]]",
+            "projects": [
+              "[[Projetos/App]]"
+            ],
+            "rank": "G",
+            "release": "[[Releases/Beta]]",
+            "status": "done",
+            "title": "Login",
+            "type": "task"
+          }
+        },
+        "proj/app/notas/APP-2 Bug.md": {
+          "text": "# Bug\n",
+          "meta": {
+            "key": "APP-2",
+            "labels": [
+              "bug"
+            ],
+            "lumi": "issue",
+            "projects": [
+              "[[Projetos/App]]"
+            ],
+            "rank": "a",
+            "status": "doing",
+            "title": "Bug",
+            "type": "bug"
+          }
+        },
+        "proj/app/notas/APP-3 Odd.md": {
+          "text": "# Odd\n",
+          "meta": {
+            "key": "APP-3",
+            "lumi": "issue",
+            "projects": [
+              "[[Projetos/App]]"
+            ],
+            "rank": "k",
+            "status": "review",
+            "title": "Odd",
+            "type": "task"
+          }
+        },
+        "proj/app/project.md": {
+          "text": "# App\n",
+          "meta": {
+            "cadence": "1w",
+            "key": "APP",
+            "lumi": "project",
+            "start": "2026-11-23",
+            "status": "active",
+            "target": "2026-12-31",
+            "title": "App"
+          }
+        },
+        "proj/app/sprints/2026-S48.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [APP-1 Login](<../notas/APP-1 Login.md>) ^l1\n- [x] [Ajuste](<../../../Issues/APP-6 Ajuste.md>) [est:: 2] ^qmyac0\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-29",
+            "lumi": "sprint",
+            "start": "2026-11-23",
+            "status": "closed"
+          }
+        },
+        "solta.md": {
+          "text": "x"
+        },
+        "web/milestones/Beta.md": {
+          "text": "# Beta\n",
+          "meta": {
+            "due": "2026-11-30",
+            "legacy": "release",
+            "lumi": "milestone",
+            "release": "[[Releases/Beta]]",
+            "status": "aberto",
+            "title": "Beta"
+          }
+        },
+        "web/notas/WEB-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "key": "WEB-1",
+            "lumi": "issue",
+            "projects": [
+              "[[Projetos/Web]]"
+            ],
+            "rank": "x",
+            "release": "[[Releases/Beta]]",
+            "status": "todo",
+            "title": "Tema",
+            "type": "task"
+          }
+        },
+        "web/project.md": {
+          "text": "# Web\n",
+          "meta": {
+            "key": "WEB",
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "proj/app/project.md",
+            "move_to": "Projetos/App.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy_key": "APP"
+              },
+              "unset": [
+                "key"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "APP"
+              },
+              "unset": [
+                "legacy_key"
+              ]
+            }
+          },
+          {
+            "note": "web/project.md",
+            "move_to": "Projetos/Web.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy_key": "WEB"
+              },
+              "unset": [
+                "key"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "WEB"
+              },
+              "unset": [
+                "legacy_key"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "dry_run": false,
+          "model": 2,
+          "moves": [
+            {
+              "from": "proj/app/project.md",
+              "to": "Projetos/App.md"
+            },
+            {
+              "from": "web/project.md",
+              "to": "Projetos/Web.md"
+            }
+          ],
+          "settings": {
+            "projects.model": 2
+          }
+        }
+      }
+    }
+  ],
+  "today": "2026-12-08",
+  "version": 1
+}

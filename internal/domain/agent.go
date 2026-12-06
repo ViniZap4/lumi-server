@@ -353,6 +353,9 @@ const (
 const (
 	ConfirmReasonDestructive = "destructive"
 	ConfirmReasonTainted     = "tainted"
+	// ConfirmReasonBulk: the run's writes reach more than 20 distinct notes
+	// cumulatively (projects v2 bulk edits, SPEC-PROJECTS-V2 §7).
+	ConfirmReasonBulk = "bulk"
 )
 
 // AIConfirmation is one confirmation of an agent write (ai_confirmations).

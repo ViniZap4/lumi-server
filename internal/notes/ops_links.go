@@ -190,7 +190,15 @@ func (rs *runState) linkInput(ctx context.Context, c checkedOp, all []domain.Not
 			}
 			return in, nil, nil, newOpError(codeInternal, nil)
 		}
-		in.Notes[p] = ops.NoteIn{Text: text, Meta: titleMeta(n)}
+		meta := titleMeta(n)
+		if c.call.Op == "note.move" && p == noteRefPath(str("path"), byPath) && rs.bs.ProjectsModel() == 2 {
+			// a model-2 book: moving a project, cycle or release note records
+			// its old name in `aliases`, so the planner reads its frontmatter
+			if front, ferr := s.noteFront(ctx, rs.vaultID, n); ferr == nil && len(front) > 0 {
+				meta = jsonMeta(front)
+			}
+		}
+		in.Notes[p] = ops.NoteIn{Text: text, Meta: meta}
 		epochs[p] = cur.CRDTEpoch
 	}
 	// Every other markdown note: its title, for labels.
@@ -249,5 +257,20 @@ func (rs *runState) applyMoveStep(ctx context.Context, st ops.Step, byPath map[s
 		return entry, nil
 	}
 	entry := csEntry{NoteID: n.ID, Path: moved.Path, MovedFrom: st.Note, Epoch: moved.CRDTEpoch, Batches: [][]csEdit{}}
+	if st.Meta != nil {
+		// a frontmatter-only move (aliases of a moved project, cycle or
+		// release): the patch rides with the move, and an empty batch makes
+		// the revert take the frontmatter path
+		if err := s.applyMetaPatch(ctx, rs.vaultID, n.ID, st.Meta, rs.caller); err != nil {
+			back := st.Note
+			if _, berr := s.Update(ctx, rs.vaultID, n.ID, UpdateInput{Path: &back, Actor: rs.caller.UserID, IP: rs.caller.IP, UA: rs.caller.UA}); berr == nil {
+				delete(byPath, moved.Path)
+				byPath[st.Note] = n
+			}
+			return csEntry{}, err
+		}
+		entry.MetaInverse = st.MetaInverse
+		entry.Batches = [][]csEdit{{}}
+	}
 	return entry, nil
 }

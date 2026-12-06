@@ -1,0 +1,863 @@
+{
+  "between": [
+    {
+      "name": "empty-book",
+      "a": "",
+      "b": "",
+      "key": "",
+      "expect": "M"
+    },
+    {
+      "name": "empty-book-jitter-by-key",
+      "a": "",
+      "b": "",
+      "key": "LUMI-41",
+      "expect": "g"
+    },
+    {
+      "name": "after-everything",
+      "a": "M",
+      "b": "",
+      "key": "",
+      "expect": "k"
+    },
+    {
+      "name": "before-everything",
+      "a": "",
+      "b": "M",
+      "key": "",
+      "expect": "7"
+    },
+    {
+      "name": "adjacent-digits-grow-one-char",
+      "a": "M",
+      "b": "N",
+      "key": "",
+      "expect": "MM"
+    },
+    {
+      "name": "a-prefix-of-b-never-ends-in-zero",
+      "a": "a",
+      "b": "a1",
+      "key": "",
+      "expect": "a0M"
+    },
+    {
+      "name": "a-prefix-of-b-room-after-zero",
+      "a": "a",
+      "b": "a2",
+      "key": "",
+      "expect": "a1"
+    },
+    {
+      "name": "after-the-top-digit",
+      "a": "z",
+      "b": "",
+      "key": "",
+      "expect": "zM"
+    },
+    {
+      "name": "after-zzz",
+      "a": "zzz",
+      "b": "",
+      "key": "",
+      "expect": "zzzM"
+    },
+    {
+      "name": "one-and-two",
+      "a": "1",
+      "b": "2",
+      "key": "",
+      "expect": "1M"
+    },
+    {
+      "name": "low-prefix",
+      "a": "0V",
+      "b": "1",
+      "key": "",
+      "expect": "0i"
+    },
+    {
+      "name": "before-1",
+      "a": "",
+      "b": "1",
+      "key": "",
+      "expect": "0M"
+    },
+    {
+      "name": "before-01-keeps-the-zero-prefix",
+      "a": "",
+      "b": "01",
+      "key": "",
+      "expect": "00M"
+    },
+    {
+      "name": "b-is-a-longer-neighbour",
+      "a": "Zz",
+      "b": "a",
+      "key": "",
+      "expect": "ZzM"
+    },
+    {
+      "name": "gap-jitter-ISS-1",
+      "a": "A",
+      "b": "Z",
+      "key": "ISS-1",
+      "expect": "L"
+    },
+    {
+      "name": "gap-jitter-ISS-2-differs",
+      "a": "A",
+      "b": "Z",
+      "key": "ISS-2",
+      "expect": "I"
+    },
+    {
+      "name": "gap-jitter-ISS-3-differs",
+      "a": "A",
+      "b": "Z",
+      "key": "ISS-3",
+      "expect": "J"
+    },
+    {
+      "name": "no-free-digit-between-A-and-B",
+      "a": "A",
+      "b": "B",
+      "key": "ISS-1",
+      "expect": "AR"
+    },
+    {
+      "name": "almost-adjacent",
+      "a": "Ay",
+      "b": "B",
+      "key": "",
+      "expect": "Az"
+    },
+    {
+      "name": "a-after-b",
+      "a": "b",
+      "b": "a",
+      "key": "",
+      "expect": null
+    },
+    {
+      "name": "a-equals-b",
+      "a": "a",
+      "b": "a",
+      "key": "",
+      "expect": null
+    },
+    {
+      "name": "invalid-a-ends-in-zero",
+      "a": "a0",
+      "b": "b",
+      "key": "",
+      "expect": null
+    },
+    {
+      "name": "invalid-b",
+      "a": "a",
+      "b": "b!",
+      "key": "",
+      "expect": null
+    }
+  ],
+  "growth": [
+    {
+      "name": "200-inserts-always-after-the-new-rank",
+      "pattern": "after",
+      "lo": "A",
+      "hi": "B",
+      "inserts": 200,
+      "max_len": 40,
+      "final": "Azzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzi",
+      "longest": 37
+    },
+    {
+      "name": "200-inserts-always-before-the-new-rank",
+      "pattern": "before",
+      "lo": "A",
+      "hi": "B",
+      "inserts": 200,
+      "max_len": 40,
+      "final": "A000000000000000000000000000000000001",
+      "longest": 37
+    },
+    {
+      "name": "200-inserts-alternating-sides",
+      "pattern": "alternate",
+      "lo": "A",
+      "hi": "B",
+      "inserts": 200,
+      "max_len": 40,
+      "final": "ASMXWCc8iDdAcceOgDfNGieEoFHODipABgCHjoG",
+      "longest": 39
+    }
+  ],
+  "keys": [
+    {
+      "a": "LUMI-41",
+      "b": "LUMI-100",
+      "expect": -1
+    },
+    {
+      "a": "LUMI-100",
+      "b": "LUMI-41",
+      "expect": 1
+    },
+    {
+      "a": "LUMI-7",
+      "b": "LUMI-7",
+      "expect": 0
+    },
+    {
+      "a": "API-9",
+      "b": "LUMI-1",
+      "expect": -1
+    },
+    {
+      "a": "LUMI-2",
+      "b": "LUMI-02",
+      "expect": 1
+    },
+    {
+      "a": "ISS-10",
+      "b": "ISS-9",
+      "expect": 1
+    },
+    {
+      "a": "abc",
+      "b": "abd",
+      "expect": -1
+    },
+    {
+      "a": "X-99999999999999999999",
+      "b": "X-100000000000000000000",
+      "expect": -1
+    }
+  ],
+  "order": [
+    {
+      "name": "by-rank-bytewise-digits-then-upper-then-lower",
+      "rows": [
+        {
+          "path": "c",
+          "key": "I-3",
+          "rank": "a"
+        },
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "Z"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "9"
+        }
+      ],
+      "expect": [
+        "b",
+        "a",
+        "c"
+      ]
+    },
+    {
+      "name": "ties-break-by-key-numerically",
+      "rows": [
+        {
+          "path": "p100",
+          "key": "LUMI-100",
+          "rank": "M"
+        },
+        {
+          "path": "p41",
+          "key": "LUMI-41",
+          "rank": "M"
+        },
+        {
+          "path": "p9",
+          "key": "LUMI-9",
+          "rank": "M"
+        }
+      ],
+      "expect": [
+        "p9",
+        "p41",
+        "p100"
+      ]
+    },
+    {
+      "name": "ties-break-by-prefix-bytewise",
+      "rows": [
+        {
+          "path": "l",
+          "key": "LUMI-1",
+          "rank": "M"
+        },
+        {
+          "path": "a",
+          "key": "API-5",
+          "rank": "M"
+        }
+      ],
+      "expect": [
+        "a",
+        "l"
+      ]
+    },
+    {
+      "name": "equal-key-breaks-by-path",
+      "rows": [
+        {
+          "path": "y.md",
+          "key": "I-1",
+          "rank": "M"
+        },
+        {
+          "path": "x.md",
+          "key": "I-1",
+          "rank": "M"
+        }
+      ],
+      "expect": [
+        "x.md",
+        "y.md"
+      ]
+    },
+    {
+      "name": "rankless-after-every-ranked-by-key",
+      "rows": [
+        {
+          "path": "n2",
+          "key": "I-2"
+        },
+        {
+          "path": "r",
+          "key": "I-9",
+          "rank": "z"
+        },
+        {
+          "path": "n1",
+          "key": "I-1"
+        }
+      ],
+      "expect": [
+        "r",
+        "n1",
+        "n2"
+      ]
+    },
+    {
+      "name": "invalid-rank-reads-as-missing",
+      "rows": [
+        {
+          "path": "bad",
+          "key": "I-1",
+          "rank": "a0"
+        },
+        {
+          "path": "ok",
+          "key": "I-2",
+          "rank": "b"
+        }
+      ],
+      "expect": [
+        "ok",
+        "bad"
+      ]
+    }
+  ],
+  "rerank": [
+    {
+      "name": "nothing-long",
+      "rows": [
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "A"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "B"
+        }
+      ],
+      "start": 0,
+      "limit": 500,
+      "expect": []
+    },
+    {
+      "name": "one-run-between-short-neighbours",
+      "rows": [
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "H"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "Ma1b2c3d4e5f6"
+        },
+        {
+          "path": "c",
+          "key": "I-3",
+          "rank": "Ma1b2c3d4e5f7"
+        },
+        {
+          "path": "d",
+          "key": "I-4",
+          "rank": "Ma1b2c3d4e5f8"
+        },
+        {
+          "path": "e",
+          "key": "I-5",
+          "rank": "Q"
+        }
+      ],
+      "start": 0,
+      "limit": 500,
+      "expect": [
+        {
+          "paths": [
+            "b",
+            "c",
+            "d"
+          ],
+          "ranks": [
+            "J",
+            "M",
+            "O"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "run-at-the-start-has-an-open-lower-bound",
+      "rows": [
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "Ma1b2c3d4e5f6"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "M"
+        }
+      ],
+      "start": 0,
+      "limit": 500,
+      "expect": [
+        {
+          "paths": [
+            "a"
+          ],
+          "ranks": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "run-at-the-end-has-an-open-upper-bound",
+      "rows": [
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "M"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "Ma1b2c3d4e5f6"
+        }
+      ],
+      "start": 0,
+      "limit": 500,
+      "expect": [
+        {
+          "paths": [
+            "b"
+          ],
+          "ranks": [
+            "g"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "two-runs",
+      "rows": [
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "Ma1b2c3d4e5f6"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "H"
+        },
+        {
+          "path": "c",
+          "key": "I-3",
+          "rank": "Ma1b2c3d4e5f7"
+        }
+      ],
+      "start": 0,
+      "limit": 500,
+      "expect": [
+        {
+          "paths": [
+            "a"
+          ],
+          "ranks": [
+            "9"
+          ]
+        },
+        {
+          "paths": [
+            "c"
+          ],
+          "ranks": [
+            "e"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "limit-cuts-a-run",
+      "rows": [
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "H"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "Ma1b2c3d4e5f6"
+        },
+        {
+          "path": "c",
+          "key": "I-3",
+          "rank": "Ma1b2c3d4e5f7"
+        },
+        {
+          "path": "d",
+          "key": "I-4",
+          "rank": "Q"
+        }
+      ],
+      "start": 0,
+      "limit": 1,
+      "expect": [
+        {
+          "paths": [
+            "b"
+          ],
+          "ranks": [
+            "K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "resume-after-a-cursor",
+      "rows": [
+        {
+          "path": "a",
+          "key": "I-1",
+          "rank": "H"
+        },
+        {
+          "path": "b",
+          "key": "I-2",
+          "rank": "K"
+        },
+        {
+          "path": "c",
+          "key": "I-3",
+          "rank": "Ma1b2c3d4e5f7"
+        },
+        {
+          "path": "d",
+          "key": "I-4",
+          "rank": "Q"
+        }
+      ],
+      "start": 2,
+      "limit": 500,
+      "expect": [
+        {
+          "paths": [
+            "c"
+          ],
+          "ranks": [
+            "N"
+          ]
+        }
+      ]
+    }
+  ],
+  "respace": [
+    {
+      "name": "three-in-an-empty-book",
+      "count": 3,
+      "lo": "",
+      "hi": "",
+      "expect": [
+        "B",
+        "V",
+        "p"
+      ]
+    },
+    {
+      "name": "five-between-A-and-C",
+      "count": 5,
+      "lo": "A",
+      "hi": "C",
+      "expect": [
+        "AD",
+        "Ab",
+        "B1",
+        "BP",
+        "Bn"
+      ]
+    },
+    {
+      "name": "two-between-a-and-a1",
+      "count": 2,
+      "lo": "a",
+      "hi": "a1",
+      "expect": [
+        "a0G",
+        "a0k"
+      ]
+    },
+    {
+      "name": "61-fill-one-character",
+      "count": 61,
+      "lo": "",
+      "hi": "",
+      "expect": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "I",
+        "J",
+        "K",
+        "L",
+        "M",
+        "N",
+        "O",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "U",
+        "V",
+        "W",
+        "X",
+        "Y",
+        "Z",
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k",
+        "l",
+        "m",
+        "n",
+        "o",
+        "p",
+        "q",
+        "r",
+        "s",
+        "t",
+        "u",
+        "v",
+        "w",
+        "x",
+        "y",
+        "z"
+      ]
+    },
+    {
+      "name": "62-need-two-characters",
+      "count": 62,
+      "lo": "",
+      "hi": "",
+      "expect": [
+        "0V",
+        "1V",
+        "2V",
+        "3V",
+        "4V",
+        "5V",
+        "6V",
+        "7V",
+        "8V",
+        "9V",
+        "AV",
+        "BV",
+        "CV",
+        "DV",
+        "EV",
+        "FV",
+        "GV",
+        "HV",
+        "IV",
+        "JV",
+        "KV",
+        "LV",
+        "MV",
+        "NV",
+        "OV",
+        "PV",
+        "QV",
+        "RV",
+        "SV",
+        "TV",
+        "UV",
+        "VV",
+        "WV",
+        "XV",
+        "YV",
+        "ZV",
+        "aV",
+        "bV",
+        "cV",
+        "dV",
+        "eV",
+        "fV",
+        "gV",
+        "hV",
+        "iV",
+        "jV",
+        "kV",
+        "lV",
+        "mV",
+        "nV",
+        "oV",
+        "pV",
+        "qV",
+        "rV",
+        "sV",
+        "tV",
+        "uV",
+        "vV",
+        "wV",
+        "xV",
+        "yV",
+        "zV"
+      ]
+    },
+    {
+      "name": "after-zz",
+      "count": 3,
+      "lo": "zz",
+      "hi": "",
+      "expect": [
+        "zzB",
+        "zzV",
+        "zzp"
+      ]
+    },
+    {
+      "name": "none",
+      "count": 0,
+      "lo": "",
+      "hi": "",
+      "expect": []
+    },
+    {
+      "name": "reversed-bounds",
+      "count": 2,
+      "lo": "b",
+      "hi": "a",
+      "expect": null
+    },
+    {
+      "name": "invalid-bound",
+      "count": 2,
+      "lo": "a0",
+      "hi": "",
+      "expect": null
+    }
+  ],
+  "valid": [
+    {
+      "expect": true,
+      "rank": "M"
+    },
+    {
+      "expect": true,
+      "rank": "a1"
+    },
+    {
+      "expect": true,
+      "rank": "0V"
+    },
+    {
+      "expect": true,
+      "rank": "Um8"
+    },
+    {
+      "expect": true,
+      "rank": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    {
+      "expect": false,
+      "rank": ""
+    },
+    {
+      "expect": false,
+      "rank": "a0"
+    },
+    {
+      "expect": false,
+      "rank": "0"
+    },
+    {
+      "expect": false,
+      "rank": "a-b"
+    },
+    {
+      "expect": false,
+      "rank": "a b"
+    },
+    {
+      "expect": false,
+      "rank": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    {
+      "expect": false,
+      "rank": "ç"
+    }
+  ],
+  "version": 1
+}

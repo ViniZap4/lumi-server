@@ -93,7 +93,7 @@ func agentMessagePT(code string) (string, bool) {
 // registry cap in role ∩ ceiling, and the destructive right for a
 // destructive op. "" = allowed; else the error code and details.
 func agentCapCheck(role domain.CapabilitySet, a *domain.AgentContext, o *specops.Op) (string, map[string]any) {
-	for _, cp := range o.Caps {
+	for _, cp := range opCaps(o) {
 		c := domain.Capability(cp)
 		if domain.InAgentHardFloor(c) {
 			return codeAgentForbidden, map[string]any{"reason": "hard_floor", "capability": cp}
@@ -140,7 +140,7 @@ func addsRemoteURL(ops []OpCall) bool {
 
 // agentConfirm runs the confirmation step for an agent write (§6.3).
 // ok = true lets the request run; otherwise status/resp is the answer.
-func (s *Service) agentConfirm(ctx context.Context, vaultID uuid.UUID, a *domain.AgentContext, req OpsRequest, checked []checkedOp) (bool, int, OpsResponse) {
+func (s *Service) agentConfirm(ctx context.Context, vaultID uuid.UUID, caller OpsCaller, a *domain.AgentContext, req OpsRequest, checked []checkedOp) (bool, int, OpsResponse) {
 	var reasons []string
 	for _, c := range checked {
 		if c.reg.Destructive {
@@ -150,6 +150,9 @@ func (s *Service) agentConfirm(ctx context.Context, vaultID uuid.UUID, a *domain
 	}
 	if a.Tainted {
 		reasons = append(reasons, domain.ConfirmReasonTainted)
+	}
+	if s.agentBulk(ctx, vaultID, caller, a, req, checked) {
+		reasons = append(reasons, domain.ConfirmReasonBulk)
 	}
 	if len(reasons) == 0 {
 		return true, 0, OpsResponse{}

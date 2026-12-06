@@ -44,7 +44,11 @@ func OpsOrigin(c *fiber.Ctx) string {
 
 func opsCaller(c *fiber.Ctx) OpsCaller {
 	uid, _ := capguard.UserIDFrom(c)
-	return OpsCaller{UserID: uid, Origin: OpsOrigin(c), IP: c.IP(), UA: string(c.Request().Header.UserAgent()), Agent: capguard.AgentFrom(c)}
+	name := ""
+	if u := auth.UserFromCtx(c); u != nil {
+		name = u.Username
+	}
+	return OpsCaller{UserID: uid, Username: name, Origin: OpsOrigin(c), IP: c.IP(), UA: string(c.Request().Header.UserAgent()), Agent: capguard.AgentFrom(c)}
 }
 
 func sendOps(c *fiber.Ctx, status int, resp OpsResponse, header map[string]string) error {

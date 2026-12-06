@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumi.dev/spec/vectors/projects2/ops.schema.json",
+  "title": "lumi projects v2 vectors: ops",
+  "description": "The v2 operations: planned steps, results, inverses and re-runs (SPEC-PROJECTS-V2 7)",
+  "type": "object",
+  "required": [
+    "version",
+    "today",
+    "fixture",
+    "cases"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "today": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fixture": {
+      "type": "object"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "op",
+          "args",
+          "notes",
+          "expect"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "op": {
+            "type": "string",
+            "minLength": 1
+          },
+          "args": {
+            "type": "object"
+          },
+          "notes": {
+            "type": "object"
+          },
+          "expect": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -443,6 +443,27 @@
           "items": {
             "type": "string"
           }
+        },
+        {
+          "type": "object",
+          "description": "add/remove delta of a set-valued field (projects, labels), planned against the current list under the executor lock",
+          "properties": {
+            "add": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
         }
       ]
     }
@@ -657,7 +678,7 @@
     },
     {
       "name": "project.list",
-      "version": 1,
+      "version": 2,
       "summary": "Projects in the book (notes with `lumi: project`).",
       "summary_pt": "Listar projetos",
       "caps": [
@@ -682,8 +703,8 @@
     },
     {
       "name": "project.status",
-      "version": 1,
-      "summary": "Backlog size, sprints, the current sprint and its health, overdue cards, milestones and epics with progress, issue counts, recent issues and the velocity of the last N closed sprints.",
+      "version": 2,
+      "summary": "Backlog size, sprints, the current sprint and its health, overdue cards, milestones and epics with progress, issue counts, recent issues and the velocity of the last N closed sprints. Model 2: {issues, by_type, cycle?, release?, velocity, health, rerank_suggested}; project \"all\" (the overview) adds one status per project.",
       "summary_pt": "Status do projeto",
       "caps": [
         "note.read"
@@ -1982,8 +2003,8 @@
     },
     {
       "name": "project.create",
-      "version": 1,
-      "summary": "Create a project folder: project.md (`lumi: project`) and backlog.md.",
+      "version": 2,
+      "summary": "Create a project folder: project.md (`lumi: project`) and backlog.md. Model 2: one note `Projetos/<title>.md` with `lumi: project` (a lens over issues; it owns no files).",
       "summary_pt": "Novo projeto",
       "caps": [
         "note.create"
@@ -2029,13 +2050,29 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "model 2"
+          },
+          "color": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "$ref": "#/$defs/date"
+          },
+          "target": {
+            "$ref": "#/$defs/date"
+          },
+          "filter": {
+            "type": "string",
+            "maxLength": 200
           }
         },
-        "additionalProperties": false,
-        "required": [
-          "path",
-          "key"
-        ]
+        "additionalProperties": false
       }
     },
     {
@@ -3073,8 +3110,8 @@
     },
     {
       "name": "issue.create",
-      "version": 1,
-      "summary": "Create an issue `<project>/notas/<KEY>-<n> <title>.md` (lumi: issue and its fields) and, unless card is false, a card linking to it at `index` (default the end) of `lane` (default the first lane) of `board` / `sprint` (default the backlog). With a template, `body` goes at the template's {{cursor}}, else at the end of its \"Descrição\" section, else after it.",
+      "version": 2,
+      "summary": "Create an issue `<project>/notas/<KEY>-<n> <title>.md` (lumi: issue and its fields) and, unless card is false, a card linking to it at `index` (default the end) of `lane` (default the first lane) of `board` / `sprint` (default the backlog). With a template, `body` goes at the template's {{cursor}}, else at the end of its \"Descrição\" section, else after it. Model 2 (SPEC-PROJECTS-V2): one note `<Issues folder>/<KEY> <title>.md` with type, status, projects (wikilinks), parent, rank, cycle, release; the key never repeats (issues.seq); returns {path, key, rank, seq}.",
       "summary_pt": "Nova issue",
       "caps": [
         "note.create",
@@ -3095,7 +3132,8 @@
         "type": "object",
         "properties": {
           "project": {
-            "$ref": "#/$defs/path"
+            "$ref": "#/$defs/path",
+            "description": "model 1: the project folder (required); model 2: the project context, the default of projects"
           },
           "title": {
             "type": "string",
@@ -3124,6 +3162,7 @@
           },
           "priority": {
             "enum": [
+              "p0",
               "p1",
               "p2",
               "p3"
@@ -3173,19 +3212,56 @@
           },
           "folder": {
             "$ref": "#/$defs/path"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "model 2: the issue's projects (paths, wikilinks or names); defaults to [project]; never the overview"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: an issue_types id"
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: an issue (KEY, path or wikilink)"
+          },
+          "cycle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: a cycle note"
+          },
+          "release": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: a release note"
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: place the issue before this issue (KEY, path or wikilink)"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: place the issue after this issue"
           }
         },
         "additionalProperties": false,
         "required": [
-          "project",
           "title"
         ]
       }
     },
     {
       "name": "issue.set",
-      "version": 1,
-      "summary": "Set one field of an issue's frontmatter (title, status, assignee, est, due, start, target, priority, labels, tags, epic, milestone; null unsets). `status` also moves the issue's card to the lane of that name; `sprint` moves (or adds) its card to that sprint's first lane (null: the backlog) and is never written.",
+      "version": 2,
+      "summary": "Set one field of an issue's frontmatter (title, status, assignee, est, due, start, target, priority, labels, tags, epic, milestone; null unsets). `status` also moves the issue's card to the lane of that name; `sprint` moves (or adds) its card to that sprint's first lane (null: the backlog) and is never written. Model 2: also type, parent, projects, cycle, release, key (null = renumber); projects and labels take {add, remove} or a full list.",
       "summary_pt": "Editar issue",
       "caps": [
         "note.edit"
@@ -3221,7 +3297,13 @@
               "tags",
               "epic",
               "milestone",
-              "sprint"
+              "sprint",
+              "type",
+              "parent",
+              "projects",
+              "cycle",
+              "release",
+              "key"
             ]
           },
           "value": {
@@ -3238,8 +3320,8 @@
     },
     {
       "name": "issue.move",
-      "version": 1,
-      "summary": "Move an issue's card (`issue`, or `card` on board `from`) to `to_lane`/`to_index`, on its board or on another project board (`board`: backlog ↔ sprint, insert before delete, links rewritten), and set the issue's `status` to the destination lane's title in the same plan. A card that links no issue moves like card.move; an issue without a card gains one.",
+      "version": 2,
+      "summary": "Move an issue's card (`issue`, or `card` on board `from`) to `to_lane`/`to_index`, on its board or on another project board (`board`: backlog ↔ sprint, insert before delete, links rewritten), and set the issue's `status` to the destination lane's title in the same plan. A card that links no issue moves like card.move; an issue without a card gains one. Model 2: status and/or rank (before / after) in one meta patch, no board.",
       "summary_pt": "Mover issue",
       "caps": [
         "note.edit"
@@ -3278,6 +3360,21 @@
           "to_index": {
             "type": "integer",
             "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: an issue_statuses id"
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: place the issue before this issue"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: place the issue after this issue"
           }
         },
         "additionalProperties": false
@@ -3285,8 +3382,8 @@
     },
     {
       "name": "issue.list",
-      "version": 1,
-      "summary": "The issues of a project (key order) with their status, done-ness, estimate, assignee, epic, milestone and the board/lane of their card; filters: open, sprint, assignee, epic, milestone, label.",
+      "version": 2,
+      "summary": "The issues of a project (key order) with their status, done-ness, estimate, assignee, epic, milestone and the board/lane of their card; filters: open, sprint, assignee, epic, milestone, label. Model 2: rows {path, key, title, type, status, category, rank, projects, parent, …} in rank order, filtered by `query`, as a tree with `tree`, paginated by limit and cursor.",
       "summary_pt": "Issues do projeto",
       "caps": [
         "note.read"
@@ -3306,7 +3403,8 @@
         "type": "object",
         "properties": {
           "project": {
-            "$ref": "#/$defs/path"
+            "$ref": "#/$defs/path",
+            "description": "model 1: the project folder (required); model 2: a project (path, wikilink, name) or \"all\""
           },
           "open": {
             "type": "boolean"
@@ -3330,18 +3428,31 @@
           "label": {
             "type": "string",
             "minLength": 1
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "model 2: the filter grammar of SPEC-PROJECTS-V2 §6.1"
+          },
+          "tree": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string"
           }
         },
-        "additionalProperties": false,
-        "required": [
-          "project"
-        ]
+        "additionalProperties": false
       }
     },
     {
       "name": "roadmap.read",
-      "version": 1,
-      "summary": "Milestones, sprints and epics of a project with their dates and progress, for a timeline.",
+      "version": 2,
+      "summary": "Milestones, sprints and epics of a project with their dates and progress, for a timeline. Model 2: {today, releases[], cycles[], issues[] (dated), span}.",
       "summary_pt": "Roadmap do projeto",
       "caps": [
         "note.read"
@@ -3362,6 +3473,11 @@
         "properties": {
           "project": {
             "$ref": "#/$defs/path"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "model 2: the filter grammar (§6.1)"
           }
         },
         "additionalProperties": false,
@@ -3369,6 +3485,539 @@
           "project"
         ]
       }
+    },
+    {
+      "name": "issue.rerank",
+      "version": 1,
+      "summary": "Respace the ranks of the issues whose rank is longer than 12 characters, window by window (≤ 500 notes per request, `next` cursor); the global order never changes and untouched issues are never written. Model 2 only.",
+      "summary_pt": "Reordenar ranks",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_rerank",
+        "cli": "issue rerank",
+        "ex": "issue rerank"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "cursor: the last path of the previous request"
+          }
+        },
+        "additionalProperties": false
+      },
+      "notes": "Waits for human confirmation when an agent runs it (SPEC-PROJECTS-V2 §7)."
+    },
+    {
+      "name": "issue.relink",
+      "version": 1,
+      "summary": "Rewrite the stale references (projects, parent, cycle, release resolved by key, name or alias) of up to 500 issues to the current shortest wikilink; `next` cursor. Model 2 only.",
+      "summary_pt": "Atualizar links",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_relink",
+        "cli": "issue relink",
+        "ex": "issue relink"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "cursor: the last path of the previous request"
+          }
+        },
+        "additionalProperties": false
+      },
+      "notes": "Waits for human confirmation when an agent runs it (SPEC-PROJECTS-V2 §7)."
+    },
+    {
+      "name": "issue.remap",
+      "version": 1,
+      "summary": "Rewrite one status or type id to another in every issue using it (the way to remove a registry entry), ≤ 500 notes per request, `next` cursor. Model 2 only.",
+      "summary_pt": "Remapear status ou tipo",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_remap",
+        "cli": "issue remap",
+        "ex": "issue remap"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "enum": [
+              "status",
+              "type"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "cursor: the last path of the previous request"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "from",
+          "to"
+        ]
+      },
+      "notes": "Needs vault.manage: never reachable by an lpk_ token (SPEC-PROJECTS-V2 §7)."
+    },
+    {
+      "name": "project.set",
+      "version": 1,
+      "summary": "Set one field of a project note: title (never renames the file), status (active, paused, archived), owner, color, start, target, filter. null unsets (not title, status). Model 2 only.",
+      "summary_pt": "Editar projeto",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_project_set",
+        "cli": "project set",
+        "ex": "project set"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "field": {
+            "enum": [
+              "title",
+              "status",
+              "owner",
+              "color",
+              "start",
+              "target",
+              "filter"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "field",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "cycle.create",
+      "version": 1,
+      "summary": "Create `Ciclos/<title>.md` (`lumi: cycle`): start, end, goal, capacity, status planned | active | closed. Shared by every project. Model 2 only.",
+      "summary_pt": "Criar ciclo",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_cycle_create",
+        "cli": "cycle create",
+        "ex": "cycle create"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "start": {
+            "$ref": "#/$defs/date"
+          },
+          "end": {
+            "$ref": "#/$defs/date"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "active",
+              "closed"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "start",
+          "end"
+        ]
+      }
+    },
+    {
+      "name": "cycle.set",
+      "version": 1,
+      "summary": "Set one field of a cycle note: title, start, end, goal, capacity, status. Model 2 only.",
+      "summary_pt": "Editar ciclo",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_cycle_set",
+        "cli": "cycle set",
+        "ex": "cycle set"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "cycle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "field": {
+            "enum": [
+              "title",
+              "start",
+              "end",
+              "goal",
+              "capacity",
+              "status"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cycle",
+          "field",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "cycle.plan",
+      "version": 1,
+      "summary": "Point up to 500 issues at a cycle (`cycle` link), or with mode remove clear the link of those that point at it. Model 2 only.",
+      "summary_pt": "Planejar ciclo",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_cycle_plan",
+        "cli": "cycle plan",
+        "ex": "cycle plan"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "cycle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "issues": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "mode": {
+            "enum": [
+              "add",
+              "remove"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cycle",
+          "issues"
+        ]
+      }
+    },
+    {
+      "name": "cycle.close",
+      "version": 1,
+      "summary": "Close a cycle (status closed) and carry its open issues to the next cycle, or with carry backlog clear their cycle and send those outside the backlog category to the default status; ≤ 500 issues per request, `next` cursor. Never deletes. Model 2 only.",
+      "summary_pt": "Encerrar ciclo",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_cycle_close",
+        "cli": "cycle close",
+        "ex": "cycle close"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "cycle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "carry": {
+            "enum": [
+              "next",
+              "backlog"
+            ]
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "cursor: the last path of the previous request"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cycle"
+        ]
+      },
+      "notes": "Waits for human confirmation when an agent runs it (SPEC-PROJECTS-V2 §7)."
+    },
+    {
+      "name": "release.create",
+      "version": 1,
+      "summary": "Create `Releases/<title>.md` (`lumi: release`): due, goal, status open | released. One per version for the whole book. Model 2 only.",
+      "summary_pt": "Criar release",
+      "caps": [
+        "note.create"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_release_create",
+        "cli": "release create",
+        "ex": "release create"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "due": {
+            "$ref": "#/$defs/date"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "released"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "release.set",
+      "version": 1,
+      "summary": "Set one field of a release note: title, due, goal, status (released also writes released_at, open removes it). Model 2 only.",
+      "summary_pt": "Editar release",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_release_set",
+        "cli": "release set",
+        "ex": "release set"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "release": {
+            "type": "string",
+            "minLength": 1
+          },
+          "field": {
+            "enum": [
+              "title",
+              "due",
+              "goal",
+              "status"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "release",
+          "field",
+          "value"
+        ]
+      }
+    },
+    {
+      "name": "project.migrate",
+      "version": 1,
+      "summary": "Convert a v1 book to projects.model 2 (SPEC-PROJECTS-V2 §9). Phase 1 (`project`): one v1 project per call, in place (issue frontmatter, releases and cycles merged by name, promoted legacy cards), re-runnable, `dry_run` writes nothing. No `project`: the dry-run plan of every project. Phase 2 (`finish`): moves each project note to `Projetos/` and returns `settings: {projects.model: 2}`. Revert = the inverse of every changeset.",
+      "summary_pt": "Migrar projetos",
+      "caps": [
+        "note.edit",
+        "note.create",
+        "note.move"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_project_migrate",
+        "cli": "project migrate",
+        "ex": "project migrate"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "map": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "folded v1 status → issue_statuses id; overrides the built-in mapping"
+          },
+          "promote_cards": {
+            "type": "boolean"
+          },
+          "finish": {
+            "type": "boolean"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "cursor: the last path of the previous request"
+          }
+        },
+        "additionalProperties": false
+      },
+      "notes": "Needs vault.manage: never reachable by an lpk_ token (SPEC-PROJECTS-V2 §7)."
     }
   ]
 }

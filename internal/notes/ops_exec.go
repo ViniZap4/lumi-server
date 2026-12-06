@@ -263,11 +263,6 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 		if mirror && !c.reg.Read {
 			return failRequest(codeMirrorReadOnly, map[string]any{"op_index": c.idx})
 		}
-		for _, cp := range c.reg.Caps {
-			if !role.Capabilities.Has(domain.Capability(cp)) {
-				return failRequest(codeForbidden, map[string]any{"op_index": c.idx, "capability": cp})
-			}
-		}
 		if agent != nil {
 			if code, det := agentCapCheck(role.Capabilities, agent, c.reg); code != "" {
 				if det == nil {
@@ -275,6 +270,11 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 				}
 				det["op_index"] = c.idx
 				return failRequest(code, det)
+			}
+		}
+		for _, cp := range opCaps(c.reg) {
+			if !role.Capabilities.Has(domain.Capability(cp)) {
+				return failRequest(codeForbidden, map[string]any{"op_index": c.idx, "capability": cp})
 			}
 		}
 	}
@@ -343,7 +343,7 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 	// session (SPEC-AI §6.3). After the idempotency lookup, so the replay
 	// of an applied request is not asked again; dry runs need none.
 	if agent != nil && hasWrite && !req.DryRun {
-		if ok, st, resp := s.agentConfirm(ctx, vaultID, agent, req, checked); !ok {
+		if ok, st, resp := s.agentConfirm(ctx, vaultID, caller, agent, req, checked); !ok {
 			if useKey {
 				_ = s.ops.store.ReleaseOpRequest(ctx, caller.UserID, req.IdempotencyKey)
 			}
@@ -386,6 +386,13 @@ type runState struct {
 	rules     []ops.FolderRule
 	tplNotes  map[int]*ops.TemplateNote
 	statuses  []ops.TaskStatus // the book's task_statuses (nil = defaults)
+	// projects v2: the book's settings read at the start of the request
+	// (model, registries, folders, prefix); re-read under the projects lock
+	// by the ops that mint keys or ranks.
+	bs domain.BookSettings
+	// modelFrom is set when this request's project.migrate finish flips
+	// projects.model (the changeset restores it on revert).
+	modelFrom *int
 
 	results []OpResult
 	primary *OpError // first real failure, for the status
@@ -409,10 +416,12 @@ func (rs *runState) fail(idx int, call OpCall, e *OpError) {
 	}
 }
 
-func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCaller, req OpsRequest, checked []checkedOp) (int, OpsResponse, []string, bool) {
+// newRunState prepares one request's execution state (the book's clock,
+// settings and changeset id) for n ops.
+func (s *Service) newRunState(ctx context.Context, vaultID uuid.UUID, caller OpsCaller, req OpsRequest, n int) *runState {
 	rs := &runState{
 		s: s, vaultID: vaultID, caller: caller, req: req,
-		results: make([]OpResult, len(checked)),
+		results: make([]OpResult, n),
 		notes:   map[string]bool{},
 		today:   s.now().In(s.ops.tz).Format("2006-01-02"),
 		now:     s.now().In(s.ops.tz).Format("2006-01-02T15:04:05"),
@@ -426,6 +435,7 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 	}
 	rs.daily = dailyConfig(bs)
 	rs.statuses = taskStatuses(bs)
+	rs.bs = bs
 	rs.templates, rs.rules = templatesConfig(bs)
 	if v, err := s.vaults.GetByID(ctx, vaultID); err == nil {
 		rs.book = v.Name
@@ -435,6 +445,11 @@ func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCalle
 	if rs.seedBase == "" {
 		rs.seedBase = rs.csID
 	}
+	return rs
+}
+
+func (s *Service) runOps(ctx context.Context, vaultID uuid.UUID, caller OpsCaller, req OpsRequest, checked []checkedOp) (int, OpsResponse, []string, bool) {
+	rs := s.newRunState(ctx, vaultID, caller, req, len(checked))
 
 	// Group consecutive single-note ops on the same note (§10.2 step 3).
 	for i := 0; i < len(checked); {
@@ -517,7 +532,7 @@ func (rs *runState) saveChangeset(ctx context.Context, reverts string) {
 		return
 	}
 	opsJSON, _ := json.Marshal(rs.csOps)
-	invJSON, _ := json.Marshal(csInverse{Entries: rs.entries})
+	invJSON, _ := json.Marshal(csInverse{Entries: rs.entries, ModelFrom: rs.modelFrom})
 	now := rs.s.now().UTC()
 	cs := domain.Changeset{
 		ID: rs.csID, UserID: rs.caller.UserID, VaultID: rs.vaultID, Origin: rs.caller.Origin,

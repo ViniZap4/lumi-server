@@ -30,7 +30,8 @@ func (rs *runState) planCtx() ops.Ctx {
 	return ops.Ctx{
 		Frontmatter: ops.FrontmatterExternal, Today: rs.today, Now: rs.now, Book: rs.book,
 		LinkStyle: rs.req.LinkStyle, Daily: rs.daily, Templates: rs.templates, Rules: rs.rules,
-		TaskStatuses: rs.statuses,
+		TaskStatuses: rs.statuses, Me: rs.caller.Username,
+		Projects: projectsConfig(rs.bs), IssueStatuses: issueStatuses(rs.bs), IssueTypes: issueTypes(rs.bs),
 	}
 }
 

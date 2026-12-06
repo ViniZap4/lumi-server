@@ -1,0 +1,1165 @@
+{
+  "cases": [
+    {
+      "name": "different-fields-both-survive",
+      "mode": "lww",
+      "notes": {
+        "Ciclos/2026-11 sem 4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-06",
+            "lumi": "cycle",
+            "start": "2026-11-30",
+            "status": "closed",
+            "title": "2026-11 sem 4"
+          }
+        },
+        "Ciclos/2026-12 sem 2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-13",
+            "lumi": "cycle",
+            "start": "2026-12-07",
+            "status": "active",
+            "title": "2026-12 sem 2"
+          }
+        },
+        "Ciclos/2026-12 sem 3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-20",
+            "lumi": "cycle",
+            "start": "2026-12-14",
+            "status": "planned",
+            "title": "2026-12 sem 3"
+          }
+        },
+        "Issues/LUMI-100 Documentar API.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-100",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Documentar API",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-30 Configurações.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-30",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]"
+            ],
+            "rank": "C",
+            "status": "doing",
+            "title": "Configurações",
+            "type": "epic"
+          }
+        },
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "vinizap",
+            "cycle": "[[2026-12 sem 2]]",
+            "due": "2026-12-14",
+            "est": 5,
+            "key": "LUMI-41",
+            "labels": [
+              "spec",
+              "sync"
+            ],
+            "lumi": "issue",
+            "parent": "[[LUMI-30 Configurações]]",
+            "priority": "p1",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]",
+              "[[Apple]]"
+            ],
+            "rank": "F",
+            "release": "[[v0.3.0]]",
+            "status": "doing",
+            "title": "S3 Escopo de conta",
+            "type": "feature"
+          }
+        },
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-09",
+            "key": "LUMI-42",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "H",
+            "status": "todo",
+            "title": "Cache de ícones",
+            "type": "chore"
+          }
+        },
+        "Issues/LUMI-43 Crash ao abrir canvas.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "ana",
+            "key": "LUMI-43",
+            "labels": [
+              "sync"
+            ],
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Crash ao abrir canvas",
+            "type": "bug"
+          }
+        },
+        "Issues/LUMI-44 Tela de login.md": {
+          "text": "# x\n",
+          "meta": {
+            "closed_at": "2026-12-01",
+            "cycle": "[[2026-11 sem 4]]",
+            "est": 3,
+            "key": "LUMI-44",
+            "lumi": "issue",
+            "parent": "[[LUMI-41 S3 Escopo de conta]]",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "N",
+            "status": "done",
+            "title": "Tela de login",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-45 Sem projeto.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-45",
+            "lumi": "issue",
+            "projects": [],
+            "status": "backlog",
+            "title": "Sem projeto",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-46 Sem rank.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-46",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "status": "todo",
+            "title": "Sem rank",
+            "type": "task"
+          }
+        },
+        "Projetos/Apple.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Apple macOS"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Visão geral.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "scope": "all",
+            "status": "active",
+            "title": "Visão geral"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        },
+        "Releases/v0.3.0.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "release",
+            "status": "open",
+            "title": "v0.3.0"
+          }
+        }
+      },
+      "a": {
+        "op": "issue.set",
+        "args": {
+          "issue": "LUMI-42",
+          "field": "assignee",
+          "value": "ana"
+        }
+      },
+      "b": {
+        "op": "issue.set",
+        "args": {
+          "issue": "LUMI-42",
+          "field": "due",
+          "value": "2026-12-20"
+        }
+      },
+      "expect": {
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "assignee": "ana",
+          "due": "2026-12-20"
+        }
+      }
+    },
+    {
+      "name": "same-field-last-writer-wins",
+      "mode": "lww",
+      "notes": {
+        "Ciclos/2026-11 sem 4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-06",
+            "lumi": "cycle",
+            "start": "2026-11-30",
+            "status": "closed",
+            "title": "2026-11 sem 4"
+          }
+        },
+        "Ciclos/2026-12 sem 2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-13",
+            "lumi": "cycle",
+            "start": "2026-12-07",
+            "status": "active",
+            "title": "2026-12 sem 2"
+          }
+        },
+        "Ciclos/2026-12 sem 3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-20",
+            "lumi": "cycle",
+            "start": "2026-12-14",
+            "status": "planned",
+            "title": "2026-12 sem 3"
+          }
+        },
+        "Issues/LUMI-100 Documentar API.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-100",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Documentar API",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-30 Configurações.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-30",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]"
+            ],
+            "rank": "C",
+            "status": "doing",
+            "title": "Configurações",
+            "type": "epic"
+          }
+        },
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "vinizap",
+            "cycle": "[[2026-12 sem 2]]",
+            "due": "2026-12-14",
+            "est": 5,
+            "key": "LUMI-41",
+            "labels": [
+              "spec",
+              "sync"
+            ],
+            "lumi": "issue",
+            "parent": "[[LUMI-30 Configurações]]",
+            "priority": "p1",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]",
+              "[[Apple]]"
+            ],
+            "rank": "F",
+            "release": "[[v0.3.0]]",
+            "status": "doing",
+            "title": "S3 Escopo de conta",
+            "type": "feature"
+          }
+        },
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-09",
+            "key": "LUMI-42",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "H",
+            "status": "todo",
+            "title": "Cache de ícones",
+            "type": "chore"
+          }
+        },
+        "Issues/LUMI-43 Crash ao abrir canvas.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "ana",
+            "key": "LUMI-43",
+            "labels": [
+              "sync"
+            ],
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Crash ao abrir canvas",
+            "type": "bug"
+          }
+        },
+        "Issues/LUMI-44 Tela de login.md": {
+          "text": "# x\n",
+          "meta": {
+            "closed_at": "2026-12-01",
+            "cycle": "[[2026-11 sem 4]]",
+            "est": 3,
+            "key": "LUMI-44",
+            "lumi": "issue",
+            "parent": "[[LUMI-41 S3 Escopo de conta]]",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "N",
+            "status": "done",
+            "title": "Tela de login",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-45 Sem projeto.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-45",
+            "lumi": "issue",
+            "projects": [],
+            "status": "backlog",
+            "title": "Sem projeto",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-46 Sem rank.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-46",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "status": "todo",
+            "title": "Sem rank",
+            "type": "task"
+          }
+        },
+        "Projetos/Apple.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Apple macOS"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Visão geral.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "scope": "all",
+            "status": "active",
+            "title": "Visão geral"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        },
+        "Releases/v0.3.0.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "release",
+            "status": "open",
+            "title": "v0.3.0"
+          }
+        }
+      },
+      "a": {
+        "op": "issue.set",
+        "args": {
+          "issue": "LUMI-42",
+          "field": "priority",
+          "value": "p1"
+        }
+      },
+      "b": {
+        "op": "issue.set",
+        "args": {
+          "issue": "LUMI-42",
+          "field": "priority",
+          "value": "p2"
+        }
+      },
+      "expect": {
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "priority": "p2"
+        }
+      }
+    },
+    {
+      "name": "status-and-rank-move-by-different-peers",
+      "mode": "lww",
+      "notes": {
+        "Ciclos/2026-11 sem 4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-06",
+            "lumi": "cycle",
+            "start": "2026-11-30",
+            "status": "closed",
+            "title": "2026-11 sem 4"
+          }
+        },
+        "Ciclos/2026-12 sem 2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-13",
+            "lumi": "cycle",
+            "start": "2026-12-07",
+            "status": "active",
+            "title": "2026-12 sem 2"
+          }
+        },
+        "Ciclos/2026-12 sem 3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-20",
+            "lumi": "cycle",
+            "start": "2026-12-14",
+            "status": "planned",
+            "title": "2026-12 sem 3"
+          }
+        },
+        "Issues/LUMI-100 Documentar API.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-100",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Documentar API",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-30 Configurações.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-30",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]"
+            ],
+            "rank": "C",
+            "status": "doing",
+            "title": "Configurações",
+            "type": "epic"
+          }
+        },
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "vinizap",
+            "cycle": "[[2026-12 sem 2]]",
+            "due": "2026-12-14",
+            "est": 5,
+            "key": "LUMI-41",
+            "labels": [
+              "spec",
+              "sync"
+            ],
+            "lumi": "issue",
+            "parent": "[[LUMI-30 Configurações]]",
+            "priority": "p1",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]",
+              "[[Apple]]"
+            ],
+            "rank": "F",
+            "release": "[[v0.3.0]]",
+            "status": "doing",
+            "title": "S3 Escopo de conta",
+            "type": "feature"
+          }
+        },
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-09",
+            "key": "LUMI-42",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "H",
+            "status": "todo",
+            "title": "Cache de ícones",
+            "type": "chore"
+          }
+        },
+        "Issues/LUMI-43 Crash ao abrir canvas.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "ana",
+            "key": "LUMI-43",
+            "labels": [
+              "sync"
+            ],
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Crash ao abrir canvas",
+            "type": "bug"
+          }
+        },
+        "Issues/LUMI-44 Tela de login.md": {
+          "text": "# x\n",
+          "meta": {
+            "closed_at": "2026-12-01",
+            "cycle": "[[2026-11 sem 4]]",
+            "est": 3,
+            "key": "LUMI-44",
+            "lumi": "issue",
+            "parent": "[[LUMI-41 S3 Escopo de conta]]",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "N",
+            "status": "done",
+            "title": "Tela de login",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-45 Sem projeto.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-45",
+            "lumi": "issue",
+            "projects": [],
+            "status": "backlog",
+            "title": "Sem projeto",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-46 Sem rank.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-46",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "status": "todo",
+            "title": "Sem rank",
+            "type": "task"
+          }
+        },
+        "Projetos/Apple.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Apple macOS"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Visão geral.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "scope": "all",
+            "status": "active",
+            "title": "Visão geral"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        },
+        "Releases/v0.3.0.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "release",
+            "status": "open",
+            "title": "v0.3.0"
+          }
+        }
+      },
+      "a": {
+        "op": "issue.move",
+        "args": {
+          "issue": "LUMI-42",
+          "status": "doing"
+        }
+      },
+      "b": {
+        "op": "issue.move",
+        "args": {
+          "issue": "LUMI-42",
+          "after": "LUMI-30"
+        }
+      },
+      "expect": {
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "status": "doing"
+        }
+      }
+    },
+    {
+      "name": "two-issues-placed-in-one-gap-get-different-ranks",
+      "mode": "serial",
+      "notes": {
+        "Ciclos/2026-11 sem 4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-06",
+            "lumi": "cycle",
+            "start": "2026-11-30",
+            "status": "closed",
+            "title": "2026-11 sem 4"
+          }
+        },
+        "Ciclos/2026-12 sem 2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-13",
+            "lumi": "cycle",
+            "start": "2026-12-07",
+            "status": "active",
+            "title": "2026-12 sem 2"
+          }
+        },
+        "Ciclos/2026-12 sem 3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-20",
+            "lumi": "cycle",
+            "start": "2026-12-14",
+            "status": "planned",
+            "title": "2026-12 sem 3"
+          }
+        },
+        "Issues/LUMI-100 Documentar API.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-100",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Documentar API",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-30 Configurações.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-30",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]"
+            ],
+            "rank": "C",
+            "status": "doing",
+            "title": "Configurações",
+            "type": "epic"
+          }
+        },
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "vinizap",
+            "cycle": "[[2026-12 sem 2]]",
+            "due": "2026-12-14",
+            "est": 5,
+            "key": "LUMI-41",
+            "labels": [
+              "spec",
+              "sync"
+            ],
+            "lumi": "issue",
+            "parent": "[[LUMI-30 Configurações]]",
+            "priority": "p1",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]",
+              "[[Apple]]"
+            ],
+            "rank": "F",
+            "release": "[[v0.3.0]]",
+            "status": "doing",
+            "title": "S3 Escopo de conta",
+            "type": "feature"
+          }
+        },
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-09",
+            "key": "LUMI-42",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "H",
+            "status": "todo",
+            "title": "Cache de ícones",
+            "type": "chore"
+          }
+        },
+        "Issues/LUMI-43 Crash ao abrir canvas.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "ana",
+            "key": "LUMI-43",
+            "labels": [
+              "sync"
+            ],
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Crash ao abrir canvas",
+            "type": "bug"
+          }
+        },
+        "Issues/LUMI-44 Tela de login.md": {
+          "text": "# x\n",
+          "meta": {
+            "closed_at": "2026-12-01",
+            "cycle": "[[2026-11 sem 4]]",
+            "est": 3,
+            "key": "LUMI-44",
+            "lumi": "issue",
+            "parent": "[[LUMI-41 S3 Escopo de conta]]",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "N",
+            "status": "done",
+            "title": "Tela de login",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-45 Sem projeto.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-45",
+            "lumi": "issue",
+            "projects": [],
+            "status": "backlog",
+            "title": "Sem projeto",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-46 Sem rank.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-46",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "status": "todo",
+            "title": "Sem rank",
+            "type": "task"
+          }
+        },
+        "Projetos/Apple.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Apple macOS"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Visão geral.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "scope": "all",
+            "status": "active",
+            "title": "Visão geral"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        },
+        "Releases/v0.3.0.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "release",
+            "status": "open",
+            "title": "v0.3.0"
+          }
+        }
+      },
+      "a": {
+        "op": "issue.move",
+        "args": {
+          "issue": "LUMI-42",
+          "after": "LUMI-41",
+          "before": "LUMI-43"
+        }
+      },
+      "b": {
+        "op": "issue.move",
+        "args": {
+          "issue": "LUMI-100",
+          "after": "LUMI-41",
+          "before": "LUMI-43"
+        }
+      },
+      "expect": {}
+    },
+    {
+      "name": "add-and-remove-projects-compose-serially",
+      "mode": "serial",
+      "notes": {
+        "Ciclos/2026-11 sem 4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-06",
+            "lumi": "cycle",
+            "start": "2026-11-30",
+            "status": "closed",
+            "title": "2026-11 sem 4"
+          }
+        },
+        "Ciclos/2026-12 sem 2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-13",
+            "lumi": "cycle",
+            "start": "2026-12-07",
+            "status": "active",
+            "title": "2026-12 sem 2"
+          }
+        },
+        "Ciclos/2026-12 sem 3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-20",
+            "lumi": "cycle",
+            "start": "2026-12-14",
+            "status": "planned",
+            "title": "2026-12 sem 3"
+          }
+        },
+        "Issues/LUMI-100 Documentar API.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-100",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Documentar API",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-30 Configurações.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-30",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]"
+            ],
+            "rank": "C",
+            "status": "doing",
+            "title": "Configurações",
+            "type": "epic"
+          }
+        },
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "vinizap",
+            "cycle": "[[2026-12 sem 2]]",
+            "due": "2026-12-14",
+            "est": 5,
+            "key": "LUMI-41",
+            "labels": [
+              "spec",
+              "sync"
+            ],
+            "lumi": "issue",
+            "parent": "[[LUMI-30 Configurações]]",
+            "priority": "p1",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]",
+              "[[Apple]]"
+            ],
+            "rank": "F",
+            "release": "[[v0.3.0]]",
+            "status": "doing",
+            "title": "S3 Escopo de conta",
+            "type": "feature"
+          }
+        },
+        "Issues/LUMI-42 Cache de ícones.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-09",
+            "key": "LUMI-42",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "H",
+            "status": "todo",
+            "title": "Cache de ícones",
+            "type": "chore"
+          }
+        },
+        "Issues/LUMI-43 Crash ao abrir canvas.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "ana",
+            "key": "LUMI-43",
+            "labels": [
+              "sync"
+            ],
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "J",
+            "status": "backlog",
+            "title": "Crash ao abrir canvas",
+            "type": "bug"
+          }
+        },
+        "Issues/LUMI-44 Tela de login.md": {
+          "text": "# x\n",
+          "meta": {
+            "closed_at": "2026-12-01",
+            "cycle": "[[2026-11 sem 4]]",
+            "est": 3,
+            "key": "LUMI-44",
+            "lumi": "issue",
+            "parent": "[[LUMI-41 S3 Escopo de conta]]",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "N",
+            "status": "done",
+            "title": "Tela de login",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-45 Sem projeto.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-45",
+            "lumi": "issue",
+            "projects": [],
+            "status": "backlog",
+            "title": "Sem projeto",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-46 Sem rank.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-46",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "status": "todo",
+            "title": "Sem rank",
+            "type": "task"
+          }
+        },
+        "Projetos/Apple.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Apple macOS"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Visão geral.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "scope": "all",
+            "status": "active",
+            "title": "Visão geral"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "status": "active",
+            "title": "Web"
+          }
+        },
+        "Releases/v0.3.0.md": {
+          "text": "# x\n",
+          "meta": {
+            "due": "2026-12-20",
+            "lumi": "release",
+            "status": "open",
+            "title": "v0.3.0"
+          }
+        }
+      },
+      "a": {
+        "op": "issue.set",
+        "args": {
+          "issue": "LUMI-41",
+          "field": "projects",
+          "value": {
+            "remove": [
+              "Web"
+            ]
+          }
+        }
+      },
+      "b": {
+        "op": "issue.set",
+        "args": {
+          "issue": "LUMI-41",
+          "field": "projects",
+          "value": {
+            "add": [
+              "Web"
+            ],
+            "remove": [
+              "Server"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "projects": [
+            "[[Apple]]",
+            "[[Web]]"
+          ]
+        }
+      }
+    }
+  ],
+  "today": "2026-12-08",
+  "version": 1
+}

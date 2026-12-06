@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumi.dev/spec/vectors/projects2/refs.schema.json",
+  "title": "lumi projects v2 vectors: refs",
+  "description": "Reference resolution chain: link, key, name, alias (SPEC-PROJECTS-V2 3.3)",
+  "type": "object",
+  "required": [
+    "version",
+    "notes",
+    "cases"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "notes": {
+      "type": "object"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1
+    }
+  }
+}

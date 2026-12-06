@@ -53,6 +53,10 @@ func TestVendoredSpecInSync(t *testing.T) {
 	for _, f := range srcVec {
 		pairs["testdata/vectors/"+filepath.Base(f)] = f
 	}
+	srcP2, _ := filepath.Glob(filepath.Join(spec, "vectors", "projects2", "*.json"))
+	for _, f := range srcP2 {
+		pairs["testdata/projects2/"+filepath.Base(f)] = f
+	}
 	for local, src := range pairs {
 		a, err := os.ReadFile(local)
 		if err != nil {

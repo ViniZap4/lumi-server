@@ -19,6 +19,9 @@ const (
 	ErrConflict     = "conflict"      // 409: a create target already exists
 	ErrUnknownOp    = "unknown_op"    // 422
 	ErrImmutable    = "immutable_key" // 422: note.meta.set on id / created_at
+	// ErrUnsupportedModel: a v1 project op on a book with projects.model 2, or a v2-only op
+	// on a model-1 book (SPEC-PROJECTS-V2 §7).
+	ErrUnsupportedModel = "unsupported_model" // 409
 )
 
 // OpError is a planner failure. A failed plan never yields edits.
@@ -83,6 +86,20 @@ type Ctx struct {
 	// Template is the template note a single-note op names
 	// (template.insert); the runner reads it.
 	Template *TemplateNote `json:"template,omitempty"`
+	// Projects is the book's projects v2 configuration (book settings
+	// projects.model/overview/folders, issues.prefix/seq; SPEC-PROJECTS-V2).
+	// Nil = model 1: the v1 project planners run.
+	Projects *ProjectsConfig `json:"projects,omitempty"`
+	// IssueStatuses and IssueTypes are the book's registries (SPEC-PROJECTS-V2
+	// §4). Empty = the defaults.
+	IssueStatuses []IssueStatus `json:"issue_statuses,omitempty"`
+	IssueTypes    []IssueType   `json:"issue_types,omitempty"`
+	// Neighbors are the ranks of the anchors of issue.move / issue.create
+	// the executor read under the rank lock (SPEC-PROJECTS-V2 §5). Nil =
+	// the planner derives them from the rows it was handed.
+	Neighbors *Neighbors `json:"neighbors,omitempty"`
+	// Me is the signed-in username (the filter term assignee:me).
+	Me string `json:"me,omitempty"`
 	// TaskStatuses is the book's status registry (book_settings
 	// task_statuses; SPEC-PROJECTS §2). Empty = DefaultTaskStatuses.
 	TaskStatuses []TaskStatus `json:"task_statuses,omitempty"`

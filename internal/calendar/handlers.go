@@ -73,7 +73,11 @@ func (h *Handlers) Register(r fiber.Router) {
 }
 
 func mapErr(c *fiber.Ctx, err error) error {
+	var inUse *InUseError
 	switch {
+	case errors.As(err, &inUse):
+		return c.Status(http.StatusConflict).JSON(fiber.Map{"error": "in_use", "field": inUse.Field, "in_use": inUse.InUse,
+			"message_pt": "Há issues usando um id removido; use issue.remap antes."})
 	case errors.Is(err, domain.ErrValidation):
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_request", "message": err.Error()})
 	case errors.Is(err, domain.ErrNotFound):

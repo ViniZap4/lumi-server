@@ -134,6 +134,25 @@ func (m *memOpsStore) ClaimRevert(_ context.Context, id, by string) (bool, error
 	return true, nil
 }
 
+// RunNoteIDs is the optional store method of the agent bulk rule.
+func (m *memOpsStore) RunNoteIDs(_ context.Context, tokenID uuid.UUID, runID string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	seen := map[string]bool{}
+	var out []string
+	for _, c := range m.css {
+		if c.AgentTokenID != nil && *c.AgentTokenID == tokenID && c.RunID == runID {
+			for _, id := range c.NoteIDs {
+				if !seen[id] {
+					seen[id] = true
+					out = append(out, id)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
 func (m *memOpsStore) PurgeExpiredOps(_ context.Context, now time.Time) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -190,19 +209,21 @@ func (r *opsResolver) set(u uuid.UUID, role domain.Role) {
 }
 
 type opsFixture struct {
-	t       *testing.T
-	svc     *Service
-	hub     *wsync.Hub
-	yjs     *opsYjs
-	store   *memOpsStore
-	res     *opsResolver
-	fsm     *fs.Manager
-	vault   domain.Vault
-	user    uuid.UUID
-	client  string // session client kind for requests
-	sealed  bool
-	app     *fiber.App
-	nowFunc func() time.Time
+	t      *testing.T
+	svc    *Service
+	hub    *wsync.Hub
+	yjs    *opsYjs
+	store  *memOpsStore
+	res    *opsResolver
+	fsm    *fs.Manager
+	vault  domain.Vault
+	user   uuid.UUID
+	client string // session client kind for requests
+	// username is the signed-in user's name (ctx.me)
+	username string
+	sealed   bool
+	app      *fiber.App
+	nowFunc  func() time.Time
 }
 
 func newOpsFixture(t *testing.T) *opsFixture {
@@ -235,7 +256,7 @@ func newOpsFixture(t *testing.T) *opsFixture {
 	t.Cleanup(hub.Close)
 	svc.SetLiveDocs(hub)
 	reg.SetInitSource(svc.CRDTInitBody)
-	f := &opsFixture{t: t, svc: svc, hub: hub, yjs: yjs, store: store, res: res, fsm: mgr, vault: vault, user: user, client: "tui"}
+	f := &opsFixture{t: t, svc: svc, hub: hub, yjs: yjs, store: store, res: res, fsm: mgr, vault: vault, user: user, client: "tui", username: "vinizap"}
 	svc.SetOps(store, WithSealedCheck(func(context.Context, uuid.UUID) bool { return f.sealed }))
 
 	app := fiber.New()
@@ -247,6 +268,7 @@ func newOpsFixture(t *testing.T) *opsFixture {
 		capguard.SetUserID(c, uid)
 		// What auth.Required binds (auth's ctxKeySession).
 		c.Locals("auth.session", &domain.Session{UserID: uid, Client: f.client})
+		c.Locals("auth.user", &domain.User{ID: uid, Username: f.username})
 		return c.Next()
 	})
 	NewHandlers(svc).RegisterOps(app.Group("/api"))

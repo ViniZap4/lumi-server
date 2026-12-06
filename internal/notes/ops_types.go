@@ -37,6 +37,7 @@ const (
 	codeIdempotencyMismatch = "idempotency_mismatch"
 	codeRateLimited         = "rate_limited"
 	codeInternal            = "internal"
+	codeUnsupportedModel    = ops.ErrUnsupportedModel
 	codeCRDTUnavailable     = "crdt_unavailable"
 )
 
@@ -48,7 +49,7 @@ func opStatus(code string) int {
 	switch code {
 	case ops.ErrInvalidArgs, ops.ErrImmutable, ops.ErrWrongKind, ops.ErrUnknownOp, codeIdempotencyMismatch:
 		return http.StatusUnprocessableEntity
-	case ops.ErrStaleAddress, ops.ErrAmbiguous, ops.ErrConflict, ops.ErrUnparseable,
+	case ops.ErrStaleAddress, ops.ErrAmbiguous, ops.ErrConflict, ops.ErrUnparseable, ops.ErrUnsupportedModel,
 		codeLineageChanged, codeSealedClientOnly, codeNeedsConfirmation:
 		return http.StatusConflict
 	case ops.ErrNotFound:
@@ -87,6 +88,8 @@ func opMessagePT(code string) string {
 		return "Não foi possível interpretar o conteúdo desta nota."
 	case ops.ErrNotFound:
 		return "Nota não encontrada."
+	case ops.ErrUnsupportedModel:
+		return "Esta operação não vale para o modelo de projetos deste livro."
 	case codeLineageChanged:
 		return "A nota foi recriada desde a última leitura."
 	case codeForbidden:
@@ -240,8 +243,10 @@ func (r *OpsResponse) UnmarshalJSON(b []byte) error {
 // origin (§10.5).
 type OpsCaller struct {
 	UserID uuid.UUID
-	Origin string
-	IP, UA string
+	// Username is the signed-in user's name (ctx.me: the assignee:me filter).
+	Username string
+	Origin   string
+	IP, UA   string
 	// Agent is set for an `lpk_` request (docs/SPEC-AI.md): scoped to the
 	// route's book by the auth middleware.
 	Agent *domain.AgentContext
@@ -286,6 +291,9 @@ type csEntry struct {
 // csInverse is changesets.inverse.
 type csInverse struct {
 	Entries []csEntry `json:"entries"`
+	// ModelFrom is the projects.model a project.migrate finish replaced
+	// (1): reverting the changeset restores it (SPEC-PROJECTS-V2 §9).
+	ModelFrom *int `json:"model_from,omitempty"`
 }
 
 // csOp is one entry of changesets.ops: names, notes and addresses only.

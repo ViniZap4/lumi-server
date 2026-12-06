@@ -1,0 +1,302 @@
+{
+  "cases": [
+    {
+      "name": "title-only",
+      "line": "Cache de ícones",
+      "expect": {
+        "title": "Cache de ícones",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "type-assignee-priority-project",
+      "line": "!bug Crash ao abrir canvas @ana p1 +Web",
+      "expect": {
+        "title": "Crash ao abrir canvas",
+        "type": "bug",
+        "assignee": "ana",
+        "priority": "p1",
+        "labels": [],
+        "projects": [
+          "Web"
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "unique-prefix-labels-projects-parent-estimate",
+      "line": "!feat S3 #sync #spec +Web +Server >LUMI-30 ~5",
+      "expect": {
+        "title": "S3",
+        "type": "feature",
+        "labels": [
+          "sync",
+          "spec"
+        ],
+        "projects": [
+          "Web",
+          "Server"
+        ],
+        "parent": "LUMI-30",
+        "est": 5,
+        "warnings": []
+      }
+    },
+    {
+      "name": "quoted-project",
+      "line": "+\"Apple macOS\" login",
+      "expect": {
+        "title": "login",
+        "labels": [],
+        "projects": [
+          "Apple macOS"
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "escape-keeps-a-token-literal",
+      "line": "\\p1 é uma prioridade literal",
+      "expect": {
+        "title": "p1 é uma prioridade literal",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "escape-every-sigil",
+      "line": "Corrigir \\@ana \\#x \\!bug \\+Web",
+      "expect": {
+        "title": "Corrigir @ana #x !bug +Web",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "priority-is-a-whole-word",
+      "line": "o p1 do plano",
+      "expect": {
+        "title": "o do plano",
+        "priority": "p1",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "p10-and-p4-are-words",
+      "line": "p10 itens e p4",
+      "expect": {
+        "title": "p10 itens e p4",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "unknown-type-stays-in-the-title",
+      "line": "!zzz x",
+      "expect": {
+        "title": "!zzz x",
+        "labels": [],
+        "projects": [],
+        "warnings": [
+          "unknown_type:zzz"
+        ]
+      }
+    },
+    {
+      "name": "single-letter-prefix-chore",
+      "line": "!c limpar",
+      "expect": {
+        "title": "limpar",
+        "type": "chore",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "exact-id-wins-over-prefix",
+      "line": "!bug x",
+      "types": [
+        {
+          "id": "bug",
+          "name": "Defeito",
+          "level": 2
+        },
+        {
+          "id": "bugfix",
+          "name": "Correção",
+          "level": 2
+        },
+        {
+          "id": "tarefa",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "title": "x",
+        "type": "bug",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "ambiguous-prefix",
+      "line": "!bu x",
+      "types": [
+        {
+          "id": "bug",
+          "name": "Defeito",
+          "level": 2
+        },
+        {
+          "id": "bugfix",
+          "name": "Correção",
+          "level": 2
+        },
+        {
+          "id": "tarefa",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "title": "!bu x",
+        "labels": [],
+        "projects": [],
+        "warnings": [
+          "unknown_type:bu"
+        ]
+      }
+    },
+    {
+      "name": "folded-display-name",
+      "line": "!correção x",
+      "types": [
+        {
+          "id": "bug",
+          "name": "Defeito",
+          "level": 2
+        },
+        {
+          "id": "bugfix",
+          "name": "Correção",
+          "level": 2
+        },
+        {
+          "id": "tarefa",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "title": "x",
+        "type": "bugfix",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "bad-estimate",
+      "line": "~abc x",
+      "expect": {
+        "title": "~abc x",
+        "labels": [],
+        "projects": [],
+        "warnings": [
+          "bad_estimate:abc"
+        ]
+      }
+    },
+    {
+      "name": "fractional-estimate",
+      "line": "~0.5 x",
+      "expect": {
+        "title": "x",
+        "labels": [],
+        "projects": [],
+        "est": 0.5,
+        "warnings": []
+      }
+    },
+    {
+      "name": "bad-parent",
+      "line": ">nokey x",
+      "expect": {
+        "title": ">nokey x",
+        "labels": [],
+        "projects": [],
+        "warnings": [
+          "bad_parent:nokey"
+        ]
+      }
+    },
+    {
+      "name": "last-assignee-wins",
+      "line": "@a @b x",
+      "expect": {
+        "title": "x",
+        "assignee": "b",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "labels-dedupe-folded",
+      "line": "#a #A x",
+      "expect": {
+        "title": "x",
+        "labels": [
+          "a"
+        ],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "empty",
+      "line": "",
+      "expect": {
+        "title": "",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "lone-plus-is-text",
+      "line": "+ x",
+      "expect": {
+        "title": "+ x",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "type-only",
+      "line": "!bug",
+      "expect": {
+        "title": "",
+        "type": "bug",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    }
+  ],
+  "version": 1
+}

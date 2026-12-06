@@ -79,6 +79,63 @@ type BookSettings struct {
 	// TaskStatuses is the book's task status registry (docs/SPEC-PROJECTS.md
 	// §2). Empty = the default registry (ops.DefaultTaskStatuses).
 	TaskStatuses []TaskStatus `json:"task_statuses,omitempty"`
+	// Projects v2 (docs/SPEC-PROJECTS-V2.md §9, §4): the model switch, the
+	// folders lumi creates notes in, the key prefix and its server-owned
+	// high-water mark, and the two registries (empty = defaults).
+	Projects      *ProjectsSettings `json:"projects,omitempty"`
+	Issues        *IssuesSettings   `json:"issues,omitempty"`
+	IssueStatuses []IssueStatus     `json:"issue_statuses,omitempty"`
+	IssueTypes    []IssueType       `json:"issue_types,omitempty"`
+}
+
+// ProjectsSettings is `projects.*` (model 0 or 1 = v1, 2 = v2).
+type ProjectsSettings struct {
+	Model    int             `json:"model,omitempty"`
+	Overview bool            `json:"overview,omitempty"`
+	Folders  *ProjectFolders `json:"folders,omitempty"`
+}
+
+// ProjectFolders are the folders lumi creates v2 notes in.
+type ProjectFolders struct {
+	Projects string `json:"projects,omitempty"`
+	Issues   string `json:"issues,omitempty"`
+	Cycles   string `json:"cycles,omitempty"`
+	Releases string `json:"releases,omitempty"`
+}
+
+// IssuesSettings is `issues.*`: Seq is the server-maintained key
+// high-water mark (never lowered, never patched).
+type IssuesSettings struct {
+	Prefix string `json:"prefix,omitempty"`
+	Seq    int    `json:"seq,omitempty"`
+}
+
+// IssueStatus and IssueType mirror ops.IssueStatus / ops.IssueType (the
+// registries of SPEC-PROJECTS-V2 §4; validated with the ops validators).
+type IssueStatus struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Default  bool   `json:"default,omitempty"`
+	Icon     string `json:"icon,omitempty"`
+	Tone     string `json:"tone,omitempty"`
+}
+
+type IssueType struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Level   int    `json:"level"`
+	Default bool   `json:"default,omitempty"`
+	Icon    string `json:"icon,omitempty"`
+	Tone    string `json:"tone,omitempty"`
+}
+
+// ProjectsModel is the book's projects.model (1 unless set to 2).
+func (b BookSettings) ProjectsModel() int {
+	if b.Projects != nil && b.Projects.Model == 2 {
+		return 2
+	}
+	return 1
 }
 
 // TemplatesFolder is the templates folder with the default applied.

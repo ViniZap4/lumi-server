@@ -33,6 +33,35 @@ Como o servidor implementa `docs/SPEC-OPS.md` §10–§12 do repositório guarda
 
 O registro de status do livro (`[ ]`, `[x]`, `[/]`, `[-]`, `[x!]`…; `docs/SPEC-PROJECTS.md` §2) fica em `vaults.book_settings.task_statuses` e entra no contexto de todo planejamento (`ctx.task_statuses`): `task.toggle`, `task.setStatus`, `card.setStatus`, os movimentos de cartão, `sprint.*`, `project.status` e o índice da agenda (que se reconstrói quando o registro muda). `GET /api/vaults/:vault/settings` devolve o registro efetivo (`task_statuses`, padrão quando o livro não escolheu um; `task_statuses_custom`). `PATCH` aceita `task_statuses: [...]` (validado com `ops.ValidateTaskStatuses`: 1–64 entradas, símbolos de um caractere únicos, um espaço TODO e um `x` DONE, `next` existente) ou `[]` para voltar ao padrão; auditoria `book_settings.set` com `task_statuses: true`.
 
+## Projetos v2 (`docs/SPEC-PROJECTS-V2.md`)
+
+Um livro está no modelo 1 (v1, padrão) ou 2 (`projects.model`). Os planejadores são os de `lumi-spec` (`go/ops/projects2*.go`, `rank.go`, registro 1.7.0), copiados com `scripts/sync-spec.sh` (que agora traz também `vectors/projects2/` para `internal/specops/testdata/projects2/`).
+
+### Configurações do livro (`vaults.book_settings`)
+- `GET /api/vaults/:vault/settings` devolve `projects {model, overview, folders}`, `issues {prefix, seq}`, `issue_statuses` e `issue_types` com os padrões aplicados (`issue_statuses_custom`, `issue_types_custom`). `PATCH` (exige `vault.manage`; um token `lpk_` nunca chega aqui) aceita `projects {model 1|2, overview, folders}`, `issues {prefix}`, `issue_statuses: [...]`, `issue_types: [...]` (`[]` volta ao padrão) e `force`.
+- Validação com os mesmos validadores dos planejadores (`ValidateIssueStatuses`, `ValidateIssueTypes`); prefixo `^[A-Z][A-Z0-9]{0,9}$`; pastas dentro do livro, sem segmentos ocultos. `issues.seq` é do servidor: nunca baixa e um `PATCH` com `seq` é `400`.
+- Remover um id de registro que ainda há issues usando responde `409 {error: "in_use", field, in_use: {<id>: n}}`; `force: true` passa. O caminho certo é `issue.remap` antes.
+- `projects.model: 2` por `PATCH` é recusado (`400`) enquanto o livro tem projetos v1 (o caminho é `project.migrate`); voltar a `1` é sempre permitido. Auditoria `book_settings.set` com `projects`, `issues`, `issue_statuses`, `issue_types`, `force` (só nomes, nunca valores).
+
+### Índice de issues
+- `internal/notes/issue_index.go`, como o índice da agenda: o frontmatter analisado de toda nota `lumi: issue | project | cycle | release`, em memória por livro. Cada entrada é validada contra o `change_seq` da nota a cada leitura (toda escrita o incrementa), então não há gancho próprio e uma reinicialização custa uma reconstrução. Os planejadores recebem linhas `{path, frontmatter}`, sem texto; `/ops` de projetos não tem o limite de 500 notas (até 5000 notas lidas com texto no `project.migrate`).
+- Leituras (`issue.list`, `project.list`, `project.status`, `roadmap.read`) paginam por `limit` (até 1000) e `cursor` (deslocamento numérico, `next` no resultado).
+
+### Execução
+- No modelo 2 os ops `issue.*`, `project.*`, `roadmap.read`, `cycle.*`, `release.*` rodam sobre as linhas do índice, **sob o lock de projetos do livro** (um escritor por vez): a chave (`issues.seq`, o servidor grava o novo teto **antes** de aplicar, então uma chave perdida numa falha nunca é reusada) e o rank (vizinhos lidos da ordem atual; `before`/`after` fora de ordem, `409 stale_address` com `details.fresh`; âncoras sem rank são ranqueadas no mesmo changeset) saem das mesmas linhas. O frontmatter v2 é planejado aqui, contra o YAML atual, nunca num cliente. `ctx.neighbors` não é preenchido: o planejador deriva os vizinhos das linhas completas, o que cobre também as âncoras sem rank.
+- `ctx.me` é o usuário da sessão (`assignee:me`); `ctx.projects` (modelo, pastas, prefixo, `seq`) e os registros vêm das configurações, lidas de novo sob o lock.
+- Ops v1 (`milestone.create`, `epic.create`, `sprint.create/plan/close`, `sprint.status`, argumentos de quadro de `issue.create/move`, campos `epic`/`milestone`/`sprint` de `issue.set`) num livro de modelo 2 → `409 unsupported_model`, antes de ler qualquer nota; ops só do v2 (`cycle.*`, `release.*`, `issue.rerank/relink/remap`, `project.set`) num livro de modelo 1 também. `note.move` de um projeto, ciclo ou release do modelo 2 acrescenta o nome antigo a `aliases`.
+- Seguidor federado: `issue.create`, `issue.set key` e `project.migrate` respondem `403 forbidden` (o contador pertence ao servidor de origem).
+- `card.promote` para um livro de modelo 2 ainda cria a issue do modelo 1 (falta o planejador no `lumi-spec`).
+
+### `project.migrate`
+- Precisa de `vault.manage` (além de `note.edit`, `note.create`, `note.move`): sessão apenas, nunca um token `lpk_` (`agent_forbidden`). O mesmo vale para `issue.remap`.
+- Fase 1 (`project`, `map`, `promote_cards`, `after`): lê o texto das pastas dos projetos v1 e das notas de ciclo e release já existentes (alvos de fusão), converte no lugar (máx. 500 notas por pedido, `next`), um changeset por pedido. `dry_run` (do op ou do pedido) não escreve; o plano é idêntico ao da execução real (teste). Rodar de novo não escreve nada.
+- Fase 2 (`finish: true`): move cada `project.md` para `Projetos/<título>.md` e, depois dos passos, grava `projects.model: 2` (auditoria `book_settings.set`). O changeset guarda o modelo anterior: desfazê-lo por completo (`POST /api/changesets/:id/revert`) volta `projects.model` a 1 (e desfazer o desfazer, a 2). Desfazer as notas editadas depois responde `409 stale_address` por nota, como sempre.
+
+### Agentes (`lpk_`)
+- Alcançam `issue.create/set/move/list`, `project.list/status`, `roadmap.read`, `cycle.*`, `release.*`. Ops destrutivos do registro (`cycle.close`, `issue.rerank`, `issue.relink`) esperam confirmação de uma pessoa. Além disso, um run cujas escritas de projetos passam de **20 notas distintas no total** (changesets anteriores do mesmo run mais o que o pedido planejado tocaria, contado por um dry run interno) espera confirmação com o motivo `bulk`. `project.migrate` e `issue.remap` exigem `vault.manage`, que está no piso fixo dos agentes.
+
 ## Links (`note.move`, `links.convert`)
 - Ops de livro inteiro (`internal/notes/ops_links.go`): o planejador recebe todos os caminhos do livro (notas e anexos, estes pelo `SetAttachmentLister` = `files.Service.List`), o título de cada nota markdown (do banco) e o texto CRDT só das notas candidatas: a própria nota (`scope: note` / a nota movida) e as notas cujo arquivo em disco contém `[[` (para markdown), `](` (para wiki) ou o nome do arquivo de origem ou de destino (`note.move`, comparação sem acento/maiúsculas e com `%XX` decodificado). No máximo 5000 notas candidatas. Uma edição ao vivo ainda não espelhada em disco pode escapar do filtro (o espelho é imediato para escritas por op e com debounce para o WS).
 - `args.note` / `args.path` sem `.md` são completados com `.md` quando a nota existe.
@@ -77,7 +106,7 @@ O registro de status do livro (`[ ]`, `[x]`, `[/]`, `[-]`, `[x!]`…; `docs/SPEC
 
 ## Planejadores
 - Cópia de `lumi-spec` em `internal/specops` (registro, `go/ops`, vetores). O servidor compila sozinho (CI e imagem usam só este repositório), por isso copia em vez de `replace`. Atualizar: `scripts/sync-spec.sh [../spec]`; `internal/specops/sync_test.go` falha se a cópia divergir de um checkout do spec ao lado (ou `LUMI_SPEC_DIR`). Commit copiado em `internal/specops/SPEC_COMMIT`.
-- Os vetores de nota única do spec rodam pelo executor HTTP (`TestOps_SpecVectorsThroughExecutor`); ficam de fora os que usam frontmatter inline, `seed` ou `stamp` explícitos.
+- Os vetores de nota única do spec rodam pelo executor HTTP (`TestOps_SpecVectorsThroughExecutor`); ficam de fora os que usam frontmatter inline, `seed` ou `stamp` explícitos. Os vetores `projects2` (`ops.json`, `migrate.json`) rodam pelo executor como dry run (`TestProjects2_*VectorsThroughExecutor`); ficam de fora os que injetam `ctx.neighbors` (o executor os deriva) e um com argumentos que o esquema recusa antes do planejador.
 
 ## Ponta a ponta (`scripts/e2e-ops.sh`)
 - Roda o servidor (binário nativo, Postgres 16 num contêiner descartável), o binário `lumi` de um checkout do `lumi-tui` (`LUMI_TUI_DIR`, padrão `../tui-client`) e um par Yjs ao vivo só de leitura (`scripts/e2e/wswatch`), com `HOME`/XDG do CLI num diretório temporário. Confere `op --list`, `read`, `outline`, `board`, `card move` visto ao vivo pelo WS, `task toggle`, `append`, `search`, um `207`, `--dry-run`, repetição idempotente, `changes`, `undo` (e `undo` depois de deriva → saída 5), Viewer escrevendo → saída 8, sessão `client=tui` e origens `op:tui`.
