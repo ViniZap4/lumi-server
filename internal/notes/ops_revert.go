@@ -180,6 +180,19 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 		resp.Error = primary
 		return opStatus(primary.Code), resp
 	}
+	if inv.ModelFrom != nil && okCount == len(inv.Entries) {
+		// the finish of project.migrate flipped projects.model: the full
+		// revert flips it back; reverting the revert flips it forward again
+		if w, ok := s.bookSettings.(SettingsWriter); ok {
+			if err := w.SetProjectsModel(ctx, rs.vaultID, *inv.ModelFrom); err == nil {
+				cur := 2
+				if *inv.ModelFrom == 2 {
+					cur = 1
+				}
+				rs.modelFrom = &cur
+			}
+		}
+	}
 	resp.ChangesetID = rs.csID
 	rs.saveChangeset(ctx, cs.ID)
 	s.publishAIChangeset(rs, cs.ID)
