@@ -517,11 +517,19 @@ type SessionJSON struct {
 	CreatedAt  string    `json:"created_at"`
 	LastUsedAt string    `json:"last_used_at"`
 	ExpiresAt  string    `json:"expires_at"`
+	Client     string    `json:"client"`
+}
+
+func modeOrReplica(m string) string {
+	if m == "" {
+		return "replica"
+	}
+	return m
 }
 
 func ToSessionJSON(s Session) SessionJSON {
 	return SessionJSON{ID: s.ID, UserID: s.UserID, Username: s.Username,
-		CreatedAt: ts(s.CreatedAt), LastUsedAt: ts(s.LastUsedAt), ExpiresAt: ts(s.ExpiresAt)}
+		CreatedAt: ts(s.CreatedAt), LastUsedAt: ts(s.LastUsedAt), ExpiresAt: ts(s.ExpiresAt), Client: s.Client}
 }
 
 type RefJSON struct {
@@ -532,6 +540,10 @@ type RefJSON struct {
 type VaultFedJSON struct {
 	Role        string `json:"role"`
 	ActiveLinks int    `json:"active_links"`
+	// Mode is "replica" or "mirror" (read-only copy); Publish marks a link
+	// that carries the owner's publish consent.
+	Mode    string `json:"mode"`
+	Publish bool   `json:"publish"`
 }
 
 type VaultJSON struct {
@@ -555,7 +567,8 @@ func ToVaultJSON(v Vault) VaultJSON {
 		Members: v.Members, FederatedMembers: v.FederatedMembers, Notes: v.Notes, CRDTBytes: v.CRDTBytes, CreatedAt: ts(v.CreatedAt),
 		HeadSeq: v.HeadSeq, LastChangeAt: tsPtr(v.LastChangeAt), InvitesActive: v.InvitesActive}
 	if v.FederationRole != nil {
-		out.Federation = &VaultFedJSON{Role: *v.FederationRole, ActiveLinks: v.ActiveFederations}
+		out.Federation = &VaultFedJSON{Role: *v.FederationRole, ActiveLinks: v.ActiveFederations,
+			Mode: modeOrReplica(v.FederationMode), Publish: v.Publishing}
 	}
 	return out
 }

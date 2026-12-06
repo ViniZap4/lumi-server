@@ -133,6 +133,7 @@ type Session struct {
 	CreatedAt  time.Time
 	LastUsedAt time.Time
 	ExpiresAt  time.Time
+	Client     string // web, tui, apple or cli (sessions.client)
 }
 
 type Vault struct {
@@ -147,6 +148,8 @@ type Vault struct {
 	CRDTBytes         int64 // stored Yjs snapshots + pending updates
 	FederationRole    *string
 	ActiveFederations int
+	FederationMode    string // replica or mirror (of the first active link)
+	Publishing        bool   // an active link carries the owner's publish consent
 	HeadSeq           int64      // vault_heads.seq, 0 without a head
 	LastChangeAt      *time.Time // vault_heads.updated_at
 	InvitesActive     int

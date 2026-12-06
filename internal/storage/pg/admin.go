@@ -398,13 +398,13 @@ func (s *AdminStore) Unlock(ctx context.Context, id uuid.UUID, e domain.AuditEnt
 // ---- sessions -----------------------------------------------------------------------------
 
 const adminSessionSelect = `
-SELECT s.token_hash, s.user_id, u.username, s.created_at, s.last_used_at, s.expires_at
+SELECT s.token_hash, s.user_id, u.username, s.created_at, s.last_used_at, s.expires_at, s.client
   FROM sessions s
   JOIN users u ON u.id = s.user_id`
 
 func scanAdminSession(row pgx.Row) (admin.Session, error) {
 	var x admin.Session
-	if err := row.Scan(&x.ID, &x.UserID, &x.Username, &x.CreatedAt, &x.LastUsedAt, &x.ExpiresAt); err != nil {
+	if err := row.Scan(&x.ID, &x.UserID, &x.Username, &x.CreatedAt, &x.LastUsedAt, &x.ExpiresAt, &x.Client); err != nil {
 		return admin.Session{}, fmt.Errorf("admin store: session: %w", errMap(err))
 	}
 	return x, nil
@@ -481,6 +481,9 @@ SELECT v.id, v.slug, v.name, v.owner_user_id, COALESCE(o.username, ''),
       + COALESCE((SELECT sum(octet_length(up.update_blob)) FROM note_yjs_updates up WHERE up.vault_id = v.id), 0))::bigint,
        (SELECT f.role FROM vault_federations f WHERE f.vault_id = v.id AND f.status = 'active' LIMIT 1),
        (SELECT count(*) FROM vault_federations f WHERE f.vault_id = v.id AND f.status = 'active'),
+       COALESCE((SELECT f.mode FROM vault_federations f WHERE f.vault_id = v.id AND f.status = 'active' LIMIT 1), ''),
+       EXISTS (SELECT 1 FROM vault_federations f WHERE f.vault_id = v.id AND f.status = 'active'
+                  AND f.publish IS NOT NULL AND f.publish->>'allowed' = 'true'),
        COALESCE(h.seq, 0), h.updated_at,
        (SELECT count(*) FROM invites i WHERE i.vault_id = v.id AND i.revoked_at IS NULL
            AND i.expires_at > NOW() AND i.use_count < i.max_uses),
@@ -492,7 +495,7 @@ SELECT v.id, v.slug, v.name, v.owner_user_id, COALESCE(o.username, ''),
 func scanAdminVault(row pgx.Row) (admin.Vault, error) {
 	var v admin.Vault
 	err := row.Scan(&v.ID, &v.Slug, &v.Name, &v.OwnerID, &v.OwnerUsername, &v.Members, &v.FederatedMembers,
-		&v.Notes, &v.CRDTBytes, &v.FederationRole, &v.ActiveFederations, &v.HeadSeq, &v.LastChangeAt,
+		&v.Notes, &v.CRDTBytes, &v.FederationRole, &v.ActiveFederations, &v.FederationMode, &v.Publishing, &v.HeadSeq, &v.LastChangeAt,
 		&v.InvitesActive, &v.CreatedAt)
 	if err != nil {
 		return admin.Vault{}, fmt.Errorf("admin store: vault: %w", errMap(err))

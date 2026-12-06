@@ -540,11 +540,14 @@ func TestSessionVaultFederationTokenRoutes(t *testing.T) {
 	h := newHarness(t)
 	u := h.addUser("erin")
 	sid := strings.Repeat("c", 64)
-	h.store.sessions[sid] = &Session{ID: sid, UserID: u.ID, Username: "erin", CreatedAt: time.Now()}
+	h.store.sessions[sid] = &Session{ID: sid, UserID: u.ID, Username: "erin", CreatedAt: time.Now(), Client: "apple"}
 
 	r := h.do(t, "GET", "/admin/v1/sessions?user="+u.ID.String(), h.token, "").json(t)
 	if items := r["items"].([]any); len(items) != 1 || items[0].(map[string]any)["id"] != sid {
 		t.Fatalf("sessions %v", r)
+	}
+	if items, _ := r["items"].([]any); len(items) != 1 || items[0].(map[string]any)["client"] != "apple" {
+		t.Fatalf("session client %v", r)
 	}
 	if r := h.do(t, "GET", "/admin/v1/sessions?user=nope", h.token, ""); r.status != 400 {
 		t.Fatalf("bad user filter: %d", r.status)
@@ -564,11 +567,14 @@ func TestSessionVaultFederationTokenRoutes(t *testing.T) {
 
 	role := "home"
 	v := &Vault{ID: uuid.New(), Slug: "notes", Name: "Notes", OwnerID: u.ID, OwnerUsername: "erin", Members: 2,
-		FederationRole: &role, ActiveFederations: 1, CreatedAt: time.Now()}
+		FederationRole: &role, ActiveFederations: 1, FederationMode: "mirror", Publishing: true, CreatedAt: time.Now()}
 	h.store.vaults[v.ID] = v
 	got := h.do(t, "GET", "/admin/v1/vaults/"+v.ID.String(), h.token, "").json(t)
 	if got["owner"].(map[string]any)["username"] != "erin" || got["federation"].(map[string]any)["role"] != "home" {
 		t.Fatalf("vault %v", got)
+	}
+	if f := got["federation"].(map[string]any); f["mode"] != "mirror" || f["publish"] != true {
+		t.Fatalf("vault federation mode/publish %v", f)
 	}
 	if r := h.do(t, "DELETE", "/admin/v1/vaults/"+v.ID.String(), h.token, ""); r.status != 204 {
 		t.Fatalf("delete vault: %d", r.status)
