@@ -303,6 +303,10 @@ func TestAgentOps_TaintedRunConfirmsEveryWrite(t *testing.T) {
 
 func TestAgentOps_PerTokenWriteLimit(t *testing.T) {
 	f := newAgentOpsFixture(t, domain.AIPolicyAllowed)
+	// A frozen clock: the bucket refills with time, and a slow runner (the
+	// deploy gate) took >5 s for the 60-op batch, refilling the 61st slot.
+	frozen := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	f.svc.now = func() time.Time { return frozen }
 	m := f.note("Inbox", "markdown", "# Hoje\n")
 	batch := func(n int) map[string]any {
 		ops := make([]any, n)
