@@ -320,3 +320,19 @@ type PublishSetting struct {
 	Robots    string // "noindex" | "index"
 	EnabledAt time.Time
 }
+
+// IssueIndexRow is one persisted row of the issue index (migration 0018,
+// docs/SPEC-PROJECTS-V2.md §3.5): a note of an indexed kind (or one that
+// carries a retired key, Kind "") with its raw frontmatter, read at
+// ChangeSeq.
+type IssueIndexRow struct {
+	NoteID    string
+	Path      string
+	Kind      string
+	ChangeSeq int64
+	Meta      map[string]any
+}
+
+// IssueIndexSchema is index_schema: bump it when the row shape or the
+// kinds change, so persisted rows of the old shape are rebuilt.
+const IssueIndexSchema = 1

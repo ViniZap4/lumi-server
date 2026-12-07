@@ -1,8 +1,10 @@
 package fs
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -152,4 +154,63 @@ func (m *Manager) ReadNoteRaw(slug, relativePath string) ([]byte, error) {
 		return nil, fmt.Errorf("storage/fs: read note: %w", err)
 	}
 	return data, nil
+}
+
+// Frontmatter read bounds (SPEC-PROJECTS-V2 §3.5): indexers read the first
+// 8 KiB; a block that does not close within it is read once up to 64 KiB;
+// past that the note counts as having none.
+const (
+	frontReadLimit    = 8 << 10
+	frontReadMaxLimit = 64 << 10
+)
+
+// ReadFrontmatter returns a note's frontmatter without reading its body:
+// at most the first 8 KiB (64 KiB when the block is longer). A canvas, a
+// file without a block, one whose block does not close in 64 KiB and a
+// missing file yield an empty map ("oversized" is not an error here: the
+// index just does not hold the note).
+func (m *Manager) ReadFrontmatter(slug, relativePath string) (map[string]any, error) {
+	if domain.IsCanvasPath(relativePath) {
+		return map[string]any{}, nil
+	}
+	full, err := m.NotePath(slug, relativePath)
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("%w: note %q in vault %q", domain.ErrNotFound, relativePath, slug)
+		}
+		return nil, fmt.Errorf("storage/fs: read frontmatter: %w", err)
+	}
+	defer f.Close()
+	buf := make([]byte, frontReadLimit)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, fmt.Errorf("storage/fs: read frontmatter: %w", err)
+	}
+	buf = buf[:n]
+	if !startsWithFrontmatter(buf) {
+		return map[string]any{}, nil
+	}
+	closes := func(b []byte) bool {
+		return bytes.Contains(b[len(frontmatterDelim):], []byte("\n"+frontmatterDelim))
+	}
+	if !closes(buf) && n == frontReadLimit {
+		more := make([]byte, frontReadMaxLimit-frontReadLimit)
+		k, merr := io.ReadFull(f, more)
+		if merr != nil && !errors.Is(merr, io.EOF) && !errors.Is(merr, io.ErrUnexpectedEOF) {
+			return nil, fmt.Errorf("storage/fs: read frontmatter: %w", merr)
+		}
+		buf = append(buf, more[:k]...)
+	}
+	if !closes(buf) {
+		return map[string]any{}, nil
+	}
+	front, _, perr := ParseFrontmatter(buf)
+	if perr != nil {
+		return map[string]any{}, nil
+	}
+	return front, nil
 }
