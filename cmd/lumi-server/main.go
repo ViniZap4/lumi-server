@@ -617,6 +617,9 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// Projects v2 (docs/SPEC-PROJECTS-V2.md): the settings ask the issue
 	// index whether a registry id is in use or v1 projects remain.
 	calendarSvc.SetProjectsUsage(notesSvc)
+	calendarSvc.SetOverviewEnsurer(notesSvc)
+	// the persisted issue index (migration 0018): boot reads only what changed
+	notesSvc.SetIssueIndexStore(pg.NewIssueIndexStore(pool))
 	calendarHandlers := calendar.NewHandlers(calendarSvc, fedResolver)
 	go pruneOps(ctx, zlog, opsStore)
 	// AI layer (docs/SPEC-AI.md): `lpk_` agent tokens on the public API,

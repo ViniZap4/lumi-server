@@ -77,6 +77,8 @@ type Service struct {
 	// usage answers the projects v2 questions a settings change asks of the
 	// issue index (registry ids in use, v1 projects left); nil = no check.
 	usage ProjectsUsage
+	// overview creates the overview note when the overview is enabled.
+	overview OverviewEnsurer
 	// setMu serialises book settings writes in this process (the settings
 	// patch and the executor's issues.seq raise are read-modify-write).
 	setMu sync.Mutex
@@ -371,16 +373,43 @@ func validFolder(p string) bool {
 
 // UpdateSettings validates and writes a patch.
 func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID, p SettingsPatch) (SettingsView, error) {
+	v, ensure, err := s.updateSettings(ctx, userID, vaultID, p)
+	if err != nil {
+		return v, err
+	}
+	if ensure && s.overview != nil {
+		// after the settings lock: the executor raises issues.seq under it.
+		// The settings are written; a failed overview note is retried by the
+		// next save, never a failed save.
+		if oerr := s.overview.EnsureOverview(ctx, vaultID, userID); oerr != nil {
+			vid := vaultID
+			s.record(ctx, userID, &vid, domain.ActionBookSettingsSet, map[string]any{"overview_note": false, "error": oerr.Error()})
+		}
+	}
+	return v, nil
+}
+
+// OverviewEnsurer creates the overview project note (`Projetos/Visão
+// geral.md`, `scope: all`) when a model-2 book enables the overview and has
+// none (LUMI-101). notes.Service implements it.
+type OverviewEnsurer interface {
+	EnsureOverview(ctx context.Context, vaultID, userID uuid.UUID) error
+}
+
+// SetOverviewEnsurer wires the overview note creation.
+func (s *Service) SetOverviewEnsurer(o OverviewEnsurer) { s.overview = o }
+
+func (s *Service) updateSettings(ctx context.Context, userID, vaultID uuid.UUID, p SettingsPatch) (SettingsView, bool, error) {
 	s.setMu.Lock()
 	defer s.setMu.Unlock()
 	b, err := s.store.BookSettings(ctx, vaultID)
 	if err != nil {
-		return SettingsView{}, err
+		return SettingsView{}, false, err
 	}
 	if p.Timezone != nil {
 		tz := strings.TrimSpace(*p.Timezone)
 		if tz != "" && !domain.ValidTimezone(tz) {
-			return SettingsView{}, fmt.Errorf("%w: unknown timezone", domain.ErrValidation)
+			return SettingsView{}, false, fmt.Errorf("%w: unknown timezone", domain.ErrValidation)
 		}
 		b.Timezone = tz
 	}
@@ -390,20 +419,20 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 		d.Format = strings.TrimSpace(d.Format)
 		d.Template = strings.TrimSpace(d.Template)
 		if !validFolder(d.Folder) {
-			return SettingsView{}, fmt.Errorf("%w: invalid daily folder", domain.ErrValidation)
+			return SettingsView{}, false, fmt.Errorf("%w: invalid daily folder", domain.ErrValidation)
 		}
 		if d.Format == "" {
 			d.Format = domain.DefaultDaily.Format
 		}
 		if len(d.Format) > 64 || ops.FormatDaily("2026-12-31", d.Format) == ops.FormatDaily("2026-01-01", d.Format) ||
 			!validFolder(ops.FormatDaily("2026-12-31", d.Format)) {
-			return SettingsView{}, fmt.Errorf("%w: the daily format must contain a date (YYYY, MM, DD)", domain.ErrValidation)
+			return SettingsView{}, false, fmt.Errorf("%w: the daily format must contain a date (YYYY, MM, DD)", domain.ErrValidation)
 		}
 		if p, ok := ops.DailyDate(ops.DailyPath("2026-03-09", ops.DailyConfig{Folder: d.Folder, Format: d.Format}), ops.DailyConfig{Folder: d.Folder, Format: d.Format}); !ok || p != "2026-03-09" {
-			return SettingsView{}, fmt.Errorf("%w: the daily format must contain the year, month and day", domain.ErrValidation)
+			return SettingsView{}, false, fmt.Errorf("%w: the daily format must contain the year, month and day", domain.ErrValidation)
 		}
 		if d.Template != "" && !validFolder(d.Template) {
-			return SettingsView{}, fmt.Errorf("%w: invalid template path", domain.ErrValidation)
+			return SettingsView{}, false, fmt.Errorf("%w: invalid template path", domain.ErrValidation)
 		}
 		b.Daily = &d
 	}
@@ -421,7 +450,7 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 		}
 		f, rs, err := normalizeTemplates(folder, rules)
 		if err != nil {
-			return SettingsView{}, err
+			return SettingsView{}, false, err
 		}
 		b.Templates = nil
 		if f != "" {
@@ -438,7 +467,7 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 			b.TaskStatuses = nil
 		} else {
 			if err := validTaskStatuses(ts); err != nil {
-				return SettingsView{}, err
+				return SettingsView{}, false, err
 			}
 			clean := make([]domain.TaskStatus, len(ts))
 			for i, t := range ts {
@@ -449,10 +478,10 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 		}
 	}
 	if err := s.patchProjects(ctx, vaultID, &b, p); err != nil {
-		return SettingsView{}, err
+		return SettingsView{}, false, err
 	}
 	if err := s.store.SetBookSettings(ctx, vaultID, b); err != nil {
-		return SettingsView{}, err
+		return SettingsView{}, false, err
 	}
 	vid := vaultID
 	s.record(ctx, userID, &vid, domain.ActionBookSettingsSet, map[string]any{"timezone": p.Timezone != nil, "daily": p.Daily != nil,
@@ -462,7 +491,10 @@ func (s *Service) UpdateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 	if s.feed != nil {
 		s.feed.VaultUpdated(vaultID, "settings")
 	}
-	return viewOf(b), nil
+	// the overview was switched on (or the book moved to model 2 with it on)
+	ensure := b.ProjectsModel() == 2 && b.Projects != nil && b.Projects.Overview && p.Projects != nil &&
+		(p.Projects.Overview != nil || p.Projects.Model != nil)
+	return viewOf(b), ensure, nil
 }
 
 // ---- tokens --------------------------------------------------------------------

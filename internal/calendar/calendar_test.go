@@ -710,3 +710,44 @@ func TestSettingsIssueRegistries(t *testing.T) {
 		t.Fatalf("want in_use {epic: 1}, got %v", err)
 	}
 }
+
+type fakeOverview struct{ calls int }
+
+func (o *fakeOverview) EnsureOverview(context.Context, uuid.UUID, uuid.UUID) error {
+	o.calls++
+	return nil
+}
+
+// Enabling the overview on a model-2 book asks for the overview note
+// (LUMI-101); nothing else in a patch does.
+func TestSettingsOverviewEnsuresTheNote(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.svc.SetProjectsUsage(fakeUsage{})
+	o := &fakeOverview{}
+	f.svc.SetOverviewEnsurer(o)
+	two := 2
+	up := func(p SettingsPatch) {
+		t.Helper()
+		if _, err := f.svc.UpdateSettings(ctx, f.user, f.bookA, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	up(SettingsPatch{Projects: &ProjectsPatch{Overview: ptrBool(true)}}) // model 1: no overview exists yet
+	if o.calls != 0 {
+		t.Fatalf("model 1 asked for the note: %d", o.calls)
+	}
+	up(SettingsPatch{Projects: &ProjectsPatch{Model: &two}}) // the book moves to model 2 with the overview on
+	if o.calls != 1 {
+		t.Fatalf("model switch with the overview on: %d", o.calls)
+	}
+	up(SettingsPatch{Issues: &IssuesPatch{Prefix: ptr("LUMI")}})
+	up(SettingsPatch{Projects: &ProjectsPatch{Overview: ptrBool(false)}})
+	if o.calls != 1 {
+		t.Fatalf("unrelated or disabling patches asked: %d", o.calls)
+	}
+	up(SettingsPatch{Projects: &ProjectsPatch{Overview: ptrBool(true)}})
+	if o.calls != 2 {
+		t.Fatalf("enabling: %d", o.calls)
+	}
+}
