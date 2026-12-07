@@ -20,6 +20,9 @@ func ApplyMeta(cur map[string]any, p *MetaPatch) map[string]any {
 	for _, k := range p.Unset {
 		delete(out, k)
 	}
+	if len(out) == 0 {
+		return nil
+	}
 	return out
 }
 
@@ -41,7 +44,7 @@ func ApplyMultiOutput(notes map[string]NoteIn, out *MultiOutput) (map[string]Not
 		if err != nil {
 			return nil, err
 		}
-		n := NoteIn{Text: text, Kind: cur.Kind, Meta: cur.Meta}
+		n := NoteIn{Text: text, Kind: cur.Kind, Meta: cur.Meta, CreatedAt: cur.CreatedAt, MTime: cur.MTime}
 		if st.Meta != nil {
 			n.Meta = ApplyMeta(cur.Meta, st.Meta)
 		}
@@ -77,7 +80,7 @@ func RevertMultiOutput(notes map[string]NoteIn, out *MultiOutput) (map[string]No
 		if err != nil {
 			return nil, err
 		}
-		n := NoteIn{Text: text, Kind: cur.Kind, Meta: cur.Meta}
+		n := NoteIn{Text: text, Kind: cur.Kind, Meta: cur.Meta, CreatedAt: cur.CreatedAt, MTime: cur.MTime}
 		if st.MetaInverse != nil {
 			n.Meta = ApplyMeta(cur.Meta, st.MetaInverse)
 		}

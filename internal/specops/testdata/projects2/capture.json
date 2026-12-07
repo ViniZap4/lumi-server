@@ -296,6 +296,140 @@
         "projects": [],
         "warnings": []
       }
+    },
+    {
+      "name": "hash-tags-become-labels-in-order",
+      "line": "Ajustar login #sync #spec",
+      "expect": {
+        "title": "Ajustar login",
+        "labels": [
+          "sync",
+          "spec"
+        ],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "hash-tags-in-the-middle-of-the-title",
+      "line": "Ajustar #sync o login",
+      "expect": {
+        "title": "Ajustar o login",
+        "labels": [
+          "sync"
+        ],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "hash-tags-fold-case-and-keep-the-first-spelling",
+      "line": "x #Sync #sync #SYNC",
+      "expect": {
+        "title": "x",
+        "labels": [
+          "Sync"
+        ],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "an-escaped-hash-stays-in-the-title",
+      "line": "Corrigir \\#123 no login #sync",
+      "expect": {
+        "title": "Corrigir #123 no login",
+        "labels": [
+          "sync"
+        ],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "a-lone-hash-is-text",
+      "line": "# x",
+      "expect": {
+        "title": "# x",
+        "labels": [],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "hash-tags-beside-every-other-token",
+      "line": "!bug Crash @ana p1 #sync +Web ~2",
+      "expect": {
+        "title": "Crash",
+        "type": "bug",
+        "assignee": "ana",
+        "priority": "p1",
+        "labels": [
+          "sync"
+        ],
+        "projects": [
+          "Web"
+        ],
+        "est": 2,
+        "warnings": []
+      }
+    },
+    {
+      "name": "registry-spelling-wins",
+      "line": "x #sync #WEB #novo",
+      "labels_registry": [
+        {
+          "id": "Sync"
+        },
+        {
+          "id": "web",
+          "color": "blue"
+        }
+      ],
+      "expect": {
+        "title": "x",
+        "labels": [
+          "Sync",
+          "web",
+          "novo"
+        ],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "registry-folds-accents",
+      "line": "x #refinacao",
+      "labels_registry": [
+        {
+          "id": "refinação"
+        }
+      ],
+      "expect": {
+        "title": "x",
+        "labels": [
+          "refinação"
+        ],
+        "projects": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "registry-collapses-two-spellings",
+      "line": "x #sync #Sync",
+      "labels_registry": [
+        {
+          "id": "SYNC"
+        }
+      ],
+      "expect": {
+        "title": "x",
+        "labels": [
+          "SYNC"
+        ],
+        "projects": [],
+        "warnings": []
+      }
     }
   ],
   "version": 1

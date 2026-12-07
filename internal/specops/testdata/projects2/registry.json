@@ -37,6 +37,128 @@
       "expect": {}
     }
   ],
+  "labels": [
+    {
+      "name": "empty-is-valid",
+      "list": null,
+      "expect": true
+    },
+    {
+      "name": "ids-and-palette-colours",
+      "list": [
+        {
+          "id": "sync",
+          "color": "blue"
+        },
+        {
+          "id": "spec",
+          "color": "3"
+        },
+        {
+          "id": "refinação"
+        }
+      ],
+      "expect": true
+    },
+    {
+      "name": "hex-is-refused",
+      "list": [
+        {
+          "id": "sync",
+          "color": "#ff0000"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "uppercase-colour-is-refused",
+      "list": [
+        {
+          "id": "sync",
+          "color": "Blue"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "duplicate-ignoring-case",
+      "list": [
+        {
+          "id": "Sync"
+        },
+        {
+          "id": "sync"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "duplicate-ignoring-accents",
+      "list": [
+        {
+          "id": "refinação"
+        },
+        {
+          "id": "refinacao"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "id-with-a-space",
+      "list": [
+        {
+          "id": "duas palavras"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "id-with-a-comma",
+      "list": [
+        {
+          "id": "a,b"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "id-with-a-hash",
+      "list": [
+        {
+          "id": "#a"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "id-with-a-colon",
+      "list": [
+        {
+          "id": "a:b"
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "empty-id",
+      "list": [
+        {
+          "id": ""
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "id-over-32-characters",
+      "list": [
+        {
+          "id": "abcdefghijklmnopqrstuvwxyzabcdefg"
+        }
+      ],
+      "expect": false
+    }
+  ],
   "reads": [
     {
       "name": "id",

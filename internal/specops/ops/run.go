@@ -90,6 +90,9 @@ var multiPlanners = map[string]multiPlanner{
 	"issue.rerank":    v2Only(planIssueRerank),
 	"issue.relink":    v2Only(planIssueRelink),
 	"issue.remap":     v2Only(planIssueRemap),
+	"issue.adopt":     v2Only(planIssueAdopt),
+	"issue.release":   v2Only(planIssueRelease),
+	"issue.relocate":  v2Only(planIssueRelocate),
 	"project.set":     v2Only(planProjectSet),
 	"cycle.create":    v2Only(planCycleCreate),
 	"cycle.set":       v2Only(planCycleSet),
@@ -211,7 +214,17 @@ func RunMulti(name string, in MultiIn, args json.RawMessage, ctx Ctx) (*MultiOut
 	if err != nil {
 		return nil, err
 	}
-	out := &MultiOutput{Steps: []Step{}, Result: res}
+	ws, werr := wireSteps(&in, steps)
+	if werr != nil {
+		return nil, werr
+	}
+	return &MultiOutput{Steps: ws, Result: res}, nil
+}
+
+// wireSteps lowers planned steps into wire form (UTF-16 edits with their
+// inverses and meta inverses) against the book `in`.
+func wireSteps(in *MultiIn, steps []rawStep) ([]Step, *OpError) {
+	out := []Step{}
 	for _, s := range steps {
 		es, nerr := Normalize(s.text, s.edits)
 		if nerr != nil {
@@ -229,7 +242,7 @@ func RunMulti(name string, in MultiIn, args json.RawMessage, ctx Ctx) (*MultiOut
 				st.MetaInverse = metaInverse(cur, *s.meta)
 			}
 		}
-		out.Steps = append(out.Steps, st)
+		out = append(out, st)
 	}
 	return out, nil
 }

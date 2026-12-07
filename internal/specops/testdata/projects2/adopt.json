@@ -1,0 +1,2855 @@
+{
+  "cases": [
+    {
+      "name": "adopt/a-plain-note-is-patched-in-place",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "adopt/title-from-the-first-h1",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Sem título.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Sem título.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Plano de voo",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Sem título.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/title-from-the-stem-without-an-h1",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Rascunho.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Rascunho.md": {
+          "text": "só texto\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Rascunho.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Rascunho",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Rascunho.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/the-note-by-wikilink-and-without-the-extension",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "[[Ideia]]",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/valid-existing-fields-are-kept",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "assignee": "ana",
+            "created_at": "2026-11-01T10:00:00-03:00",
+            "due": "2026-12-20",
+            "est": 3,
+            "foo": "bar",
+            "labels": [
+              "x"
+            ],
+            "priority": "p1",
+            "status": "doing",
+            "tags": [
+              "a"
+            ],
+            "title": "Minha ideia"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "G",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "G",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/invalid-existing-fields-are-replaced-and-reported",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "due": "amanhã",
+            "est": "muito",
+            "parent": "[[Nada]]",
+            "priority": "alta",
+            "release": 2021,
+            "status": "draft",
+            "type": "book"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              },
+              "unset": [
+                "due",
+                "est",
+                "parent",
+                "priority",
+                "release"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "due": "amanhã",
+                "est": "muito",
+                "parent": "[[Nada]]",
+                "priority": "alta",
+                "release": 2021,
+                "status": "draft",
+                "type": "book"
+              },
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "title"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "replaced": {
+            "due": "amanhã",
+            "est": "muito",
+            "parent": "[[Nada]]",
+            "priority": "alta",
+            "release": 2021,
+            "status": "draft",
+            "type": "book"
+          },
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/a-pre-existing-key-becomes-legacy_key",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "key": "ABC-9"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "legacy_key": "ABC-9",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "ABC-9"
+              },
+              "unset": [
+                "legacy_key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "legacy_key": "ABC-9",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/a-huge-hand-typed-key-never-burns-the-counter",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "key": "LUMI-99999"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "legacy_key": "LUMI-99999",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "LUMI-99999"
+              },
+              "unset": [
+                "legacy_key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "legacy_key": "LUMI-99999",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/an-existing-legacy_key-is-kept",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "key": "NEW-1",
+            "legacy_key": "OLD-1"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "NEW-1"
+              },
+              "unset": [
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "legacy_key": "NEW-1",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/already-an-issue-is-a-no-op",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Issues/LUMI-41 S3 Escopo de conta.md"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "result": {
+          "key": "LUMI-41",
+          "path": "Issues/LUMI-41 S3 Escopo de conta.md",
+          "rank": "F"
+        }
+      }
+    },
+    {
+      "name": "adopt/an-issue-without-a-key-gets-one",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "M",
+            "status": "todo",
+            "title": "Ideia",
+            "type": "task"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "M",
+          "seq": 101
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "adopt/existing-projects-are-unioned-and-unresolved-ones-stay",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "projects": [
+              "[[Server]]",
+              "[[Nada]]"
+            ]
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Server]]",
+                  "[[Nada]]",
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Server]]",
+                  "[[Nada]]"
+                ]
+              },
+              "unset": [
+                "key",
+                "lumi",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/the-overview-entry-is-dropped-and-reported",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "projects": [
+              "[[Visão geral]]"
+            ]
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Visão geral]]"
+                ]
+              },
+              "unset": [
+                "key",
+                "lumi",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "replaced": {
+            "projects": [
+              "[[Visão geral]]"
+            ]
+          },
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/the-rule-defaults-fill-only-what-is-absent",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "status": "doing"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "labels": [
+                  "web"
+                ],
+                "priority": "p2",
+                "status": "todo"
+              },
+              "folder": "Issues/{{project}}/YYYY/MM",
+              "template": "Modelos/Issue Web.md"
+            },
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "labels": [
+                  "web"
+                ],
+                "lumi": "issue",
+                "priority": "p2",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "G",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "labels",
+                "lumi",
+                "priority",
+                "projects",
+                "rank",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "G",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/explicit-arguments-win-over-existing-valid-values",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web",
+        "status": "todo",
+        "priority": "p0",
+        "type": "bug",
+        "labels": [
+          "a"
+        ],
+        "est": 2
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "meta": {
+            "priority": "p3",
+            "status": "doing"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "est": 2,
+                "key": "LUMI-101",
+                "labels": [
+                  "a"
+                ],
+                "lumi": "issue",
+                "priority": "p0",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "I",
+                "status": "todo",
+                "title": "Ideia",
+                "type": "bug"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "priority": "p3",
+                "status": "doing"
+              },
+              "unset": [
+                "est",
+                "key",
+                "labels",
+                "lumi",
+                "projects",
+                "rank",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "I",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/a-closed-status-writes-closed_at",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web",
+        "status": "done"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "closed_at": "2026-12-08",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "Y",
+                "status": "done",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "closed_at",
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "Y",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/placed-before-an-issue",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web",
+        "before": "LUMI-42"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "G",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "G",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/a-project-note-is-refused",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Projetos/Web.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "adopt/another-lumi-kind-is-refused",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "diario"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "adopt/a-kanban-board-is-refused",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Quadros/B.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        },
+        "Quadros/B.md": {
+          "text": "## A\n\n- [ ] x\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "adopt/a-template-is-refused",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Modelos/Nota.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Nota.md": {
+          "text": "# {{title}}\n"
+        },
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "adopt/the-overview-as-target-is-refused",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Visão geral"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "adopt/a-project-is-needed",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "adopt/the-project-context-is-the-default",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "project": "Server",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Server]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/an-unknown-note",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Nada.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "name": "adopt/an-unknown-project",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Nada"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "name": "adopt/needs-model-2",
+      "op": "issue.adopt",
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "unsupported_model"
+        }
+      }
+    },
+    {
+      "name": "adopt/inline-mode-patches-the-frontmatter-only",
+      "tags": [
+        "inline"
+      ],
+      "op": "issue.adopt",
+      "ctx": {
+        "frontmatter": "inline",
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 1
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web"
+      },
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "---\ntags:\n  - a\n---\n# Ideia\n\ncorpo\n"
+        },
+        "Projetos/Web.md": {
+          "text": "---\nlumi: project\ntitle: Web\n---\n# Web\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [
+              {
+                "from": 16,
+                "to": 16,
+                "insert": "key: LUMI-2\nlumi: issue\nprojects:\n  - \"[[Web]]\"\nrank: P\nstatus: backlog\ntitle: Ideia\ntype: task\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 16,
+                "to": 112,
+                "insert": ""
+              }
+            ]
+          }
+        ],
+        "result": {
+          "key": "LUMI-2",
+          "path": "Notas/Ideia.md",
+          "rank": "P",
+          "seq": 2
+        }
+      }
+    },
+    {
+      "name": "adopt/relocate-moves-to-the-shard-of-its-creation-instant",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web",
+        "relocate": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "Notas/Ideia.md",
+            "move_to": "Issues/2026/11/Ideia.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Notas/Ref.md",
+            "edits": [
+              {
+                "from": 14,
+                "to": 14,
+                "insert": "../Issues/2026/11/"
+              },
+              {
+                "from": 28,
+                "to": 34,
+                "insert": ""
+              }
+            ],
+            "inverse": [
+              {
+                "from": 14,
+                "to": 32,
+                "insert": ""
+              },
+              {
+                "from": 46,
+                "to": 46,
+                "insert": "Notas/"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "moved": true,
+          "path": "Issues/2026/11/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        },
+        "absent": [
+          "Notas/Ideia.md"
+        ]
+      }
+    },
+    {
+      "name": "adopt/relocate-collision-leaves-it-adopted-in-place",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web",
+        "relocate": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2026/11/Ideia.md": {
+          "text": "# outra\n"
+        },
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00"
+          }
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "conflict": "Issues/2026/11/Ideia.md",
+          "key": "LUMI-101",
+          "moved": false,
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/relocate-without-an-instant-does-not-move",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web",
+        "relocate": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "moved": false,
+          "path": "Notas/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "adopt/relocate-from-the-row-created_at",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "note": "Notas/Ideia.md",
+        "project": "Web",
+        "relocate": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n",
+          "created_at": "2026-10-31T23:59:00-03:00"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Ideia.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Ideia",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "title",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "Notas/Ideia.md",
+            "move_to": "Issues/2026/10/Ideia.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Notas/Ref.md",
+            "edits": [
+              {
+                "from": 14,
+                "to": 14,
+                "insert": "../Issues/2026/10/"
+              },
+              {
+                "from": 28,
+                "to": 34,
+                "insert": ""
+              }
+            ],
+            "inverse": [
+              {
+                "from": 14,
+                "to": 32,
+                "insert": ""
+              },
+              {
+                "from": 46,
+                "to": 46,
+                "insert": "Notas/"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "moved": true,
+          "path": "Issues/2026/10/Ideia.md",
+          "rank": "K",
+          "seq": 101
+        }
+      }
+    },
+    {
+      "name": "release/strip-removes-the-structure-keys",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-43"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "released_key": "LUMI-43"
+              },
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "type"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "LUMI-43",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "J",
+                "status": "backlog",
+                "type": "bug"
+              },
+              "unset": [
+                "released_key"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-43",
+          "orphaned": 0,
+          "path": "Issues/LUMI-43 Crash ao abrir canvas.md",
+          "released": true
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "release/strip-also-clears-closed_at-parent-cycle-release",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-44"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-44 Tela de login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "released_key": "LUMI-44"
+              },
+              "unset": [
+                "closed_at",
+                "cycle",
+                "key",
+                "lumi",
+                "parent",
+                "projects",
+                "rank",
+                "status",
+                "type"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "closed_at": "2026-12-01",
+                "cycle": "[[2026-11 sem 4]]",
+                "key": "LUMI-44",
+                "lumi": "issue",
+                "parent": "[[LUMI-41 S3 Escopo de conta]]",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "N",
+                "status": "done",
+                "type": "task"
+              },
+              "unset": [
+                "released_key"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-44",
+          "orphaned": 0,
+          "path": "Issues/LUMI-44 Tela de login.md",
+          "released": true
+        }
+      }
+    },
+    {
+      "name": "release/strip-false-keeps-the-structure-for-a-cheap-adopt",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-43",
+        "strip": false
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "released_key": "LUMI-43"
+              },
+              "unset": [
+                "key",
+                "lumi"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "LUMI-43",
+                "lumi": "issue"
+              },
+              "unset": [
+                "released_key"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-43",
+          "orphaned": 0,
+          "path": "Issues/LUMI-43 Crash ao abrir canvas.md",
+          "released": true
+        }
+      }
+    },
+    {
+      "name": "release/an-older-released_key-is-replaced",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-43"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-43 Crash ao abrir canvas.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-43",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "J",
+            "released_key": "OLD-1",
+            "status": "backlog",
+            "title": "Crash",
+            "type": "bug"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "released_key": "LUMI-43"
+              },
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "type"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "LUMI-43",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "J",
+                "released_key": "OLD-1",
+                "status": "backlog",
+                "type": "bug"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-43",
+          "orphaned": 0,
+          "path": "Issues/LUMI-43 Crash ao abrir canvas.md",
+          "released": true
+        }
+      }
+    },
+    {
+      "name": "release/a-non-issue-is-a-no-op",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "Notas/Ideia.md"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Ideia.md": {
+          "text": "# Ideia\n\ncorpo da nota\n"
+        },
+        "Notas/Ref.md": {
+          "text": "ver [a ideia](Ideia.md) e [[Notas/Ideia]]\n"
+        },
+        "Notas/Sem título.md": {
+          "text": "# Plano de voo\n\ntexto\n"
+        }
+      },
+      "expect": {
+        "result": {
+          "path": "Notas/Ideia.md",
+          "released": false
+        }
+      }
+    },
+    {
+      "name": "release/children-are-a-conflict",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-30"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "conflict"
+        }
+      }
+    },
+    {
+      "name": "release/orphan-clears-the-parent-of-the-children",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-41",
+        "orphan": true
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-44 Tela de login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "unset": [
+                "parent"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "parent": "[[LUMI-41 S3 Escopo de conta]]"
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "released_key": "LUMI-41"
+              },
+              "unset": [
+                "cycle",
+                "key",
+                "lumi",
+                "parent",
+                "projects",
+                "rank",
+                "release",
+                "status",
+                "type"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "cycle": "[[2026-12 sem 2]]",
+                "key": "LUMI-41",
+                "lumi": "issue",
+                "parent": "[[LUMI-30 Configurações]]",
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]",
+                  "[[Apple]]"
+                ],
+                "rank": "F",
+                "release": "[[v0.3.0]]",
+                "status": "doing",
+                "type": "feature"
+              },
+              "unset": [
+                "released_key"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-41",
+          "orphaned": 1,
+          "path": "Issues/LUMI-41 S3 Escopo de conta.md",
+          "released": true
+        }
+      }
+    },
+    {
+      "name": "release/unknown-issue",
+      "op": "issue.release",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-999"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "name": "release/needs-model-2",
+      "op": "issue.release",
+      "args": {
+        "issue": "LUMI-43"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "unsupported_model"
+        }
+      }
+    },
+    {
+      "name": "release/the-retired-key-is-never-reissued-by-create",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 10
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "released_key": "LUMI-500",
+            "title": "Antiga"
+          }
+        }
+      },
+      "remove": [
+        "Issues/LUMI-100 Documentar API.md"
+      ],
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-501 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "key": "LUMI-501",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "M",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-501",
+          "path": "Issues/2026/12/LUMI-501 Novo.md",
+          "rank": "M",
+          "seq": 501,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "release/the-retired-key-is-never-reissued-by-adopt",
+      "op": "issue.adopt",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 10
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "note": "Notas/Antiga.md",
+        "project": "Web"
+      },
+      "base": "fixture",
+      "notes": {
+        "Notas/Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "released_key": "LUMI-500",
+            "title": "Antiga"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Notas/Antiga.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-501",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "M",
+                "status": "backlog",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "key",
+                "lumi",
+                "projects",
+                "rank",
+                "status",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-501",
+          "path": "Notas/Antiga.md",
+          "rank": "M",
+          "seq": 501
+        }
+      }
+    }
+  ],
+  "fixture": {
+    "Ciclos/2026-11 sem 4.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-06",
+        "lumi": "cycle",
+        "start": "2026-11-30",
+        "status": "closed",
+        "title": "2026-11 sem 4"
+      }
+    },
+    "Ciclos/2026-12 sem 2.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-13",
+        "lumi": "cycle",
+        "start": "2026-12-07",
+        "status": "active",
+        "title": "2026-12 sem 2"
+      }
+    },
+    "Ciclos/2026-12 sem 3.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-20",
+        "lumi": "cycle",
+        "start": "2026-12-14",
+        "status": "planned",
+        "title": "2026-12 sem 3"
+      }
+    },
+    "Issues/LUMI-100 Documentar API.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-100",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Documentar API",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-30 Configurações.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-30",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]"
+        ],
+        "rank": "C",
+        "status": "doing",
+        "title": "Configurações",
+        "type": "epic"
+      }
+    },
+    "Issues/LUMI-41 S3 Escopo de conta.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "vinizap",
+        "cycle": "[[2026-12 sem 2]]",
+        "due": "2026-12-14",
+        "est": 5,
+        "key": "LUMI-41",
+        "labels": [
+          "spec",
+          "sync"
+        ],
+        "lumi": "issue",
+        "parent": "[[LUMI-30 Configurações]]",
+        "priority": "p1",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]",
+          "[[Apple]]"
+        ],
+        "rank": "F",
+        "release": "[[v0.3.0]]",
+        "status": "doing",
+        "title": "S3 Escopo de conta",
+        "type": "feature"
+      }
+    },
+    "Issues/LUMI-42 Cache de ícones.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-09",
+        "key": "LUMI-42",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "H",
+        "status": "todo",
+        "title": "Cache de ícones",
+        "type": "chore"
+      }
+    },
+    "Issues/LUMI-43 Crash ao abrir canvas.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "ana",
+        "key": "LUMI-43",
+        "labels": [
+          "sync"
+        ],
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Crash ao abrir canvas",
+        "type": "bug"
+      }
+    },
+    "Issues/LUMI-44 Tela de login.md": {
+      "text": "# x\n",
+      "meta": {
+        "closed_at": "2026-12-01",
+        "cycle": "[[2026-11 sem 4]]",
+        "est": 3,
+        "key": "LUMI-44",
+        "lumi": "issue",
+        "parent": "[[LUMI-41 S3 Escopo de conta]]",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "N",
+        "status": "done",
+        "title": "Tela de login",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-45 Sem projeto.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-45",
+        "lumi": "issue",
+        "projects": [],
+        "status": "backlog",
+        "title": "Sem projeto",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-46 Sem rank.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-46",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "status": "todo",
+        "title": "Sem rank",
+        "type": "task"
+      }
+    },
+    "Projetos/Apple.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Apple macOS"
+      }
+    },
+    "Projetos/Server.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Server"
+      }
+    },
+    "Projetos/Visão geral.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "scope": "all",
+        "status": "active",
+        "title": "Visão geral"
+      }
+    },
+    "Projetos/Web.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Web"
+      }
+    },
+    "Releases/v0.3.0.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-20",
+        "lumi": "release",
+        "status": "open",
+        "title": "v0.3.0"
+      }
+    }
+  },
+  "today": "2026-12-08",
+  "version": 1
+}

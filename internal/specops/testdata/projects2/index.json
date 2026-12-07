@@ -1,0 +1,445 @@
+{
+  "cases": [
+    {
+      "name": "nothing-changed",
+      "notes": [
+        {
+          "id": "a",
+          "path": "Issues/a.md",
+          "kind": "issue",
+          "change_seq": 5
+        }
+      ],
+      "since": 5,
+      "head": 5,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [],
+        "removed": [],
+        "head": 5,
+        "more": false
+      }
+    },
+    {
+      "name": "changed-issues-are-rows-in-seq-order",
+      "notes": [
+        {
+          "id": "b",
+          "path": "Issues/b.md",
+          "kind": "issue",
+          "change_seq": 8
+        },
+        {
+          "id": "a",
+          "path": "Issues/a.md",
+          "kind": "issue",
+          "change_seq": 4
+        },
+        {
+          "id": "c",
+          "path": "Issues/c.md",
+          "kind": "issue",
+          "change_seq": 2
+        }
+      ],
+      "since": 3,
+      "head": 9,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [
+          {
+            "id": "a",
+            "path": "Issues/a.md",
+            "kind": "issue",
+            "change_seq": 4
+          },
+          {
+            "id": "b",
+            "path": "Issues/b.md",
+            "kind": "issue",
+            "change_seq": 8
+          }
+        ],
+        "removed": [],
+        "head": 9,
+        "more": false
+      }
+    },
+    {
+      "name": "a-relocated-note-comes-back-once-with-its-new-path",
+      "notes": [
+        {
+          "id": "a",
+          "path": "Issues/2026/12/a.md",
+          "kind": "issue",
+          "change_seq": 7
+        }
+      ],
+      "since": 3,
+      "head": 7,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [
+          {
+            "id": "a",
+            "path": "Issues/2026/12/a.md",
+            "kind": "issue",
+            "change_seq": 7
+          }
+        ],
+        "removed": [],
+        "head": 7,
+        "more": false
+      }
+    },
+    {
+      "name": "a-deleted-note-is-removed",
+      "notes": [
+        {
+          "id": "a",
+          "change_seq": 6,
+          "deleted": true
+        }
+      ],
+      "since": 3,
+      "head": 7,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [],
+        "removed": [
+          "a"
+        ],
+        "head": 7,
+        "more": false
+      }
+    },
+    {
+      "name": "a-released-issue-is-removed",
+      "notes": [
+        {
+          "id": "a",
+          "path": "Issues/a.md",
+          "change_seq": 6
+        }
+      ],
+      "since": 3,
+      "head": 7,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [],
+        "removed": [
+          "a"
+        ],
+        "head": 7,
+        "more": false
+      }
+    },
+    {
+      "name": "a-hand-removed-lumi-key-is-removed",
+      "notes": [
+        {
+          "id": "a",
+          "path": "Issues/a.md",
+          "change_seq": 7
+        },
+        {
+          "id": "b",
+          "path": "Issues/b.md",
+          "kind": "issue",
+          "change_seq": 8
+        }
+      ],
+      "since": 3,
+      "head": 8,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [
+          {
+            "id": "b",
+            "path": "Issues/b.md",
+            "kind": "issue",
+            "change_seq": 8
+          }
+        ],
+        "removed": [
+          "a"
+        ],
+        "head": 8,
+        "more": false
+      }
+    },
+    {
+      "name": "delete-and-recreate-is-a-removal-plus-a-new-id",
+      "notes": [
+        {
+          "id": "old",
+          "change_seq": 8,
+          "deleted": true
+        },
+        {
+          "id": "new",
+          "path": "Issues/a.md",
+          "kind": "issue",
+          "change_seq": 9
+        }
+      ],
+      "since": 3,
+      "head": 9,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [
+          {
+            "id": "new",
+            "path": "Issues/a.md",
+            "kind": "issue",
+            "change_seq": 9
+          }
+        ],
+        "removed": [
+          "old"
+        ],
+        "head": 9,
+        "more": false
+      }
+    },
+    {
+      "name": "projects-cycles-and-releases-are-indexed-kinds",
+      "notes": [
+        {
+          "id": "p",
+          "path": "Projetos/Web.md",
+          "kind": "project",
+          "change_seq": 1
+        },
+        {
+          "id": "c",
+          "path": "Ciclos/c.md",
+          "kind": "cycle",
+          "change_seq": 2
+        },
+        {
+          "id": "r",
+          "path": "Releases/r.md",
+          "kind": "release",
+          "change_seq": 3
+        },
+        {
+          "id": "x",
+          "path": "Notas/x.md",
+          "change_seq": 4
+        }
+      ],
+      "since": 0,
+      "head": 4,
+      "tombstone_floor": 0,
+      "expect": {
+        "rows": [
+          {
+            "id": "p",
+            "path": "Projetos/Web.md",
+            "kind": "project",
+            "change_seq": 1
+          },
+          {
+            "id": "c",
+            "path": "Ciclos/c.md",
+            "kind": "cycle",
+            "change_seq": 2
+          },
+          {
+            "id": "r",
+            "path": "Releases/r.md",
+            "kind": "release",
+            "change_seq": 3
+          }
+        ],
+        "removed": [
+          "x"
+        ],
+        "head": 4,
+        "more": false
+      }
+    },
+    {
+      "name": "pages-are-cut-by-seq-and-head-is-the-next-cursor",
+      "notes": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "kind": "issue",
+          "change_seq": 1
+        },
+        {
+          "id": "b",
+          "path": "b.md",
+          "kind": "issue",
+          "change_seq": 2
+        },
+        {
+          "id": "c",
+          "path": "c.md",
+          "kind": "issue",
+          "change_seq": 3
+        }
+      ],
+      "since": 0,
+      "head": 9,
+      "tombstone_floor": 0,
+      "limit": 2,
+      "expect": {
+        "rows": [
+          {
+            "id": "a",
+            "path": "a.md",
+            "kind": "issue",
+            "change_seq": 1
+          },
+          {
+            "id": "b",
+            "path": "b.md",
+            "kind": "issue",
+            "change_seq": 2
+          }
+        ],
+        "removed": [],
+        "head": 2,
+        "more": true
+      }
+    },
+    {
+      "name": "the-last-page-has-no-more-and-reports-the-head",
+      "notes": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "kind": "issue",
+          "change_seq": 1
+        },
+        {
+          "id": "b",
+          "path": "b.md",
+          "kind": "issue",
+          "change_seq": 2
+        },
+        {
+          "id": "c",
+          "path": "c.md",
+          "kind": "issue",
+          "change_seq": 3
+        }
+      ],
+      "since": 2,
+      "head": 9,
+      "tombstone_floor": 0,
+      "limit": 2,
+      "expect": {
+        "rows": [
+          {
+            "id": "c",
+            "path": "c.md",
+            "kind": "issue",
+            "change_seq": 3
+          }
+        ],
+        "removed": [],
+        "head": 9,
+        "more": false
+      }
+    },
+    {
+      "name": "one-seq-is-never-split-across-pages",
+      "notes": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "kind": "issue",
+          "change_seq": 1
+        },
+        {
+          "id": "b",
+          "path": "b.md",
+          "kind": "issue",
+          "change_seq": 2
+        },
+        {
+          "id": "c",
+          "path": "c.md",
+          "kind": "issue",
+          "change_seq": 2
+        },
+        {
+          "id": "d",
+          "path": "d.md",
+          "kind": "issue",
+          "change_seq": 3
+        }
+      ],
+      "since": 0,
+      "head": 9,
+      "tombstone_floor": 0,
+      "limit": 2,
+      "expect": {
+        "rows": [
+          {
+            "id": "a",
+            "path": "a.md",
+            "kind": "issue",
+            "change_seq": 1
+          }
+        ],
+        "removed": [],
+        "head": 1,
+        "more": true
+      }
+    },
+    {
+      "name": "below-the-tombstone-floor-is-resync_required",
+      "notes": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "kind": "issue",
+          "change_seq": 15
+        }
+      ],
+      "since": 4,
+      "head": 20,
+      "tombstone_floor": 10,
+      "expect": {
+        "rows": [],
+        "removed": [],
+        "head": 20,
+        "more": false,
+        "resync": true
+      }
+    },
+    {
+      "name": "at-the-floor-is-served",
+      "notes": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "kind": "issue",
+          "change_seq": 15
+        }
+      ],
+      "since": 10,
+      "head": 20,
+      "tombstone_floor": 10,
+      "expect": {
+        "rows": [
+          {
+            "id": "a",
+            "path": "a.md",
+            "kind": "issue",
+            "change_seq": 15
+          }
+        ],
+        "removed": [],
+        "head": 20,
+        "more": false
+      }
+    }
+  ],
+  "version": 1
+}

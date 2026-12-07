@@ -605,8 +605,20 @@ func closedAtPatch(pt *patch, cat, today string) {
 	pt.put("closed_at", nil)
 }
 
+// createParams is everything issue creation needs: issue.create fills it
+// from its arguments, card.promote on a model-2 book from the card.
+type createParams struct {
+	title, body, template, folder string
+	projects                      []string // names, as given
+	projectCtx                    string   // the call's project context
+	explicit                      issueFields
+	before, after                 string
+	noRules                       bool
+	vars                          func(np string, v *TemplateVars) // extra template variables (card.promote)
+}
+
 func planIssueCreate2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {
-	if err := refuseV1Args(raw, "board", "lane", "index", "card", "epic", "milestone", "sprint", "target", "folder"); err != nil {
+	if err := refuseV1Args(raw, "board", "lane", "index", "card", "epic", "milestone", "sprint", "target"); err != nil {
 		return nil, nil, err
 	}
 	var a struct {
@@ -628,6 +640,8 @@ func planIssueCreate2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, an
 		After    string    `json:"after"`
 		Body     string    `json:"body"`
 		Template string    `json:"template"`
+		Folder   string    `json:"folder"`
+		Rules    *bool     `json:"rules"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, nil, err
@@ -636,14 +650,40 @@ func planIssueCreate2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, an
 	if err != nil {
 		return nil, nil, err
 	}
-	title := oneLine(a.Title)
+	cp := createParams{title: a.Title, body: a.Body, template: a.Template, folder: a.Folder,
+		projects: a.Projects, projectCtx: a.Project, before: a.Before, after: a.After,
+		noRules: a.Rules != nil && !*a.Rules}
+	cp.explicit = issueFields{typ: a.Type, status: a.Status, priority: a.Priority, assignee: a.Assignee,
+		start: a.Start, due: a.Due, parent: a.Parent, cycle: a.Cycle, release: a.Release}
+	if a.Est != nil {
+		f, ok := numberArg(*a.Est)
+		if !ok {
+			return nil, nil, errf(ErrInvalidArgs, "est is a number ≥ 0")
+		}
+		cp.explicit.est = &f
+	}
+	if a.Labels != nil {
+		ls := normLabels(*a.Labels)
+		cp.explicit.labels = &ls
+	}
+	return b.createIssue(cp)
+}
+
+// createIssue plans one new issue note (SPEC-PROJECTS-V2 §3.5, §3.6, §7).
+func (b *book) createIssue(cp createParams) ([]rawStep, any, *OpError) {
+	in, ctx := b.in, b.ctx
+	title := oneLine(cp.title)
 	ft := fileTitle(title)
 	if title == "" || ft == "" {
 		return nil, nil, errf(ErrInvalidArgs, "title is empty")
 	}
-	names := a.Projects
-	if len(names) == 0 && a.Project != "" {
-		names = []string{a.Project}
+	ctxProject := cp.projectCtx
+	if ctxProject == "" {
+		ctxProject = ctx.Project
+	}
+	names := cp.projects
+	if len(names) == 0 && ctxProject != "" {
+		names = []string{ctxProject}
 	}
 	if len(names) == 0 {
 		return nil, nil, errf(ErrInvalidArgs, "projects is required (at least one project)")
@@ -652,36 +692,53 @@ func planIssueCreate2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, an
 	if err != nil {
 		return nil, nil, err
 	}
-	typ := b.reg.DefaultType()
-	if a.Type != "" {
-		t, ok := b.reg.Type(a.Type)
+	var warns []string
+	// the creation project: the call's context when it is among the final
+	// projects, else the first explicit one (§3.6); no other project counts
+	ruleProject := projects[0]
+	if ctxProject != "" {
+		if n, e := b.findNote("project", ctxProject); e == nil {
+			for _, p := range projects {
+				if p.path == n.path {
+					ruleProject = p
+				}
+			}
+		}
+	}
+	var rules *projectRules
+	if !cp.noRules {
+		rules = rulesOf(ruleProject, &warns)
+	}
+	// explicit arguments, validated strictly
+	ex := cp.explicit
+	if ex.typ != "" {
+		t, ok := b.reg.Type(ex.typ)
 		if !ok {
-			return nil, nil, errf(ErrInvalidArgs, "unknown type %q", a.Type)
+			return nil, nil, errf(ErrInvalidArgs, "unknown type %q", ex.typ)
 		}
-		typ = t
+		ex.typ = t.ID
 	}
-	st := b.reg.DefaultStatus()
-	if a.Status != "" {
-		s, ok := b.reg.Status(a.Status)
+	if ex.status != "" {
+		s, ok := b.reg.Status(ex.status)
 		if !ok {
-			return nil, nil, errf(ErrInvalidArgs, "unknown status %q", a.Status)
+			return nil, nil, errf(ErrInvalidArgs, "unknown status %q", ex.status)
 		}
-		st = s
+		ex.status = s.ID
 	}
-	var parent *issueRow
-	if a.Parent != "" {
-		if parent, err = b.findIssue(a.Parent); err != nil {
-			return nil, nil, err
-		}
-		if err = b.checkParent(&issueRow{}, typ.Level, parent); err != nil {
-			return nil, nil, err
-		}
-	}
-	if a.Priority != "" && !rePriority0.MatchString(a.Priority) {
+	if ex.priority != "" && !rePriority0.MatchString(ex.priority) {
 		return nil, nil, errf(ErrInvalidArgs, "priority is p0 to p3")
 	}
-	for _, d := range []struct{ n, v string }{{"start", a.Start}, {"due", a.Due}} {
+	for _, d := range []struct{ n, v string }{{"start", ex.start}, {"due", ex.due}} {
 		if e := optDate(d.n, d.v); e != nil {
+			return nil, nil, e
+		}
+	}
+	ex.assignee = strings.TrimPrefix(oneLine(ex.assignee), "@")
+	for _, r := range []struct{ kind, arg string }{{"cycle", ex.cycle}, {"release", ex.release}} {
+		if r.arg == "" {
+			continue
+		}
+		if _, e := b.findNote(r.kind, r.arg); e != nil {
 			return nil, nil, e
 		}
 	}
@@ -690,7 +747,27 @@ func planIssueCreate2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, an
 		return nil, nil, err
 	}
 	key, seq := b.nextKey(prefix, 0)
-	folder := ctx.folder("issue")
+	// the folder: explicit > rule folder > the default shard (§3.5, §3.6)
+	wall := ctx.wallOrToday()
+	folder := ""
+	switch {
+	case cp.folder != "":
+		f, ok := renderFolderPattern(cp.folder, ruleProject.stem, wall, ctx)
+		if !ok {
+			return nil, nil, errf(ErrInvalidArgs, "folder %q is not a valid book folder", cp.folder)
+		}
+		folder = f
+	case rules != nil && rules.folder != "":
+		if f, ok := renderFolderPattern(rules.folder, ruleProject.stem, wall, ctx); ok {
+			folder = f
+		} else {
+			warns = append(warns, "folder_invalid:"+ruleProject.stem)
+		}
+	}
+	if folder == "" {
+		t, _ := ParseInstant(wall, ctx.TZ)
+		folder = shardOf(ctx.folder("issue"), t)
+	}
 	np, perr := cleanPath(path.Join(folder, key+" "+ft), ".md")
 	if perr != nil {
 		return nil, nil, perr
@@ -698,7 +775,99 @@ func planIssueCreate2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, an
 	if in.exists(np) {
 		return nil, nil, errf(ErrConflict, "%s exists", np)
 	}
+	// the template: explicit > rule > the book folder rule of the folder (§3.6)
+	body := bodyWith(title, cp.body)
+	var tmplFields issueFields
+	var tmplMeta map[string]any
+	tplPath, ruleSource := "", ""
+	loadTemplate := func(arg string, soft bool) (bool, *OpError) {
+		tp, tn, terr := resolveTemplate(in, arg, ctx)
+		if terr == nil && soft && !strings.HasPrefix(tp, ctx.templatesFolder()+"/") {
+			warns = append(warns, "template_invalid:"+arg)
+			return false, nil
+		}
+		if terr != nil {
+			if soft {
+				warns = append(warns, "template_missing:"+arg)
+				return false, nil
+			}
+			return false, terr
+		}
+		tb, tmeta, tkind := templateParts(tp, tn, ctx)
+		if tkind != "markdown" {
+			if soft {
+				warns = append(warns, "template_invalid:"+arg)
+				return false, nil
+			}
+			return false, errf(ErrInvalidArgs, "the template %s is not a markdown note", tp)
+		}
+		vars := issueVars(ctx.templateVars(title, folder), key, pmTitle(ruleProject.path, ruleProject.meta))
+		if cp.vars != nil {
+			cp.vars(np, &vars)
+		}
+		rendered, cur := renderTemplate(normEOL(tb), vars)
+		body = issueBody(rendered, cur, cp.body)
+		tmplMeta = renderMeta(tmeta, vars)
+		tplPath = tp
+		return true, nil
+	}
+	switch {
+	case cp.template != "":
+		if _, terr := loadTemplate(cp.template, false); terr != nil {
+			return nil, nil, terr
+		}
+	default:
+		loaded := false
+		if rules != nil && rules.template != "" {
+			loaded, _ = loadTemplate(rules.template, true)
+			if loaded {
+				ruleSource = ruleProject.path
+			}
+		}
+		if !loaded {
+			if r := ctx.matchRule(folder); r != nil && r.Template != "" && (r.Kind == "" || r.Kind == "note") {
+				if _, terr := loadTemplate(r.Template, false); terr != nil {
+					return nil, nil, terr
+				}
+				ruleSource = folder
+			}
+		}
+	}
+	if tmplMeta != nil {
+		tmplFields = b.layerFields(tmplMeta, "template", &warns)
+	}
+	var ruleFields issueFields
+	if rules != nil && rules.defaults != nil {
+		ruleFields = b.layerFields(rules.defaults, "default", &warns)
+	}
+	f := ex.overlay(ruleFields).overlay(tmplFields)
+	typ := b.reg.DefaultType()
+	if f.typ != "" {
+		typ, _ = b.reg.Type(f.typ)
+	}
+	st := b.reg.DefaultStatus()
+	if f.status != "" {
+		st, _ = b.reg.Status(f.status)
+	}
+	var parent *issueRow
+	if f.parent != "" {
+		p, perr := b.findIssue(f.parent)
+		if perr == nil {
+			perr = b.checkParent(&issueRow{}, typ.Level, p)
+		}
+		switch {
+		case perr == nil:
+			parent = p
+		case ex.parent != "":
+			return nil, nil, perr
+		default:
+			warns = append(warns, "default_dropped:parent")
+		}
+	}
 	meta := map[string]any{"lumi": "issue", "title": title, "key": key, "type": typ.ID, "status": st.ID}
+	if stamp := ctx.createdAtStamp(); stamp != "" {
+		meta["created_at"] = stamp
+	}
 	links := make([]any, len(projects))
 	for i, p := range projects {
 		links[i] = b.wikiLink(np, p.path, np)
@@ -707,89 +876,69 @@ func planIssueCreate2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, an
 	if parent != nil {
 		meta["parent"] = b.wikiLink(np, parent.path, np)
 	}
-	if a.Priority != "" {
-		meta["priority"] = a.Priority
+	if f.priority != "" {
+		meta["priority"] = f.priority
 	}
-	if a.Est != nil {
-		f, ok := numberArg(*a.Est)
-		if !ok {
-			return nil, nil, errf(ErrInvalidArgs, "est is a number ≥ 0")
-		}
-		meta["est"] = f
+	if f.est != nil {
+		meta["est"] = *f.est
 	}
-	if v := strings.TrimPrefix(oneLine(a.Assignee), "@"); v != "" {
-		meta["assignee"] = v
+	if f.assignee != "" {
+		meta["assignee"] = f.assignee
 	}
-	if a.Start != "" {
-		meta["start"] = a.Start
+	if f.start != "" {
+		meta["start"] = f.start
 	}
-	if a.Due != "" {
-		meta["due"] = a.Due
+	if f.due != "" {
+		meta["due"] = f.due
 	}
-	for _, r := range []struct {
-		field, kind, arg string
-	}{{"cycle", "cycle", a.Cycle}, {"release", "release", a.Release}} {
+	for _, r := range []struct{ field, kind, arg string }{{"cycle", "cycle", f.cycle}, {"release", "release", f.release}} {
 		if r.arg == "" {
 			continue
 		}
 		n, e := b.findNote(r.kind, r.arg)
 		if e != nil {
-			return nil, nil, e
+			continue
 		}
 		meta[r.field] = b.wikiLink(np, n.path, np)
 	}
-	if a.Labels != nil {
-		if ls := normLabels(*a.Labels); len(ls) > 0 {
-			meta["labels"] = anyList(ls)
-		}
+	if f.labels != nil && len(*f.labels) > 0 {
+		meta["labels"] = anyList(*f.labels)
 	}
 	if CategoryClosed(st.Category) {
 		meta["closed_at"] = b.today
 	}
-	rank, extra, rerr := b.placeRank(nil, key+"|"+np, a.Before, a.After, func(ord []*issueRow) (string, string) {
+	rank, extra, rerr := b.placeRank(nil, key, cp.before, cp.after, func(ord []*issueRow) (string, string) {
 		return endOfView(ord, projects[0].path, st.Category)
 	})
 	if rerr != nil {
 		return nil, nil, rerr
 	}
 	meta["rank"] = rank
-	body := bodyWith(title, a.Body)
-	tplArg, ruleTpl := a.Template, false
-	if tplArg == "" {
-		if r := ctx.matchRule(folder); r != nil && r.Template != "" && (r.Kind == "" || r.Kind == "note") {
-			tplArg, ruleTpl = r.Template, true
+	// the template's other keys: data, never structure (op-owned keys ignored)
+	for k, v := range tmplMeta {
+		if _, set := meta[k]; !set && MetaKeys[k] && !opOwnedKeys[k] && !structuredKeys[k] {
+			meta[k] = v
 		}
-	}
-	tplPath := ""
-	if tplArg != "" {
-		tp, tn, terr := resolveTemplate(in, tplArg, ctx)
-		if terr != nil {
-			return nil, nil, terr
-		}
-		tb, tmeta, tkind := templateParts(tp, tn, ctx)
-		if tkind != "markdown" {
-			return nil, nil, errf(ErrInvalidArgs, "the template %s is not a markdown note", tp)
-		}
-		vars := issueVars(ctx.templateVars(title, folder), key, pmTitle(projects[0].path, projects[0].meta))
-		rendered, cur := renderTemplate(normEOL(tb), vars)
-		body = issueBody(rendered, cur, a.Body)
-		for k, v := range renderMeta(tmeta, vars) {
-			if _, set := meta[k]; !set && MetaKeys[k] {
-				meta[k] = v
-			}
-		}
-		tplPath = tp
 	}
 	steps := append(extra, createStep(np, "markdown", body, meta, ctx))
 	res := map[string]any{"path": np, "key": key, "rank": rank, "seq": seq, "status": st.ID, "type": typ.ID}
 	if tplPath != "" {
 		res["template"] = tplPath
-		if ruleTpl {
-			res["rule"] = folder
-		}
+	}
+	if ruleSource != "" {
+		res["rule"] = ruleSource
+	}
+	if len(warns) > 0 {
+		res["rule_warnings"] = warns
 	}
 	return steps, res, nil
 }
+
+// structuredKeys are the fields issueFields resolves by precedence; a
+// template's copy of them never lands as a plain key.
+var structuredKeys = map[string]bool{"type": true, "status": true, "priority": true, "assignee": true,
+	"start": true, "due": true, "est": true, "labels": true, "parent": true, "cycle": true,
+	"release": true, "projects": true, "title": true}
 
 // ---- issue.set -----------------------------------------------------------------
 

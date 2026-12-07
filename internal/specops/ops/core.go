@@ -77,6 +77,13 @@ type Ctx struct {
 	// (a zone suffix is ignored): {{time}} in templates (SPEC-TEMPLATES).
 	// Absent = no clock ({{time}} is left as written).
 	Now string `json:"now,omitempty"`
+	// TZ is the book timezone (IANA name, SPEC-DATES `timezone`). It
+	// resolves an instant in Now (one with a Z or ±hh:mm suffix) to the
+	// book's wall clock; empty or invalid = America/Sao_Paulo.
+	TZ string `json:"tz,omitempty"`
+	// Project is the call's project context (SPEC-PROJECTS-V2 §3.6): the
+	// project whose view or capture line created the issue.
+	Project string `json:"project,omitempty"`
 	// Book is the book's name ({{book}}).
 	Book string `json:"book,omitempty"`
 	// Templates is the book setting `templates` (nil = folder "Modelos").
@@ -94,6 +101,8 @@ type Ctx struct {
 	// §4). Empty = the defaults.
 	IssueStatuses []IssueStatus `json:"issue_statuses,omitempty"`
 	IssueTypes    []IssueType   `json:"issue_types,omitempty"`
+	// IssueLabels is the optional label registry (`issues.labels`, §4.3).
+	IssueLabels []IssueLabel `json:"issue_labels,omitempty"`
 	// Neighbors are the ranks of the anchors of issue.move / issue.create
 	// the executor read under the rank lock (SPEC-PROJECTS-V2 §5). Nil =
 	// the planner derives them from the rows it was handed.
@@ -141,8 +150,8 @@ func (c *Ctx) today() string {
 	if c.Today != "" {
 		return c.Today
 	}
-	if m := reCtxNow.FindStringSubmatch(c.Now); m != nil && isoDate(m[1]) {
-		return m[1]
+	if w := c.wallNow(); w != "" {
+		return w[:10]
 	}
 	return time.Now().Format("2006-01-02")
 }

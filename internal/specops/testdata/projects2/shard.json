@@ -1,0 +1,299 @@
+{
+  "patterns": [
+    {
+      "name": "project-year-month",
+      "pattern": "Issues/{{project}}/YYYY/MM",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/Web/2026/12",
+      "valid": true
+    },
+    {
+      "name": "project-year-month-in-utc",
+      "pattern": "Issues/{{project}}/YYYY/MM",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "UTC",
+      "expect": "Issues/Web/2027/01",
+      "valid": true
+    },
+    {
+      "name": "year-only",
+      "pattern": "Issues/YYYY",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2026",
+      "valid": true
+    },
+    {
+      "name": "explicit-date-placeholders",
+      "pattern": "Tickets/{{date:YYYY}}/{{date:MM}}",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Tickets/2026/12",
+      "valid": true
+    },
+    {
+      "name": "project-stem-with-a-space",
+      "pattern": "Issues/{{project}}/YYYY/MM",
+      "project": "Apple macOS",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/Apple macOS/2026/12",
+      "valid": true
+    },
+    {
+      "name": "a-literal-folder",
+      "pattern": "Triagem",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Triagem",
+      "valid": true
+    },
+    {
+      "name": "parent-segments-are-refused",
+      "pattern": "../fora/YYYY",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "valid": false
+    },
+    {
+      "name": "absolute-is-refused",
+      "pattern": "/Issues/YYYY",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "valid": false
+    },
+    {
+      "name": "hidden-segment-is-refused",
+      "pattern": "Issues/.lumi/YYYY",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "valid": false
+    },
+    {
+      "name": "inside-the-templates-folder-is-refused",
+      "pattern": "Modelos/YYYY",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "valid": false
+    },
+    {
+      "name": "inside-a-custom-templates-folder-is-refused",
+      "pattern": "Tpl/YYYY",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "templates_folder": "Tpl",
+      "valid": false
+    },
+    {
+      "name": "key-placeholder-is-refused",
+      "pattern": "Issues/{{key}}",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "valid": false
+    },
+    {
+      "name": "backslash-is-refused",
+      "pattern": "Issues\\YYYY",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "valid": false
+    },
+    {
+      "name": "empty-is-refused",
+      "pattern": "",
+      "project": "Web",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "valid": false
+    }
+  ],
+  "shard": [
+    {
+      "name": "december-evening-in-sao-paulo",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2026/12"
+    },
+    {
+      "name": "the-same-instant-in-utc-is-january",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "UTC",
+      "expect": "Issues/2027/01"
+    },
+    {
+      "name": "utc-new-year-is-still-december-in-sao-paulo",
+      "instant": "2027-01-01T02:30:00Z",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2026/12"
+    },
+    {
+      "name": "just-before-midnight",
+      "instant": "2026-12-31T23:59:59-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2026/12"
+    },
+    {
+      "name": "just-after-midnight",
+      "instant": "2027-01-01T00:00:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2027/01"
+    },
+    {
+      "name": "zero-padded-month",
+      "instant": "2026-01-05T10:00:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2026/01"
+    },
+    {
+      "name": "auckland-month-end-is-already-april",
+      "instant": "2026-03-31T11:30:00Z",
+      "tz": "Pacific/Auckland",
+      "expect": "Issues/2026/04"
+    },
+    {
+      "name": "auckland-an-hour-earlier-is-still-march",
+      "instant": "2026-03-31T10:30:00Z",
+      "tz": "Pacific/Auckland",
+      "expect": "Issues/2026/03"
+    },
+    {
+      "name": "lisbon-dst-month-end",
+      "instant": "2026-03-31T23:30:00Z",
+      "tz": "Europe/Lisbon",
+      "expect": "Issues/2026/04"
+    },
+    {
+      "name": "lisbon-last-sunday-of-march-before-the-gap",
+      "instant": "2026-03-29T00:59:59Z",
+      "tz": "Europe/Lisbon",
+      "expect": "Issues/2026/03"
+    },
+    {
+      "name": "kolkata-half-hour-offset-last-second",
+      "instant": "2026-06-30T18:29:59Z",
+      "tz": "Asia/Kolkata",
+      "expect": "Issues/2026/06"
+    },
+    {
+      "name": "kolkata-half-hour-offset-first-second",
+      "instant": "2026-06-30T18:30:00Z",
+      "tz": "Asia/Kolkata",
+      "expect": "Issues/2026/07"
+    },
+    {
+      "name": "leap-day-noon",
+      "instant": "2028-02-29T12:00:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2028/02"
+    },
+    {
+      "name": "leap-day-last-second-in-utc-terms",
+      "instant": "2028-03-01T02:59:59Z",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2028/02"
+    },
+    {
+      "name": "first-second-of-march-after-a-leap-day",
+      "instant": "2028-03-01T03:00:00Z",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2028/03"
+    },
+    {
+      "name": "a-wall-clock-without-a-zone-is-read-in-the-book-zone",
+      "instant": "2026-12-31T23:30",
+      "tz": "Pacific/Auckland",
+      "expect": "Issues/2026/12"
+    },
+    {
+      "name": "a-plain-date-is-midnight-in-the-book-zone",
+      "instant": "2026-12-31",
+      "tz": "America/Sao_Paulo",
+      "expect": "Issues/2026/12"
+    },
+    {
+      "name": "an-invalid-zone-falls-back-to-sao-paulo",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "Mars/Phobos",
+      "expect": "Issues/2026/12"
+    },
+    {
+      "name": "an-empty-zone-is-sao-paulo",
+      "instant": "2027-01-01T02:30:00Z",
+      "tz": "",
+      "expect": "Issues/2026/12"
+    },
+    {
+      "name": "a-custom-issues-folder",
+      "instant": "2026-12-31T23:30:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "root": "Trabalho/Tickets",
+      "expect": "Trabalho/Tickets/2026/12"
+    },
+    {
+      "name": "30-february-is-not-an-instant",
+      "instant": "2026-02-30T10:00:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "invalid": true
+    },
+    {
+      "name": "month-13-is-not-an-instant",
+      "instant": "2026-13-01T10:00:00-03:00",
+      "tz": "America/Sao_Paulo",
+      "invalid": true
+    },
+    {
+      "name": "garbage-is-not-an-instant",
+      "instant": "ontem",
+      "tz": "America/Sao_Paulo",
+      "invalid": true
+    }
+  ],
+  "version": 1,
+  "zones": [
+    {
+      "tz": "America/Sao_Paulo",
+      "expect": true
+    },
+    {
+      "tz": "UTC",
+      "expect": true
+    },
+    {
+      "tz": "Europe/Lisbon",
+      "expect": true
+    },
+    {
+      "tz": "Asia/Kolkata",
+      "expect": true
+    },
+    {
+      "tz": "Mars/Phobos",
+      "expect": false
+    },
+    {
+      "tz": "",
+      "expect": false
+    },
+    {
+      "tz": "Local",
+      "expect": false
+    },
+    {
+      "tz": "America/Sao Paulo",
+      "expect": false
+    }
+  ]
+}

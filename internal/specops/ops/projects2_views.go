@@ -103,9 +103,14 @@ func planIssueList2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		Tree    bool   `json:"tree"`
 		Limit   int    `json:"limit"`
 		Cursor  string `json:"cursor"`
+		Since   any    `json:"since"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, nil, err
+	}
+	if a.Since != nil {
+		// the index delta needs the vault's change_seq, which only the executor has (ComputeIndexDelta is the contract)
+		return nil, nil, errf(ErrInvalidArgs, "since is served by the executor's index, not by the planner")
 	}
 	b, err := loadBook(in, ctx)
 	if err != nil {
@@ -290,10 +295,38 @@ func planProjectSet(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		return nil, nil, err
 	}
 	pt := newPatch(n.meta)
-	if err := setNoteField(pt, "project", a.Field, a.Value, map[string]string{
-		"title": "str!", "status": "enum:active,paused,archived!", "owner": "user", "color": "color",
-		"start": "date", "target": "date", "filter": "text200"}); err != nil {
-		return nil, nil, err
+	switch a.Field {
+	case "rules":
+		// the whole object; null clears (§3.6)
+		if a.Value == nil {
+			pt.put("rules", nil)
+		} else {
+			norm, msg := NormalizeProjectRules(a.Value)
+			if msg != "" {
+				return nil, nil, errf(ErrInvalidArgs, "%s", msg)
+			}
+			if len(norm) == 0 {
+				pt.put("rules", nil)
+			} else {
+				pt.put("rules", norm)
+			}
+		}
+	case "scope":
+		// `all` makes the project the overview (§3.2); null makes it an ordinary project
+		if a.Value != nil {
+			if s, ok := a.Value.(string); !ok || oneLine(s) != "all" {
+				return nil, nil, errf(ErrInvalidArgs, "scope is \"all\" (or null to clear)")
+			}
+			pt.put("scope", "all")
+		} else {
+			pt.put("scope", nil)
+		}
+	default:
+		if err := setNoteField(pt, "project", a.Field, a.Value, map[string]string{
+			"title": "str!", "status": "enum:active,paused,archived!", "owner": "user", "color": "color",
+			"start": "date", "target": "date", "filter": "text200"}); err != nil {
+			return nil, nil, err
+		}
 	}
 	var steps []rawStep
 	if st := b.patchStep(n.path, pt); st != nil {

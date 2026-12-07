@@ -479,11 +479,20 @@ func loadBook(in *MultiIn, ctx *Ctx) (*book, *OpError) {
 		}
 		n := in.Notes[p]
 		meta := noteMeta(n, ctx)
+		// a released key stays retired whatever the note became (§7.1)
+		if rk := metaString(meta, "released_key"); rk != "" {
+			if v := keyNumber(rk); v > b.maxN {
+				b.maxN = v
+			}
+		}
 		kind, _ := meta["lumi"].(string)
 		switch kind {
 		case "issue", "project", "cycle", "release":
 		default:
 			continue
+		}
+		if tf := ctx.templatesFolder(); p == tf || strings.HasPrefix(p, tf+"/") {
+			continue // a `lumi:` note in the templates folder is a template (§3.5)
 		}
 		ln := &lumiNote{path: p, stem: linkStem(p), meta: meta, title: pmTitle(p, meta), aliases: stringList(meta["aliases"])}
 		if kind == "project" {
@@ -907,6 +916,20 @@ func unquote(s string) string {
 func ParseQuery(s string) Query {
 	q := Query{Terms: []QueryTerm{}}
 	for _, tok := range splitQuoted(s, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' }) {
+		// `#tag` is an alias of `label:tag`, `-#tag` of `label:!tag` (§6.1)
+		if neg := strings.HasPrefix(tok, "-#"); (strings.HasPrefix(tok, "#") || neg) && len(tok) > 1+b2i(neg) {
+			rest := tok[1+b2i(neg):]
+			t := QueryTerm{Field: "label", Negate: neg}
+			for _, v := range splitQuoted(rest, func(r rune) bool { return r == ',' }) {
+				if v = strings.TrimPrefix(unquote(v), "#"); v != "" {
+					t.Values = append(t.Values, v)
+				}
+			}
+			if len(t.Values) > 0 {
+				q.Terms = append(q.Terms, t)
+				continue
+			}
+		}
 		field, rest, ok := strings.Cut(tok, ":")
 		field = strings.ToLower(field)
 		if !ok || !queryFields[field] || strings.Contains(field, `"`) || rest == "" {
@@ -934,6 +957,13 @@ func ParseQuery(s string) Query {
 		q.Terms = append(q.Terms, t)
 	}
 	return q
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func (q Query) hasField(f string) bool {
@@ -1280,4 +1310,69 @@ func NewIssueRegistry(statuses []IssueStatus, types []IssueType) (*IssueRegistry
 		return nil, err.Message
 	}
 	return r, ""
+}
+
+// ---- labels (tags) registry (§4.3) ------------------------------------------------------
+
+// IssueLabel is one entry of the optional book registry `issues.labels`:
+// an id as written in an issue's `labels` and an optional colour, a
+// tone name of the theme palette (never a hex value). A label absent from
+// the registry is still a valid label, shown with the neutral tone.
+type IssueLabel struct {
+	ID    string `json:"id"`
+	Color string `json:"color,omitempty"`
+}
+
+var reLabelColor = regexp.MustCompile(`^([1-6]|[a-z][a-z0-9-]{0,31})$`)
+
+// ValidateIssueLabels checks `issues.labels` before it is stored: at most
+// 200 entries, ids of 1 to 32 characters without spaces, control
+// characters, `#`, `,`, `:` or `"`, unique ignoring case and accents, a
+// colour that is a palette tone name or 1 to 6. "" when valid.
+func ValidateIssueLabels(list []IssueLabel) string {
+	if len(list) > 200 {
+		return "issues.labels has at most 200 entries"
+	}
+	seen := map[string]bool{}
+	for _, l := range list {
+		if n := utf8.RuneCountInString(l.ID); n == 0 || n > 32 || badToken(l.ID, 32) || strings.ContainsAny(l.ID, " \t#,:\"") {
+			return "invalid label id " + strconv.Quote(l.ID)
+		}
+		f := foldName(l.ID)
+		if seen[f] {
+			return "duplicate label " + l.ID
+		}
+		seen[f] = true
+		if l.Color != "" && !reLabelColor.MatchString(l.Color) {
+			return "invalid colour on " + l.ID + " (a palette tone name or 1 to 6, not hex)"
+		}
+	}
+	return ""
+}
+
+// CanonLabels maps each label to the spelling of the registry entry that
+// matches it ignoring case and accents (an unknown label stays as written),
+// without duplicates.
+func CanonLabels(labels []string, reg []IssueLabel) []string {
+	out := []string{}
+	for _, l := range labels {
+		for _, e := range reg {
+			if foldName(e.ID) == foldName(l) {
+				l = e.ID
+				break
+			}
+		}
+		if !containsFoldStr(out, l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// ParseCaptureLabels is ParseCapture whose `#tag` tokens are spelled as
+// the book's label registry spells them.
+func ParseCaptureLabels(line string, types []IssueType, labels []IssueLabel) Capture {
+	c := ParseCapture(line, types)
+	c.Labels = CanonLabels(c.Labels, labels)
+	return c
 }

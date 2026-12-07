@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -1592,8 +1592,8 @@
     },
     {
       "name": "card.promote",
-      "version": 1,
-      "summary": "Promote a card to a note (`<KEY>-<n> <title>.md` in a project; else the promote-target rule's folder or the board's, named by the folder rule); `template` (else the folder rule's) renders the note; the card becomes a link (ctx.link_style: markdown by default, or wiki) with a ^id. In a project the note is an issue: `lumi: issue`, and the template's {{key}} / {{project}} are filled as in issue.create.",
+      "version": 2,
+      "summary": "Promote a card to a note (`<KEY>-<n> <title>.md` in a project; else the promote-target rule's folder or the board's, named by the folder rule); `template` (else the folder rule's) renders the note; the card becomes a link (ctx.link_style: markdown by default, or wiki) with a ^id. In a project the note is an issue: `lumi: issue`, and the template's {{key}} / {{project}} are filled as in issue.create. Model 2: the note is a v2 issue (`lumi: issue`, type, status from the lane, `projects`, rank, sharded path or the project rule's folder); `projects` (or `project`) names its projects, `type` its type.",
       "summary_pt": "Promover a nota",
       "caps": [
         "note.create",
@@ -1633,6 +1633,24 @@
           },
           "template": {
             "$ref": "#/$defs/path"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "model 2: the issue's projects (names, paths or wikilinks); required unless project is given"
+          },
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: the project context, the default of projects"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "model 2: an issue_types id"
           }
         },
         "additionalProperties": false,
@@ -3110,8 +3128,8 @@
     },
     {
       "name": "issue.create",
-      "version": 2,
-      "summary": "Create an issue `<project>/notas/<KEY>-<n> <title>.md` (lumi: issue and its fields) and, unless card is false, a card linking to it at `index` (default the end) of `lane` (default the first lane) of `board` / `sprint` (default the backlog). With a template, `body` goes at the template's {{cursor}}, else at the end of its \"Descrição\" section, else after it. Model 2 (SPEC-PROJECTS-V2): one note `<Issues folder>/<KEY> <title>.md` with type, status, projects (wikilinks), parent, rank, cycle, release; the key never repeats (issues.seq); returns {path, key, rank, seq}.",
+      "version": 3,
+      "summary": "Create an issue `<project>/notas/<KEY>-<n> <title>.md` (lumi: issue and its fields) and, unless card is false, a card linking to it at `index` (default the end) of `lane` (default the first lane) of `board` / `sprint` (default the backlog). With a template, `body` goes at the template's {{cursor}}, else at the end of its \"Descrição\" section, else after it. Model 2 (SPEC-PROJECTS-V2): one note `<folder>/<KEY> <title>.md` (folder: the explicit `folder`, else the creation project's rule folder, else the month shard `Issues/YYYY/MM` from ctx.now in ctx.tz; the project's `rules` supply defaults and a template unless `rules` is false) with type, status, projects (wikilinks), parent, rank, cycle, release; the key never repeats (issues.seq); returns {path, key, rank, seq, rule?, rule_warnings?}.",
       "summary_pt": "Nova issue",
       "caps": [
         "note.create",
@@ -3208,10 +3226,12 @@
             "type": "boolean"
           },
           "template": {
-            "$ref": "#/$defs/path"
+            "$ref": "#/$defs/path",
+            "description": "a template note; model 2: explicit > the project's rule template > the folder rule's"
           },
           "folder": {
-            "$ref": "#/$defs/path"
+            "$ref": "#/$defs/path",
+            "description": "model 2: an explicit book folder (may use YYYY, MM and {{project}}); invalid is invalid_args"
           },
           "projects": {
             "type": "array",
@@ -3250,6 +3270,10 @@
             "type": "string",
             "minLength": 1,
             "description": "model 2: place the issue after this issue"
+          },
+          "rules": {
+            "type": "boolean",
+            "description": "model 2: false skips the creation project's rules (folder, defaults, template)"
           }
         },
         "additionalProperties": false,
@@ -3382,8 +3406,8 @@
     },
     {
       "name": "issue.list",
-      "version": 2,
-      "summary": "The issues of a project (key order) with their status, done-ness, estimate, assignee, epic, milestone and the board/lane of their card; filters: open, sprint, assignee, epic, milestone, label. Model 2: rows {path, key, title, type, status, category, rank, projects, parent, …} in rank order, filtered by `query`, as a tree with `tree`, paginated by limit and cursor.",
+      "version": 3,
+      "summary": "The issues of a project (key order) with their status, done-ness, estimate, assignee, epic, milestone and the board/lane of their card; filters: open, sprint, assignee, epic, milestone, label. Model 2: rows {path, key, title, type, status, category, rank, projects, parent, …} in rank order, filtered by `query`, as a tree with `tree`, paginated by limit and cursor. `since` (model 2, the executor index): rows changed after a cursor plus the ids to forget, {rows, removed, head, more}.",
       "summary_pt": "Issues do projeto",
       "caps": [
         "note.read"
@@ -3444,6 +3468,19 @@
           },
           "cursor": {
             "type": "string"
+          },
+          "since": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "model 2: the index sync cursor (the vault head seq); served by the executor, never with query or tree"
           }
         },
         "additionalProperties": false
@@ -3602,9 +3639,203 @@
       "notes": "Needs vault.manage: never reachable by an lpk_ token (SPEC-PROJECTS-V2 §7)."
     },
     {
-      "name": "project.set",
+      "name": "issue.adopt",
       "version": 1,
-      "summary": "Set one field of a project note: title (never renames the file), status (active, paused, archived), owner, color, start, target, filter. null unsets (not title, status). Model 2 only.",
+      "summary": "Turn an existing note into an issue in place (SPEC-PROJECTS-V2 §7.1): frontmatter only, the body, file name and path untouched. Writes `lumi: issue`, a fresh `key` from issues.seq (a pre-existing `key` moves to `legacy_key`), type, status, `projects` (the note's own plus `project`), rank; a valid existing field is kept, an invalid one is replaced and reported in `replaced`; the project's rule defaults fill only what is absent. `relocate: true` also moves it to the folder issue.create would use today. A note that already is an issue only gets what is missing. Model 2 only.",
+      "summary_pt": "Transformar em issue",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_adopt",
+        "cli": "issue adopt",
+        "ex": "issue adopt"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "description": "the note to adopt (path or wikilink)"
+          },
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "the project it joins; defaults to the project context"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "enum": [
+              "p0",
+              "p1",
+              "p2",
+              "p3"
+            ]
+          },
+          "est": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "start": {
+            "$ref": "#/$defs/date"
+          },
+          "due": {
+            "$ref": "#/$defs/date"
+          },
+          "cycle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "release": {
+            "type": "string",
+            "minLength": 1
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "parent": {
+            "type": "string",
+            "minLength": 1
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relocate": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ]
+      },
+      "notes": "Agent-reachable like issue.set; `relocate: true` contains a note.move and waits for human confirmation (SPEC-PROJECTS-V2 §7.1). Result {path, key, seq?, rank, replaced?, moved?, conflict?, legacy_key?, rule_warnings?}."
+    },
+    {
+      "name": "issue.release",
+      "version": 1,
+      "summary": "Turn an issue back into a plain note, keeping its content (SPEC-PROJECTS-V2 §7.1): removes `lumi: issue` and `key`, writes the old key to `released_key` (that number stays retired), and with strip (default true) also removes type, status, projects, parent, rank, cycle, release and closed_at. An issue with children is a conflict unless `orphan` clears their parent. A non-issue is a no-op; never deletes. Model 2 only.",
+      "summary_pt": "Transformar em nota",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_release",
+        "cli": "issue release",
+        "ex": "issue release"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1
+          },
+          "strip": {
+            "type": "boolean"
+          },
+          "orphan": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "issue"
+        ]
+      },
+      "notes": "Waits for human confirmation when an agent runs it (SPEC-PROJECTS-V2 §7.1)."
+    },
+    {
+      "name": "issue.relocate",
+      "version": 1,
+      "summary": "Move issues into the layout issue.create would use today (SPEC-PROJECTS-V2 §7): the rule folder of the issue's first resolvable project, else `Issues/YYYY/MM` from its creation instant (created_at, else the note row, else mtime) in the book timezone. `issues` names explicit refs; otherwise `from` selects: flat (default: issues directly in the issues root) or any (every issue not already at its target; one already in a month shard counts as placed). Idempotent by result, collisions are `conflicts`, `dry_run` writes nothing, ≤ 500 notes per request (moved plus link-rewritten) with a `next` cursor. Needs vault.manage. Model 2 only.",
+      "summary_pt": "Reorganizar issues",
+      "caps": [
+        "note.move",
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_relocate",
+        "cli": "issue relocate",
+        "ex": "issue relocate"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 500
+          },
+          "from": {
+            "enum": [
+              "flat",
+              "any"
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "cursor: the last path of the previous request"
+          }
+        },
+        "additionalProperties": false
+      },
+      "notes": "Needs vault.manage: never reachable by an lpk_ token (SPEC-PROJECTS-V2 §7.1). Result {moves: [{from, to, source}], skipped, conflicts, rewritten, dry_run, next?}."
+    },
+    {
+      "name": "project.set",
+      "version": 2,
+      "summary": "Set one field of a project note: title (never renames the file), status (active, paused, archived), owner, color, start, target, filter, scope (\"all\" makes it the overview, null an ordinary project) or rules (the whole creation-rules object of SPEC-PROJECTS-V2 §3.6, validated by NormalizeProjectRules; null clears). null unsets (not title, status). Model 2 only.",
       "summary_pt": "Editar projeto",
       "caps": [
         "note.edit"
@@ -3635,7 +3866,9 @@
               "color",
               "start",
               "target",
-              "filter"
+              "filter",
+              "scope",
+              "rules"
             ]
           },
           "value": {
@@ -3645,6 +3878,9 @@
               },
               {
                 "type": "null"
+              },
+              {
+                "type": "object"
               }
             ]
           }
@@ -3655,7 +3891,8 @@
           "field",
           "value"
         ]
-      }
+      },
+      "notes": "`rules` is never reachable by an lpk_ token (SPEC-PROJECTS-V2 §7.1)."
     },
     {
       "name": "cycle.create",

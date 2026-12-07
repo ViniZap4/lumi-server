@@ -1,0 +1,3281 @@
+{
+  "cases": [
+    {
+      "name": "relocate/flat-moves-issues-by-creation-instant",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {},
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Issues/LUMI-51 Virada.md",
+            "move_to": "Issues/2026/12/LUMI-51 Virada.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 8
+        },
+        "rerun": true,
+        "absent": [
+          "Issues/LUMI-50 Antiga.md",
+          "Issues/LUMI-51 Virada.md"
+        ]
+      }
+    },
+    {
+      "name": "relocate/the-month-follows-the-book-zone",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "UTC"
+      },
+      "args": {},
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/12/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Issues/LUMI-51 Virada.md",
+            "move_to": "Issues/2027/01/LUMI-51 Virada.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/12/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2027/01/LUMI-51 Virada.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 8
+        }
+      }
+    },
+    {
+      "name": "relocate/dry-run-lists-the-moves-and-writes-nothing",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "dry_run": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "dry_run": true,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 8
+        }
+      }
+    },
+    {
+      "name": "relocate/any-also-takes-notas-and-hand-filed-folders",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "from": "any"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Issues/LUMI-51 Virada.md",
+            "move_to": "Issues/2026/12/LUMI-51 Virada.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Lumi App/notas/LUMI-53 Notas.md",
+            "move_to": "Issues/2026/01/LUMI-53 Notas.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Soltas/LUMI-54 Solta.md",
+            "move_to": "Issues/2026/02/LUMI-54 Solta.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Lumi App/notas/LUMI-53 Notas.md",
+              "to": "Issues/2026/01/LUMI-53 Notas.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Soltas/LUMI-54 Solta.md",
+              "to": "Issues/2026/02/LUMI-54 Solta.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 9
+        },
+        "rerun": true,
+        "absent": [
+          "Lumi App/notas/LUMI-53 Notas.md",
+          "Soltas/LUMI-54 Solta.md"
+        ]
+      }
+    },
+    {
+      "name": "relocate/any-keeps-an-issue-already-in-a-month-shard",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "from": "any",
+        "dry_run": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "dry_run": true,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Lumi App/notas/LUMI-53 Notas.md",
+              "to": "Issues/2026/01/LUMI-53 Notas.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Soltas/LUMI-54 Solta.md",
+              "to": "Issues/2026/02/LUMI-54 Solta.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 9
+        }
+      }
+    },
+    {
+      "name": "relocate/placed-shard-is-stable-when-the-zone-would-say-otherwise",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "Asia/Kolkata"
+      },
+      "args": {
+        "from": "any",
+        "dry_run": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-31T23:30:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "dry_run": true,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/12/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2027/01/LUMI-51 Virada.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Lumi App/notas/LUMI-53 Notas.md",
+              "to": "Issues/2026/01/LUMI-53 Notas.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Soltas/LUMI-54 Solta.md",
+              "to": "Issues/2026/02/LUMI-54 Solta.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 9
+        }
+      }
+    },
+    {
+      "name": "relocate/explicit-refs-retarget-even-a-placed-shard",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "Pacific/Auckland"
+      },
+      "args": {
+        "issues": [
+          "LUMI-52"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-31T23:30:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2025/03/LUMI-52 Ja.md",
+            "move_to": "Issues/2025/04/LUMI-52 Ja.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/2025/03/LUMI-52 Ja.md",
+              "to": "Issues/2025/04/LUMI-52 Ja.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 0
+        },
+        "absent": [
+          "Issues/2025/03/LUMI-52 Ja.md"
+        ]
+      }
+    },
+    {
+      "name": "relocate/mtime-is-the-last-source",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "issues": [
+          "LUMI-60"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-60 Sem data.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-60",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "U",
+            "status": "todo",
+            "title": "Sem data",
+            "type": "task"
+          },
+          "mtime": "2026-09-10T08:00:00-03:00"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-60 Sem data.md",
+            "move_to": "Issues/2026/09/LUMI-60 Sem data.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-60 Sem data.md",
+              "to": "Issues/2026/09/LUMI-60 Sem data.md",
+              "source": "mtime"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "name": "relocate/the-row-created_at-beats-mtime",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "issues": [
+          "LUMI-60"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-60 Sem data.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-60",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "U",
+            "status": "todo",
+            "title": "Sem data",
+            "type": "task"
+          },
+          "created_at": "2026-08-01T08:00:00-03:00",
+          "mtime": "2026-09-10T08:00:00-03:00"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-60 Sem data.md",
+            "move_to": "Issues/2026/08/LUMI-60 Sem data.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-60 Sem data.md",
+              "to": "Issues/2026/08/LUMI-60 Sem data.md",
+              "source": "row"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "name": "relocate/the-rule-folder-of-the-first-project",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {},
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Issues/{{project}}/YYYY/MM"
+            },
+            "title": "Web"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/Web/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Issues/LUMI-51 Virada.md",
+            "move_to": "Issues/Web/2026/12/LUMI-51 Virada.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/Web/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/Web/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 8
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "relocate/only-the-first-project-counts",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "issues": [
+          "LUMI-50"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]",
+              "[[Server]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Srv/YYYY"
+            },
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Web"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "name": "relocate/a-collision-is-skipped-and-reported",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {},
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/2026/11/LUMI-50 Antiga.md": {
+          "text": "# outra\n"
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-51 Virada.md",
+            "move_to": "Issues/2026/12/LUMI-51 Virada.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [
+            {
+              "path": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md"
+            }
+          ],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 8
+        }
+      }
+    },
+    {
+      "name": "relocate/the-template-folder-is-never-selected",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "from": "any",
+        "dry_run": true
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "dry_run": true,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Lumi App/notas/LUMI-53 Notas.md",
+              "to": "Issues/2026/01/LUMI-53 Notas.md",
+              "source": "created_at"
+            },
+            {
+              "from": "Soltas/LUMI-54 Solta.md",
+              "to": "Issues/2026/02/LUMI-54 Solta.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 9
+        }
+      }
+    },
+    {
+      "name": "relocate/links-follow-the-move",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "issues": [
+          "LUMI-50"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Notas/Resumo.md": {
+          "text": "stem [[LUMI-50 Antiga]], path [[Issues/LUMI-50 Antiga]], md [x](../Issues/LUMI-50%20Antiga.md)\n"
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Notas/Resumo.md",
+            "edits": [
+              {
+                "from": 32,
+                "to": 39,
+                "insert": ""
+              },
+              {
+                "from": 74,
+                "to": 74,
+                "insert": "2026/11/"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 32,
+                "to": 32,
+                "insert": "Issues/"
+              },
+              {
+                "from": 67,
+                "to": 75,
+                "insert": ""
+              }
+            ]
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 1,
+          "skipped": 0
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "relocate/a-parent-with-a-stale-path-still-resolves-by-key",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "issues": [
+          "LUMI-50"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-55 Filha.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-55",
+            "lumi": "issue",
+            "parent": "[[Issues/LUMI-50 Antiga]]",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "V",
+            "status": "todo",
+            "title": "Filha",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "name": "relocate/an-issue-without-an-instant-is-skipped",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {},
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [],
+          "rewritten": 0,
+          "skipped": 8
+        }
+      }
+    },
+    {
+      "name": "relocate/bad-from",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "from": "nowhere"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "relocate/from-any-with-issues-is-refused",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "from": "any",
+        "issues": [
+          "LUMI-50"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "relocate/unknown-issue",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "issues": [
+          "LUMI-999"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "name": "relocate/needs-model-2",
+      "op": "issue.relocate",
+      "args": {},
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "unsupported_model"
+        }
+      }
+    },
+    {
+      "name": "relocate/limit-cuts-the-batch-and-chains-with-next",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "limit": 1
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            }
+          ],
+          "next": "Issues/LUMI-50 Antiga.md",
+          "rewritten": 0,
+          "skipped": 8
+        }
+      }
+    },
+    {
+      "name": "relocate/resumed-with-after-moves-the-rest",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "limit": 1,
+        "after": "Issues/LUMI-50 Antiga.md"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/2026/11/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-51 Virada.md",
+            "move_to": "Issues/2026/12/LUMI-51 Virada.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-51 Virada.md",
+              "to": "Issues/2026/12/LUMI-51 Virada.md",
+              "source": "created_at"
+            }
+          ],
+          "rewritten": 0,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "name": "relocate/the-bound-counts-the-notes-whose-links-are-rewritten",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "limit": 3
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Notas/R1.md": {
+          "text": "[[Issues/LUMI-50 Antiga]]\n"
+        },
+        "Notas/R2.md": {
+          "text": "[[Issues/LUMI-50 Antiga]]\n"
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-50 Antiga.md",
+            "move_to": "Issues/2026/11/LUMI-50 Antiga.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Notas/R1.md",
+            "edits": [
+              {
+                "from": 2,
+                "to": 9,
+                "insert": ""
+              }
+            ],
+            "inverse": [
+              {
+                "from": 2,
+                "to": 2,
+                "insert": "Issues/"
+              }
+            ]
+          },
+          {
+            "note": "Notas/R2.md",
+            "edits": [
+              {
+                "from": 2,
+                "to": 9,
+                "insert": ""
+              }
+            ],
+            "inverse": [
+              {
+                "from": 2,
+                "to": 2,
+                "insert": "Issues/"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "dry_run": false,
+          "moves": [
+            {
+              "from": "Issues/LUMI-50 Antiga.md",
+              "to": "Issues/2026/11/LUMI-50 Antiga.md",
+              "source": "created_at"
+            }
+          ],
+          "next": "Issues/LUMI-50 Antiga.md",
+          "rewritten": 2,
+          "skipped": 8
+        }
+      }
+    },
+    {
+      "name": "relocate/limit-out-of-range",
+      "op": "issue.relocate",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "limit": 501
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2025/03/LUMI-52 Ja.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2025-03-05T10:00:00-03:00",
+            "key": "LUMI-52",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Ja",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-50 Antiga.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-11-30T22:00:00-03:00",
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Antiga",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-51 Virada.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-12-31T23:30:00-03:00",
+            "key": "LUMI-51",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "Virada",
+            "type": "task"
+          }
+        },
+        "Lumi App/notas/LUMI-53 Notas.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-01-15T12:00:00-03:00",
+            "key": "LUMI-53",
+            "lumi": "issue",
+            "projects": [
+              "[[Server]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Notas",
+            "type": "task"
+          }
+        },
+        "Modelos/Issue.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-0",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "status": "todo",
+            "title": "Modelo",
+            "type": "task"
+          }
+        },
+        "Soltas/LUMI-54 Solta.md": {
+          "text": "# x\n",
+          "meta": {
+            "created_at": "2026-02-01T09:00:00-03:00",
+            "key": "LUMI-54",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "T",
+            "status": "todo",
+            "title": "Solta",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    }
+  ],
+  "fixture": {
+    "Ciclos/2026-11 sem 4.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-06",
+        "lumi": "cycle",
+        "start": "2026-11-30",
+        "status": "closed",
+        "title": "2026-11 sem 4"
+      }
+    },
+    "Ciclos/2026-12 sem 2.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-13",
+        "lumi": "cycle",
+        "start": "2026-12-07",
+        "status": "active",
+        "title": "2026-12 sem 2"
+      }
+    },
+    "Ciclos/2026-12 sem 3.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-20",
+        "lumi": "cycle",
+        "start": "2026-12-14",
+        "status": "planned",
+        "title": "2026-12 sem 3"
+      }
+    },
+    "Issues/LUMI-100 Documentar API.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-100",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Documentar API",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-30 Configurações.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-30",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]"
+        ],
+        "rank": "C",
+        "status": "doing",
+        "title": "Configurações",
+        "type": "epic"
+      }
+    },
+    "Issues/LUMI-41 S3 Escopo de conta.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "vinizap",
+        "cycle": "[[2026-12 sem 2]]",
+        "due": "2026-12-14",
+        "est": 5,
+        "key": "LUMI-41",
+        "labels": [
+          "spec",
+          "sync"
+        ],
+        "lumi": "issue",
+        "parent": "[[LUMI-30 Configurações]]",
+        "priority": "p1",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]",
+          "[[Apple]]"
+        ],
+        "rank": "F",
+        "release": "[[v0.3.0]]",
+        "status": "doing",
+        "title": "S3 Escopo de conta",
+        "type": "feature"
+      }
+    },
+    "Issues/LUMI-42 Cache de ícones.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-09",
+        "key": "LUMI-42",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "H",
+        "status": "todo",
+        "title": "Cache de ícones",
+        "type": "chore"
+      }
+    },
+    "Issues/LUMI-43 Crash ao abrir canvas.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "ana",
+        "key": "LUMI-43",
+        "labels": [
+          "sync"
+        ],
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Crash ao abrir canvas",
+        "type": "bug"
+      }
+    },
+    "Issues/LUMI-44 Tela de login.md": {
+      "text": "# x\n",
+      "meta": {
+        "closed_at": "2026-12-01",
+        "cycle": "[[2026-11 sem 4]]",
+        "est": 3,
+        "key": "LUMI-44",
+        "lumi": "issue",
+        "parent": "[[LUMI-41 S3 Escopo de conta]]",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "N",
+        "status": "done",
+        "title": "Tela de login",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-45 Sem projeto.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-45",
+        "lumi": "issue",
+        "projects": [],
+        "status": "backlog",
+        "title": "Sem projeto",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-46 Sem rank.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-46",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "status": "todo",
+        "title": "Sem rank",
+        "type": "task"
+      }
+    },
+    "Projetos/Apple.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Apple macOS"
+      }
+    },
+    "Projetos/Server.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Server"
+      }
+    },
+    "Projetos/Visão geral.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "scope": "all",
+        "status": "active",
+        "title": "Visão geral"
+      }
+    },
+    "Projetos/Web.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Web"
+      }
+    },
+    "Releases/v0.3.0.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-20",
+        "lumi": "release",
+        "status": "open",
+        "title": "v0.3.0"
+      }
+    }
+  },
+  "today": "2026-12-08",
+  "version": 1
+}

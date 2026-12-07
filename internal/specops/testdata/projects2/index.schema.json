@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumi.dev/spec/vectors/projects2/index.schema.json",
+  "title": "lumi projects v2 vectors: index",
+  "description": "issue.list since: the incremental index delta (SPEC-PROJECTS-V2 3.5)",
+  "type": "object",
+  "required": [
+    "version",
+    "cases"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1
+    }
+  }
+}

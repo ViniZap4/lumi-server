@@ -309,6 +309,95 @@
       "expect": [
         "LUMI-30"
       ]
+    },
+    {
+      "name": "hash-tag",
+      "query": "#sync",
+      "expect": [
+        "LUMI-41",
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "hash-tag-folds-case",
+      "query": "#SYNC",
+      "expect": [
+        "LUMI-41",
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "hash-tag-single-holder",
+      "query": "#spec",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "negated-hash-tag",
+      "query": "-#sync",
+      "expect": [
+        "LUMI-30",
+        "LUMI-42",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
+    },
+    {
+      "name": "hash-tags-combine-with-and",
+      "query": "#sync #spec",
+      "expect": [
+        "LUMI-41"
+      ]
+    },
+    {
+      "name": "hash-tag-or-list",
+      "query": "#spec,sync",
+      "expect": [
+        "LUMI-41",
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "hash-tag-with-a-negation",
+      "query": "#sync -#spec",
+      "expect": [
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "hash-tag-equals-the-label-term",
+      "query": "label:sync",
+      "expect": [
+        "LUMI-41",
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "hash-tag-with-a-type-term",
+      "query": "#sync type:bug",
+      "expect": [
+        "LUMI-43"
+      ]
+    },
+    {
+      "name": "hash-tag-nobody-has",
+      "query": "#nada",
+      "expect": []
+    },
+    {
+      "name": "negation-of-a-tag-nobody-has-keeps-the-open-set",
+      "query": "-#nada",
+      "expect": [
+        "LUMI-30",
+        "LUMI-41",
+        "LUMI-42",
+        "LUMI-43",
+        "LUMI-100",
+        "LUMI-45",
+        "LUMI-46"
+      ]
     }
   ],
   "me": "vinizap",
@@ -696,6 +785,180 @@
               "b"
             ]
           }
+        ]
+      }
+    },
+    {
+      "name": "hash-tag-is-a-label-term",
+      "query": "#sync",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "sync"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "negated-hash-tag",
+      "query": "-#sync",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "sync"
+            ],
+            "negate": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "hash-tags-are-anded",
+      "query": "#sync #spec",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "sync"
+            ]
+          },
+          {
+            "field": "label",
+            "values": [
+              "spec"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "hash-tag-or-list",
+      "query": "#sync,spec",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "sync",
+              "spec"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "hash-tag-or-list-with-hashes",
+      "query": "#sync,#spec",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "sync",
+              "spec"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "quoted-hash-tag-with-a-space",
+      "query": "#\"duas palavras\"",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "duas palavras"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "hash-tag-beside-other-terms",
+      "query": "type:bug #sync login",
+      "expect": {
+        "terms": [
+          {
+            "field": "type",
+            "values": [
+              "bug"
+            ]
+          },
+          {
+            "field": "label",
+            "values": [
+              "sync"
+            ]
+          }
+        ],
+        "text": [
+          "login"
+        ]
+      }
+    },
+    {
+      "name": "hash-tag-and-label-term-are-the-same",
+      "query": "#a label:b -#c",
+      "expect": {
+        "terms": [
+          {
+            "field": "label",
+            "values": [
+              "a"
+            ]
+          },
+          {
+            "field": "label",
+            "values": [
+              "b"
+            ]
+          },
+          {
+            "field": "label",
+            "values": [
+              "c"
+            ],
+            "negate": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a-lone-hash-is-text",
+      "query": "# x",
+      "expect": {
+        "terms": [],
+        "text": [
+          "#",
+          "x"
+        ]
+      }
+    },
+    {
+      "name": "a-lone-minus-hash-is-text",
+      "query": "-#",
+      "expect": {
+        "terms": [],
+        "text": [
+          "-#"
+        ]
+      }
+    },
+    {
+      "name": "a-minus-word-is-text",
+      "query": "-sync",
+      "expect": {
+        "terms": [],
+        "text": [
+          "-sync"
         ]
       }
     }

@@ -26,7 +26,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Novo item.md",
+            "note": "Issues/2026/12/LUMI-101 Novo item.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -50,7 +50,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "M",
+                "rank": "K",
                 "status": "backlog",
                 "title": "Novo item",
                 "type": "task"
@@ -60,8 +60,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Novo item.md",
-          "rank": "M",
+          "path": "Issues/2026/12/LUMI-101 Novo item.md",
+          "rank": "K",
           "seq": 101,
           "status": "backlog",
           "type": "task"
@@ -91,7 +91,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-151 Novo item.md",
+            "note": "Issues/2026/12/LUMI-151 Novo item.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -115,7 +115,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "M",
+                "rank": "K",
                 "status": "backlog",
                 "title": "Novo item",
                 "type": "task"
@@ -125,8 +125,8 @@
         ],
         "result": {
           "key": "LUMI-151",
-          "path": "Issues/LUMI-151 Novo item.md",
-          "rank": "M",
+          "path": "Issues/2026/12/LUMI-151 Novo item.md",
+          "rank": "K",
           "seq": 151,
           "status": "backlog",
           "type": "task"
@@ -159,7 +159,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Novo item.md",
+            "note": "Issues/2026/12/LUMI-101 Novo item.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -183,7 +183,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "M",
+                "rank": "K",
                 "status": "backlog",
                 "title": "Novo item",
                 "type": "task"
@@ -193,8 +193,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Novo item.md",
-          "rank": "M",
+          "path": "Issues/2026/12/LUMI-101 Novo item.md",
+          "rank": "K",
           "seq": 101,
           "status": "backlog",
           "type": "task"
@@ -226,7 +226,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Escopo.md",
+            "note": "Issues/2026/12/LUMI-101 Escopo.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -252,7 +252,7 @@
                   "[[Server]]",
                   "[[Apple]]"
                 ],
-                "rank": "L",
+                "rank": "K",
                 "status": "backlog",
                 "title": "Escopo",
                 "type": "task"
@@ -262,8 +262,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Escopo.md",
-          "rank": "L",
+          "path": "Issues/2026/12/LUMI-101 Escopo.md",
+          "rank": "K",
           "seq": 101,
           "status": "backlog",
           "type": "task"
@@ -291,7 +291,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Escopo.md",
+            "note": "Issues/2026/12/LUMI-101 Escopo.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -315,7 +315,7 @@
                 "projects": [
                   "[[Server]]"
                 ],
-                "rank": "L",
+                "rank": "K",
                 "status": "backlog",
                 "title": "Escopo",
                 "type": "task"
@@ -325,8 +325,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Escopo.md",
-          "rank": "L",
+          "path": "Issues/2026/12/LUMI-101 Escopo.md",
+          "rank": "K",
           "seq": 101,
           "status": "backlog",
           "type": "task"
@@ -358,7 +358,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Escopo.md",
+            "note": "Issues/2026/12/LUMI-101 Escopo.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -382,7 +382,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "L",
+                "rank": "K",
                 "status": "backlog",
                 "title": "Escopo",
                 "type": "task"
@@ -392,8 +392,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Escopo.md",
-          "rank": "L",
+          "path": "Issues/2026/12/LUMI-101 Escopo.md",
+          "rank": "K",
           "seq": 101,
           "status": "backlog",
           "type": "task"
@@ -603,7 +603,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Filho.md",
+            "note": "Issues/2026/12/LUMI-101 Filho.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -638,7 +638,7 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Filho.md",
+          "path": "Issues/2026/12/LUMI-101 Filho.md",
           "rank": "K",
           "seq": 101,
           "status": "backlog",
@@ -754,7 +754,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Filho.md",
+            "note": "Issues/2026/12/LUMI-101 Filho.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -789,7 +789,7 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Filho.md",
+          "path": "Issues/2026/12/LUMI-101 Filho.md",
           "rank": "K",
           "seq": 101,
           "status": "backlog",
@@ -821,7 +821,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Feito.md",
+            "note": "Issues/2026/12/LUMI-101 Feito.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -846,7 +846,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "j",
+                "rank": "Y",
                 "status": "done",
                 "title": "Feito",
                 "type": "task"
@@ -856,8 +856,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Feito.md",
-          "rank": "j",
+          "path": "Issues/2026/12/LUMI-101 Feito.md",
+          "rank": "Y",
           "seq": 101,
           "status": "done",
           "type": "task"
@@ -902,7 +902,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Tudo.md",
+            "note": "Issues/2026/12/LUMI-101 Tudo.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -947,7 +947,7 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Tudo.md",
+          "path": "Issues/2026/12/LUMI-101 Tudo.md",
           "rank": "G",
           "seq": 101,
           "status": "doing",
@@ -1006,7 +1006,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Antes.md",
+            "note": "Issues/2026/12/LUMI-101 Antes.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -1040,7 +1040,7 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Antes.md",
+          "path": "Issues/2026/12/LUMI-101 Antes.md",
           "rank": "G",
           "seq": 101,
           "status": "backlog",
@@ -1072,7 +1072,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Depois.md",
+            "note": "Issues/2026/12/LUMI-101 Depois.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -1106,7 +1106,7 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Depois.md",
+          "path": "Issues/2026/12/LUMI-101 Depois.md",
           "rank": "I",
           "seq": 101,
           "status": "backlog",
@@ -1153,7 +1153,7 @@
             }
           },
           {
-            "note": "Issues/LUMI-101 Depois do 45.md",
+            "note": "Issues/2026/12/LUMI-101 Depois do 45.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -1177,7 +1177,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "r",
+                "rank": "n",
                 "status": "backlog",
                 "title": "Depois do 45",
                 "type": "task"
@@ -1187,8 +1187,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Depois do 45.md",
-          "rank": "r",
+          "path": "Issues/2026/12/LUMI-101 Depois do 45.md",
+          "rank": "n",
           "seq": 101,
           "status": "backlog",
           "type": "task"
@@ -1222,7 +1222,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Vizinhos.md",
+            "note": "Issues/2026/12/LUMI-101 Vizinhos.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -1246,7 +1246,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "AY",
+                "rank": "AW",
                 "status": "backlog",
                 "title": "Vizinhos",
                 "type": "task"
@@ -1256,8 +1256,8 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Vizinhos.md",
-          "rank": "AY",
+          "path": "Issues/2026/12/LUMI-101 Vizinhos.md",
+          "rank": "AW",
           "seq": 101,
           "status": "backlog",
           "type": "task"
@@ -1317,7 +1317,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-101 Revisar o plano do tema escuro e claro para o app inteiro em todas as telas do.md",
+            "note": "Issues/2026/12/LUMI-101 Revisar o plano do tema escuro e claro para o app inteiro em todas as telas do.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -1351,7 +1351,7 @@
         ],
         "result": {
           "key": "LUMI-101",
-          "path": "Issues/LUMI-101 Revisar o plano do tema escuro e claro para o app inteiro em todas as telas do.md",
+          "path": "Issues/2026/12/LUMI-101 Revisar o plano do tema escuro e claro para o app inteiro em todas as telas do.md",
           "rank": "K",
           "seq": 101,
           "status": "backlog",
@@ -1379,7 +1379,7 @@
       },
       "base": "fixture",
       "notes": {
-        "Issues/LUMI-101 X.md": {
+        "Issues/2026/12/LUMI-101 X.md": {
           "text": "# x\n"
         }
       },
@@ -1443,7 +1443,7 @@
       "expect": {
         "steps": [
           {
-            "note": "Trabalho/Tickets/ISS-47 X.md",
+            "note": "Trabalho/Tickets/2026/12/ISS-47 X.md",
             "create": true,
             "kind": "markdown",
             "edits": [
@@ -1467,7 +1467,7 @@
                 "projects": [
                   "[[Web]]"
                 ],
-                "rank": "K",
+                "rank": "M",
                 "status": "backlog",
                 "title": "X",
                 "type": "task"
@@ -1477,8 +1477,8 @@
         ],
         "result": {
           "key": "ISS-47",
-          "path": "Trabalho/Tickets/ISS-47 X.md",
-          "rank": "K",
+          "path": "Trabalho/Tickets/2026/12/ISS-47 X.md",
+          "rank": "M",
           "seq": 47,
           "status": "backlog",
           "type": "task"
@@ -1545,14 +1545,14 @@
       "expect": {
         "steps": [
           {
-            "note": "Issues/LUMI-2 Novo.md",
+            "note": "Issues/2026/12/LUMI-2 Novo.md",
             "create": true,
             "kind": "markdown",
             "edits": [
               {
                 "from": 0,
                 "to": 0,
-                "insert": "---\nkey: LUMI-2\nlumi: issue\nprojects:\n  - \"[[Web]]\"\nrank: i\nstatus: backlog\ntitle: Novo\ntype: task\n---\n# Novo\n"
+                "insert": "---\nkey: LUMI-2\nlumi: issue\nprojects:\n  - \"[[Web]]\"\nrank: W\nstatus: backlog\ntitle: Novo\ntype: task\n---\n# Novo\n"
               }
             ],
             "inverse": [
@@ -1566,8 +1566,8 @@
         ],
         "result": {
           "key": "LUMI-2",
-          "path": "Issues/LUMI-2 Novo.md",
-          "rank": "i",
+          "path": "Issues/2026/12/LUMI-2 Novo.md",
+          "rank": "W",
           "seq": 2,
           "status": "backlog",
           "type": "task"
@@ -8246,6 +8246,993 @@
           "from": "Projetos/Web.md",
           "rewritten": [],
           "to": "Projetos/Web App.md"
+        }
+      }
+    },
+    {
+      "name": "project.set/scope-all-makes-the-overview",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "scope",
+        "value": "all"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Web.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "scope": "all"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "scope"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "scope",
+          "project": "Projetos/Web.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "project.set/scope-null-makes-it-ordinary",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Visão geral",
+        "field": "scope",
+        "value": null
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Visão geral.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "unset": [
+                "scope"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "scope": "all"
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "scope",
+          "project": "Projetos/Visão geral.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "project.set/scope-only-all",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "scope",
+        "value": "web"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-sets-the-whole-object",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "folder": "Issues/{{project}}/YYYY/MM",
+          "template": "Modelos/Issue Web.md",
+          "defaults": {
+            "type": "task",
+            "labels": [
+              "web"
+            ],
+            "est": 2
+          }
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Web.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "rules": {
+                  "defaults": {
+                    "est": 2,
+                    "labels": [
+                      "web"
+                    ],
+                    "type": "task"
+                  },
+                  "folder": "Issues/{{project}}/YYYY/MM",
+                  "template": "Modelos/Issue Web.md"
+                }
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "rules"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "rules",
+          "project": "Projetos/Web.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "project.set/rules-null-clears",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": null
+      },
+      "base": "fixture",
+      "notes": {
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "x"
+            },
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Web.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "unset": [
+                "rules"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "rules": {
+                  "folder": "x"
+                }
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "rules",
+          "project": "Projetos/Web.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "project.set/rules-an-empty-object-clears",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {}
+      },
+      "base": "fixture",
+      "notes": {
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "x"
+            },
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Web.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "unset": [
+                "rules"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "rules": {
+                  "folder": "x"
+                }
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "rules",
+          "project": "Projetos/Web.md"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-unknown-key",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "bogus": 1
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-unknown-default",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "defaults": {
+            "key": "X-1"
+          }
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-folder-with-dotdot",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "folder": "../x"
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-folder-with-a-key-placeholder",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "folder": "Issues/{{key}}"
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-bad-priority-default",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "defaults": {
+            "priority": "p9"
+          }
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-negative-estimate",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "defaults": {
+            "est": -1
+          }
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-over-2-kib",
+      "op": "project.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "defaults": {
+            "labels": [
+              "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            ]
+          }
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "project.set/rules-in-inline-mode-writes-nested-yaml",
+      "tags": [
+        "inline"
+      ],
+      "op": "project.set",
+      "ctx": {
+        "frontmatter": "inline",
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 1
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Web",
+        "field": "rules",
+        "value": {
+          "folder": "Issues/{{project}}/YYYY/MM",
+          "template": "Modelos/Issue Web.md",
+          "defaults": {
+            "type": "task",
+            "labels": [
+              "web"
+            ],
+            "est": 2
+          }
+        }
+      },
+      "notes": {
+        "Projetos/Web.md": {
+          "text": "---\nlumi: project\ntitle: Web\n---\n# Web\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Web.md",
+            "edits": [
+              {
+                "from": 29,
+                "to": 29,
+                "insert": "rules:\n  defaults:\n    est: 2\n    labels:\n      - web\n    type: task\n  folder: \"Issues/{{project}}/YYYY/MM\"\n  template: Modelos/Issue Web.md\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 29,
+                "to": 170,
+                "insert": ""
+              }
+            ]
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "rules",
+          "project": "Projetos/Web.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "issue.list/since-is-served-by-the-executor-index",
+      "op": "issue.list",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "since": 12
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "card.promote/model-2-creates-a-v2-issue",
+      "op": "card.promote",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "board": "Quadros/Dia.md",
+        "card": {
+          "id": "abc123"
+        },
+        "projects": [
+          "Web"
+        ],
+        "type": "bug"
+      },
+      "base": "fixture",
+      "notes": {
+        "Quadros/Dia.md": {
+          "text": "## A fazer\n\n- [ ] Corrigir login @ana @{2026-12-20} ^abc123\n\tcom detalhe\n\n## Fazendo\n\n- [ ] Outro ^def456\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Corrigir login.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Corrigir login\n\ncom detalhe\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 30,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "assignee": "ana",
+                "created_at": "2026-12-08T10:00:00-03:00",
+                "due": "2026-12-20",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "I",
+                "status": "todo",
+                "title": "Corrigir login",
+                "type": "bug"
+              }
+            }
+          },
+          {
+            "note": "Quadros/Dia.md",
+            "edits": [
+              {
+                "from": 18,
+                "to": 72,
+                "insert": "[Corrigir login](<../Issues/2026/12/LUMI-101 Corrigir login.md>) @ana @{2026-12-20} ^abc123"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 18,
+                "to": 109,
+                "insert": "Corrigir login @ana @{2026-12-20} ^abc123\n\tcom detalhe"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "card": {
+            "id": "abc123",
+            "lane": "A fazer",
+            "h": "664297a0",
+            "i": 0
+          },
+          "key": "LUMI-101",
+          "link": "[Corrigir login](<../Issues/2026/12/LUMI-101 Corrigir login.md>)",
+          "note": "Issues/2026/12/LUMI-101 Corrigir login.md",
+          "path": "Issues/2026/12/LUMI-101 Corrigir login.md",
+          "rank": "I",
+          "seq": 101,
+          "status": "todo",
+          "type": "bug"
+        }
+      }
+    },
+    {
+      "name": "card.promote/model-2-lane-without-a-status-uses-the-default",
+      "op": "card.promote",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "board": "Quadros/Dia.md",
+        "card": {
+          "id": "def456"
+        },
+        "project": "Server",
+        "title": "Terceiro"
+      },
+      "base": "fixture",
+      "notes": {
+        "Quadros/Dia.md": {
+          "text": "## A fazer\n\n- [ ] Corrigir login @ana @{2026-12-20} ^abc123\n\tcom detalhe\n\n## Fazendo\n\n- [ ] Outro ^def456\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Terceiro.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Terceiro\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 11,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-08T10:00:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Server]]"
+                ],
+                "rank": "G",
+                "status": "doing",
+                "title": "Terceiro",
+                "type": "task"
+              }
+            }
+          },
+          {
+            "note": "Quadros/Dia.md",
+            "edits": [
+              {
+                "from": 92,
+                "to": 97,
+                "insert": "[Terceiro](<../Issues/2026/12/LUMI-101 Terceiro.md>)"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 92,
+                "to": 144,
+                "insert": "Outro"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "card": {
+            "id": "def456",
+            "lane": "Fazendo",
+            "h": "70cc1cd3",
+            "i": 0
+          },
+          "key": "LUMI-101",
+          "link": "[Terceiro](<../Issues/2026/12/LUMI-101 Terceiro.md>)",
+          "note": "Issues/2026/12/LUMI-101 Terceiro.md",
+          "path": "Issues/2026/12/LUMI-101 Terceiro.md",
+          "rank": "G",
+          "seq": 101,
+          "status": "doing",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "card.promote/model-2-needs-a-project",
+      "op": "card.promote",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "board": "Quadros/Dia.md",
+        "card": {
+          "id": "abc123"
+        }
+      },
+      "base": "fixture",
+      "notes": {
+        "Quadros/Dia.md": {
+          "text": "## A fazer\n\n- [ ] Corrigir login @ana @{2026-12-20} ^abc123\n\tcom detalhe\n\n## Fazendo\n\n- [ ] Outro ^def456\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "card.promote/model-2-refuses-the-v1-key",
+      "op": "card.promote",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "board": "Quadros/Dia.md",
+        "card": {
+          "id": "abc123"
+        },
+        "key": "WEB",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Quadros/Dia.md": {
+          "text": "## A fazer\n\n- [ ] Corrigir login @ana @{2026-12-20} ^abc123\n\tcom detalhe\n\n## Fazendo\n\n- [ ] Outro ^def456\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "unsupported_model"
+        }
+      }
+    },
+    {
+      "name": "card.promote/model-2-rule-folder-and-defaults",
+      "op": "card.promote",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-08T10:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "board": "Quadros/Dia.md",
+        "card": {
+          "id": "abc123"
+        },
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "priority": "p2"
+              },
+              "folder": "Issues/{{project}}/YYYY/MM"
+            },
+            "title": "Web"
+          }
+        },
+        "Quadros/Dia.md": {
+          "text": "## A fazer\n\n- [ ] Corrigir login @ana @{2026-12-20} ^abc123\n\tcom detalhe\n\n## Fazendo\n\n- [ ] Outro ^def456\n",
+          "kind": "board",
+          "meta": {
+            "kanban-plugin": "board"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/Web/2026/12/LUMI-101 Corrigir login.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Corrigir login\n\ncom detalhe\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 30,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "assignee": "ana",
+                "created_at": "2026-12-08T10:00:00-03:00",
+                "due": "2026-12-20",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "priority": "p2",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "I",
+                "status": "todo",
+                "title": "Corrigir login",
+                "type": "task"
+              }
+            }
+          },
+          {
+            "note": "Quadros/Dia.md",
+            "edits": [
+              {
+                "from": 18,
+                "to": 72,
+                "insert": "[Corrigir login](<../Issues/Web/2026/12/LUMI-101 Corrigir login.md>) @ana @{2026-12-20} ^abc123"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 18,
+                "to": 113,
+                "insert": "Corrigir login @ana @{2026-12-20} ^abc123\n\tcom detalhe"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "card": {
+            "id": "abc123",
+            "lane": "A fazer",
+            "h": "220a7b75",
+            "i": 0
+          },
+          "key": "LUMI-101",
+          "link": "[Corrigir login](<../Issues/Web/2026/12/LUMI-101 Corrigir login.md>)",
+          "note": "Issues/Web/2026/12/LUMI-101 Corrigir login.md",
+          "path": "Issues/Web/2026/12/LUMI-101 Corrigir login.md",
+          "rank": "I",
+          "seq": 101,
+          "status": "todo",
+          "type": "task"
         }
       }
     }

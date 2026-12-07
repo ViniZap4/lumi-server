@@ -66,7 +66,7 @@ var reCtxNow = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\
 
 // clock is ctx.now's wall-clock time as HH:MM:SS, or "" without a clock.
 func (c *Ctx) clock() string {
-	m := reCtxNow.FindStringSubmatch(c.Now)
+	m := reCtxNow.FindStringSubmatch(c.wallNow())
 	if m == nil {
 		return ""
 	}

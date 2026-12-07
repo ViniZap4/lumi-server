@@ -31,6 +31,8 @@ var MetaKeys = map[string]bool{
 	// SPEC-PROJECTS-V2 §3 (issues as notes, projects as views)
 	"type": true, "projects": true, "parent": true, "rank": true, "cycle": true, "release": true,
 	"closed_at": true, "aliases": true, "scope": true, "filter": true, "released_at": true,
+	// 1.8.0: project rules (§3.6) and the retired key of a released issue (§7.1)
+	"rules": true, "released_key": true,
 	// written only by project.migrate (SPEC-PROJECTS-V2 §9)
 	"legacy": true, "legacy_key": true, "legacy_workflow": true,
 }
@@ -107,13 +109,38 @@ func parseYAMLValue(block string) any {
 	if inline != "" {
 		return parseYAMLScalar(inline)
 	}
+	return parseYAMLBlock(lines[1:])
+}
+
+func yamlIndent(l string) int {
+	n := 0
+	for n < len(l) && (l[n] == ' ' || l[n] == '\t') {
+		n++
+	}
+	return n
+}
+
+// parseYAMLBlock reads the indented lines under a key: a list of scalars
+// or a map whose values are scalars, lists or nested maps (the shapes
+// lumi writes, e.g. a project's `rules`). A list wins over map entries
+// at the same level, as before; an empty block is nil.
+func parseYAMLBlock(lines []string) any {
 	var list []any
 	m := map[string]any{}
 	var order []string
-	for _, l := range lines[1:] {
+	base := -1
+	for i := 0; i < len(lines); i++ {
+		l := lines[i]
 		s := strings.TrimSpace(l)
 		if s == "" {
 			continue
+		}
+		ind := yamlIndent(l)
+		if base < 0 {
+			base = ind
+		}
+		if ind > base {
+			continue // belongs to the previous key (consumed below)
 		}
 		if strings.HasPrefix(s, "- ") || s == "-" {
 			list = append(list, parseYAMLScalar(strings.TrimSpace(strings.TrimPrefix(s, "-"))))
@@ -121,7 +148,18 @@ func parseYAMLValue(block string) any {
 		}
 		if j := strings.Index(s, ":"); j > 0 {
 			k := strings.Trim(strings.TrimSpace(s[:j]), `"'`)
-			m[k] = parseYAMLScalar(strings.TrimSpace(s[j+1:]))
+			rest := strings.TrimSpace(s[j+1:])
+			if rest == "" {
+				// nested block: the following lines indented deeper
+				var sub []string
+				for i+1 < len(lines) && (strings.TrimSpace(lines[i+1]) == "" || yamlIndent(lines[i+1]) > ind || (yamlIndent(lines[i+1]) == ind && strings.HasPrefix(strings.TrimSpace(lines[i+1]), "- "))) {
+					sub = append(sub, lines[i+1])
+					i++
+				}
+				m[k] = parseYAMLBlock(sub)
+			} else {
+				m[k] = parseYAMLScalar(rest)
+			}
 			order = append(order, k)
 		}
 	}
@@ -256,22 +294,72 @@ func renderMetaKey(key string, v any, eol string) (string, bool) {
 		if len(x) == 0 {
 			return k + ": {}" + eol, true
 		}
-		keys := make([]string, 0, len(x))
-		for mk := range x {
-			keys = append(keys, mk)
-		}
-		sort.Strings(keys)
 		out := k + ":" + eol
-		for _, mk := range keys {
-			s, ok := yamlScalar(x[mk])
+		body, ok := renderYAMLMap(x, 1, eol)
+		if !ok {
+			return "", false
+		}
+		return out + body, true
+	}
+	return "", false
+}
+
+// renderYAMLMap renders a map's entries at depth*2 spaces: scalars,
+// lists of scalars and nested maps (at most 3 levels), keys sorted.
+func renderYAMLMap(x map[string]any, depth int, eol string) (string, bool) {
+	if depth > 3 {
+		return "", false
+	}
+	pad := strings.Repeat("  ", depth)
+	keys := make([]string, 0, len(x))
+	for mk := range x {
+		keys = append(keys, mk)
+	}
+	sort.Strings(keys)
+	out := ""
+	for _, mk := range keys {
+		v := x[mk]
+		if s, ok := yamlScalar(v); ok {
+			out += pad + yamlString(mk) + ": " + s + eol
+			continue
+		}
+		switch t := v.(type) {
+		case []string:
+			a := make([]any, len(t))
+			for i := range t {
+				a[i] = t[i]
+			}
+			v = a
+		}
+		switch t := v.(type) {
+		case []any:
+			if len(t) == 0 {
+				out += pad + yamlString(mk) + ": []" + eol
+				continue
+			}
+			out += pad + yamlString(mk) + ":" + eol
+			for _, it := range t {
+				s, ok := yamlScalar(it)
+				if !ok {
+					return "", false
+				}
+				out += pad + "  - " + s + eol
+			}
+		case map[string]any:
+			if len(t) == 0 {
+				out += pad + yamlString(mk) + ": {}" + eol
+				continue
+			}
+			sub, ok := renderYAMLMap(t, depth+1, eol)
 			if !ok {
 				return "", false
 			}
-			out += "  " + yamlString(mk) + ": " + s + eol
+			out += pad + yamlString(mk) + ":" + eol + sub
+		default:
+			return "", false
 		}
-		return out, true
 	}
-	return "", false
+	return out, true
 }
 
 func validateMetaPatch(p MetaPatch) *OpError {

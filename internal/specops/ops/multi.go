@@ -21,6 +21,12 @@ type NoteIn struct {
 	Text string         `json:"text"`
 	Kind string         `json:"kind,omitempty"`
 	Meta map[string]any `json:"meta,omitempty"` // external mode frontmatter
+	// CreatedAt is the note row's creation time (RFC 3339) and MTime the
+	// file's modification (local books: birth time when known) time. Only
+	// issue.relocate / issue.adopt {relocate} read them, as the fallbacks
+	// of the issue's own `created_at` (SPEC-PROJECTS-V2 §7).
+	CreatedAt string `json:"created_at,omitempty"`
+	MTime     string `json:"mtime,omitempty"`
 }
 
 // MultiIn is the input of a multi-note planner: the notes it reads and
@@ -803,9 +809,16 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 		Folder   string   `json:"folder"`
 		Key      string   `json:"key"`
 		Template string   `json:"template"`
+		// model 2 (SPEC-PROJECTS-V2 §7): the issue's projects and type
+		Projects []string `json:"projects"`
+		Project  string   `json:"project"`
+		Type     string   `json:"type"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, nil, err
+	}
+	if ctx.model2() && a.Key != "" {
+		return nil, nil, errf(ErrUnsupportedModel, "the argument %q belongs to projects.model 1", "key")
 	}
 	b, bn, bctx, err := boardOf(in, a.Board, ctx)
 	if err != nil {
@@ -837,6 +850,10 @@ func planCardPromote(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	title = promoteTitle(title)
 	if title == "" {
 		return nil, nil, errf(ErrInvalidArgs, "the card has no title; pass title")
+	}
+	if ctx.model2() {
+		return promoteToIssue2(in, ctx, promote2{board: a.Board, folder: a.Folder, template: a.Template, projects: a.Projects,
+			project: a.Project, typ: a.Type, title: title, content: content, plain: plain.String(), kept: kept}, b, bn, bctx, c)
 	}
 	root := projectRoot(in, a.Board)
 	key, project := a.Key, ""

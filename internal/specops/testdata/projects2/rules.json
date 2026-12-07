@@ -1,0 +1,4047 @@
+{
+  "cases": [
+    {
+      "name": "shard/book-zone-month-and-created_at",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/the-same-instant-in-utc-is-january",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "UTC"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2027/01/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2027-01-01T02:30:00Z",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2027/01/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/utc-new-year-is-december-in-sao-paulo",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2027-01-01T02:30:00Z",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/server-instant-wins-for-a-pendente-sent-after-the-boundary",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2027-01-02T09:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2027/01/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2027-01-02T09:00:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2027/01/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/auckland-month-end",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-03-31T11:30:00Z",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "Pacific/Auckland"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/04/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-04-01T00:30:00+13:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/04/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/lisbon-dst-month-end",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-03-31T23:30:00Z",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "Europe/Lisbon"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/04/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-04-01T00:30:00+01:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/04/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/kolkata-first-second-of-july",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-06-30T18:30:00Z",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "Asia/Kolkata"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/07/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-07-01T00:00:00+05:30",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/07/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/leap-day-last-second",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2028-03-01T02:59:59Z",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2028/02/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2028-02-29T23:59:59-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2028/02/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/an-invalid-book-zone-falls-back",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "Mars/Phobos"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/custom-issues-folder",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "folders": {
+            "issues": "Trabalho/Tickets"
+          },
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Trabalho/Tickets/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Trabalho/Tickets/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/no-clock-uses-today-and-writes-no-created_at",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "shard/same-title-in-two-shards-never-collides",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2027-01-02T09:00:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 100
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/2026/12/LUMI-101 Novo.md": {
+          "text": "# x\n",
+          "meta": {
+            "key": "LUMI-101",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Z",
+            "status": "todo",
+            "title": "Novo",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2027/01/LUMI-102 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2027-01-02T09:00:00-03:00",
+                "key": "LUMI-102",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-102",
+          "path": "Issues/2027/01/LUMI-102 Novo.md",
+          "rank": "K",
+          "seq": 102,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/folder-pattern-with-project-and-shorthand",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Issues/{{project}}/YYYY/MM"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/Web/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/Web/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/folder-pattern-uses-the-stem-not-the-title",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Issues/{{project}}/YYYY/MM"
+            },
+            "status": "active",
+            "title": "Plataforma Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/Web/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/Web/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/invalid-folder-falls-back-with-a-warning",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Modelos/YYYY"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule_warnings": [
+            "folder_invalid:Web"
+          ],
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/explicit-folder-beats-the-rule-folder",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ],
+        "folder": "Triagem/YYYY"
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Issues/{{project}}/YYYY/MM"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Triagem/2026/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Triagem/2026/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/explicit-invalid-folder-is-an-error-not-a-fallback",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ],
+        "folder": "../fora"
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Issues/{{project}}/YYYY/MM"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "rules/explicit-folder-inside-templates-is-refused",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ],
+        "folder": "Modelos/x"
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "rules/defaults-apply",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "assignee": "ana",
+                "est": 3,
+                "labels": [
+                  "web"
+                ],
+                "priority": "p2",
+                "status": "todo",
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "assignee": "ana",
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "est": 3,
+                "key": "LUMI-101",
+                "labels": [
+                  "web"
+                ],
+                "lumi": "issue",
+                "priority": "p2",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "I",
+                "status": "todo",
+                "title": "Novo",
+                "type": "bug"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "I",
+          "seq": 101,
+          "status": "todo",
+          "type": "bug"
+        }
+      }
+    },
+    {
+      "name": "rules/explicit-beats-the-rule-and-lists-replace",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ],
+        "type": "task",
+        "labels": [
+          "x"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "labels": [
+                  "web"
+                ],
+                "priority": "p2",
+                "status": "todo",
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "labels": [
+                  "x"
+                ],
+                "lumi": "issue",
+                "priority": "p2",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "I",
+                "status": "todo",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "I",
+          "seq": 101,
+          "status": "todo",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/template-frontmatter-is-below-the-rule-defaults",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "labels": [
+                  "web"
+                ],
+                "priority": "p2"
+              },
+              "template": "Modelos/Issue Web.md"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "## Descrição\n\n## Critérios\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 27,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "labels": [
+                  "web"
+                ],
+                "lumi": "issue",
+                "priority": "p2",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "G",
+                "status": "review",
+                "tags": [
+                  "t1"
+                ],
+                "title": "Novo",
+                "type": "chore"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "G",
+          "rule": "Projetos/Web.md",
+          "seq": 101,
+          "status": "review",
+          "template": "Modelos/Issue Web.md",
+          "type": "chore"
+        }
+      }
+    },
+    {
+      "name": "rules/template-only-registry-default-is-last",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Modelos/Vazio.md": {
+          "text": "# {{title}}\n",
+          "meta": {
+            "tags": [
+              "so-tags"
+            ]
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "template": "Modelos/Vazio.md"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "tags": [
+                  "so-tags"
+                ],
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule": "Projetos/Web.md",
+          "seq": 101,
+          "status": "backlog",
+          "template": "Modelos/Vazio.md",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/rules-false-skips-folder-defaults-and-template",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ],
+        "rules": false
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "priority": "p2",
+                "type": "bug"
+              },
+              "folder": "Issues/{{project}}/YYYY/MM",
+              "template": "Modelos/Issue Web.md"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/invalid-defaults-are-dropped-with-warnings",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "parent": "LUMI-999",
+                "priority": "p2",
+                "status": "nope",
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "priority": "p2",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "bug"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule_warnings": [
+            "default_dropped:status",
+            "default_dropped:parent"
+          ],
+          "seq": 101,
+          "status": "backlog",
+          "type": "bug"
+        }
+      }
+    },
+    {
+      "name": "rules/a-parent-default-that-breaks-the-level-rule-is-dropped",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "parent": "LUMI-30",
+                "type": "epic"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "epic"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule_warnings": [
+            "default_dropped:parent"
+          ],
+          "seq": 101,
+          "status": "backlog",
+          "type": "epic"
+        }
+      }
+    },
+    {
+      "name": "rules/a-valid-parent-default-applies",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "parent": "LUMI-41"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "parent": "[[LUMI-41 S3 Escopo de conta]]",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/multi-project-the-context-project-rules",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "project": "Web",
+        "projects": [
+          "Server",
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Server]]",
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "bug"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "bug"
+        }
+      }
+    },
+    {
+      "name": "rules/multi-project-first-explicit-without-a-context",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Server",
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Server]]",
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "chore"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "chore"
+        }
+      }
+    },
+    {
+      "name": "rules/multi-project-a-context-outside-the-projects-is-ignored",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "project": "Apple",
+        "projects": [
+          "Server",
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Server]]",
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "chore"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "chore"
+        }
+      }
+    },
+    {
+      "name": "rules/the-context-project-from-ctx",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "project": "Web",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Server",
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Server]]",
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "bug"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "seq": 101,
+          "status": "backlog",
+          "type": "bug"
+        }
+      }
+    },
+    {
+      "name": "rules/the-book-folder-rule-behind-the-resolved-folder",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "rules": [
+          {
+            "folder": "Issues/Web",
+            "template": "Modelos/Issue Web.md"
+          }
+        ],
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "folder": "Issues/{{project}}/YYYY/MM"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/Web/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "## Descrição\n\n## Critérios\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 27,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "labels": [
+                  "tpl"
+                ],
+                "lumi": "issue",
+                "priority": "p3",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "G",
+                "status": "review",
+                "tags": [
+                  "t1"
+                ],
+                "title": "Novo",
+                "type": "chore"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/Web/2026/12/LUMI-101 Novo.md",
+          "rank": "G",
+          "rule": "Issues/Web/2026/12",
+          "seq": 101,
+          "status": "review",
+          "template": "Modelos/Issue Web.md",
+          "type": "chore"
+        }
+      }
+    },
+    {
+      "name": "rules/an-invalid-hand-written-rules-object-is-ignored-whole",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "bogus": 1,
+              "defaults": {
+                "type": "bug"
+              },
+              "folder": "Issues/x"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule_warnings": [
+            "rules_invalid:Web"
+          ],
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/a-rules-value-that-is-not-an-object-is-ignored",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": "Issues/x",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule_warnings": [
+            "rules_invalid:Web"
+          ],
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/a-template-outside-the-templates-folder-is-refused-softly",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "template": "Issues/LUMI-30 Configurações.md"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule_warnings": [
+            "template_invalid:Issues/LUMI-30 Configurações.md"
+          ],
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/a-missing-rule-template-warns-and-the-create-goes-on",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "template": "Modelos/Sumiu.md"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 Novo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Novo\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "title": "Novo",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 Novo.md",
+          "rank": "K",
+          "rule_warnings": [
+            "template_missing:Modelos/Sumiu.md"
+          ],
+          "seq": 101,
+          "status": "backlog",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/an-explicit-missing-template-is-an-error",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "Novo",
+        "projects": [
+          "Web"
+        ],
+        "template": "Sumiu"
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "name": "rules/yaml-breaking-title-is-data",
+      "op": "issue.create",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "a: b",
+        "projects": [
+          "Web"
+        ]
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Modelos/Titulo.md": {
+          "text": "# {{title}}\n",
+          "meta": {
+            "labels": [
+              "{{title}}"
+            ],
+            "tags": [
+              "t"
+            ],
+            "x": "y"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "template": "Modelos/Titulo.md"
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-101 a b.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# a: b\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 7,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "created_at": "2026-12-31T23:30:00-03:00",
+                "key": "LUMI-101",
+                "labels": [
+                  "a: b"
+                ],
+                "lumi": "issue",
+                "projects": [
+                  "[[Web]]"
+                ],
+                "rank": "K",
+                "status": "backlog",
+                "tags": [
+                  "t"
+                ],
+                "title": "a: b",
+                "type": "task"
+              }
+            }
+          }
+        ],
+        "result": {
+          "key": "LUMI-101",
+          "path": "Issues/2026/12/LUMI-101 a b.md",
+          "rank": "K",
+          "rule": "Projetos/Web.md",
+          "seq": 101,
+          "status": "backlog",
+          "template": "Modelos/Titulo.md",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/yaml-breaking-title-in-inline-mode",
+      "tags": [
+        "inline"
+      ],
+      "op": "issue.create",
+      "ctx": {
+        "frontmatter": "inline",
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 1
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "title": "a: b",
+        "projects": [
+          "Web"
+        ]
+      },
+      "notes": {
+        "Modelos/Titulo.md": {
+          "text": "---\nlabels: [\"{{title}}\"]\ntags:\n  - t\nkey: HACK-9\n---\n# {{title}}\n"
+        },
+        "Projetos/Web.md": {
+          "text": "---\nlumi: project\ntitle: Web\nrules:\n  template: Modelos/Titulo.md\n---\n# Web\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-2 a b.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "---\ncreated_at: \"2026-12-31T23:30:00-03:00\"\nkey: LUMI-2\nlabels:\n  - \"a: b\"\nlumi: issue\nprojects:\n  - \"[[Web]]\"\nrank: P\nstatus: backlog\ntags:\n  - t\ntitle: \"a: b\"\ntype: task\n---\n# a: b\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 183,
+                "insert": ""
+              }
+            ]
+          }
+        ],
+        "result": {
+          "key": "LUMI-2",
+          "path": "Issues/2026/12/LUMI-2 a b.md",
+          "rank": "P",
+          "rule": "Projetos/Web.md",
+          "seq": 2,
+          "status": "backlog",
+          "template": "Modelos/Titulo.md",
+          "type": "task"
+        }
+      }
+    },
+    {
+      "name": "rules/adding-a-project-later-reapplies-nothing",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "now": "2026-12-31T23:30:00-03:00",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "args": {
+        "issue": "LUMI-42",
+        "field": "projects",
+        "value": {
+          "add": [
+            "Server"
+          ]
+        }
+      },
+      "base": "fixture",
+      "notes": {
+        "Modelos/Issue Web.md": {
+          "text": "## Descrição\n\n## Critérios\n",
+          "meta": {
+            "closed_at": "2020-01-01",
+            "created_at": "x",
+            "key": "HACK-1",
+            "labels": [
+              "tpl"
+            ],
+            "legacy_key": "Q-2",
+            "lumi": "project",
+            "priority": "p3",
+            "rank": "Z",
+            "released_key": "Q-1",
+            "status": "review",
+            "tags": [
+              "t1"
+            ],
+            "type": "chore"
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "type": "chore"
+              }
+            },
+            "status": "active",
+            "title": "Server"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "rules": {
+              "defaults": {
+                "labels": [
+                  "web"
+                ],
+                "priority": "p0",
+                "type": "bug"
+              }
+            },
+            "status": "active",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-42 Cache de ícones.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "projects",
+          "issue": "Issues/LUMI-42 Cache de ícones.md"
+        },
+        "rerun": true
+      }
+    }
+  ],
+  "fixture": {
+    "Ciclos/2026-11 sem 4.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-06",
+        "lumi": "cycle",
+        "start": "2026-11-30",
+        "status": "closed",
+        "title": "2026-11 sem 4"
+      }
+    },
+    "Ciclos/2026-12 sem 2.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-13",
+        "lumi": "cycle",
+        "start": "2026-12-07",
+        "status": "active",
+        "title": "2026-12 sem 2"
+      }
+    },
+    "Ciclos/2026-12 sem 3.md": {
+      "text": "# x\n",
+      "meta": {
+        "end": "2026-12-20",
+        "lumi": "cycle",
+        "start": "2026-12-14",
+        "status": "planned",
+        "title": "2026-12 sem 3"
+      }
+    },
+    "Issues/LUMI-100 Documentar API.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-100",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Documentar API",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-30 Configurações.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-30",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]"
+        ],
+        "rank": "C",
+        "status": "doing",
+        "title": "Configurações",
+        "type": "epic"
+      }
+    },
+    "Issues/LUMI-41 S3 Escopo de conta.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "vinizap",
+        "cycle": "[[2026-12 sem 2]]",
+        "due": "2026-12-14",
+        "est": 5,
+        "key": "LUMI-41",
+        "labels": [
+          "spec",
+          "sync"
+        ],
+        "lumi": "issue",
+        "parent": "[[LUMI-30 Configurações]]",
+        "priority": "p1",
+        "projects": [
+          "[[Web]]",
+          "[[Server]]",
+          "[[Apple]]"
+        ],
+        "rank": "F",
+        "release": "[[v0.3.0]]",
+        "status": "doing",
+        "title": "S3 Escopo de conta",
+        "type": "feature"
+      }
+    },
+    "Issues/LUMI-42 Cache de ícones.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-09",
+        "key": "LUMI-42",
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "H",
+        "status": "todo",
+        "title": "Cache de ícones",
+        "type": "chore"
+      }
+    },
+    "Issues/LUMI-43 Crash ao abrir canvas.md": {
+      "text": "# x\n",
+      "meta": {
+        "assignee": "ana",
+        "key": "LUMI-43",
+        "labels": [
+          "sync"
+        ],
+        "lumi": "issue",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "J",
+        "status": "backlog",
+        "title": "Crash ao abrir canvas",
+        "type": "bug"
+      }
+    },
+    "Issues/LUMI-44 Tela de login.md": {
+      "text": "# x\n",
+      "meta": {
+        "closed_at": "2026-12-01",
+        "cycle": "[[2026-11 sem 4]]",
+        "est": 3,
+        "key": "LUMI-44",
+        "lumi": "issue",
+        "parent": "[[LUMI-41 S3 Escopo de conta]]",
+        "projects": [
+          "[[Web]]"
+        ],
+        "rank": "N",
+        "status": "done",
+        "title": "Tela de login",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-45 Sem projeto.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-45",
+        "lumi": "issue",
+        "projects": [],
+        "status": "backlog",
+        "title": "Sem projeto",
+        "type": "task"
+      }
+    },
+    "Issues/LUMI-46 Sem rank.md": {
+      "text": "# x\n",
+      "meta": {
+        "key": "LUMI-46",
+        "lumi": "issue",
+        "projects": [
+          "[[Server]]"
+        ],
+        "status": "todo",
+        "title": "Sem rank",
+        "type": "task"
+      }
+    },
+    "Projetos/Apple.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Apple macOS"
+      }
+    },
+    "Projetos/Server.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Server"
+      }
+    },
+    "Projetos/Visão geral.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "scope": "all",
+        "status": "active",
+        "title": "Visão geral"
+      }
+    },
+    "Projetos/Web.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "status": "active",
+        "title": "Web"
+      }
+    },
+    "Releases/v0.3.0.md": {
+      "text": "# x\n",
+      "meta": {
+        "due": "2026-12-20",
+        "lumi": "release",
+        "status": "open",
+        "title": "v0.3.0"
+      }
+    }
+  },
+  "today": "2026-12-08",
+  "version": 1
+}
