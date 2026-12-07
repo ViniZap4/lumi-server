@@ -137,7 +137,7 @@ func hasPath(all []string, p string) bool {
 // project.set and project.migrate are projects-v2 ops: they are planned over
 // the issue index (ops_projects.go), so on the legacy reader they only reach
 // the planner that answers unsupported_model.
-var projectFileOps = map[string]bool{"sprint.create": true, "project.set": true, "project.migrate": true}
+var projectFileOps = map[string]bool{"sprint.create": true, "project.set": true, "project.migrate": true, "issue.adopt": true, "issue.release": true, "card.promote": true}
 
 // issueProjectDir is the folder above an issue holding project.md (up to
 // three levels, like the planners' projectRoot), or "".
@@ -161,6 +161,16 @@ func issueProjectDir(issue string, all []string) string {
 
 // execMulti runs one multi-note op.
 func (rs *runState) execMulti(ctx context.Context, c checkedOp) {
+	if c.call.Op == "issue.list" {
+		if since, isSync, bad := sinceArg(c.call.Args); isSync {
+			if bad {
+				rs.fail(c.idx, c.call, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": "since is a vault seq (a non-negative integer)"}))
+				return
+			}
+			rs.execIssueSince(ctx, c, since)
+			return
+		}
+	}
 	flow := rs.projectsFlow(c.call.Op)
 	if flow == flowRefuse {
 		rs.fail(c.idx, c.call, newOpError(ops.ErrUnsupportedModel, map[string]any{"projects_model": rs.bs.ProjectsModel()}))
@@ -188,22 +198,62 @@ func (rs *runState) execMulti(ctx context.Context, c checkedOp) {
 // found its note changed since planning (nothing applied: replan).
 func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 	s := rs.s
-	all, err := s.listAllNotes(ctx, rs.vaultID)
-	if err != nil {
-		rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
-		return false
+	flow := rs.projectsFlow(c.call.Op)
+	var (
+		all    []domain.Note
+		byPath map[string]domain.Note
+		paths  []string
+		view   *issueView
+		pre    []string
+	)
+	release := func() {
+		if view != nil {
+			view.Release()
+		}
 	}
-	byPath := make(map[string]domain.Note, len(all))
-	paths := make([]string, 0, len(all))
-	for _, n := range all {
-		byPath[n.Path] = n
-		paths = append(paths, n.Path)
+	defer release()
+	if flow == flowIndex && movesLinks(c) {
+		// the notes that move and the notes linking to them: found before
+		// the plan, without holding the index
+		var oe *OpError
+		if pre, oe = rs.relocateNeeds(ctx, c); oe != nil {
+			rs.fail(c.idx, c.call, oe)
+			return false
+		}
+	}
+	if flow == flowIndex || flow == flowMigrate {
+		// the index answers: no walk of the book's notes (the migration, a
+		// one-off, still lists them for titles)
+		var err error
+		if view, err = s.issueView(ctx, rs.vaultID); err != nil {
+			rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+			return false
+		}
+		byPath, paths = view.ByPath, view.Paths
+		if flow == flowMigrate {
+			if all, err = s.listAllNotes(ctx, rs.vaultID); err != nil {
+				rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+				return false
+			}
+		}
+	} else {
+		var err error
+		all, err = s.listAllNotes(ctx, rs.vaultID)
+		if err != nil {
+			rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+			return false
+		}
+		byPath = make(map[string]domain.Note, len(all))
+		paths = make([]string, 0, len(all))
+		for _, n := range all {
+			byPath[n.Path] = n
+			paths = append(paths, n.Path)
+		}
 	}
 	args := c.call.Args
 	var need []string
 	in := ops.MultiIn{Notes: map[string]ops.NoteIn{}, Paths: paths}
 	epochs := map[string]string{}
-	flow := rs.projectsFlow(c.call.Op)
 	limit := maxMultiNotes
 	pctx := rs.planCtx()
 	if flow != flowLegacy {
@@ -213,9 +263,10 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 			return false
 		}
 	}
+	copied := flow == flowMigrate
 	if flow != flowLegacy {
 		var oe *OpError
-		if in, need, oe = rs.projectsInput(ctx, c, flow, all, byPath, paths); oe != nil {
+		if in, need, oe = rs.projectsInput(ctx, c, flow, view, all, byPath, pre); oe != nil {
 			rs.fail(c.idx, c.call, oe)
 			return false
 		}
@@ -249,7 +300,15 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 			rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
 			return false
 		}
-		in.Notes[p] = ops.NoteIn{Text: text, Kind: opKind(p, front), Meta: jsonMeta(front)}
+		if view != nil && !copied {
+			// the rows are the index's own: text goes in a private copy
+			in.Notes, copied = view.copyNotes(), true
+		}
+		nin := ops.NoteIn{Text: text, Kind: opKind(p, front), Meta: jsonMeta(front)}
+		if !n.CreatedAt.IsZero() {
+			nin.CreatedAt = n.CreatedAt.Format(time.RFC3339)
+		}
+		in.Notes[p] = nin
 		epochs[p] = cur.CRDTEpoch
 	}
 	pctx.Seed = rs.seed(c.idx)
@@ -257,6 +316,35 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 	if oe != nil {
 		rs.fail(c.idx, c.call, fromPlanError(oe))
 		return false
+	}
+	running := map[string]string{}
+	loaded := map[string]bool{}
+	if view == nil {
+		for p, n := range in.Notes {
+			running[p] = n.Text
+			loaded[p] = flow == flowLegacy
+		}
+	} else {
+		// index flows: the notes the plan names are resolved now, under the
+		// read lock; the apply below runs on this small map, never on the
+		// index's own
+		local := make(map[string]domain.Note, len(out.Steps)+len(need))
+		for _, p := range need {
+			if n, ok := byPath[p]; ok {
+				local[p] = n
+				running[p] = in.Notes[p].Text
+			}
+		}
+		for _, st := range out.Steps {
+			if n, ok := byPath[st.Note]; ok {
+				local[st.Note] = n
+			}
+		}
+		byPath = local
+		release()
+	}
+	for _, p := range need {
+		loaded[p] = true
 	}
 	result := OpResult{OK: true, Op: c.call.Op, Result: out.Result}
 	withEdits := rs.req.DryRun || rs.req.IncludeEdits
@@ -280,15 +368,6 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		return false
 	}
 
-	running := map[string]string{}
-	loaded := map[string]bool{}
-	for p, n := range in.Notes {
-		running[p] = n.Text
-		loaded[p] = flow == flowLegacy
-	}
-	for _, p := range need {
-		loaded[p] = true
-	}
 	if flow != flowLegacy {
 		// the key counter moves before anything is written: a key lost to a
 		// failed apply is skipped, never handed out twice

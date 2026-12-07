@@ -124,6 +124,7 @@ type Service struct {
 	// followerCheck says a vault is a federated follower (its home server
 	// owns the issue key counter).
 	issueOnce     sync.Once
+	issueStore    IssueIndexStore
 	issues        *issueIdx
 	followerCheck func(ctx context.Context, vaultID uuid.UUID) bool
 

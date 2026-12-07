@@ -228,6 +228,13 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 				return failRequest(ops.ErrInvalidArgs, map[string]any{"op_index": i, "reason": "multi-note ops name their notes in args"})
 			}
 		}
+		if caller.Agent != nil {
+			// before the schema: a refusal for an agent is agent_forbidden,
+			// whatever the registry's key list says (SPEC-PROJECTS-V2 §7.1)
+			if code, det := s.agentCallRefused(ctx, vaultID, checkedOp{idx: i, call: call, reg: o}); code != "" {
+				return failRequest(code, det)
+			}
+		}
 		if errs := o.ValidateArgs(call.Args); len(errs) > 0 {
 			code := ops.ErrInvalidArgs
 			if immutableKeyViolation(call.Op, call.Args) {
@@ -264,7 +271,7 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 			return failRequest(codeMirrorReadOnly, map[string]any{"op_index": c.idx})
 		}
 		if agent != nil {
-			if code, det := agentCapCheck(role.Capabilities, agent, c.reg); code != "" {
+			if code, det := agentCapCheck(role.Capabilities, agent, c); code != "" {
 				if det == nil {
 					det = map[string]any{}
 				}
@@ -272,7 +279,7 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 				return failRequest(code, det)
 			}
 		}
-		for _, cp := range opCaps(c.reg) {
+		for _, cp := range append(append([]string(nil), opCaps(c.reg)...), callCaps(c)...) {
 			if !role.Capabilities.Has(domain.Capability(cp)) {
 				return failRequest(codeForbidden, map[string]any{"op_index": c.idx, "capability": cp})
 			}
@@ -380,7 +387,8 @@ type runState struct {
 	daily    *ops.DailyConfig
 	// SPEC-TEMPLATES: the book's clock, name, templates folder and rules,
 	// and the template notes read for template.insert (by op index).
-	now       string
+	now       string // the server's instant (RFC 3339, book zone offset)
+	tz        string // the book's zone name (ctx.tz)
 	book      string
 	templates *ops.TemplatesConfig
 	rules     []ops.FolderRule
@@ -424,14 +432,16 @@ func (s *Service) newRunState(ctx context.Context, vaultID uuid.UUID, caller Ops
 		results: make([]OpResult, n),
 		notes:   map[string]bool{},
 		today:   s.now().In(s.ops.tz).Format("2006-01-02"),
-		now:     s.now().In(s.ops.tz).Format("2006-01-02T15:04:05"),
+		now:     s.now().In(s.ops.tz).Format(time.RFC3339),
+		tz:      domain.DefaultBookTimezone,
 	}
 	bs := domain.BookSettings{}
 	if s.bookSettings != nil {
 		// The book's zone (SPEC-DATES §5); the executor default otherwise.
 		bs = s.settingsFor(ctx, vaultID)
 		rs.today = s.now().In(bs.Location()).Format("2006-01-02")
-		rs.now = s.now().In(bs.Location()).Format("2006-01-02T15:04:05")
+		rs.now = s.now().In(bs.Location()).Format(time.RFC3339)
+		rs.tz = bs.Zone()
 	}
 	rs.daily = dailyConfig(bs)
 	rs.statuses = taskStatuses(bs)

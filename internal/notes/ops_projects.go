@@ -29,12 +29,34 @@ import (
 var extraCaps = map[string][]string{
 	"project.migrate": {string(domain.CapVaultManage)},
 	"issue.remap":     {string(domain.CapVaultManage)},
+	// a bulk move of the whole book's layout (SPEC-PROJECTS-V2 §7.1)
+	"issue.relocate": {string(domain.CapVaultManage)},
+}
+
+// callCaps are the capabilities one call needs beyond its op's: an
+// adopt that relocates contains a note.move (SPEC-PROJECTS-V2 §7.1: the
+// caller's note.move, not vault.manage).
+func callCaps(c checkedOp) []string {
+	if c.call.Op == "issue.adopt" && adoptRelocates(c.call.Args) {
+		return []string{string(domain.CapNoteMove)}
+	}
+	return nil
+}
+
+// adoptRelocates reports an issue.adopt call with relocate: true.
+func adoptRelocates(raw json.RawMessage) bool {
+	var a struct {
+		Relocate bool `json:"relocate"`
+	}
+	_ = json.Unmarshal(raw, &a)
+	return a.Relocate
 }
 
 // opCaps is an op's registry caps plus extraCaps.
 func opCaps(o *specops.Op) []string {
 	if x := extraCaps[o.Name]; len(x) > 0 {
-		return append(append([]string(nil), o.Caps...), x...)
+		// the extra (hard-floor) capability first: an agent's refusal names it
+		return append(append([]string(nil), x...), o.Caps...)
 	}
 	return o.Caps
 }
@@ -44,6 +66,8 @@ func opCaps(o *specops.Op) []string {
 var indexOps = map[string]bool{
 	"issue.create": true, "issue.set": true, "issue.move": true, "issue.list": true,
 	"issue.rerank": true, "issue.relink": true, "issue.remap": true,
+	"issue.adopt": true, "issue.release": true, "issue.relocate": true,
+	"card.promote":   true, // model 2: promotes a card into a v2 issue (planners' promoteToIssue2)
 	"project.create": true, "project.list": true, "project.status": true, "project.set": true,
 	"roadmap.read": true,
 	"cycle.create": true, "cycle.set": true, "cycle.plan": true, "cycle.close": true,
@@ -126,7 +150,7 @@ func issueTypes(b domain.BookSettings) []ops.IssueType {
 // refused on a federated follower (the home server owns the counter).
 func mintsKey(c checkedOp) bool {
 	switch c.call.Op {
-	case "issue.create", "project.migrate":
+	case "issue.create", "issue.adopt", "project.migrate":
 		return true
 	case "issue.set":
 		var a struct {
@@ -139,23 +163,24 @@ func mintsKey(c checkedOp) bool {
 }
 
 // projectsInput is the planner input of an index or migrate flow: the
-// index rows, every path of the book, and the notes whose text the op also
-// needs (returned as `need`, read by the caller like any multi op's notes).
-func (rs *runState) projectsInput(ctx context.Context, c checkedOp, flow projectsFlow, all []domain.Note, byPath map[string]domain.Note, paths []string) (ops.MultiIn, []string, *OpError) {
-	rows, err := rs.s.issueRows(ctx, rs.vaultID, all)
-	if err != nil {
-		return ops.MultiIn{}, nil, newOpError(codeInternal, nil)
-	}
-	in := ops.MultiIn{Notes: rows, Paths: paths}
-	var need []string
+// index rows (v, read-locked), every path of the book, and the notes whose
+// text the op also needs (returned as `need`, read by the caller like any
+// multi op's notes). pre are notes a pre-pass already chose (relocation).
+// The rows are the index's own map: a caller that adds text to a note
+// copies it first (view.copyNotes).
+func (rs *runState) projectsInput(ctx context.Context, c checkedOp, flow projectsFlow, v *issueView, all []domain.Note, byPath map[string]domain.Note, pre []string) (ops.MultiIn, []string, *OpError) {
+	in := ops.MultiIn{Notes: v.Notes, Paths: v.Paths}
+	need := append([]string(nil), pre...)
 	switch {
 	case flow == flowMigrate:
+		rows := v.copyNotes()
+		in.Notes = rows
 		// the v1 project folders (boards, issues, milestones, epics, sprints)
 		dirs := map[string]bool{}
 		for _, p := range v1ProjectPaths(rows, projectsFolderOf(rs.bs)) {
 			dirs[path.Dir(p)] = true
 		}
-		for _, p := range paths {
+		for _, p := range v.Paths {
 			if dirHas(dirs, p) {
 				need = append(need, p)
 			}
@@ -191,8 +216,43 @@ func (rs *runState) projectsInput(ctx context.Context, c checkedOp, flow project
 		if len(need) > maxProjectsRead {
 			return in, nil, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": fmt.Sprintf("the v1 projects hold more than %d notes", maxProjectsRead)})
 		}
+	case c.call.Op == "issue.adopt":
+		// the note an adoption turns into an issue is not an indexed row:
+		// its text and frontmatter come with the request
+		var a struct {
+			Note string `json:"note"`
+		}
+		_ = json.Unmarshal(c.call.Args, &a)
+		if p := resolveAdoptPath(v, a.Note); p != "" {
+			need = append(need, p)
+		}
+	case c.call.Op == "issue.release":
+		// a note that is no issue (a path) is a no-op the planner reports:
+		// hand it over like any note the op names
+		var a struct {
+			Issue string `json:"issue"`
+		}
+		_ = json.Unmarshal(c.call.Args, &a)
+		for _, p := range []string{a.Issue, a.Issue + domain.NoteExtMarkdown} {
+			if _, ok := byPath[p]; ok && a.Issue != "" {
+				need = append(need, p)
+				break
+			}
+		}
+	case c.call.Op == "card.promote":
+		var a struct {
+			Board string `json:"board"`
+		}
+		_ = json.Unmarshal(c.call.Args, &a)
+		for _, p := range []string{a.Board, a.Board + domain.NoteExtMarkdown} {
+			if _, ok := byPath[p]; ok && a.Board != "" {
+				need = append(need, p)
+				break
+			}
+		}
+		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, v.Paths)...)
 	case templateOps[c.call.Op]:
-		need = rs.templatePaths(c.call.Op, c.call.Args, byPath, paths)
+		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, v.Paths)...)
 	}
 	return in, need, nil
 }

@@ -8,6 +8,7 @@ package notes
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,7 +17,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ViniZap4/lumi-server/internal/domain"
-	"github.com/ViniZap4/lumi-server/internal/specops"
 )
 
 // Agent error codes (SPEC-AI §8).
@@ -92,8 +92,10 @@ func agentMessagePT(code string) (string, bool) {
 // agentCapCheck is the intersection for one op (SPEC-AI §3.2): every
 // registry cap in role ∩ ceiling, and the destructive right for a
 // destructive op. "" = allowed; else the error code and details.
-func agentCapCheck(role domain.CapabilitySet, a *domain.AgentContext, o *specops.Op) (string, map[string]any) {
-	for _, cp := range opCaps(o) {
+func agentCapCheck(role domain.CapabilitySet, a *domain.AgentContext, c checkedOp) (string, map[string]any) {
+	o := c.reg
+	caps := append(append([]string(nil), opCaps(o)...), callCaps(c)...)
+	for _, cp := range caps {
 		c := domain.Capability(cp)
 		if domain.InAgentHardFloor(c) {
 			return codeAgentForbidden, map[string]any{"reason": "hard_floor", "capability": cp}
@@ -108,8 +110,64 @@ func agentCapCheck(role domain.CapabilitySet, a *domain.AgentContext, o *specops
 			return codeForbidden, map[string]any{"capability": cp, "reason": "token_scope"}
 		}
 	}
-	if o.Destructive && !a.Ceiling.Destructive {
+	if destructiveCall(c) && !a.Ceiling.Destructive {
 		return codeForbidden, map[string]any{"capability": "destructive", "reason": "token_scope"}
+	}
+	return "", nil
+}
+
+// destructiveCall is the registry's destructive flag, plus the calls
+// that contain a move: issue.adopt {relocate} is SPEC-AI's `destructive`
+// scope (SPEC-PROJECTS-V2 §7.1).
+func destructiveCall(c checkedOp) bool {
+	return c.reg.Destructive || (c.call.Op == "issue.adopt" && adoptRelocates(c.call.Args))
+}
+
+// protectedMetaKeys are frontmatter keys no agent writes through
+// note.meta.set: a retired or minted key would forge or recycle an issue
+// key (SPEC-PROJECTS-V2 §7.1).
+var protectedMetaKeys = map[string]bool{"key": true, "released_key": true, "legacy_key": true}
+
+// agentCallRefused is the agent-only refusals that depend on a call's
+// arguments (SPEC-PROJECTS-V2 §7.1): project rules (what future creates
+// do) and the key properties are a person's. "" = allowed.
+func (s *Service) agentCallRefused(ctx context.Context, vaultID uuid.UUID, c checkedOp) (string, map[string]any) {
+	switch c.call.Op {
+	case "project.set":
+		var a struct {
+			Field string `json:"field"`
+		}
+		_ = json.Unmarshal(c.call.Args, &a)
+		if a.Field == "rules" {
+			return codeAgentForbidden, map[string]any{"reason": "project_rules", "op_index": c.idx}
+		}
+	case "note.meta.set":
+		var a struct {
+			Set   map[string]json.RawMessage `json:"set"`
+			Unset []string                   `json:"unset"`
+		}
+		_ = json.Unmarshal(c.call.Args, &a)
+		keys := append([]string(nil), a.Unset...)
+		for k := range a.Set {
+			keys = append(keys, k)
+		}
+		for _, k := range keys {
+			if protectedMetaKeys[k] {
+				return codeAgentForbidden, map[string]any{"reason": "protected_key", "key": k, "op_index": c.idx}
+			}
+		}
+		for _, k := range keys {
+			if k != "rules" {
+				continue
+			}
+			if n, err := s.resolveOpNote(ctx, vaultID, c.call.Note); err == nil {
+				if front, err := s.noteFront(ctx, vaultID, n); err == nil {
+					if kind, _ := front["lumi"].(string); kind == "project" {
+						return codeAgentForbidden, map[string]any{"reason": "project_rules", "key": k, "op_index": c.idx}
+					}
+				}
+			}
+		}
 	}
 	return "", nil
 }
@@ -143,7 +201,7 @@ func addsRemoteURL(ops []OpCall) bool {
 func (s *Service) agentConfirm(ctx context.Context, vaultID uuid.UUID, caller OpsCaller, a *domain.AgentContext, req OpsRequest, checked []checkedOp) (bool, int, OpsResponse) {
 	var reasons []string
 	for _, c := range checked {
-		if c.reg.Destructive {
+		if destructiveCall(c) {
 			reasons = append(reasons, domain.ConfirmReasonDestructive)
 			break
 		}

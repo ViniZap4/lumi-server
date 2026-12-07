@@ -54,6 +54,8 @@ func opStatus(code string) int {
 		return http.StatusConflict
 	case ops.ErrNotFound:
 		return http.StatusNotFound
+	case codeResyncRequired:
+		return http.StatusGone
 	case codeForbidden, codeMirrorReadOnly:
 		return http.StatusForbidden
 	case codeRateLimited:
@@ -88,6 +90,8 @@ func opMessagePT(code string) string {
 		return "Não foi possível interpretar o conteúdo desta nota."
 	case ops.ErrNotFound:
 		return "Nota não encontrada."
+	case codeResyncRequired:
+		return "O índice está antigo demais. Releia o livro."
 	case ops.ErrUnsupportedModel:
 		return "Esta operação não vale para o modelo de projetos deste livro."
 	case codeLineageChanged:
