@@ -89,6 +89,7 @@ func bookSettingsOf(ctx ops.Ctx) domain.BookSettings {
 			bs.Issues = &domain.IssuesSettings{Prefix: p.Prefix, Seq: p.Seq}
 		}
 	}
+	bs.Timezone = ctx.TZ
 	for _, s := range ctx.IssueStatuses {
 		bs.IssueStatuses = append(bs.IssueStatuses, domain.IssueStatus(s))
 	}
@@ -180,7 +181,7 @@ func maskIDs(es []ops.WireEdit) []ops.WireEdit {
 	return out
 }
 
-func stepEq(got StepResult, want ops.Step) bool {
+func stepEq(got StepResult, want ops.Step, withClock bool) bool {
 	norm := func(e *[]ops.WireEdit) []ops.WireEdit {
 		if e == nil {
 			return []ops.WireEdit{}
@@ -196,6 +197,19 @@ func stepEq(got StepResult, want ops.Step) bool {
 		gotKind = "markdown"
 	}
 	wantEdits, wantInv := maskIDs(want.Edits), maskIDs(want.Inverse)
+	if !withClock && got.Meta != nil && got.Create {
+		// the executor always stamps created_at (its clock is the server's);
+		// a vector without ctx.now does not pin it
+		set := map[string]any{}
+		for k, v := range got.Meta.Set {
+			if k != "created_at" {
+				set[k] = v
+			}
+		}
+		m := *got.Meta
+		m.Set = set
+		got.Meta = &m
+	}
 	return got.Note == want.Note && got.Create == want.Create && got.MoveTo == want.MoveTo && gotKind == wantKind &&
 		jsonEq(norm(got.Edits), wantEdits) && jsonEq(norm(got.Inverse), wantInv) &&
 		jsonEq(got.Meta, want.Meta) && jsonEq(got.MetaInverse, want.MetaInverse)
@@ -211,6 +225,9 @@ func runP2(t *testing.T, base map[string]ops.NoteIn, c p2Case) *opsFixture {
 	}
 	if c.Name == "unsupported_model/sprint.plan" {
 		t.Skip("the vector's args (cards: []) fail the registry schema before the planner answers")
+	}
+	if c.Op == "issue.list" && strings.Contains(c.Name, "since") {
+		t.Skip("the planner refuses since; the executor serves it (TestIssueListSince*)")
 	}
 	if ctx.Neighbors != nil || ctx.Frontmatter == ops.FrontmatterInline {
 		t.Skip("a ctx the executor derives itself (neighbors) or inline frontmatter")
@@ -228,6 +245,12 @@ func runP2(t *testing.T, base map[string]ops.NoteIn, c p2Case) *opsFixture {
 		day, _ := time.Parse("2006-01-02", ctx.Today)
 		noon := day.Add(15 * time.Hour) // 12:00 in São Paulo
 		f.svc.now = func() time.Time { return noon }
+	}
+	if ctx.Now != "" {
+		// the executor's clock is the server's: the vector's instant
+		if at, ok := ops.ParseInstant(ctx.Now, ctx.TZ); ok {
+			f.svc.now = func() time.Time { return at }
+		}
 	}
 	book := p2Book(base, c)
 	paths := make([]string, 0, len(book))
@@ -265,7 +288,7 @@ func runP2(t *testing.T, base map[string]ops.NoteIn, c p2Case) *opsFixture {
 		t.Fatalf("%d steps, want %d:\n%s", len(res.Steps), len(c.Expect.Steps), r.raw)
 	}
 	for i, st := range res.Steps {
-		if !stepEq(st, c.Expect.Steps[i]) {
+		if !stepEq(st, c.Expect.Steps[i], ctx.Now != "") {
 			got, _ := json.Marshal(st)
 			want, _ := json.Marshal(c.Expect.Steps[i])
 			t.Fatalf("step %d differs:\n got  %s\n want %s", i, got, want)

@@ -20,7 +20,7 @@ type v2Fixture struct {
 	settings *memSettings
 }
 
-func newV2Fixture(t *testing.T) *v2Fixture {
+func newV2Fixture(t testing.TB) *v2Fixture {
 	t.Helper()
 	f := newOpsFixture(t)
 	f.res.set(f.user, domain.Role{Name: "Admin", Capabilities: domain.SeedRoles()["Admin"]})

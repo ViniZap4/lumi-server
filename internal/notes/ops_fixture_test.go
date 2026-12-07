@@ -209,7 +209,7 @@ func (r *opsResolver) set(u uuid.UUID, role domain.Role) {
 }
 
 type opsFixture struct {
-	t      *testing.T
+	t      testing.TB
 	svc    *Service
 	hub    *wsync.Hub
 	yjs    *opsYjs
@@ -226,7 +226,7 @@ type opsFixture struct {
 	nowFunc  func() time.Time
 }
 
-func newOpsFixture(t *testing.T) *opsFixture {
+func newOpsFixture(t testing.TB) *opsFixture {
 	t.Helper()
 	mgr, err := fs.NewManager(t.TempDir())
 	if err != nil {
