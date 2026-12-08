@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -260,7 +261,7 @@ func (h *Handler) upgradeGuard(c *fiber.Ctx) error {
 	}
 	// Clone: Fiber strings alias the reusable request buffer and these
 	// values outlive the handler (Locals read by the socket goroutine).
-	noteID := strings.Clone(strings.TrimSpace(c.Params("id")))
+	noteID := strings.TrimSpace(pathParam(c, "id"))
 	vaultID, verr := uuid.Parse(c.Params("vault"))
 	var rej *rejection
 	var uid uuid.UUID
@@ -414,7 +415,7 @@ func (h *Handler) issueTicket(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid_vault_id"})
 	}
-	noteID := strings.TrimSpace(c.Params("id"))
+	noteID := strings.TrimSpace(pathParam(c, "id"))
 	if noteID == "" || strings.ContainsAny(noteID, "/\\") {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "not_found"})
 	}
@@ -749,4 +750,14 @@ func originAllowed(allowed []string, origin string) bool {
 		}
 	}
 	return false
+}
+
+// pathParam is c.Params(name) percent-decoded (LUMI-256: Fiber keeps
+// non-ASCII note ids escaped). A fresh string, safe to keep.
+func pathParam(c *fiber.Ctx, name string) string {
+	raw := c.Params(name)
+	if v, err := url.PathUnescape(raw); err == nil {
+		return v
+	}
+	return strings.Clone(raw)
 }

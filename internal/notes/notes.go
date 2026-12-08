@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -1414,7 +1415,10 @@ func toDTO(n domain.Note) noteDTO {
 // path-separators (defence in depth — capguard.WithVaultID has already
 // resolved the vault UUID).
 func noteIDParam(c *fiber.Ctx) (string, error) {
-	raw := strings.TrimSpace(c.Params("id"))
+	// Fiber leaves params percent-encoded: an id with non-ASCII letters
+	// ("projetos-visão-geral") arrived as "projetos-vis%C3%A3o-geral" and
+	// every read answered 404 (LUMI-256).
+	raw := strings.TrimSpace(PathParam(c, "id"))
 	if raw == "" || strings.ContainsAny(raw, "/\\") {
 		_ = c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_note_id"})
 		return "", domain.ErrValidation
@@ -1903,4 +1907,15 @@ func mapErr(c *fiber.Ctx, err error) error {
 	default:
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
 	}
+}
+
+// PathParam is c.Params(name) percent-decoded (the raw value when it is not
+// valid escaping). The result is a fresh string, safe to keep after the
+// handler returns.
+func PathParam(c *fiber.Ctx, name string) string {
+	raw := c.Params(name)
+	if v, err := url.PathUnescape(raw); err == nil {
+		return v
+	}
+	return strings.Clone(raw)
 }

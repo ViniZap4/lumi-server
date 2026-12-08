@@ -2,7 +2,9 @@ package publish
 
 import (
 	"errors"
+	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -120,7 +122,7 @@ func (h *Handlers) note(c *fiber.Ctx) error {
 	if !ok {
 		return err
 	}
-	n, err := h.svc.Note(c.UserContext(), b, c.Params("id"))
+	n, err := h.svc.Note(c.UserContext(), b, pathParam(c, "id"))
 	if err != nil {
 		return h.notFound(c)
 	}
@@ -166,4 +168,14 @@ func (l *windowLimiter) allow(key string, now time.Time) (bool, time.Duration) {
 	}
 	w.n++
 	return true, 0
+}
+
+// pathParam is c.Params(name) percent-decoded (LUMI-256: Fiber keeps
+// non-ASCII note ids escaped). A fresh string, safe to keep.
+func pathParam(c *fiber.Ctx, name string) string {
+	raw := c.Params(name)
+	if v, err := url.PathUnescape(raw); err == nil {
+		return v
+	}
+	return strings.Clone(raw)
 }
