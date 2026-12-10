@@ -232,6 +232,7 @@ func planTaskToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 	var a struct {
 		Task    LineAddr `json:"task"`
 		Checked *bool    `json:"checked"`
+		followArg
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, err
@@ -260,7 +261,7 @@ func planTaskToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 			sym = set.DoneSymbol()
 		}
 	}
-	return planTaskStatusChange(text, ls, i, sym, nil, ctx)
+	return withTaskFollow(text, ls, i, ctx, a.followArg)(planTaskStatusChange(text, ls, i, sym, nil, ctx))
 }
 
 // planTaskStatusChange rewrites task i's status character (and modifier

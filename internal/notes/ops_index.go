@@ -123,10 +123,54 @@ func (rs *runState) execIssueSince(ctx context.Context, c checkedOp, since int64
 		if e := v.b.byID[r.ID]; e != nil && e.meta != nil {
 			row["meta"] = e.meta
 		}
+		if e := v.b.byID[r.ID]; e != nil && e.tasks != nil {
+			row["tasks"] = taskView(e.tasks, rs.today, true)
+		}
 		rows = append(rows, row)
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i]["change_seq"].(int) < rows[j]["change_seq"].(int) })
 	rs.results[c.idx] = OpResult{OK: true, Op: c.call.Op, Result: map[string]any{
 		"rows": rows, "removed": d.Removed, "head": d.Head, "more": d.More, "index_schema": IssueIndexSchema,
 	}}
+}
+
+// taskView is an issue row's `tasks` (SPEC-QUADRO-VIVO §6.3): the counts
+// and `late`, derived now from the open tasks' due dates and ctx.today (so
+// a day rollover needs no rescan); the sync rows also carry due_open.
+func taskView(t *domain.IssueTasks, today string, withDue bool) map[string]any {
+	late := 0
+	for _, d := range t.DueOpen {
+		if d < today {
+			late++
+		}
+	}
+	v := map[string]any{"done": t.Done, "doing": t.Doing, "todo": t.Todo, "canceled": t.Canceled, "late": late}
+	if withDue {
+		due := t.DueOpen
+		if due == nil {
+			due = []string{}
+		}
+		v["due_open"] = due
+	}
+	return v
+}
+
+// addTaskCounts adds `tasks` to every issue row of an issue.list result
+// (the view is still read-locked).
+func (rs *runState) addTaskCounts(result any, v *issueView) {
+	res, ok := result.(map[string]any)
+	if !ok {
+		return
+	}
+	rows, _ := res["rows"].([]map[string]any)
+	for _, row := range rows {
+		p, _ := row["path"].(string)
+		n, ok := v.ByPath[p]
+		if !ok {
+			continue
+		}
+		if e := v.b.byID[n.ID]; e != nil && e.tasks != nil {
+			row["tasks"] = taskView(e.tasks, rs.today, false)
+		}
+	}
 }

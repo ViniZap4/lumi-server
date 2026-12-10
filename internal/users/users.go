@@ -75,6 +75,7 @@ type Service struct {
 	federations   FederationLister
 	feed          ErasureFeed
 	aiExport      func(ctx context.Context, userID uuid.UUID) (map[string]any, error)
+	commentEraser func(ctx context.Context, userID uuid.UUID) error
 	now           func() time.Time
 }
 
@@ -90,6 +91,13 @@ func (s *Service) SetAIExport(fn func(ctx context.Context, userID uuid.UUID) (ma
 type ErasureFeed interface {
 	UserSessionsEnded(userID uuid.UUID, reason string)
 	VaultDeleted(vaultID uuid.UUID)
+}
+
+// SetCommentEraser wires the comment pseudonymisation that runs before
+// an account is erased (docs/SPEC-QUADRO-VIVO.md §10.4): the author token
+// of the user's verified comments becomes a per-book pseudonym.
+func (s *Service) SetCommentEraser(fn func(ctx context.Context, userID uuid.UUID) error) {
+	s.commentEraser = fn
 }
 
 // SetFeed wires the account feed; nil disables.
@@ -203,6 +211,13 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID, forceVaults bool, ip
 		memberVaults, _ = s.vaults.ListForUser(ctx, id)
 	}
 
+	// While the ledger still names the user: rewrite their comment headers
+	// to a pseudonym (the FK would only null the ledger rows).
+	if s.commentEraser != nil {
+		if err := s.commentEraser(ctx, id); err != nil {
+			return fmt.Errorf("comment pseudonymisation: %w", err)
+		}
+	}
 	if err := s.repo.Delete(ctx, id, forceVaults); err != nil {
 		return err
 	}

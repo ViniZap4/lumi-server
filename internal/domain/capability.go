@@ -17,7 +17,10 @@ const (
 	CapNoteEdit   Capability = "note.edit"
 	CapNoteDelete Capability = "note.delete"
 	CapNoteMove   Capability = "note.move"
-	CapNoteAll    Capability = "note.*"
+	// CapNoteComment writes comments through the comment.* ops only
+	// (docs/SPEC-QUADRO-VIVO.md §10.3).
+	CapNoteComment Capability = "note.comment"
+	CapNoteAll     Capability = "note.*"
 
 	CapMembersInvite Capability = "members.invite"
 	CapMembersManage Capability = "members.manage"
@@ -83,9 +86,9 @@ func SeedRoles() map[string]CapabilitySet {
 	return map[string]CapabilitySet{
 		"Admin": {CapAll},
 		"Editor": {
-			CapNoteRead, CapNoteCreate, CapNoteEdit, CapNoteDelete, CapNoteMove,
+			CapNoteRead, CapNoteCreate, CapNoteEdit, CapNoteDelete, CapNoteMove, CapNoteComment,
 		},
 		"Viewer":    {CapNoteRead},
-		"Commenter": {CapNoteRead}, // upgraded when comments ship (post-v2.0)
+		"Commenter": {CapNoteRead, CapNoteComment},
 	}
 }

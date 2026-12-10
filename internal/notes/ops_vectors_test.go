@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,7 +81,9 @@ func TestOps_SpecVectorsThroughExecutor(t *testing.T) {
 			if v.Ctx != nil {
 				ctx = *v.Ctx
 			}
-			if ctx.Frontmatter == ops.FrontmatterInline || ctx.Seed != "" || ctx.Stamp != nil {
+			// ctx.agent needs an ai:* origin (an lpk_ token): ops_quadro_test
+			// covers the agent marker through the agent path
+			if ctx.Frontmatter == ops.FrontmatterInline || ctx.Seed != "" || ctx.Stamp != nil || ctx.Agent {
 				skipped++
 				continue
 			}
@@ -95,8 +98,20 @@ func TestOps_SpecVectorsThroughExecutor(t *testing.T) {
 				for _, s := range ctx.TaskStatuses {
 					bs.TaskStatuses = append(bs.TaskStatuses, domain.TaskStatus{Symbol: s.Symbol, Name: s.Name, Type: s.Type, Next: s.Next, Icon: s.Icon, Tone: s.Tone})
 				}
+				vectorQuadroSettings(&bs, ctx)
 				f.svc.SetBookSettings(staticSettings{f.vault.ID: bs})
-				if ctx.Today != "" {
+				// the comment author is the session's username (§10.2)
+				f.username = "vinizap"
+				if strings.HasPrefix(v.Op, "comment.") {
+					f.username = ctx.Author
+				}
+				if ctx.Now != "" {
+					at, ok := ops.ParseInstant(ctx.Now, bs.Zone())
+					if !ok {
+						t.Fatalf("ctx.now %q", ctx.Now)
+					}
+					f.svc.now = func() time.Time { return at }
+				} else if ctx.Today != "" {
 					day, _ := time.Parse("2006-01-02", ctx.Today)
 					noon := day.Add(15 * time.Hour) // 12:00 in São Paulo
 					f.svc.now = func() time.Time { return noon }
@@ -148,6 +163,10 @@ func TestOps_SpecVectorsThroughExecutor(t *testing.T) {
 					t.Fatalf("edits %v inverse %v, want %v %v", *res.Edits, *res.Inverse, v.Expect.Edits, v.Expect.Inverse)
 				}
 				gotResult, wantResult := res.Result, v.Expect.Result
+				if v.Op == "comment.list" {
+					// the executor adds `verified` (the ledger, §10.2)
+					gotResult = withoutDeep(gotResult, "verified")
+				}
 				if v.Op == "note.read" {
 					// The server's note carries its own frontmatter (id,
 					// created_at, updated_at) in note.read's meta.
@@ -206,4 +225,61 @@ func TestOps_PlannerPanicGuard(t *testing.T) {
 		t.Fatalf("%d %s", r.status, r.raw)
 	}
 	_ = context.Background()
+}
+
+// vectorQuadroSettings maps a vector's planning context onto the book
+// settings the executor derives it from (SPEC-QUADRO-VIVO §14).
+func vectorQuadroSettings(bs *domain.BookSettings, c ops.Ctx) {
+	if c.TZ != "" {
+		bs.Timezone = c.TZ
+	}
+	if c.Projects != nil {
+		bs.Projects = &domain.ProjectsSettings{Model: c.Projects.Model}
+	}
+	for _, st := range c.IssueStatuses {
+		bs.IssueStatuses = append(bs.IssueStatuses, domain.IssueStatus(st))
+	}
+	quadroIssueSettings(bs, c)
+}
+
+// quadroIssueSettings maps ctx.flow_policy, trail, follow and the comments
+// heading onto the book settings.
+func quadroIssueSettings(bs *domain.BookSettings, c ops.Ctx) {
+	is := domain.IssuesSettings{}
+	if bs.Issues != nil {
+		is = *bs.Issues
+	}
+	is.FlowPolicy, is.Trail = c.FlowPolicy, c.Trail
+	if f := c.Follow; f != nil {
+		is.Follow = &domain.FollowSetting{Off: f.Off, Rule: map[string]*string{"started": f.Started, "all_done": f.AllDone, "reopened": f.Reopened}}
+	}
+	if is != (domain.IssuesSettings{}) {
+		bs.Issues = &is
+	}
+	if c.CommentsHeading != "" {
+		bs.Comments = &domain.CommentsSettings{Heading: c.CommentsHeading}
+	}
+}
+
+// withoutDeep drops key from every object of a JSON value.
+func withoutDeep(v any, key string) any {
+	raw, _ := json.Marshal(v)
+	var x any
+	_ = json.Unmarshal(raw, &x)
+	var walk func(any) any
+	walk = func(v any) any {
+		switch t := v.(type) {
+		case map[string]any:
+			delete(t, key)
+			for k, e := range t {
+				t[k] = walk(e)
+			}
+		case []any:
+			for i, e := range t {
+				t[i] = walk(e)
+			}
+		}
+		return v
+	}
+	return walk(x)
 }

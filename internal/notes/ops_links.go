@@ -114,9 +114,33 @@ func (rs *runState) linkInput(ctx context.Context, c checkedOp, all []domain.Not
 	want := map[string]bool{}
 	var needles []string // folded substrings a candidate's file holds
 	scanAll := false
+	refPart := c.call.Op == "links.convert" && str("part") == "frontmatter"
+	if d, _ := a["dry_run"].(bool); d && !rs.req.DryRun {
+		// an op-level dry_run alone would still write: the request's
+		// dry_run is the one that writes nothing
+		return in, nil, nil, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": "dry_run is set on the request"})
+	}
+	if c.call.Op == "links.convert" && rs.req.DryRun {
+		// the request-level dry_run reaches the planner: a frontmatter
+		// conversion then lists every planned rewrite (result.changes)
+		a["dry_run"] = true
+		args, _ = json.Marshal(a)
+	}
 	switch c.call.Op {
 	case "links.convert":
-		if str("scope") == "note" {
+		if refPart {
+			// frontmatter references resolve kind-scoped: every note's
+			// `lumi:` kind is read; the notes holding a reference key load
+			scanAll = true
+			if str("scope") == "note" {
+				p := noteRefPath(str("note"), byPath)
+				if p != str("note") {
+					a["note"] = p
+					args, _ = json.Marshal(a)
+				}
+				want[p] = true
+			}
+		} else if str("scope") == "note" {
 			p := noteRefPath(str("note"), byPath)
 			if p != str("note") {
 				a["note"] = p
@@ -150,15 +174,28 @@ func (rs *runState) linkInput(ctx context.Context, c checkedOp, all []domain.Not
 	if err != nil {
 		return in, nil, nil, newOpError(codeInternal, nil)
 	}
+	// fronts: the frontmatter of every scanned markdown note, for the
+	// kind-scoped reference indexes and the reference keys themselves
+	// (SPEC-PROJECTS-V2 §3.4, SPEC-OPS §7.8)
+	fronts := map[string]map[string]any{}
 	for _, n := range all {
 		md := strings.HasSuffix(strings.ToLower(n.Path), domain.NoteExtMarkdown)
 		canvas := domain.IsCanvasPath(n.Path)
-		if want[n.Path] || !scanAll || (!md && !(canvas && c.call.Op == "note.move")) {
+		if !scanAll || (!md && !(canvas && c.call.Op == "note.move")) {
 			continue
 		}
-		_, body, err := s.fs.ReadNote(v.Slug, n.Path)
+		front, body, err := s.fs.ReadNote(v.Slug, n.Path)
 		if err != nil {
 			continue // no file yet: nothing to rewrite
+		}
+		if md && len(front) > 0 {
+			fronts[n.Path] = jsonMeta(front)
+			if hasRefKey(fronts[n.Path], needles, refPart) {
+				want[n.Path] = true
+			}
+		}
+		if want[n.Path] || refPart {
+			continue
 		}
 		f := foldLink(string(body))
 		for _, nd := range needles {
@@ -190,12 +227,12 @@ func (rs *runState) linkInput(ctx context.Context, c checkedOp, all []domain.Not
 			}
 			return in, nil, nil, newOpError(codeInternal, nil)
 		}
-		meta := titleMeta(n)
-		if c.call.Op == "note.move" && p == noteRefPath(str("path"), byPath) && rs.bs.ProjectsModel() == 2 {
-			// a model-2 book: moving a project, cycle or release note records
-			// its old name in `aliases`, so the planner reads its frontmatter
+		meta := withTitle(fronts[p], n)
+		if _, ok := fronts[p]; !ok && c.call.Op == "note.move" && p == noteRefPath(str("path"), byPath) {
+			// the moved note's own frontmatter: its references, and in a
+			// model-2 book its old name recorded in `aliases`
 			if front, ferr := s.noteFront(ctx, rs.vaultID, n); ferr == nil && len(front) > 0 {
-				meta = jsonMeta(front)
+				meta = withTitle(jsonMeta(front), n)
 			}
 		}
 		in.Notes[p] = ops.NoteIn{Text: text, Meta: meta}
@@ -206,9 +243,69 @@ func (rs *runState) linkInput(ctx context.Context, c checkedOp, all []domain.Not
 		if _, ok := in.Notes[n.Path]; ok || !strings.HasSuffix(strings.ToLower(n.Path), domain.NoteExtMarkdown) {
 			continue
 		}
-		in.Notes[n.Path] = ops.NoteIn{Meta: titleMeta(n)}
+		meta := titleMeta(n)
+		if k, ok := fronts[n.Path]["lumi"]; ok {
+			// the kind-scoped reference indexes need every note's kind
+			if meta == nil {
+				meta = map[string]any{}
+			}
+			meta["lumi"] = k
+		}
+		in.Notes[n.Path] = ops.NoteIn{Meta: meta}
 	}
 	return in, args, epochs, nil
+}
+
+// frontRefKeys are the frontmatter reference keys (spec refpaths.go).
+var frontRefKeys = []string{"projects", "parent", "cycle", "release", "epic", "milestone"}
+
+// hasRefKey: front holds a reference key, and (unless anyRef) one of its
+// values folds to a string holding a needle.
+func hasRefKey(front map[string]any, needles []string, anyRef bool) bool {
+	for _, k := range frontRefKeys {
+		v, ok := front[k]
+		if !ok {
+			continue
+		}
+		if anyRef {
+			return true
+		}
+		var vals []string
+		switch x := v.(type) {
+		case string:
+			vals = []string{x}
+		case []any:
+			for _, e := range x {
+				if s, ok := e.(string); ok {
+					vals = append(vals, s)
+				}
+			}
+		}
+		for _, s := range vals {
+			f := foldLink(s)
+			for _, nd := range needles {
+				if nd != "" && strings.Contains(f, nd) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// withTitle is front plus the note row's title when front names none.
+func withTitle(front map[string]any, n domain.Note) map[string]any {
+	if front == nil {
+		return titleMeta(n)
+	}
+	out := make(map[string]any, len(front)+1)
+	for k, v := range front {
+		out[k] = v
+	}
+	if _, ok := out["title"]; !ok && strings.TrimSpace(n.Title) != "" {
+		out["title"] = n.Title
+	}
+	return out
 }
 
 func titleMeta(n domain.Note) map[string]any {

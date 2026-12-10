@@ -1890,7 +1890,7 @@
       }
     },
     {
-      "name": "relocate/a-parent-with-a-stale-path-still-resolves-by-key",
+      "name": "relocate/a-parent-wikilink-that-would-break-follows-the-move",
       "op": "issue.relocate",
       "ctx": {
         "me": "vinizap",
@@ -2022,6 +2022,21 @@
             "kind": "markdown",
             "edits": [],
             "inverse": []
+          },
+          {
+            "note": "Issues/LUMI-55 Filha.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "parent": "Issues/2026/11/LUMI-50 Antiga.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "parent": "[[Issues/LUMI-50 Antiga]]"
+              }
+            }
           }
         ],
         "result": {
@@ -2034,7 +2049,7 @@
               "source": "created_at"
             }
           ],
-          "rewritten": 0,
+          "rewritten": 1,
           "skipped": 0
         }
       }

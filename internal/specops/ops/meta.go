@@ -33,6 +33,8 @@ var MetaKeys = map[string]bool{
 	"closed_at": true, "aliases": true, "scope": true, "filter": true, "released_at": true,
 	// 1.8.0: project rules (§3.6) and the retired key of a released issue (§7.1)
 	"rules": true, "released_key": true,
+	// 1.9.0: the stage history and the note-board flow (SPEC-QUADRO-VIVO §5, §2.2)
+	"trail": true, "lumi-flow": true,
 	// written only by project.migrate (SPEC-PROJECTS-V2 §9)
 	"legacy": true, "legacy_key": true, "legacy_workflow": true,
 }
@@ -197,8 +199,24 @@ func parseYAMLScalar(s string) any {
 		if inner == "" {
 			return out
 		}
-		for _, p := range strings.Split(inner, ",") {
+		for _, p := range splitFlowItems(inner) {
 			out = append(out, parseYAMLScalar(strings.TrimSpace(p)))
+		}
+		return out
+	case strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}") && !strings.HasPrefix(s, "{{"):
+		// a flow map (`{Revisão: [Concluído, Reprovado]}`); anything that
+		// is not `key: value` pairs stays the plain string it was
+		inner := strings.TrimSpace(s[1 : len(s)-1])
+		out := map[string]any{}
+		if inner == "" {
+			return out
+		}
+		for _, p := range splitFlowItems(inner) {
+			k, v, ok := splitFlowPair(strings.TrimSpace(p))
+			if !ok {
+				return s
+			}
+			out[k] = parseYAMLScalar(v)
 		}
 		return out
 	}
@@ -206,6 +224,69 @@ func parseYAMLScalar(s string) any {
 		return f
 	}
 	return s
+}
+
+// splitFlowItems splits the inside of a flow collection at its top-level
+// commas: commas inside nested [..] / {..} and quoted scalars stay
+// (`[ [A], [B, C] ]` is two items, not three; SPEC-QUADRO-VIVO §2.2).
+func splitFlowItems(s string) []string {
+	var out []string
+	depth, start := 0, 0
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote != 0:
+			if c == '\\' && quote == '"' && i+1 < len(s) {
+				i++
+			} else if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '\'':
+			if strings.TrimSpace(s[start:i]) == "" {
+				quote = c
+			}
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			if depth > 0 {
+				depth--
+			}
+		case c == ',' && depth == 0:
+			out = append(out, s[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, s[start:])
+}
+
+// splitFlowPair splits a flow-map entry `key: value` at its first
+// top-level `: ` (or a trailing `:`); the key may be quoted.
+func splitFlowPair(s string) (string, string, bool) {
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case (c == '"' || c == '\'') && i == 0:
+			quote = c
+		case c == '[' || c == '{':
+			return "", "", false
+		case c == ':' && (i+1 == len(s) || s[i+1] == ' ' || s[i+1] == '\t'):
+			k := strings.TrimSpace(s[:i])
+			if k == "" {
+				return "", "", false
+			}
+			if kv, ok := parseYAMLScalar(k).(string); ok {
+				k = kv
+			}
+			return k, strings.TrimSpace(s[i+1:]), true
+		}
+	}
+	return "", "", false
 }
 
 var (
@@ -225,8 +306,10 @@ func yamlNumberLike(s string) bool {
 }
 
 func yamlString(s string) string {
+	// a note path (`Projetos/Web.md`, the written form of a reference,
+	// SPEC-PROJECTS-V2 §3.4) is always double-quoted
 	if reYAMLPlain.MatchString(s) && !strings.HasSuffix(s, " ") && !yamlNumberLike(s) &&
-		!isYAMLKeyword(s) && !isoDate(s) {
+		!isYAMLKeyword(s) && !isoDate(s) && !strings.HasSuffix(strings.ToLower(s), ".md") {
 		return s
 	}
 	if isoDate(s) {

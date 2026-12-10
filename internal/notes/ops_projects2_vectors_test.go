@@ -197,6 +197,11 @@ func stepEq(got StepResult, want ops.Step, withClock bool) bool {
 		gotKind = "markdown"
 	}
 	wantEdits, wantInv := maskIDs(want.Edits), maskIDs(want.Inverse)
+	if !withClock {
+		// the executor always has a clock, so every status write records
+		// the trail (SPEC-QUADRO-VIVO §5.2); a vector without ctx.now pins none
+		got.Meta, got.MetaInverse = withoutMetaKey(got.Meta, "trail"), withoutMetaKey(got.MetaInverse, "trail")
+	}
 	if !withClock && got.Meta != nil && got.Create {
 		// the executor always stamps created_at (its clock is the server's);
 		// a vector without ctx.now does not pin it
@@ -236,7 +241,9 @@ func runP2(t *testing.T, base map[string]ops.NoteIn, c p2Case) *opsFixture {
 	f.t = t
 	f.res.set(f.user, domain.Role{Name: "Admin", Capabilities: domain.SeedRoles()["Admin"]})
 	settings := newMemSettings()
-	settings.put(f.vault.ID, bookSettingsOf(ctx))
+	bs := bookSettingsOf(ctx)
+	quadroIssueSettings(&bs, ctx)
+	settings.put(f.vault.ID, bs)
 	f.svc.SetBookSettings(settings)
 	if ctx.Me != "" {
 		f.username = ctx.Me
@@ -294,8 +301,13 @@ func runP2(t *testing.T, base map[string]ops.NoteIn, c p2Case) *opsFixture {
 			t.Fatalf("step %d differs:\n got  %s\n want %s", i, got, want)
 		}
 	}
-	if !jsonEq(res.Result, c.Expect.Result) {
-		got, _ := json.Marshal(res.Result)
+	gotRes := res.Result
+	if c.Op == "issue.list" {
+		// the executor adds the index's task counts (SPEC-QUADRO-VIVO §6.3)
+		gotRes = withoutDeep(gotRes, "tasks")
+	}
+	if !jsonEq(gotRes, c.Expect.Result) {
+		got, _ := json.Marshal(gotRes)
 		want, _ := json.Marshal(c.Expect.Result)
 		t.Fatalf("result differs:\n got  %s\n want %s", got, want)
 	}
@@ -318,4 +330,29 @@ func TestProjects2_OpsVectorsThroughExecutor(t *testing.T) {
 			runP2(t, d.Fixture, c)
 		})
 	}
+}
+
+// withoutMetaKey drops key from a meta patch (set and unset).
+func withoutMetaKey(p *ops.MetaPatch, key string) *ops.MetaPatch {
+	if p == nil {
+		return nil
+	}
+	out := &ops.MetaPatch{}
+	for k, v := range p.Set {
+		if k != key {
+			if out.Set == nil {
+				out.Set = map[string]any{}
+			}
+			out.Set[k] = v
+		}
+	}
+	for _, k := range p.Unset {
+		if k != key {
+			out.Unset = append(out.Unset, k)
+		}
+	}
+	if out.Set == nil && out.Unset == nil {
+		return nil
+	}
+	return out
 }

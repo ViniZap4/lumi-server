@@ -18,6 +18,9 @@ package notes
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"math"
 	"path"
@@ -66,9 +69,31 @@ type issueEntry struct {
 	// retired: not an indexed kind but carries released_key / legacy_key,
 	// which the planners read to keep a retired number retired.
 	retired bool
+	// tasks are an issue's body task counts (SPEC-QUADRO-VIVO §6.3).
+	tasks *domain.IssueTasks
+	// km is the kind-index subset of the frontmatter (SPEC-CORES-TIPOS
+	// §3.1) of any note, served as `meta` by the note list and /changes.
+	km *domain.KindMeta
 }
 
+// held: the entry is a planner row (an indexed kind or retired).
 func (e *issueEntry) held() bool { return e.kind != "" || e.retired }
+
+// persisted: the entry has a stored row (a planner row, or a plain note
+// with kind meta: a board, a table view, an unknown `lumi:` value).
+func (e *issueEntry) persisted() bool { return e.held() || e.km != nil }
+
+// kindMetaRow is the stored kind of a row kept only for its kind meta
+// (Meta holds the KindMeta map); never a planner row.
+const kindMetaRow = "~meta"
+
+// entryOfRow rebuilds an entry from a stored row.
+func entryOfRow(n domain.Note, r domain.IssueIndexRow) *issueEntry {
+	if r.Kind == kindMetaRow {
+		return &issueEntry{note: n, km: domain.KindMetaOf(r.Meta)}
+	}
+	return &issueEntry{note: n, kind: r.Kind, meta: r.Meta, retired: r.Kind == "", tasks: r.Tasks, km: domain.KindMetaOf(r.Meta)}
+}
 
 type bookIssueIdx struct {
 	// lock is the book's projects lock (key counter and rank, §5, §7).
@@ -86,6 +111,10 @@ type bookIssueIdx struct {
 	paths       []string
 	rows        map[string]ops.NoteIn // planner input by path (held entries only)
 	retry       map[string]domain.Note
+	// statuses is the task status registry the issue task counts use;
+	// regKey fingerprints it (a registry change recounts).
+	statuses []ops.TaskStatus
+	regKey   string
 	// stats
 	reads int // frontmatter reads since boot (tests, metrics)
 }
@@ -106,6 +135,12 @@ func (s *Service) issueBook(vaultID uuid.UUID) *bookIssueIdx {
 		s.issues.books[vaultID] = b
 	}
 	return b
+}
+
+// countsCurrent: an entry of this kind needs no recount (an issue's
+// counts were made with the current registry).
+func (b *bookIssueIdx) countsCurrent(kind string, t *domain.IssueTasks) bool {
+	return kind != "issue" || (t != nil && t.Reg == b.regKey)
 }
 
 func (b *bookIssueIdx) reset() {
@@ -179,17 +214,37 @@ func (b *bookIssueIdx) put(e *issueEntry) {
 	b.link(e)
 }
 
-// readEntry reads a note's frontmatter (not its body) and classifies it.
+// readEntry reads a note's frontmatter and classifies it; an issue's body
+// is scanned for its task counts (the first issueTaskScan bytes).
 func (s *Service) readEntry(slug string, n domain.Note, b *bookIssueIdx) (*issueEntry, bool) {
 	if strings.HasSuffix(n.Path, ".md") {
 		b.reads++
 	}
-	return s.readFrontEntry(slug, n)
+	return s.readFrontEntry(slug, n, b.statuses, b.regKey)
+}
+
+// issueTaskScan bounds the body scan of an issue (SPEC-QUADRO-VIVO §6.3).
+const issueTaskScan = 256 << 10
+
+// issueTasks counts an issue body's tasks with the registry.
+func issueTasks(body string, statuses []ops.TaskStatus, regKey string) *domain.IssueTasks {
+	p := ops.TaskProgress(body, statuses, "")
+	return &domain.IssueTasks{Done: p.Done, Doing: p.Doing, Todo: p.Todo, Canceled: p.Canceled, DueOpen: p.DueOpen, Reg: regKey}
+}
+
+// taskRegKey fingerprints the effective task status registry.
+func taskRegKey(ts []ops.TaskStatus) string {
+	if len(ts) == 0 {
+		ts = ops.DefaultTaskStatuses
+	}
+	raw, _ := json.Marshal(ts)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
 }
 
 // readFrontEntry is readEntry without the read counter (safe to call from
 // several goroutines).
-func (s *Service) readFrontEntry(slug string, n domain.Note) (*issueEntry, bool) {
+func (s *Service) readFrontEntry(slug string, n domain.Note, statuses []ops.TaskStatus, regKey string) (*issueEntry, bool) {
 	e := &issueEntry{note: n}
 	if !strings.HasSuffix(n.Path, ".md") {
 		return e, true
@@ -202,11 +257,19 @@ func (s *Service) readFrontEntry(slug string, n domain.Note) (*issueEntry, bool)
 		return e, false // unreadable now: retry on the next sync
 	}
 	classify(e, front)
+	if e.kind == "issue" {
+		body, err := s.fs.ReadNoteBody(slug, n.Path, issueTaskScan)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return e, false
+		}
+		e.tasks = issueTasks(string(body), statuses, regKey)
+	}
 	return e, true
 }
 
 // classify sets an entry's kind and meta from its frontmatter.
 func classify(e *issueEntry, front map[string]any) {
+	e.km = domain.KindMetaOf(front)
 	if k, _ := front["lumi"].(string); indexedKinds[k] {
 		e.kind, e.meta = k, jsonMeta(front)
 		return
@@ -217,7 +280,10 @@ func classify(e *issueEntry, front map[string]any) {
 }
 
 func (e *issueEntry) row() domain.IssueIndexRow {
-	return domain.IssueIndexRow{NoteID: e.note.ID, Path: e.note.Path, Kind: e.kind, ChangeSeq: e.note.ChangeSeq, Meta: e.meta}
+	if !e.held() {
+		return domain.IssueIndexRow{NoteID: e.note.ID, Path: e.note.Path, Kind: kindMetaRow, ChangeSeq: e.note.ChangeSeq, Meta: e.km.Map()}
+	}
+	return domain.IssueIndexRow{NoteID: e.note.ID, Path: e.note.Path, Kind: e.kind, ChangeSeq: e.note.ChangeSeq, Meta: e.meta, Tasks: e.tasks}
 }
 
 // syncIssues brings a book's index current (first use: load and
@@ -228,6 +294,13 @@ func (s *Service) syncIssues(ctx context.Context, vaultID uuid.UUID, b *bookIssu
 	v, err := s.vaults.GetByID(ctx, vaultID)
 	if err != nil {
 		return err
+	}
+	// the task registry the issue counts use: a change recounts (the
+	// reconcile re-reads only issues counted with another registry)
+	statuses := taskStatuses(s.settingsFor(ctx, vaultID))
+	if key := taskRegKey(statuses); key != b.regKey {
+		b.statuses, b.regKey = statuses, key
+		b.ready = false
 	}
 	if !b.ready {
 		return s.reconcileIssues(ctx, vaultID, v.Slug, b)
@@ -271,7 +344,7 @@ func (s *Service) deltaIssues(ctx context.Context, vaultID uuid.UUID, slug strin
 			last = max(last, x.seq)
 			if x.note == nil {
 				if old, ok := b.byID[x.del]; ok {
-					if old.held() {
+					if old.persisted() {
 						rm = append(rm, x.del)
 					}
 					b.unlink(old)
@@ -288,9 +361,9 @@ func (s *Service) deltaIssues(ctx context.Context, vaultID uuid.UUID, slug strin
 			old := b.byID[x.note.ID]
 			b.put(e)
 			switch {
-			case e.held():
+			case e.persisted():
 				up = append(up, e.row())
-			case old != nil && old.held():
+			case old != nil && old.persisted():
 				rm = append(rm, x.note.ID)
 			}
 		}
@@ -310,7 +383,7 @@ func (s *Service) deltaIssues(ctx context.Context, vaultID uuid.UUID, slug strin
 		if e, ok := s.readEntry(slug, n, b); ok {
 			delete(b.retry, id)
 			b.put(e)
-			if e.held() {
+			if e.persisted() {
 				up = append(up, e.row())
 			}
 		}
@@ -367,10 +440,10 @@ func (s *Service) reconcileIssues(ctx context.Context, vaultID uuid.UUID, slug s
 	var toRead []int
 	for i, n := range all {
 		slots[i].n = n
-		if old := prev[n.ID]; old != nil && old.note.ChangeSeq == n.ChangeSeq {
-			slots[i].e = &issueEntry{note: n, kind: old.kind, meta: old.meta, retired: old.retired}
-		} else if r, ok := persisted[n.ID]; ok && r.ChangeSeq == n.ChangeSeq && r.Path == n.Path {
-			slots[i].e = &issueEntry{note: n, kind: r.Kind, meta: r.Meta, retired: r.Kind == ""}
+		if old := prev[n.ID]; old != nil && old.note.ChangeSeq == n.ChangeSeq && b.countsCurrent(old.kind, old.tasks) {
+			slots[i].e = &issueEntry{note: n, kind: old.kind, meta: old.meta, retired: old.retired, tasks: old.tasks, km: old.km}
+		} else if r, ok := persisted[n.ID]; ok && r.ChangeSeq == n.ChangeSeq && r.Path == n.Path && b.countsCurrent(r.Kind, r.Tasks) {
+			slots[i].e = entryOfRow(n, r)
 		} else if _, had := persisted[n.ID]; !had && pwm > 0 && n.ChangeSeq <= pwm {
 			slots[i].e = &issueEntry{note: n} // checked plain at or before the watermark
 		} else {
@@ -395,7 +468,7 @@ func (s *Service) reconcileIssues(ctx context.Context, vaultID uuid.UUID, slug s
 					return
 				}
 				i := toRead[k]
-				slots[i].e, ok[i] = s.readFrontEntry(slug, slots[i].n)
+				slots[i].e, ok[i] = s.readFrontEntry(slug, slots[i].n, b.statuses, b.regKey)
 			}
 		}()
 	}
@@ -410,7 +483,7 @@ func (s *Service) reconcileIssues(ctx context.Context, vaultID uuid.UUID, slug s
 		if !ok[i] {
 			b.retry[slots[i].n.ID] = slots[i].n
 		}
-		if slots[i].e.held() {
+		if slots[i].e.persisted() {
 			up = append(up, slots[i].e.row())
 		}
 	}
@@ -419,7 +492,7 @@ func (s *Service) reconcileIssues(ctx context.Context, vaultID uuid.UUID, slug s
 	}
 	var rm []string
 	for id, r := range persisted {
-		if cur := b.byID[id]; cur == nil || !cur.held() {
+		if cur := b.byID[id]; cur == nil || !cur.persisted() {
 			_ = r
 			rm = append(rm, id)
 		}

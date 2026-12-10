@@ -91,9 +91,24 @@ func planLinksConvert(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, an
 		Note          string       `json:"note"`
 		Targets       []linkTarget `json:"targets"`
 		IncludeEmbeds bool         `json:"include_embeds"`
+		Part          string       `json:"part"`
+		DryRun        bool         `json:"dry_run"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, nil, err
+	}
+	switch a.Part {
+	case "", "body":
+	case "frontmatter":
+		if a.To != "" && a.To != LinkStyleMarkdown {
+			return nil, nil, errf(ErrInvalidArgs, "part frontmatter converts to markdown only: lumi never writes a wikilink into frontmatter")
+		}
+		if a.Targets != nil || a.IncludeEmbeds {
+			return nil, nil, errf(ErrInvalidArgs, "part frontmatter takes no targets or include_embeds")
+		}
+		return planRefConvert(in, a.Scope, a.Note, a.DryRun, ctx)
+	default:
+		return nil, nil, errf(ErrInvalidArgs, "part must be body or frontmatter")
 	}
 	if a.To == "" {
 		a.To = LinkStyleMarkdown
@@ -324,23 +339,62 @@ func planNoteMove(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *
 		}
 		return notes[i] < notes[j]
 	})
+	// frontmatter reference keys, kind-scoped (SPEC-PROJECTS-V2 §3.4)
+	oldKind, newKind := map[string]*LinkIndex{}, map[string]*LinkIndex{}
+	kindIx := func(kind string, after bool) *LinkIndex {
+		cache := oldKind
+		if after {
+			cache = newKind
+		}
+		if ix, ok := cache[kind]; ok {
+			return ix
+		}
+		ps := kindPaths(in, ctx, kind)
+		if after {
+			for i := range ps {
+				ps[i] = mapPath(ps[i])
+			}
+		}
+		ix := NewLinkIndex(ps)
+		cache[kind] = ix
+		return ix
+	}
+	oldKindIx := func(k string) *LinkIndex { return kindIx(k, false) }
+	newKindIx := func(k string) *LinkIndex { return kindIx(k, true) }
+
 	var steps []rawStep
 	rewritten := []rewriteCount{}
 	for _, np := range notes {
 		n := in.Notes[np]
 		var es []Edit
+		var mp *MetaPatch
+		var cur map[string]any
+		refs := 0
 		if strings.HasSuffix(strings.ToLower(np), ".canvas") {
 			es = canvasFileRewrites(n.Text, from, to)
 		} else if isMarkdownNote(np) {
 			es = moveRewrites(n.Text, bodyStart(n.Text, ctx), np, mapPath(np), from, oldIx, newIx, mapPath)
+			cur = noteMeta(n, ctx)
+			if chs := moveRefRewrites(cur, np, mapPath(np), from, mapPath, oldKindIx, newKindIx); len(chs) > 0 {
+				fe, p := planRefChanges(n.Text, ctx.inline(), cur, chs)
+				es = append(fe, es...)
+				mp, refs = p, len(chs)
+			}
+		}
+		if mp == nil {
+			cur = nil
 		}
 		if np == from {
-			steps = append(steps, rawStep{note: from, moveTo: to, kind: kindOfPath(from, n.Text), text: n.Text, edits: es})
-		} else if len(es) > 0 {
-			steps = append(steps, rawStep{note: np, text: n.Text, edits: es})
+			steps = append(steps, rawStep{note: from, moveTo: to, kind: kindOfPath(from, n.Text), text: n.Text, edits: es, meta: mp, cur: cur})
+		} else if len(es) > 0 || mp != nil {
+			steps = append(steps, rawStep{note: np, text: n.Text, edits: es, meta: mp, cur: cur})
 		}
-		if len(es) > 0 {
-			rewritten = append(rewritten, rewriteCount{Note: mapPath(np), Count: len(es)})
+		c := len(es) // inline: frontmatter values are hunks too
+		if mp != nil {
+			c += refs // external: one meta value each
+		}
+		if c > 0 {
+			rewritten = append(rewritten, rewriteCount{Note: mapPath(np), Count: c})
 		}
 	}
 	return steps, map[string]any{"from": from, "to": to, "rewritten": rewritten}, nil

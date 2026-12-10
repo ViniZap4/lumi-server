@@ -1,0 +1,1378 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "quadro",
+  "vectors": [
+    {
+      "args": {},
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Issue\n\n- [x] Especificar\n- [ ] Implementar 📅 2026-12-05\n  - [ ] Testes\n- [-] Traduzir\n\n```\n- [ ] não conta\n```\n",
+        "result": {
+          "canceled": 1,
+          "doing": 0,
+          "done": 1,
+          "due_open": [
+            "2026-12-05"
+          ],
+          "late": 1,
+          "next": {
+            "from": " ",
+            "line": 4,
+            "task": {
+              "h": "661653dd",
+              "n": 0
+            },
+            "to": "/"
+          },
+          "todo": 2,
+          "total": 3
+        }
+      },
+      "input": "# Issue\n\n- [x] Especificar\n- [ ] Implementar 📅 2026-12-05\n  - [ ] Testes\n- [-] Traduzir\n\n```\n- [ ] não conta\n```\n",
+      "name": "task.progress/counts",
+      "op": "task.progress"
+    },
+    {
+      "args": {},
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+        "result": {
+          "open": 1,
+          "threads": [
+            {
+              "replies": [
+                {
+                  "agent": false,
+                  "at": "2026-12-07 21:20",
+                  "author": "bia",
+                  "body": "Resposta.",
+                  "edited": false,
+                  "id": "c2",
+                  "line": 10,
+                  "re": "c1",
+                  "resolved": true
+                }
+              ],
+              "resolved": true,
+              "root": {
+                "agent": false,
+                "at": "2026-12-07 21:02",
+                "author": "ana",
+                "body": "Primeiro.",
+                "edited": false,
+                "id": "c1",
+                "line": 7,
+                "resolved": true
+              }
+            },
+            {
+              "replies": [],
+              "resolved": false,
+              "root": {
+                "agent": false,
+                "at": "2026-12-08 09:10",
+                "author": "ana",
+                "body": "Aberto.",
+                "edited": false,
+                "id": "c3",
+                "line": 13,
+                "resolved": false
+              }
+            }
+          ]
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.list/threads",
+      "op": "comment.list"
+    },
+    {
+      "args": {
+        "body": "Novo **ponto**."
+      },
+      "ctx": {
+        "author": "vinizap",
+        "kind": "markdown",
+        "now": "2026-12-08T10:00:00-03:00",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 202,
+            "insert": "\n> [!comment] @vinizap · 2026-12-08 10:00 ^c4\n> Novo **ponto**.\n",
+            "to": 202
+          }
+        ],
+        "inverse": [
+          {
+            "from": 202,
+            "insert": "",
+            "to": 266
+          }
+        ],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n\n> [!comment] @vinizap · 2026-12-08 10:00 ^c4\n> Novo **ponto**.\n",
+        "result": {
+          "id": "c4"
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.add/appends",
+      "op": "comment.add"
+    },
+    {
+      "args": {
+        "body": "Resumo."
+      },
+      "ctx": {
+        "agent": true,
+        "author": "vinizap",
+        "kind": "markdown",
+        "now": "2026-12-08T10:00:00-03:00",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 11,
+            "insert": "\n\n## Comentários\n\n> [!comment] @vinizap (agente) · 2026-12-08 10:00 ^c1\n> Resumo.\n",
+            "to": 11
+          }
+        ],
+        "inverse": [
+          {
+            "from": 11,
+            "insert": "",
+            "to": 93
+          }
+        ],
+        "output": "# N\n\nCorpo.\n\n## Comentários\n\n> [!comment] @vinizap (agente) · 2026-12-08 10:00 ^c1\n> Resumo.\n",
+        "result": {
+          "id": "c1"
+        }
+      },
+      "input": "# N\n\nCorpo.",
+      "name": "comment.add/agent-new-section",
+      "op": "comment.add"
+    },
+    {
+      "args": {
+        "body": "x"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.add/no-author",
+      "op": "comment.add"
+    },
+    {
+      "args": {
+        "author": "outro",
+        "body": "x"
+      },
+      "ctx": {
+        "author": "vinizap",
+        "kind": "markdown",
+        "now": "2026-12-08T10:00:00-03:00",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.add/author-arg-refused",
+      "op": "comment.add"
+    },
+    {
+      "args": {
+        "body": "Ok.",
+        "re": "c2"
+      },
+      "ctx": {
+        "author": "vinizap",
+        "kind": "markdown",
+        "now": "2026-12-08T10:00:00-03:00",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 44,
+            "insert": "",
+            "to": 45
+          },
+          {
+            "from": 99,
+            "insert": "",
+            "to": 100
+          },
+          {
+            "from": 150,
+            "insert": "\n> [!comment] @vinizap · 2026-12-08 10:00 · re ^c1 ^c4\n> Ok.\n",
+            "to": 150
+          }
+        ],
+        "inverse": [
+          {
+            "from": 44,
+            "insert": "-",
+            "to": 44
+          },
+          {
+            "from": 98,
+            "insert": "-",
+            "to": 98
+          },
+          {
+            "from": 148,
+            "insert": "",
+            "to": 209
+          }
+        ],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment] @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment] @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @vinizap · 2026-12-08 10:00 · re ^c1 ^c4\n> Ok.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+        "result": {
+          "id": "c4"
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.reply/reopens-thread",
+      "op": "comment.reply"
+    },
+    {
+      "args": {
+        "id": "c3"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 163,
+            "insert": "-",
+            "to": 163
+          }
+        ],
+        "inverse": [
+          {
+            "from": 163,
+            "insert": "",
+            "to": 164
+          }
+        ],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment]- @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+        "result": {}
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.resolve/thread",
+      "op": "comment.resolve"
+    },
+    {
+      "args": {
+        "id": "c1"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+        "result": {}
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.resolve/idempotent",
+      "op": "comment.resolve"
+    },
+    {
+      "args": {
+        "id": "c2"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 44,
+            "insert": "",
+            "to": 45
+          },
+          {
+            "from": 99,
+            "insert": "",
+            "to": 100
+          }
+        ],
+        "inverse": [
+          {
+            "from": 44,
+            "insert": "-",
+            "to": 44
+          },
+          {
+            "from": 98,
+            "insert": "-",
+            "to": 98
+          }
+        ],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment] @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment] @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+        "result": {}
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.reopen/from-reply",
+      "op": "comment.reopen"
+    },
+    {
+      "args": {
+        "id": "c9"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.resolve/unknown-id",
+      "op": "comment.resolve"
+    },
+    {
+      "args": {
+        "body": "Aberto ainda.\n\nMais.",
+        "id": "c3"
+      },
+      "ctx": {
+        "author": "vinizap",
+        "kind": "markdown",
+        "now": "2026-12-08T10:00:00-03:00",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 188,
+            "insert": "· editado ",
+            "to": 188
+          },
+          {
+            "from": 200,
+            "insert": " ainda.\n>\n> Mais",
+            "to": 200
+          }
+        ],
+        "inverse": [
+          {
+            "from": 188,
+            "insert": "",
+            "to": 198
+          },
+          {
+            "from": 210,
+            "insert": "",
+            "to": 226
+          }
+        ],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 · editado ^c3\n> Aberto ainda.\n>\n> Mais.\n",
+        "result": {
+          "id": "c3"
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.edit/body-and-mark",
+      "op": "comment.edit"
+    },
+    {
+      "args": {
+        "id": "c1"
+      },
+      "ctx": {
+        "author": "vinizap",
+        "kind": "markdown",
+        "now": "2026-12-08T10:00:00-03:00",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 32,
+            "insert": "",
+            "to": 87
+          }
+        ],
+        "inverse": [
+          {
+            "from": 32,
+            "insert": "> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n",
+            "to": 32
+          }
+        ],
+        "output": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+        "result": {
+          "deleted": true,
+          "id": "c1"
+        }
+      },
+      "input": "# Nota\n\nTexto.\n\n## Comentários\n\n> [!comment]- @ana · 2026-12-07 21:02 ^c1\n> Primeiro.\n\n> [!comment]- @bia · 2026-12-07 21:20 · re ^c1 ^c2\n> Resposta.\n\n> [!comment] @ana · 2026-12-08 09:10 ^c3\n> Aberto.\n",
+      "name": "comment.delete/root-keeps-replies",
+      "op": "comment.delete"
+    },
+    {
+      "args": {
+        "card": {
+          "h": "96d5364f",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "cycle": true,
+        "n": 1
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 77,
+            "insert": "/",
+            "to": 78
+          }
+        ],
+        "inverse": [
+          {
+            "from": 77,
+            "insert": " ",
+            "to": 78
+          }
+        ],
+        "output": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [/] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "f9bc9258",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "checked": false,
+          "n": 1,
+          "status": {
+            "symbol": "/",
+            "type": "IN_PROGRESS"
+          }
+        }
+      },
+      "input": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.task.setStatus/cycle",
+      "op": "card.task.setStatus",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "card": {
+          "h": "96d5364f",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "n": 0,
+        "symbol": "/"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 189,
+            "insert": "",
+            "to": 235
+          },
+          {
+            "from": 249,
+            "insert": "- [ ] Migrar TUI\n\t- [/] parser\n\t- [ ] goldens\n",
+            "to": 249
+          }
+        ],
+        "inverse": [
+          {
+            "from": 189,
+            "insert": "- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n",
+            "to": 189
+          },
+          {
+            "from": 203,
+            "insert": "",
+            "to": 249
+          }
+        ],
+        "output": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n\n\n## Fazendo\n\n- [ ] Migrar TUI\n\t- [/] parser\n\t- [ ] goldens\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "1f605624",
+            "i": 0,
+            "lane": "Fazendo"
+          },
+          "checked": false,
+          "follow": {
+            "from": "A fazer",
+            "to": "Fazendo",
+            "trigger": "started"
+          },
+          "n": 0,
+          "status": {
+            "symbol": "/",
+            "type": "IN_PROGRESS"
+          }
+        }
+      },
+      "input": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.task.setStatus/follow-moves-card",
+      "op": "card.task.setStatus",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "card": {
+          "h": "96d5364f",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "follow": false,
+        "n": 0,
+        "symbol": "/"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 210,
+            "insert": "/",
+            "to": 211
+          }
+        ],
+        "inverse": [
+          {
+            "from": 210,
+            "insert": " ",
+            "to": 211
+          }
+        ],
+        "output": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [/] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "card": {
+            "h": "1f605624",
+            "i": 0,
+            "lane": "A fazer"
+          },
+          "checked": false,
+          "n": 0,
+          "status": {
+            "symbol": "/",
+            "type": "IN_PROGRESS"
+          }
+        }
+      },
+      "input": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.task.setStatus/follow-false",
+      "op": "card.task.setStatus",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "card": {
+          "h": "96d5364f",
+          "i": 0,
+          "lane": "A fazer"
+        },
+        "cycle": true,
+        "n": 5
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "error": {
+          "code": "stale_address",
+          "has_fresh": true
+        }
+      },
+      "input": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "card.task.setStatus/no-such-task",
+      "op": "card.task.setStatus"
+    },
+    {
+      "args": {
+        "flow": {
+          "follow": {
+            "all_done": "Revisão",
+            "started": "Fazendo"
+          },
+          "steps": [
+            [
+              "A fazer"
+            ],
+            [
+              "Fazendo"
+            ],
+            [
+              "Revisão"
+            ],
+            [
+              "Feito"
+            ]
+          ],
+          "to": {
+            "Revisão": [
+              "Feito",
+              "Fazendo"
+            ]
+          }
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 25,
+            "insert": "lumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n",
+            "to": 25
+          }
+        ],
+        "inverse": [
+          {
+            "from": 25,
+            "insert": "",
+            "to": 172
+          }
+        ],
+        "output": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "columns": [
+            [
+              "A fazer"
+            ],
+            [
+              "Fazendo"
+            ],
+            [
+              "Revisão"
+            ],
+            [
+              "Feito"
+            ]
+          ],
+          "flow": {
+            "follow": {
+              "all_done": "Revisão",
+              "started": "Fazendo"
+            },
+            "steps": [
+              [
+                "A fazer"
+              ],
+              [
+                "Fazendo"
+              ],
+              [
+                "Revisão"
+              ],
+              [
+                "Feito"
+              ]
+            ],
+            "to": {
+              "Revisão": [
+                "Feito",
+                "Fazendo"
+              ]
+            }
+          }
+        }
+      },
+      "input": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.flow.set/canonical",
+      "op": "board.flow.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "flow": null
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 25,
+            "insert": "",
+            "to": 172
+          }
+        ],
+        "inverse": [
+          {
+            "from": 25,
+            "insert": "lumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n",
+            "to": 25
+          }
+        ],
+        "output": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "flow": null
+        }
+      },
+      "input": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.flow.set/remove",
+      "op": "board.flow.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "lane": "Revisão",
+        "title": "Em revisão"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 70,
+            "insert": "Em revisão], [Feito] ]\n  to: {Em revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Em r",
+            "to": 164
+          },
+          {
+            "from": 253,
+            "insert": "Em r",
+            "to": 254
+          }
+        ],
+        "inverse": [
+          {
+            "from": 70,
+            "insert": "Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: R",
+            "to": 173
+          },
+          {
+            "from": 262,
+            "insert": "R",
+            "to": 266
+          }
+        ],
+        "output": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Em revisão], [Feito] ]\n  to: {Em revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Em revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Em revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "lane": "Em revisão"
+        }
+      },
+      "input": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.rename/keeps-flow",
+      "op": "lane.rename",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "lane": "Revisão"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 70,
+            "insert": "Feito] ]\n  follow: {started: Fazendo, all_done: null",
+            "to": 170
+          },
+          {
+            "from": 250,
+            "insert": "",
+            "to": 263
+          }
+        ],
+        "inverse": [
+          {
+            "from": 70,
+            "insert": "Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão",
+            "to": 122
+          },
+          {
+            "from": 202,
+            "insert": "## Revisão\n\n\n",
+            "to": 202
+          }
+        ],
+        "output": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Feito] ]\n  follow: {started: Fazendo, all_done: null}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "cards": 0,
+          "lane": "Revisão"
+        }
+      },
+      "input": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  to: {Revisão: [Feito, Fazendo]}\n  follow: {started: Fazendo, all_done: Revisão}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "lane.delete/drops-from-flow",
+      "op": "lane.delete",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "flow": {
+          "steps": [
+            [
+              "A fazer"
+            ],
+            [
+              "Bloqueado"
+            ]
+          ]
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.flow.set/unknown-lane",
+      "op": "board.flow.set"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "587a3d25",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "kind": "markdown",
+        "meta": {
+          "key": "LUMI-7",
+          "lumi": "issue",
+          "status": "todo"
+        },
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 13,
+            "insert": "x",
+            "to": 14
+          }
+        ],
+        "inverse": [
+          {
+            "from": 13,
+            "insert": " ",
+            "to": 14
+          }
+        ],
+        "meta": {
+          "set": {
+            "status": "doing",
+            "trail": {
+              "at": "2026-12-08T14:00:00-03:00",
+              "path": "todo doing",
+              "returns": 0,
+              "visits": "doing:1 todo:1"
+            }
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "status": "todo"
+          },
+          "unset": [
+            "trail"
+          ]
+        },
+        "output": "# LUMI-7\n\n- [x] a\n- [ ] b\n",
+        "result": {
+          "checked": true,
+          "follow": {
+            "from": "todo",
+            "to": "doing",
+            "trigger": "started"
+          },
+          "task": {
+            "h": "7c97dd9d",
+            "n": 0
+          }
+        }
+      },
+      "input": "# LUMI-7\n\n- [ ] a\n- [ ] b\n",
+      "name": "task.toggle/issue-follow-started",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "symbol": "x",
+        "task": {
+          "h": "557a386c",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "kind": "markdown",
+        "meta": {
+          "key": "LUMI-7",
+          "lumi": "issue",
+          "status": "doing",
+          "trail": {
+            "at": "2026-12-08T13:00:00-03:00",
+            "path": "todo doing",
+            "returns": 0,
+            "visits": "doing:1 todo:1"
+          }
+        },
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 21,
+            "insert": "x",
+            "to": 22
+          }
+        ],
+        "inverse": [
+          {
+            "from": 21,
+            "insert": " ",
+            "to": 22
+          }
+        ],
+        "meta": {
+          "set": {
+            "closed_at": "2026-12-08",
+            "status": "done",
+            "trail": {
+              "at": "2026-12-08T14:00:00-03:00",
+              "path": "todo doing done",
+              "returns": 0,
+              "visits": "doing:1 done:1 todo:1"
+            }
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "status": "doing",
+            "trail": {
+              "at": "2026-12-08T13:00:00-03:00",
+              "path": "todo doing",
+              "returns": 0,
+              "visits": "doing:1 todo:1"
+            }
+          },
+          "unset": [
+            "closed_at"
+          ]
+        },
+        "output": "# LUMI-7\n\n- [x] a\n- [x] b\n",
+        "result": {
+          "checked": true,
+          "follow": {
+            "from": "doing",
+            "to": "done",
+            "trigger": "all_done"
+          },
+          "task": {
+            "h": "7997d8e4",
+            "n": 0
+          }
+        }
+      },
+      "input": "# LUMI-7\n\n- [x] a\n- [ ] b\n",
+      "name": "task.setStatus/issue-follow-all-done",
+      "op": "task.setStatus"
+    },
+    {
+      "args": {
+        "follow": false,
+        "task": {
+          "h": "587a3d25",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "kind": "markdown",
+        "meta": {
+          "key": "LUMI-7",
+          "lumi": "issue",
+          "status": "todo"
+        },
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 13,
+            "insert": "x",
+            "to": 14
+          }
+        ],
+        "inverse": [
+          {
+            "from": 13,
+            "insert": " ",
+            "to": 14
+          }
+        ],
+        "output": "# LUMI-7\n\n- [x] a\n- [ ] b\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "7c97dd9d",
+            "n": 0
+          }
+        }
+      },
+      "input": "# LUMI-7\n\n- [ ] a\n- [ ] b\n",
+      "name": "task.toggle/issue-follow-off",
+      "op": "task.toggle"
+    },
+    {
+      "args": {
+        "task": {
+          "h": "587a3d25",
+          "n": 0
+        }
+      },
+      "ctx": {
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "kind": "markdown",
+        "meta": {
+          "key": "LUMI-7",
+          "lumi": "issue",
+          "status": "review"
+        },
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 13,
+            "insert": "x",
+            "to": 14
+          }
+        ],
+        "inverse": [
+          {
+            "from": 13,
+            "insert": " ",
+            "to": 14
+          }
+        ],
+        "output": "# LUMI-7\n\n- [x] a\n- [ ] b\n",
+        "result": {
+          "checked": true,
+          "task": {
+            "h": "7c97dd9d",
+            "n": 0
+          }
+        }
+      },
+      "input": "# LUMI-7\n\n- [ ] a\n- [ ] b\n",
+      "name": "task.toggle/issue-never-pulls-back",
+      "op": "task.toggle"
+    }
+  ]
+}

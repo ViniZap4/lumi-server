@@ -56,6 +56,17 @@ var planners = map[string]planner{
 	// SPEC-PROJECTS
 	"task.setStatus": planTaskSetStatus,
 	"card.setStatus": planCardSetStatus,
+	// SPEC-QUADRO-VIVO
+	"task.progress":       planTaskProgress,
+	"card.task.setStatus": planCardTaskSetStatus,
+	"board.flow.set":      planBoardFlowSet,
+	"comment.list":        planCommentList,
+	"comment.add":         planCommentAdd,
+	"comment.reply":       planCommentReply,
+	"comment.resolve":     planCommentResolve,
+	"comment.reopen":      planCommentReopen,
+	"comment.edit":        planCommentEdit,
+	"comment.delete":      planCommentDelete,
 }
 
 // multi-note planners, by registry name.

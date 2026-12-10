@@ -1,0 +1,5524 @@
+{
+  "source": "docs/SPEC-CORES-TIPOS.md §5, §7",
+  "issue": [
+    {
+      "name": "default-epic",
+      "type": "epic",
+      "registry": null,
+      "expect": {
+        "icon": "issue.epic",
+        "tone": "secondary"
+      }
+    },
+    {
+      "name": "default-feature",
+      "type": "feature",
+      "registry": null,
+      "expect": {
+        "icon": "issue.feature",
+        "tone": "accent"
+      }
+    },
+    {
+      "name": "default-task",
+      "type": "task",
+      "registry": null,
+      "expect": {
+        "icon": "issue.task",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "default-bug",
+      "type": "bug",
+      "registry": null,
+      "expect": {
+        "icon": "issue.bug",
+        "tone": "danger"
+      }
+    },
+    {
+      "name": "default-chore",
+      "type": "chore",
+      "registry": null,
+      "expect": {
+        "icon": "issue.chore",
+        "tone": "muted"
+      }
+    },
+    {
+      "name": "unregistered",
+      "type": "spike",
+      "registry": null,
+      "expect": {
+        "icon": "issue.unknown",
+        "tone": "muted",
+        "unregistered": true
+      }
+    },
+    {
+      "name": "unregistered-preset-id",
+      "type": "hotfix",
+      "registry": null,
+      "expect": {
+        "icon": "issue.unknown",
+        "tone": "muted",
+        "unregistered": true
+      }
+    },
+    {
+      "name": "registry-tone-override",
+      "type": "bug",
+      "registry": [
+        {
+          "id": "bug",
+          "name": "Bug",
+          "level": 2,
+          "tone": "warning"
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.bug",
+        "tone": "warning"
+      }
+    },
+    {
+      "name": "registry-icon-override",
+      "type": "task",
+      "registry": [
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true,
+          "icon": "issue.feature"
+        }
+      ],
+      "expect": {
+        "icon": "issue.feature",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "registry-unknown-icon-ignored",
+      "type": "task",
+      "registry": [
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true,
+          "icon": "rocket"
+        }
+      ],
+      "expect": {
+        "icon": "issue.task",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "registry-hex-tone-reads-as-default",
+      "type": "bug",
+      "registry": [
+        {
+          "id": "bug",
+          "name": "Bug",
+          "level": 2,
+          "tone": "#ff0000"
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.bug",
+        "tone": "danger"
+      },
+      "note": "stored hex is never an error on read"
+    },
+    {
+      "name": "registry-unknown-tone-reads-as-default",
+      "type": "feature",
+      "registry": [
+        {
+          "id": "feature",
+          "name": "Feature",
+          "level": 1,
+          "tone": "red"
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.feature",
+        "tone": "accent"
+      }
+    },
+    {
+      "name": "registry-palette-tone",
+      "type": "epic",
+      "registry": [
+        {
+          "id": "epic",
+          "name": "Épico",
+          "level": 0,
+          "tone": "3"
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.epic",
+        "tone": "3"
+      }
+    },
+    {
+      "name": "dropped-default-id-is-unregistered",
+      "type": "chore",
+      "registry": [
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        },
+        {
+          "id": "bug",
+          "name": "Bug",
+          "level": 2
+        }
+      ],
+      "expect": {
+        "icon": "issue.unknown",
+        "tone": "muted",
+        "unregistered": true
+      }
+    },
+    {
+      "name": "preset-hotfix-registered",
+      "type": "hotfix",
+      "registry": [
+        {
+          "id": "epic",
+          "name": "Épico",
+          "level": 0
+        },
+        {
+          "id": "feature",
+          "name": "Feature",
+          "level": 1
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        },
+        {
+          "id": "bug",
+          "name": "Bug",
+          "level": 2
+        },
+        {
+          "id": "chore",
+          "name": "Manutenção",
+          "level": 2
+        },
+        {
+          "id": "teste",
+          "name": "Teste",
+          "level": 3
+        },
+        {
+          "id": "hotfix",
+          "name": "Hotfix",
+          "level": 2
+        }
+      ],
+      "expect": {
+        "icon": "issue.hotfix",
+        "tone": "danger-strong"
+      }
+    },
+    {
+      "name": "preset-hotfix-custom-tone",
+      "type": "hotfix",
+      "registry": [
+        {
+          "id": "hotfix",
+          "name": "Hotfix",
+          "level": 2,
+          "tone": "danger"
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.hotfix",
+        "tone": "danger"
+      }
+    },
+    {
+      "name": "alias-teste",
+      "type": "teste",
+      "registry": [
+        {
+          "id": "epic",
+          "name": "Épico",
+          "level": 0
+        },
+        {
+          "id": "feature",
+          "name": "Feature",
+          "level": 1
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        },
+        {
+          "id": "bug",
+          "name": "Bug",
+          "level": 2
+        },
+        {
+          "id": "chore",
+          "name": "Manutenção",
+          "level": 2
+        },
+        {
+          "id": "teste",
+          "name": "Teste",
+          "level": 3
+        },
+        {
+          "id": "hotfix",
+          "name": "Hotfix",
+          "level": 2
+        }
+      ],
+      "expect": {
+        "icon": "issue.test",
+        "tone": "info"
+      }
+    },
+    {
+      "name": "preset-test",
+      "type": "test",
+      "registry": [
+        {
+          "id": "test",
+          "name": "Teste",
+          "level": 2
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.test",
+        "tone": "info"
+      }
+    },
+    {
+      "name": "preset-docs",
+      "type": "docs",
+      "registry": [
+        {
+          "id": "docs",
+          "name": "Documentação",
+          "level": 2
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.docs",
+        "tone": "ink"
+      }
+    },
+    {
+      "name": "custom-type-no-icon-no-tone",
+      "type": "pesquisa",
+      "registry": [
+        {
+          "id": "pesquisa",
+          "name": "Pesquisa",
+          "level": 2
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.unknown",
+        "tone": "muted"
+      },
+      "note": "registered: solid issue.unknown glyph, muted"
+    },
+    {
+      "name": "custom-type-with-style",
+      "type": "pesquisa",
+      "registry": [
+        {
+          "id": "pesquisa",
+          "name": "Pesquisa",
+          "level": 2,
+          "icon": "issue.test",
+          "tone": "accent-strong"
+        },
+        {
+          "id": "task",
+          "name": "Tarefa",
+          "level": 2,
+          "default": true
+        }
+      ],
+      "expect": {
+        "icon": "issue.test",
+        "tone": "accent-strong"
+      }
+    }
+  ],
+  "folder": [
+    {
+      "name": "unstyled",
+      "path": "Notas",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "muted"
+      }
+    },
+    {
+      "name": "own-tone-and-icon",
+      "path": "Projetos",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder.star",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "child-inherits-tone-not-icon",
+      "path": "Projetos/Web",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "grandchild-inherits",
+      "path": "Projetos/Web/front",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "icon-only-entry-takes-ancestor-tone",
+      "path": "Projetos/Arquivo",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder.archive",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "below-icon-only-entry-walks-up",
+      "path": "Projetos/Arquivo/2024",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "primary"
+      }
+    },
+    {
+      "name": "inherit-false-own-tone-applies",
+      "path": "Diário",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "info"
+      }
+    },
+    {
+      "name": "inherit-false-stops-children",
+      "path": "Diário/2026",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder.journal",
+        "tone": "muted"
+      }
+    },
+    {
+      "name": "inherit-false-stops-grandchildren",
+      "path": "Diário/2026/12",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "muted"
+      }
+    },
+    {
+      "name": "palette-tone",
+      "path": "Pessoal/Notas",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "4"
+      }
+    },
+    {
+      "name": "nearest-ancestor-wins",
+      "path": "Pessoal/Saúde/Exames",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "danger"
+      }
+    },
+    {
+      "name": "invalid-entry-values-ignored",
+      "path": "Ruim",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "muted"
+      },
+      "note": "hex tone and unknown icon read as defaults"
+    },
+    {
+      "name": "invalid-ancestor-tone-skipped",
+      "path": "Ruim/x",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "muted"
+      }
+    },
+    {
+      "name": "prefix-is-by-segment",
+      "path": "ProjetosVelhos",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "muted"
+      }
+    },
+    {
+      "name": "case-sensitive",
+      "path": "projetos",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "muted"
+      }
+    },
+    {
+      "name": "nfd-path",
+      "path": "Pessoal/Saúde",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Arquivo",
+          "icon": "folder.archive"
+        },
+        {
+          "path": "Diário",
+          "tone": "info",
+          "inherit": false
+        },
+        {
+          "path": "Diário/2026",
+          "icon": "folder.journal"
+        },
+        {
+          "path": "Pessoal",
+          "tone": "4"
+        },
+        {
+          "path": "Pessoal/Saúde",
+          "tone": "danger"
+        },
+        {
+          "path": "Ruim",
+          "tone": "#00ff00",
+          "icon": "folder.rocket"
+        }
+      ],
+      "expect": {
+        "icon": "folder",
+        "tone": "danger"
+      }
+    },
+    {
+      "name": "no-entries",
+      "path": "Projetos",
+      "folders": [],
+      "expect": {
+        "icon": "folder",
+        "tone": "muted"
+      }
+    }
+  ],
+  "validate_folders": [
+    {
+      "name": "empty",
+      "folders": [],
+      "ok": true
+    },
+    {
+      "name": "valid",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary",
+          "icon": "folder.star"
+        },
+        {
+          "path": "Projetos/Web",
+          "inherit": false,
+          "tone": "accent"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "icon-only",
+      "folders": [
+        {
+          "path": "Arquivo",
+          "icon": "folder.archive"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "hex-tone",
+      "folders": [
+        {
+          "path": "A",
+          "tone": "#ff0000"
+        }
+      ],
+      "ok": false,
+      "error": "invalid tone"
+    },
+    {
+      "name": "strong-tone",
+      "folders": [
+        {
+          "path": "A",
+          "tone": "danger-strong"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "ink-strong-invalid",
+      "folders": [
+        {
+          "path": "A",
+          "tone": "ink-strong"
+        }
+      ],
+      "ok": false,
+      "error": "invalid tone"
+    },
+    {
+      "name": "unknown-icon",
+      "folders": [
+        {
+          "path": "A",
+          "icon": "folder.rocket"
+        }
+      ],
+      "ok": false,
+      "error": "invalid icon"
+    },
+    {
+      "name": "non-folder-icon",
+      "folders": [
+        {
+          "path": "A",
+          "icon": "issue.bug"
+        }
+      ],
+      "ok": false,
+      "error": "invalid icon"
+    },
+    {
+      "name": "no-style",
+      "folders": [
+        {
+          "path": "A"
+        }
+      ],
+      "ok": false,
+      "error": "needs tone or icon"
+    },
+    {
+      "name": "inherit-only",
+      "folders": [
+        {
+          "path": "A",
+          "inherit": false
+        }
+      ],
+      "ok": false,
+      "error": "needs tone or icon"
+    },
+    {
+      "name": "leading-slash",
+      "folders": [
+        {
+          "path": "/A",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": "leading or trailing slash"
+    },
+    {
+      "name": "trailing-slash",
+      "folders": [
+        {
+          "path": "A/",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": "leading or trailing slash"
+    },
+    {
+      "name": "dotdot",
+      "folders": [
+        {
+          "path": "A/../B",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": "empty, . or .. segment"
+    },
+    {
+      "name": "dot-lumi",
+      "folders": [
+        {
+          "path": ".lumi/x",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": ".lumi is reserved"
+    },
+    {
+      "name": "backslash",
+      "folders": [
+        {
+          "path": "A\\B",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": "backslash or control character"
+    },
+    {
+      "name": "control-char",
+      "folders": [
+        {
+          "path": "A\tB",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": "backslash or control character"
+    },
+    {
+      "name": "nfd-path",
+      "folders": [
+        {
+          "path": "Saúde",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": "path not NFC"
+    },
+    {
+      "name": "duplicate",
+      "folders": [
+        {
+          "path": "A",
+          "tone": "info"
+        },
+        {
+          "path": "A",
+          "icon": "folder.star"
+        }
+      ],
+      "ok": false,
+      "error": "duplicate path"
+    },
+    {
+      "name": "unknown-key",
+      "folders": [
+        {
+          "path": "A",
+          "tone": "info",
+          "color": "red"
+        }
+      ],
+      "ok": false,
+      "error": "unknown key"
+    },
+    {
+      "name": "inherit-not-bool",
+      "folders": [
+        {
+          "path": "A",
+          "tone": "info",
+          "inherit": "no"
+        }
+      ],
+      "ok": false,
+      "error": "inherit is a boolean"
+    },
+    {
+      "name": "too-many",
+      "folders": [
+        {
+          "path": "p0",
+          "tone": "info"
+        },
+        {
+          "path": "p1",
+          "tone": "info"
+        },
+        {
+          "path": "p2",
+          "tone": "info"
+        },
+        {
+          "path": "p3",
+          "tone": "info"
+        },
+        {
+          "path": "p4",
+          "tone": "info"
+        },
+        {
+          "path": "p5",
+          "tone": "info"
+        },
+        {
+          "path": "p6",
+          "tone": "info"
+        },
+        {
+          "path": "p7",
+          "tone": "info"
+        },
+        {
+          "path": "p8",
+          "tone": "info"
+        },
+        {
+          "path": "p9",
+          "tone": "info"
+        },
+        {
+          "path": "p10",
+          "tone": "info"
+        },
+        {
+          "path": "p11",
+          "tone": "info"
+        },
+        {
+          "path": "p12",
+          "tone": "info"
+        },
+        {
+          "path": "p13",
+          "tone": "info"
+        },
+        {
+          "path": "p14",
+          "tone": "info"
+        },
+        {
+          "path": "p15",
+          "tone": "info"
+        },
+        {
+          "path": "p16",
+          "tone": "info"
+        },
+        {
+          "path": "p17",
+          "tone": "info"
+        },
+        {
+          "path": "p18",
+          "tone": "info"
+        },
+        {
+          "path": "p19",
+          "tone": "info"
+        },
+        {
+          "path": "p20",
+          "tone": "info"
+        },
+        {
+          "path": "p21",
+          "tone": "info"
+        },
+        {
+          "path": "p22",
+          "tone": "info"
+        },
+        {
+          "path": "p23",
+          "tone": "info"
+        },
+        {
+          "path": "p24",
+          "tone": "info"
+        },
+        {
+          "path": "p25",
+          "tone": "info"
+        },
+        {
+          "path": "p26",
+          "tone": "info"
+        },
+        {
+          "path": "p27",
+          "tone": "info"
+        },
+        {
+          "path": "p28",
+          "tone": "info"
+        },
+        {
+          "path": "p29",
+          "tone": "info"
+        },
+        {
+          "path": "p30",
+          "tone": "info"
+        },
+        {
+          "path": "p31",
+          "tone": "info"
+        },
+        {
+          "path": "p32",
+          "tone": "info"
+        },
+        {
+          "path": "p33",
+          "tone": "info"
+        },
+        {
+          "path": "p34",
+          "tone": "info"
+        },
+        {
+          "path": "p35",
+          "tone": "info"
+        },
+        {
+          "path": "p36",
+          "tone": "info"
+        },
+        {
+          "path": "p37",
+          "tone": "info"
+        },
+        {
+          "path": "p38",
+          "tone": "info"
+        },
+        {
+          "path": "p39",
+          "tone": "info"
+        },
+        {
+          "path": "p40",
+          "tone": "info"
+        },
+        {
+          "path": "p41",
+          "tone": "info"
+        },
+        {
+          "path": "p42",
+          "tone": "info"
+        },
+        {
+          "path": "p43",
+          "tone": "info"
+        },
+        {
+          "path": "p44",
+          "tone": "info"
+        },
+        {
+          "path": "p45",
+          "tone": "info"
+        },
+        {
+          "path": "p46",
+          "tone": "info"
+        },
+        {
+          "path": "p47",
+          "tone": "info"
+        },
+        {
+          "path": "p48",
+          "tone": "info"
+        },
+        {
+          "path": "p49",
+          "tone": "info"
+        },
+        {
+          "path": "p50",
+          "tone": "info"
+        },
+        {
+          "path": "p51",
+          "tone": "info"
+        },
+        {
+          "path": "p52",
+          "tone": "info"
+        },
+        {
+          "path": "p53",
+          "tone": "info"
+        },
+        {
+          "path": "p54",
+          "tone": "info"
+        },
+        {
+          "path": "p55",
+          "tone": "info"
+        },
+        {
+          "path": "p56",
+          "tone": "info"
+        },
+        {
+          "path": "p57",
+          "tone": "info"
+        },
+        {
+          "path": "p58",
+          "tone": "info"
+        },
+        {
+          "path": "p59",
+          "tone": "info"
+        },
+        {
+          "path": "p60",
+          "tone": "info"
+        },
+        {
+          "path": "p61",
+          "tone": "info"
+        },
+        {
+          "path": "p62",
+          "tone": "info"
+        },
+        {
+          "path": "p63",
+          "tone": "info"
+        },
+        {
+          "path": "p64",
+          "tone": "info"
+        },
+        {
+          "path": "p65",
+          "tone": "info"
+        },
+        {
+          "path": "p66",
+          "tone": "info"
+        },
+        {
+          "path": "p67",
+          "tone": "info"
+        },
+        {
+          "path": "p68",
+          "tone": "info"
+        },
+        {
+          "path": "p69",
+          "tone": "info"
+        },
+        {
+          "path": "p70",
+          "tone": "info"
+        },
+        {
+          "path": "p71",
+          "tone": "info"
+        },
+        {
+          "path": "p72",
+          "tone": "info"
+        },
+        {
+          "path": "p73",
+          "tone": "info"
+        },
+        {
+          "path": "p74",
+          "tone": "info"
+        },
+        {
+          "path": "p75",
+          "tone": "info"
+        },
+        {
+          "path": "p76",
+          "tone": "info"
+        },
+        {
+          "path": "p77",
+          "tone": "info"
+        },
+        {
+          "path": "p78",
+          "tone": "info"
+        },
+        {
+          "path": "p79",
+          "tone": "info"
+        },
+        {
+          "path": "p80",
+          "tone": "info"
+        },
+        {
+          "path": "p81",
+          "tone": "info"
+        },
+        {
+          "path": "p82",
+          "tone": "info"
+        },
+        {
+          "path": "p83",
+          "tone": "info"
+        },
+        {
+          "path": "p84",
+          "tone": "info"
+        },
+        {
+          "path": "p85",
+          "tone": "info"
+        },
+        {
+          "path": "p86",
+          "tone": "info"
+        },
+        {
+          "path": "p87",
+          "tone": "info"
+        },
+        {
+          "path": "p88",
+          "tone": "info"
+        },
+        {
+          "path": "p89",
+          "tone": "info"
+        },
+        {
+          "path": "p90",
+          "tone": "info"
+        },
+        {
+          "path": "p91",
+          "tone": "info"
+        },
+        {
+          "path": "p92",
+          "tone": "info"
+        },
+        {
+          "path": "p93",
+          "tone": "info"
+        },
+        {
+          "path": "p94",
+          "tone": "info"
+        },
+        {
+          "path": "p95",
+          "tone": "info"
+        },
+        {
+          "path": "p96",
+          "tone": "info"
+        },
+        {
+          "path": "p97",
+          "tone": "info"
+        },
+        {
+          "path": "p98",
+          "tone": "info"
+        },
+        {
+          "path": "p99",
+          "tone": "info"
+        },
+        {
+          "path": "p100",
+          "tone": "info"
+        },
+        {
+          "path": "p101",
+          "tone": "info"
+        },
+        {
+          "path": "p102",
+          "tone": "info"
+        },
+        {
+          "path": "p103",
+          "tone": "info"
+        },
+        {
+          "path": "p104",
+          "tone": "info"
+        },
+        {
+          "path": "p105",
+          "tone": "info"
+        },
+        {
+          "path": "p106",
+          "tone": "info"
+        },
+        {
+          "path": "p107",
+          "tone": "info"
+        },
+        {
+          "path": "p108",
+          "tone": "info"
+        },
+        {
+          "path": "p109",
+          "tone": "info"
+        },
+        {
+          "path": "p110",
+          "tone": "info"
+        },
+        {
+          "path": "p111",
+          "tone": "info"
+        },
+        {
+          "path": "p112",
+          "tone": "info"
+        },
+        {
+          "path": "p113",
+          "tone": "info"
+        },
+        {
+          "path": "p114",
+          "tone": "info"
+        },
+        {
+          "path": "p115",
+          "tone": "info"
+        },
+        {
+          "path": "p116",
+          "tone": "info"
+        },
+        {
+          "path": "p117",
+          "tone": "info"
+        },
+        {
+          "path": "p118",
+          "tone": "info"
+        },
+        {
+          "path": "p119",
+          "tone": "info"
+        },
+        {
+          "path": "p120",
+          "tone": "info"
+        },
+        {
+          "path": "p121",
+          "tone": "info"
+        },
+        {
+          "path": "p122",
+          "tone": "info"
+        },
+        {
+          "path": "p123",
+          "tone": "info"
+        },
+        {
+          "path": "p124",
+          "tone": "info"
+        },
+        {
+          "path": "p125",
+          "tone": "info"
+        },
+        {
+          "path": "p126",
+          "tone": "info"
+        },
+        {
+          "path": "p127",
+          "tone": "info"
+        },
+        {
+          "path": "p128",
+          "tone": "info"
+        },
+        {
+          "path": "p129",
+          "tone": "info"
+        },
+        {
+          "path": "p130",
+          "tone": "info"
+        },
+        {
+          "path": "p131",
+          "tone": "info"
+        },
+        {
+          "path": "p132",
+          "tone": "info"
+        },
+        {
+          "path": "p133",
+          "tone": "info"
+        },
+        {
+          "path": "p134",
+          "tone": "info"
+        },
+        {
+          "path": "p135",
+          "tone": "info"
+        },
+        {
+          "path": "p136",
+          "tone": "info"
+        },
+        {
+          "path": "p137",
+          "tone": "info"
+        },
+        {
+          "path": "p138",
+          "tone": "info"
+        },
+        {
+          "path": "p139",
+          "tone": "info"
+        },
+        {
+          "path": "p140",
+          "tone": "info"
+        },
+        {
+          "path": "p141",
+          "tone": "info"
+        },
+        {
+          "path": "p142",
+          "tone": "info"
+        },
+        {
+          "path": "p143",
+          "tone": "info"
+        },
+        {
+          "path": "p144",
+          "tone": "info"
+        },
+        {
+          "path": "p145",
+          "tone": "info"
+        },
+        {
+          "path": "p146",
+          "tone": "info"
+        },
+        {
+          "path": "p147",
+          "tone": "info"
+        },
+        {
+          "path": "p148",
+          "tone": "info"
+        },
+        {
+          "path": "p149",
+          "tone": "info"
+        },
+        {
+          "path": "p150",
+          "tone": "info"
+        },
+        {
+          "path": "p151",
+          "tone": "info"
+        },
+        {
+          "path": "p152",
+          "tone": "info"
+        },
+        {
+          "path": "p153",
+          "tone": "info"
+        },
+        {
+          "path": "p154",
+          "tone": "info"
+        },
+        {
+          "path": "p155",
+          "tone": "info"
+        },
+        {
+          "path": "p156",
+          "tone": "info"
+        },
+        {
+          "path": "p157",
+          "tone": "info"
+        },
+        {
+          "path": "p158",
+          "tone": "info"
+        },
+        {
+          "path": "p159",
+          "tone": "info"
+        },
+        {
+          "path": "p160",
+          "tone": "info"
+        },
+        {
+          "path": "p161",
+          "tone": "info"
+        },
+        {
+          "path": "p162",
+          "tone": "info"
+        },
+        {
+          "path": "p163",
+          "tone": "info"
+        },
+        {
+          "path": "p164",
+          "tone": "info"
+        },
+        {
+          "path": "p165",
+          "tone": "info"
+        },
+        {
+          "path": "p166",
+          "tone": "info"
+        },
+        {
+          "path": "p167",
+          "tone": "info"
+        },
+        {
+          "path": "p168",
+          "tone": "info"
+        },
+        {
+          "path": "p169",
+          "tone": "info"
+        },
+        {
+          "path": "p170",
+          "tone": "info"
+        },
+        {
+          "path": "p171",
+          "tone": "info"
+        },
+        {
+          "path": "p172",
+          "tone": "info"
+        },
+        {
+          "path": "p173",
+          "tone": "info"
+        },
+        {
+          "path": "p174",
+          "tone": "info"
+        },
+        {
+          "path": "p175",
+          "tone": "info"
+        },
+        {
+          "path": "p176",
+          "tone": "info"
+        },
+        {
+          "path": "p177",
+          "tone": "info"
+        },
+        {
+          "path": "p178",
+          "tone": "info"
+        },
+        {
+          "path": "p179",
+          "tone": "info"
+        },
+        {
+          "path": "p180",
+          "tone": "info"
+        },
+        {
+          "path": "p181",
+          "tone": "info"
+        },
+        {
+          "path": "p182",
+          "tone": "info"
+        },
+        {
+          "path": "p183",
+          "tone": "info"
+        },
+        {
+          "path": "p184",
+          "tone": "info"
+        },
+        {
+          "path": "p185",
+          "tone": "info"
+        },
+        {
+          "path": "p186",
+          "tone": "info"
+        },
+        {
+          "path": "p187",
+          "tone": "info"
+        },
+        {
+          "path": "p188",
+          "tone": "info"
+        },
+        {
+          "path": "p189",
+          "tone": "info"
+        },
+        {
+          "path": "p190",
+          "tone": "info"
+        },
+        {
+          "path": "p191",
+          "tone": "info"
+        },
+        {
+          "path": "p192",
+          "tone": "info"
+        },
+        {
+          "path": "p193",
+          "tone": "info"
+        },
+        {
+          "path": "p194",
+          "tone": "info"
+        },
+        {
+          "path": "p195",
+          "tone": "info"
+        },
+        {
+          "path": "p196",
+          "tone": "info"
+        },
+        {
+          "path": "p197",
+          "tone": "info"
+        },
+        {
+          "path": "p198",
+          "tone": "info"
+        },
+        {
+          "path": "p199",
+          "tone": "info"
+        },
+        {
+          "path": "p200",
+          "tone": "info"
+        },
+        {
+          "path": "p201",
+          "tone": "info"
+        },
+        {
+          "path": "p202",
+          "tone": "info"
+        },
+        {
+          "path": "p203",
+          "tone": "info"
+        },
+        {
+          "path": "p204",
+          "tone": "info"
+        },
+        {
+          "path": "p205",
+          "tone": "info"
+        },
+        {
+          "path": "p206",
+          "tone": "info"
+        },
+        {
+          "path": "p207",
+          "tone": "info"
+        },
+        {
+          "path": "p208",
+          "tone": "info"
+        },
+        {
+          "path": "p209",
+          "tone": "info"
+        },
+        {
+          "path": "p210",
+          "tone": "info"
+        },
+        {
+          "path": "p211",
+          "tone": "info"
+        },
+        {
+          "path": "p212",
+          "tone": "info"
+        },
+        {
+          "path": "p213",
+          "tone": "info"
+        },
+        {
+          "path": "p214",
+          "tone": "info"
+        },
+        {
+          "path": "p215",
+          "tone": "info"
+        },
+        {
+          "path": "p216",
+          "tone": "info"
+        },
+        {
+          "path": "p217",
+          "tone": "info"
+        },
+        {
+          "path": "p218",
+          "tone": "info"
+        },
+        {
+          "path": "p219",
+          "tone": "info"
+        },
+        {
+          "path": "p220",
+          "tone": "info"
+        },
+        {
+          "path": "p221",
+          "tone": "info"
+        },
+        {
+          "path": "p222",
+          "tone": "info"
+        },
+        {
+          "path": "p223",
+          "tone": "info"
+        },
+        {
+          "path": "p224",
+          "tone": "info"
+        },
+        {
+          "path": "p225",
+          "tone": "info"
+        },
+        {
+          "path": "p226",
+          "tone": "info"
+        },
+        {
+          "path": "p227",
+          "tone": "info"
+        },
+        {
+          "path": "p228",
+          "tone": "info"
+        },
+        {
+          "path": "p229",
+          "tone": "info"
+        },
+        {
+          "path": "p230",
+          "tone": "info"
+        },
+        {
+          "path": "p231",
+          "tone": "info"
+        },
+        {
+          "path": "p232",
+          "tone": "info"
+        },
+        {
+          "path": "p233",
+          "tone": "info"
+        },
+        {
+          "path": "p234",
+          "tone": "info"
+        },
+        {
+          "path": "p235",
+          "tone": "info"
+        },
+        {
+          "path": "p236",
+          "tone": "info"
+        },
+        {
+          "path": "p237",
+          "tone": "info"
+        },
+        {
+          "path": "p238",
+          "tone": "info"
+        },
+        {
+          "path": "p239",
+          "tone": "info"
+        },
+        {
+          "path": "p240",
+          "tone": "info"
+        },
+        {
+          "path": "p241",
+          "tone": "info"
+        },
+        {
+          "path": "p242",
+          "tone": "info"
+        },
+        {
+          "path": "p243",
+          "tone": "info"
+        },
+        {
+          "path": "p244",
+          "tone": "info"
+        },
+        {
+          "path": "p245",
+          "tone": "info"
+        },
+        {
+          "path": "p246",
+          "tone": "info"
+        },
+        {
+          "path": "p247",
+          "tone": "info"
+        },
+        {
+          "path": "p248",
+          "tone": "info"
+        },
+        {
+          "path": "p249",
+          "tone": "info"
+        },
+        {
+          "path": "p250",
+          "tone": "info"
+        },
+        {
+          "path": "p251",
+          "tone": "info"
+        },
+        {
+          "path": "p252",
+          "tone": "info"
+        },
+        {
+          "path": "p253",
+          "tone": "info"
+        },
+        {
+          "path": "p254",
+          "tone": "info"
+        },
+        {
+          "path": "p255",
+          "tone": "info"
+        },
+        {
+          "path": "p256",
+          "tone": "info"
+        },
+        {
+          "path": "p257",
+          "tone": "info"
+        },
+        {
+          "path": "p258",
+          "tone": "info"
+        },
+        {
+          "path": "p259",
+          "tone": "info"
+        },
+        {
+          "path": "p260",
+          "tone": "info"
+        },
+        {
+          "path": "p261",
+          "tone": "info"
+        },
+        {
+          "path": "p262",
+          "tone": "info"
+        },
+        {
+          "path": "p263",
+          "tone": "info"
+        },
+        {
+          "path": "p264",
+          "tone": "info"
+        },
+        {
+          "path": "p265",
+          "tone": "info"
+        },
+        {
+          "path": "p266",
+          "tone": "info"
+        },
+        {
+          "path": "p267",
+          "tone": "info"
+        },
+        {
+          "path": "p268",
+          "tone": "info"
+        },
+        {
+          "path": "p269",
+          "tone": "info"
+        },
+        {
+          "path": "p270",
+          "tone": "info"
+        },
+        {
+          "path": "p271",
+          "tone": "info"
+        },
+        {
+          "path": "p272",
+          "tone": "info"
+        },
+        {
+          "path": "p273",
+          "tone": "info"
+        },
+        {
+          "path": "p274",
+          "tone": "info"
+        },
+        {
+          "path": "p275",
+          "tone": "info"
+        },
+        {
+          "path": "p276",
+          "tone": "info"
+        },
+        {
+          "path": "p277",
+          "tone": "info"
+        },
+        {
+          "path": "p278",
+          "tone": "info"
+        },
+        {
+          "path": "p279",
+          "tone": "info"
+        },
+        {
+          "path": "p280",
+          "tone": "info"
+        },
+        {
+          "path": "p281",
+          "tone": "info"
+        },
+        {
+          "path": "p282",
+          "tone": "info"
+        },
+        {
+          "path": "p283",
+          "tone": "info"
+        },
+        {
+          "path": "p284",
+          "tone": "info"
+        },
+        {
+          "path": "p285",
+          "tone": "info"
+        },
+        {
+          "path": "p286",
+          "tone": "info"
+        },
+        {
+          "path": "p287",
+          "tone": "info"
+        },
+        {
+          "path": "p288",
+          "tone": "info"
+        },
+        {
+          "path": "p289",
+          "tone": "info"
+        },
+        {
+          "path": "p290",
+          "tone": "info"
+        },
+        {
+          "path": "p291",
+          "tone": "info"
+        },
+        {
+          "path": "p292",
+          "tone": "info"
+        },
+        {
+          "path": "p293",
+          "tone": "info"
+        },
+        {
+          "path": "p294",
+          "tone": "info"
+        },
+        {
+          "path": "p295",
+          "tone": "info"
+        },
+        {
+          "path": "p296",
+          "tone": "info"
+        },
+        {
+          "path": "p297",
+          "tone": "info"
+        },
+        {
+          "path": "p298",
+          "tone": "info"
+        },
+        {
+          "path": "p299",
+          "tone": "info"
+        },
+        {
+          "path": "p300",
+          "tone": "info"
+        },
+        {
+          "path": "p301",
+          "tone": "info"
+        },
+        {
+          "path": "p302",
+          "tone": "info"
+        },
+        {
+          "path": "p303",
+          "tone": "info"
+        },
+        {
+          "path": "p304",
+          "tone": "info"
+        },
+        {
+          "path": "p305",
+          "tone": "info"
+        },
+        {
+          "path": "p306",
+          "tone": "info"
+        },
+        {
+          "path": "p307",
+          "tone": "info"
+        },
+        {
+          "path": "p308",
+          "tone": "info"
+        },
+        {
+          "path": "p309",
+          "tone": "info"
+        },
+        {
+          "path": "p310",
+          "tone": "info"
+        },
+        {
+          "path": "p311",
+          "tone": "info"
+        },
+        {
+          "path": "p312",
+          "tone": "info"
+        },
+        {
+          "path": "p313",
+          "tone": "info"
+        },
+        {
+          "path": "p314",
+          "tone": "info"
+        },
+        {
+          "path": "p315",
+          "tone": "info"
+        },
+        {
+          "path": "p316",
+          "tone": "info"
+        },
+        {
+          "path": "p317",
+          "tone": "info"
+        },
+        {
+          "path": "p318",
+          "tone": "info"
+        },
+        {
+          "path": "p319",
+          "tone": "info"
+        },
+        {
+          "path": "p320",
+          "tone": "info"
+        },
+        {
+          "path": "p321",
+          "tone": "info"
+        },
+        {
+          "path": "p322",
+          "tone": "info"
+        },
+        {
+          "path": "p323",
+          "tone": "info"
+        },
+        {
+          "path": "p324",
+          "tone": "info"
+        },
+        {
+          "path": "p325",
+          "tone": "info"
+        },
+        {
+          "path": "p326",
+          "tone": "info"
+        },
+        {
+          "path": "p327",
+          "tone": "info"
+        },
+        {
+          "path": "p328",
+          "tone": "info"
+        },
+        {
+          "path": "p329",
+          "tone": "info"
+        },
+        {
+          "path": "p330",
+          "tone": "info"
+        },
+        {
+          "path": "p331",
+          "tone": "info"
+        },
+        {
+          "path": "p332",
+          "tone": "info"
+        },
+        {
+          "path": "p333",
+          "tone": "info"
+        },
+        {
+          "path": "p334",
+          "tone": "info"
+        },
+        {
+          "path": "p335",
+          "tone": "info"
+        },
+        {
+          "path": "p336",
+          "tone": "info"
+        },
+        {
+          "path": "p337",
+          "tone": "info"
+        },
+        {
+          "path": "p338",
+          "tone": "info"
+        },
+        {
+          "path": "p339",
+          "tone": "info"
+        },
+        {
+          "path": "p340",
+          "tone": "info"
+        },
+        {
+          "path": "p341",
+          "tone": "info"
+        },
+        {
+          "path": "p342",
+          "tone": "info"
+        },
+        {
+          "path": "p343",
+          "tone": "info"
+        },
+        {
+          "path": "p344",
+          "tone": "info"
+        },
+        {
+          "path": "p345",
+          "tone": "info"
+        },
+        {
+          "path": "p346",
+          "tone": "info"
+        },
+        {
+          "path": "p347",
+          "tone": "info"
+        },
+        {
+          "path": "p348",
+          "tone": "info"
+        },
+        {
+          "path": "p349",
+          "tone": "info"
+        },
+        {
+          "path": "p350",
+          "tone": "info"
+        },
+        {
+          "path": "p351",
+          "tone": "info"
+        },
+        {
+          "path": "p352",
+          "tone": "info"
+        },
+        {
+          "path": "p353",
+          "tone": "info"
+        },
+        {
+          "path": "p354",
+          "tone": "info"
+        },
+        {
+          "path": "p355",
+          "tone": "info"
+        },
+        {
+          "path": "p356",
+          "tone": "info"
+        },
+        {
+          "path": "p357",
+          "tone": "info"
+        },
+        {
+          "path": "p358",
+          "tone": "info"
+        },
+        {
+          "path": "p359",
+          "tone": "info"
+        },
+        {
+          "path": "p360",
+          "tone": "info"
+        },
+        {
+          "path": "p361",
+          "tone": "info"
+        },
+        {
+          "path": "p362",
+          "tone": "info"
+        },
+        {
+          "path": "p363",
+          "tone": "info"
+        },
+        {
+          "path": "p364",
+          "tone": "info"
+        },
+        {
+          "path": "p365",
+          "tone": "info"
+        },
+        {
+          "path": "p366",
+          "tone": "info"
+        },
+        {
+          "path": "p367",
+          "tone": "info"
+        },
+        {
+          "path": "p368",
+          "tone": "info"
+        },
+        {
+          "path": "p369",
+          "tone": "info"
+        },
+        {
+          "path": "p370",
+          "tone": "info"
+        },
+        {
+          "path": "p371",
+          "tone": "info"
+        },
+        {
+          "path": "p372",
+          "tone": "info"
+        },
+        {
+          "path": "p373",
+          "tone": "info"
+        },
+        {
+          "path": "p374",
+          "tone": "info"
+        },
+        {
+          "path": "p375",
+          "tone": "info"
+        },
+        {
+          "path": "p376",
+          "tone": "info"
+        },
+        {
+          "path": "p377",
+          "tone": "info"
+        },
+        {
+          "path": "p378",
+          "tone": "info"
+        },
+        {
+          "path": "p379",
+          "tone": "info"
+        },
+        {
+          "path": "p380",
+          "tone": "info"
+        },
+        {
+          "path": "p381",
+          "tone": "info"
+        },
+        {
+          "path": "p382",
+          "tone": "info"
+        },
+        {
+          "path": "p383",
+          "tone": "info"
+        },
+        {
+          "path": "p384",
+          "tone": "info"
+        },
+        {
+          "path": "p385",
+          "tone": "info"
+        },
+        {
+          "path": "p386",
+          "tone": "info"
+        },
+        {
+          "path": "p387",
+          "tone": "info"
+        },
+        {
+          "path": "p388",
+          "tone": "info"
+        },
+        {
+          "path": "p389",
+          "tone": "info"
+        },
+        {
+          "path": "p390",
+          "tone": "info"
+        },
+        {
+          "path": "p391",
+          "tone": "info"
+        },
+        {
+          "path": "p392",
+          "tone": "info"
+        },
+        {
+          "path": "p393",
+          "tone": "info"
+        },
+        {
+          "path": "p394",
+          "tone": "info"
+        },
+        {
+          "path": "p395",
+          "tone": "info"
+        },
+        {
+          "path": "p396",
+          "tone": "info"
+        },
+        {
+          "path": "p397",
+          "tone": "info"
+        },
+        {
+          "path": "p398",
+          "tone": "info"
+        },
+        {
+          "path": "p399",
+          "tone": "info"
+        },
+        {
+          "path": "p400",
+          "tone": "info"
+        },
+        {
+          "path": "p401",
+          "tone": "info"
+        },
+        {
+          "path": "p402",
+          "tone": "info"
+        },
+        {
+          "path": "p403",
+          "tone": "info"
+        },
+        {
+          "path": "p404",
+          "tone": "info"
+        },
+        {
+          "path": "p405",
+          "tone": "info"
+        },
+        {
+          "path": "p406",
+          "tone": "info"
+        },
+        {
+          "path": "p407",
+          "tone": "info"
+        },
+        {
+          "path": "p408",
+          "tone": "info"
+        },
+        {
+          "path": "p409",
+          "tone": "info"
+        },
+        {
+          "path": "p410",
+          "tone": "info"
+        },
+        {
+          "path": "p411",
+          "tone": "info"
+        },
+        {
+          "path": "p412",
+          "tone": "info"
+        },
+        {
+          "path": "p413",
+          "tone": "info"
+        },
+        {
+          "path": "p414",
+          "tone": "info"
+        },
+        {
+          "path": "p415",
+          "tone": "info"
+        },
+        {
+          "path": "p416",
+          "tone": "info"
+        },
+        {
+          "path": "p417",
+          "tone": "info"
+        },
+        {
+          "path": "p418",
+          "tone": "info"
+        },
+        {
+          "path": "p419",
+          "tone": "info"
+        },
+        {
+          "path": "p420",
+          "tone": "info"
+        },
+        {
+          "path": "p421",
+          "tone": "info"
+        },
+        {
+          "path": "p422",
+          "tone": "info"
+        },
+        {
+          "path": "p423",
+          "tone": "info"
+        },
+        {
+          "path": "p424",
+          "tone": "info"
+        },
+        {
+          "path": "p425",
+          "tone": "info"
+        },
+        {
+          "path": "p426",
+          "tone": "info"
+        },
+        {
+          "path": "p427",
+          "tone": "info"
+        },
+        {
+          "path": "p428",
+          "tone": "info"
+        },
+        {
+          "path": "p429",
+          "tone": "info"
+        },
+        {
+          "path": "p430",
+          "tone": "info"
+        },
+        {
+          "path": "p431",
+          "tone": "info"
+        },
+        {
+          "path": "p432",
+          "tone": "info"
+        },
+        {
+          "path": "p433",
+          "tone": "info"
+        },
+        {
+          "path": "p434",
+          "tone": "info"
+        },
+        {
+          "path": "p435",
+          "tone": "info"
+        },
+        {
+          "path": "p436",
+          "tone": "info"
+        },
+        {
+          "path": "p437",
+          "tone": "info"
+        },
+        {
+          "path": "p438",
+          "tone": "info"
+        },
+        {
+          "path": "p439",
+          "tone": "info"
+        },
+        {
+          "path": "p440",
+          "tone": "info"
+        },
+        {
+          "path": "p441",
+          "tone": "info"
+        },
+        {
+          "path": "p442",
+          "tone": "info"
+        },
+        {
+          "path": "p443",
+          "tone": "info"
+        },
+        {
+          "path": "p444",
+          "tone": "info"
+        },
+        {
+          "path": "p445",
+          "tone": "info"
+        },
+        {
+          "path": "p446",
+          "tone": "info"
+        },
+        {
+          "path": "p447",
+          "tone": "info"
+        },
+        {
+          "path": "p448",
+          "tone": "info"
+        },
+        {
+          "path": "p449",
+          "tone": "info"
+        },
+        {
+          "path": "p450",
+          "tone": "info"
+        },
+        {
+          "path": "p451",
+          "tone": "info"
+        },
+        {
+          "path": "p452",
+          "tone": "info"
+        },
+        {
+          "path": "p453",
+          "tone": "info"
+        },
+        {
+          "path": "p454",
+          "tone": "info"
+        },
+        {
+          "path": "p455",
+          "tone": "info"
+        },
+        {
+          "path": "p456",
+          "tone": "info"
+        },
+        {
+          "path": "p457",
+          "tone": "info"
+        },
+        {
+          "path": "p458",
+          "tone": "info"
+        },
+        {
+          "path": "p459",
+          "tone": "info"
+        },
+        {
+          "path": "p460",
+          "tone": "info"
+        },
+        {
+          "path": "p461",
+          "tone": "info"
+        },
+        {
+          "path": "p462",
+          "tone": "info"
+        },
+        {
+          "path": "p463",
+          "tone": "info"
+        },
+        {
+          "path": "p464",
+          "tone": "info"
+        },
+        {
+          "path": "p465",
+          "tone": "info"
+        },
+        {
+          "path": "p466",
+          "tone": "info"
+        },
+        {
+          "path": "p467",
+          "tone": "info"
+        },
+        {
+          "path": "p468",
+          "tone": "info"
+        },
+        {
+          "path": "p469",
+          "tone": "info"
+        },
+        {
+          "path": "p470",
+          "tone": "info"
+        },
+        {
+          "path": "p471",
+          "tone": "info"
+        },
+        {
+          "path": "p472",
+          "tone": "info"
+        },
+        {
+          "path": "p473",
+          "tone": "info"
+        },
+        {
+          "path": "p474",
+          "tone": "info"
+        },
+        {
+          "path": "p475",
+          "tone": "info"
+        },
+        {
+          "path": "p476",
+          "tone": "info"
+        },
+        {
+          "path": "p477",
+          "tone": "info"
+        },
+        {
+          "path": "p478",
+          "tone": "info"
+        },
+        {
+          "path": "p479",
+          "tone": "info"
+        },
+        {
+          "path": "p480",
+          "tone": "info"
+        },
+        {
+          "path": "p481",
+          "tone": "info"
+        },
+        {
+          "path": "p482",
+          "tone": "info"
+        },
+        {
+          "path": "p483",
+          "tone": "info"
+        },
+        {
+          "path": "p484",
+          "tone": "info"
+        },
+        {
+          "path": "p485",
+          "tone": "info"
+        },
+        {
+          "path": "p486",
+          "tone": "info"
+        },
+        {
+          "path": "p487",
+          "tone": "info"
+        },
+        {
+          "path": "p488",
+          "tone": "info"
+        },
+        {
+          "path": "p489",
+          "tone": "info"
+        },
+        {
+          "path": "p490",
+          "tone": "info"
+        },
+        {
+          "path": "p491",
+          "tone": "info"
+        },
+        {
+          "path": "p492",
+          "tone": "info"
+        },
+        {
+          "path": "p493",
+          "tone": "info"
+        },
+        {
+          "path": "p494",
+          "tone": "info"
+        },
+        {
+          "path": "p495",
+          "tone": "info"
+        },
+        {
+          "path": "p496",
+          "tone": "info"
+        },
+        {
+          "path": "p497",
+          "tone": "info"
+        },
+        {
+          "path": "p498",
+          "tone": "info"
+        },
+        {
+          "path": "p499",
+          "tone": "info"
+        },
+        {
+          "path": "p500",
+          "tone": "info"
+        }
+      ],
+      "ok": false,
+      "error": "too many entries"
+    },
+    {
+      "name": "max-entries",
+      "folders": [
+        {
+          "path": "p0",
+          "tone": "info"
+        },
+        {
+          "path": "p1",
+          "tone": "info"
+        },
+        {
+          "path": "p2",
+          "tone": "info"
+        },
+        {
+          "path": "p3",
+          "tone": "info"
+        },
+        {
+          "path": "p4",
+          "tone": "info"
+        },
+        {
+          "path": "p5",
+          "tone": "info"
+        },
+        {
+          "path": "p6",
+          "tone": "info"
+        },
+        {
+          "path": "p7",
+          "tone": "info"
+        },
+        {
+          "path": "p8",
+          "tone": "info"
+        },
+        {
+          "path": "p9",
+          "tone": "info"
+        },
+        {
+          "path": "p10",
+          "tone": "info"
+        },
+        {
+          "path": "p11",
+          "tone": "info"
+        },
+        {
+          "path": "p12",
+          "tone": "info"
+        },
+        {
+          "path": "p13",
+          "tone": "info"
+        },
+        {
+          "path": "p14",
+          "tone": "info"
+        },
+        {
+          "path": "p15",
+          "tone": "info"
+        },
+        {
+          "path": "p16",
+          "tone": "info"
+        },
+        {
+          "path": "p17",
+          "tone": "info"
+        },
+        {
+          "path": "p18",
+          "tone": "info"
+        },
+        {
+          "path": "p19",
+          "tone": "info"
+        },
+        {
+          "path": "p20",
+          "tone": "info"
+        },
+        {
+          "path": "p21",
+          "tone": "info"
+        },
+        {
+          "path": "p22",
+          "tone": "info"
+        },
+        {
+          "path": "p23",
+          "tone": "info"
+        },
+        {
+          "path": "p24",
+          "tone": "info"
+        },
+        {
+          "path": "p25",
+          "tone": "info"
+        },
+        {
+          "path": "p26",
+          "tone": "info"
+        },
+        {
+          "path": "p27",
+          "tone": "info"
+        },
+        {
+          "path": "p28",
+          "tone": "info"
+        },
+        {
+          "path": "p29",
+          "tone": "info"
+        },
+        {
+          "path": "p30",
+          "tone": "info"
+        },
+        {
+          "path": "p31",
+          "tone": "info"
+        },
+        {
+          "path": "p32",
+          "tone": "info"
+        },
+        {
+          "path": "p33",
+          "tone": "info"
+        },
+        {
+          "path": "p34",
+          "tone": "info"
+        },
+        {
+          "path": "p35",
+          "tone": "info"
+        },
+        {
+          "path": "p36",
+          "tone": "info"
+        },
+        {
+          "path": "p37",
+          "tone": "info"
+        },
+        {
+          "path": "p38",
+          "tone": "info"
+        },
+        {
+          "path": "p39",
+          "tone": "info"
+        },
+        {
+          "path": "p40",
+          "tone": "info"
+        },
+        {
+          "path": "p41",
+          "tone": "info"
+        },
+        {
+          "path": "p42",
+          "tone": "info"
+        },
+        {
+          "path": "p43",
+          "tone": "info"
+        },
+        {
+          "path": "p44",
+          "tone": "info"
+        },
+        {
+          "path": "p45",
+          "tone": "info"
+        },
+        {
+          "path": "p46",
+          "tone": "info"
+        },
+        {
+          "path": "p47",
+          "tone": "info"
+        },
+        {
+          "path": "p48",
+          "tone": "info"
+        },
+        {
+          "path": "p49",
+          "tone": "info"
+        },
+        {
+          "path": "p50",
+          "tone": "info"
+        },
+        {
+          "path": "p51",
+          "tone": "info"
+        },
+        {
+          "path": "p52",
+          "tone": "info"
+        },
+        {
+          "path": "p53",
+          "tone": "info"
+        },
+        {
+          "path": "p54",
+          "tone": "info"
+        },
+        {
+          "path": "p55",
+          "tone": "info"
+        },
+        {
+          "path": "p56",
+          "tone": "info"
+        },
+        {
+          "path": "p57",
+          "tone": "info"
+        },
+        {
+          "path": "p58",
+          "tone": "info"
+        },
+        {
+          "path": "p59",
+          "tone": "info"
+        },
+        {
+          "path": "p60",
+          "tone": "info"
+        },
+        {
+          "path": "p61",
+          "tone": "info"
+        },
+        {
+          "path": "p62",
+          "tone": "info"
+        },
+        {
+          "path": "p63",
+          "tone": "info"
+        },
+        {
+          "path": "p64",
+          "tone": "info"
+        },
+        {
+          "path": "p65",
+          "tone": "info"
+        },
+        {
+          "path": "p66",
+          "tone": "info"
+        },
+        {
+          "path": "p67",
+          "tone": "info"
+        },
+        {
+          "path": "p68",
+          "tone": "info"
+        },
+        {
+          "path": "p69",
+          "tone": "info"
+        },
+        {
+          "path": "p70",
+          "tone": "info"
+        },
+        {
+          "path": "p71",
+          "tone": "info"
+        },
+        {
+          "path": "p72",
+          "tone": "info"
+        },
+        {
+          "path": "p73",
+          "tone": "info"
+        },
+        {
+          "path": "p74",
+          "tone": "info"
+        },
+        {
+          "path": "p75",
+          "tone": "info"
+        },
+        {
+          "path": "p76",
+          "tone": "info"
+        },
+        {
+          "path": "p77",
+          "tone": "info"
+        },
+        {
+          "path": "p78",
+          "tone": "info"
+        },
+        {
+          "path": "p79",
+          "tone": "info"
+        },
+        {
+          "path": "p80",
+          "tone": "info"
+        },
+        {
+          "path": "p81",
+          "tone": "info"
+        },
+        {
+          "path": "p82",
+          "tone": "info"
+        },
+        {
+          "path": "p83",
+          "tone": "info"
+        },
+        {
+          "path": "p84",
+          "tone": "info"
+        },
+        {
+          "path": "p85",
+          "tone": "info"
+        },
+        {
+          "path": "p86",
+          "tone": "info"
+        },
+        {
+          "path": "p87",
+          "tone": "info"
+        },
+        {
+          "path": "p88",
+          "tone": "info"
+        },
+        {
+          "path": "p89",
+          "tone": "info"
+        },
+        {
+          "path": "p90",
+          "tone": "info"
+        },
+        {
+          "path": "p91",
+          "tone": "info"
+        },
+        {
+          "path": "p92",
+          "tone": "info"
+        },
+        {
+          "path": "p93",
+          "tone": "info"
+        },
+        {
+          "path": "p94",
+          "tone": "info"
+        },
+        {
+          "path": "p95",
+          "tone": "info"
+        },
+        {
+          "path": "p96",
+          "tone": "info"
+        },
+        {
+          "path": "p97",
+          "tone": "info"
+        },
+        {
+          "path": "p98",
+          "tone": "info"
+        },
+        {
+          "path": "p99",
+          "tone": "info"
+        },
+        {
+          "path": "p100",
+          "tone": "info"
+        },
+        {
+          "path": "p101",
+          "tone": "info"
+        },
+        {
+          "path": "p102",
+          "tone": "info"
+        },
+        {
+          "path": "p103",
+          "tone": "info"
+        },
+        {
+          "path": "p104",
+          "tone": "info"
+        },
+        {
+          "path": "p105",
+          "tone": "info"
+        },
+        {
+          "path": "p106",
+          "tone": "info"
+        },
+        {
+          "path": "p107",
+          "tone": "info"
+        },
+        {
+          "path": "p108",
+          "tone": "info"
+        },
+        {
+          "path": "p109",
+          "tone": "info"
+        },
+        {
+          "path": "p110",
+          "tone": "info"
+        },
+        {
+          "path": "p111",
+          "tone": "info"
+        },
+        {
+          "path": "p112",
+          "tone": "info"
+        },
+        {
+          "path": "p113",
+          "tone": "info"
+        },
+        {
+          "path": "p114",
+          "tone": "info"
+        },
+        {
+          "path": "p115",
+          "tone": "info"
+        },
+        {
+          "path": "p116",
+          "tone": "info"
+        },
+        {
+          "path": "p117",
+          "tone": "info"
+        },
+        {
+          "path": "p118",
+          "tone": "info"
+        },
+        {
+          "path": "p119",
+          "tone": "info"
+        },
+        {
+          "path": "p120",
+          "tone": "info"
+        },
+        {
+          "path": "p121",
+          "tone": "info"
+        },
+        {
+          "path": "p122",
+          "tone": "info"
+        },
+        {
+          "path": "p123",
+          "tone": "info"
+        },
+        {
+          "path": "p124",
+          "tone": "info"
+        },
+        {
+          "path": "p125",
+          "tone": "info"
+        },
+        {
+          "path": "p126",
+          "tone": "info"
+        },
+        {
+          "path": "p127",
+          "tone": "info"
+        },
+        {
+          "path": "p128",
+          "tone": "info"
+        },
+        {
+          "path": "p129",
+          "tone": "info"
+        },
+        {
+          "path": "p130",
+          "tone": "info"
+        },
+        {
+          "path": "p131",
+          "tone": "info"
+        },
+        {
+          "path": "p132",
+          "tone": "info"
+        },
+        {
+          "path": "p133",
+          "tone": "info"
+        },
+        {
+          "path": "p134",
+          "tone": "info"
+        },
+        {
+          "path": "p135",
+          "tone": "info"
+        },
+        {
+          "path": "p136",
+          "tone": "info"
+        },
+        {
+          "path": "p137",
+          "tone": "info"
+        },
+        {
+          "path": "p138",
+          "tone": "info"
+        },
+        {
+          "path": "p139",
+          "tone": "info"
+        },
+        {
+          "path": "p140",
+          "tone": "info"
+        },
+        {
+          "path": "p141",
+          "tone": "info"
+        },
+        {
+          "path": "p142",
+          "tone": "info"
+        },
+        {
+          "path": "p143",
+          "tone": "info"
+        },
+        {
+          "path": "p144",
+          "tone": "info"
+        },
+        {
+          "path": "p145",
+          "tone": "info"
+        },
+        {
+          "path": "p146",
+          "tone": "info"
+        },
+        {
+          "path": "p147",
+          "tone": "info"
+        },
+        {
+          "path": "p148",
+          "tone": "info"
+        },
+        {
+          "path": "p149",
+          "tone": "info"
+        },
+        {
+          "path": "p150",
+          "tone": "info"
+        },
+        {
+          "path": "p151",
+          "tone": "info"
+        },
+        {
+          "path": "p152",
+          "tone": "info"
+        },
+        {
+          "path": "p153",
+          "tone": "info"
+        },
+        {
+          "path": "p154",
+          "tone": "info"
+        },
+        {
+          "path": "p155",
+          "tone": "info"
+        },
+        {
+          "path": "p156",
+          "tone": "info"
+        },
+        {
+          "path": "p157",
+          "tone": "info"
+        },
+        {
+          "path": "p158",
+          "tone": "info"
+        },
+        {
+          "path": "p159",
+          "tone": "info"
+        },
+        {
+          "path": "p160",
+          "tone": "info"
+        },
+        {
+          "path": "p161",
+          "tone": "info"
+        },
+        {
+          "path": "p162",
+          "tone": "info"
+        },
+        {
+          "path": "p163",
+          "tone": "info"
+        },
+        {
+          "path": "p164",
+          "tone": "info"
+        },
+        {
+          "path": "p165",
+          "tone": "info"
+        },
+        {
+          "path": "p166",
+          "tone": "info"
+        },
+        {
+          "path": "p167",
+          "tone": "info"
+        },
+        {
+          "path": "p168",
+          "tone": "info"
+        },
+        {
+          "path": "p169",
+          "tone": "info"
+        },
+        {
+          "path": "p170",
+          "tone": "info"
+        },
+        {
+          "path": "p171",
+          "tone": "info"
+        },
+        {
+          "path": "p172",
+          "tone": "info"
+        },
+        {
+          "path": "p173",
+          "tone": "info"
+        },
+        {
+          "path": "p174",
+          "tone": "info"
+        },
+        {
+          "path": "p175",
+          "tone": "info"
+        },
+        {
+          "path": "p176",
+          "tone": "info"
+        },
+        {
+          "path": "p177",
+          "tone": "info"
+        },
+        {
+          "path": "p178",
+          "tone": "info"
+        },
+        {
+          "path": "p179",
+          "tone": "info"
+        },
+        {
+          "path": "p180",
+          "tone": "info"
+        },
+        {
+          "path": "p181",
+          "tone": "info"
+        },
+        {
+          "path": "p182",
+          "tone": "info"
+        },
+        {
+          "path": "p183",
+          "tone": "info"
+        },
+        {
+          "path": "p184",
+          "tone": "info"
+        },
+        {
+          "path": "p185",
+          "tone": "info"
+        },
+        {
+          "path": "p186",
+          "tone": "info"
+        },
+        {
+          "path": "p187",
+          "tone": "info"
+        },
+        {
+          "path": "p188",
+          "tone": "info"
+        },
+        {
+          "path": "p189",
+          "tone": "info"
+        },
+        {
+          "path": "p190",
+          "tone": "info"
+        },
+        {
+          "path": "p191",
+          "tone": "info"
+        },
+        {
+          "path": "p192",
+          "tone": "info"
+        },
+        {
+          "path": "p193",
+          "tone": "info"
+        },
+        {
+          "path": "p194",
+          "tone": "info"
+        },
+        {
+          "path": "p195",
+          "tone": "info"
+        },
+        {
+          "path": "p196",
+          "tone": "info"
+        },
+        {
+          "path": "p197",
+          "tone": "info"
+        },
+        {
+          "path": "p198",
+          "tone": "info"
+        },
+        {
+          "path": "p199",
+          "tone": "info"
+        },
+        {
+          "path": "p200",
+          "tone": "info"
+        },
+        {
+          "path": "p201",
+          "tone": "info"
+        },
+        {
+          "path": "p202",
+          "tone": "info"
+        },
+        {
+          "path": "p203",
+          "tone": "info"
+        },
+        {
+          "path": "p204",
+          "tone": "info"
+        },
+        {
+          "path": "p205",
+          "tone": "info"
+        },
+        {
+          "path": "p206",
+          "tone": "info"
+        },
+        {
+          "path": "p207",
+          "tone": "info"
+        },
+        {
+          "path": "p208",
+          "tone": "info"
+        },
+        {
+          "path": "p209",
+          "tone": "info"
+        },
+        {
+          "path": "p210",
+          "tone": "info"
+        },
+        {
+          "path": "p211",
+          "tone": "info"
+        },
+        {
+          "path": "p212",
+          "tone": "info"
+        },
+        {
+          "path": "p213",
+          "tone": "info"
+        },
+        {
+          "path": "p214",
+          "tone": "info"
+        },
+        {
+          "path": "p215",
+          "tone": "info"
+        },
+        {
+          "path": "p216",
+          "tone": "info"
+        },
+        {
+          "path": "p217",
+          "tone": "info"
+        },
+        {
+          "path": "p218",
+          "tone": "info"
+        },
+        {
+          "path": "p219",
+          "tone": "info"
+        },
+        {
+          "path": "p220",
+          "tone": "info"
+        },
+        {
+          "path": "p221",
+          "tone": "info"
+        },
+        {
+          "path": "p222",
+          "tone": "info"
+        },
+        {
+          "path": "p223",
+          "tone": "info"
+        },
+        {
+          "path": "p224",
+          "tone": "info"
+        },
+        {
+          "path": "p225",
+          "tone": "info"
+        },
+        {
+          "path": "p226",
+          "tone": "info"
+        },
+        {
+          "path": "p227",
+          "tone": "info"
+        },
+        {
+          "path": "p228",
+          "tone": "info"
+        },
+        {
+          "path": "p229",
+          "tone": "info"
+        },
+        {
+          "path": "p230",
+          "tone": "info"
+        },
+        {
+          "path": "p231",
+          "tone": "info"
+        },
+        {
+          "path": "p232",
+          "tone": "info"
+        },
+        {
+          "path": "p233",
+          "tone": "info"
+        },
+        {
+          "path": "p234",
+          "tone": "info"
+        },
+        {
+          "path": "p235",
+          "tone": "info"
+        },
+        {
+          "path": "p236",
+          "tone": "info"
+        },
+        {
+          "path": "p237",
+          "tone": "info"
+        },
+        {
+          "path": "p238",
+          "tone": "info"
+        },
+        {
+          "path": "p239",
+          "tone": "info"
+        },
+        {
+          "path": "p240",
+          "tone": "info"
+        },
+        {
+          "path": "p241",
+          "tone": "info"
+        },
+        {
+          "path": "p242",
+          "tone": "info"
+        },
+        {
+          "path": "p243",
+          "tone": "info"
+        },
+        {
+          "path": "p244",
+          "tone": "info"
+        },
+        {
+          "path": "p245",
+          "tone": "info"
+        },
+        {
+          "path": "p246",
+          "tone": "info"
+        },
+        {
+          "path": "p247",
+          "tone": "info"
+        },
+        {
+          "path": "p248",
+          "tone": "info"
+        },
+        {
+          "path": "p249",
+          "tone": "info"
+        },
+        {
+          "path": "p250",
+          "tone": "info"
+        },
+        {
+          "path": "p251",
+          "tone": "info"
+        },
+        {
+          "path": "p252",
+          "tone": "info"
+        },
+        {
+          "path": "p253",
+          "tone": "info"
+        },
+        {
+          "path": "p254",
+          "tone": "info"
+        },
+        {
+          "path": "p255",
+          "tone": "info"
+        },
+        {
+          "path": "p256",
+          "tone": "info"
+        },
+        {
+          "path": "p257",
+          "tone": "info"
+        },
+        {
+          "path": "p258",
+          "tone": "info"
+        },
+        {
+          "path": "p259",
+          "tone": "info"
+        },
+        {
+          "path": "p260",
+          "tone": "info"
+        },
+        {
+          "path": "p261",
+          "tone": "info"
+        },
+        {
+          "path": "p262",
+          "tone": "info"
+        },
+        {
+          "path": "p263",
+          "tone": "info"
+        },
+        {
+          "path": "p264",
+          "tone": "info"
+        },
+        {
+          "path": "p265",
+          "tone": "info"
+        },
+        {
+          "path": "p266",
+          "tone": "info"
+        },
+        {
+          "path": "p267",
+          "tone": "info"
+        },
+        {
+          "path": "p268",
+          "tone": "info"
+        },
+        {
+          "path": "p269",
+          "tone": "info"
+        },
+        {
+          "path": "p270",
+          "tone": "info"
+        },
+        {
+          "path": "p271",
+          "tone": "info"
+        },
+        {
+          "path": "p272",
+          "tone": "info"
+        },
+        {
+          "path": "p273",
+          "tone": "info"
+        },
+        {
+          "path": "p274",
+          "tone": "info"
+        },
+        {
+          "path": "p275",
+          "tone": "info"
+        },
+        {
+          "path": "p276",
+          "tone": "info"
+        },
+        {
+          "path": "p277",
+          "tone": "info"
+        },
+        {
+          "path": "p278",
+          "tone": "info"
+        },
+        {
+          "path": "p279",
+          "tone": "info"
+        },
+        {
+          "path": "p280",
+          "tone": "info"
+        },
+        {
+          "path": "p281",
+          "tone": "info"
+        },
+        {
+          "path": "p282",
+          "tone": "info"
+        },
+        {
+          "path": "p283",
+          "tone": "info"
+        },
+        {
+          "path": "p284",
+          "tone": "info"
+        },
+        {
+          "path": "p285",
+          "tone": "info"
+        },
+        {
+          "path": "p286",
+          "tone": "info"
+        },
+        {
+          "path": "p287",
+          "tone": "info"
+        },
+        {
+          "path": "p288",
+          "tone": "info"
+        },
+        {
+          "path": "p289",
+          "tone": "info"
+        },
+        {
+          "path": "p290",
+          "tone": "info"
+        },
+        {
+          "path": "p291",
+          "tone": "info"
+        },
+        {
+          "path": "p292",
+          "tone": "info"
+        },
+        {
+          "path": "p293",
+          "tone": "info"
+        },
+        {
+          "path": "p294",
+          "tone": "info"
+        },
+        {
+          "path": "p295",
+          "tone": "info"
+        },
+        {
+          "path": "p296",
+          "tone": "info"
+        },
+        {
+          "path": "p297",
+          "tone": "info"
+        },
+        {
+          "path": "p298",
+          "tone": "info"
+        },
+        {
+          "path": "p299",
+          "tone": "info"
+        },
+        {
+          "path": "p300",
+          "tone": "info"
+        },
+        {
+          "path": "p301",
+          "tone": "info"
+        },
+        {
+          "path": "p302",
+          "tone": "info"
+        },
+        {
+          "path": "p303",
+          "tone": "info"
+        },
+        {
+          "path": "p304",
+          "tone": "info"
+        },
+        {
+          "path": "p305",
+          "tone": "info"
+        },
+        {
+          "path": "p306",
+          "tone": "info"
+        },
+        {
+          "path": "p307",
+          "tone": "info"
+        },
+        {
+          "path": "p308",
+          "tone": "info"
+        },
+        {
+          "path": "p309",
+          "tone": "info"
+        },
+        {
+          "path": "p310",
+          "tone": "info"
+        },
+        {
+          "path": "p311",
+          "tone": "info"
+        },
+        {
+          "path": "p312",
+          "tone": "info"
+        },
+        {
+          "path": "p313",
+          "tone": "info"
+        },
+        {
+          "path": "p314",
+          "tone": "info"
+        },
+        {
+          "path": "p315",
+          "tone": "info"
+        },
+        {
+          "path": "p316",
+          "tone": "info"
+        },
+        {
+          "path": "p317",
+          "tone": "info"
+        },
+        {
+          "path": "p318",
+          "tone": "info"
+        },
+        {
+          "path": "p319",
+          "tone": "info"
+        },
+        {
+          "path": "p320",
+          "tone": "info"
+        },
+        {
+          "path": "p321",
+          "tone": "info"
+        },
+        {
+          "path": "p322",
+          "tone": "info"
+        },
+        {
+          "path": "p323",
+          "tone": "info"
+        },
+        {
+          "path": "p324",
+          "tone": "info"
+        },
+        {
+          "path": "p325",
+          "tone": "info"
+        },
+        {
+          "path": "p326",
+          "tone": "info"
+        },
+        {
+          "path": "p327",
+          "tone": "info"
+        },
+        {
+          "path": "p328",
+          "tone": "info"
+        },
+        {
+          "path": "p329",
+          "tone": "info"
+        },
+        {
+          "path": "p330",
+          "tone": "info"
+        },
+        {
+          "path": "p331",
+          "tone": "info"
+        },
+        {
+          "path": "p332",
+          "tone": "info"
+        },
+        {
+          "path": "p333",
+          "tone": "info"
+        },
+        {
+          "path": "p334",
+          "tone": "info"
+        },
+        {
+          "path": "p335",
+          "tone": "info"
+        },
+        {
+          "path": "p336",
+          "tone": "info"
+        },
+        {
+          "path": "p337",
+          "tone": "info"
+        },
+        {
+          "path": "p338",
+          "tone": "info"
+        },
+        {
+          "path": "p339",
+          "tone": "info"
+        },
+        {
+          "path": "p340",
+          "tone": "info"
+        },
+        {
+          "path": "p341",
+          "tone": "info"
+        },
+        {
+          "path": "p342",
+          "tone": "info"
+        },
+        {
+          "path": "p343",
+          "tone": "info"
+        },
+        {
+          "path": "p344",
+          "tone": "info"
+        },
+        {
+          "path": "p345",
+          "tone": "info"
+        },
+        {
+          "path": "p346",
+          "tone": "info"
+        },
+        {
+          "path": "p347",
+          "tone": "info"
+        },
+        {
+          "path": "p348",
+          "tone": "info"
+        },
+        {
+          "path": "p349",
+          "tone": "info"
+        },
+        {
+          "path": "p350",
+          "tone": "info"
+        },
+        {
+          "path": "p351",
+          "tone": "info"
+        },
+        {
+          "path": "p352",
+          "tone": "info"
+        },
+        {
+          "path": "p353",
+          "tone": "info"
+        },
+        {
+          "path": "p354",
+          "tone": "info"
+        },
+        {
+          "path": "p355",
+          "tone": "info"
+        },
+        {
+          "path": "p356",
+          "tone": "info"
+        },
+        {
+          "path": "p357",
+          "tone": "info"
+        },
+        {
+          "path": "p358",
+          "tone": "info"
+        },
+        {
+          "path": "p359",
+          "tone": "info"
+        },
+        {
+          "path": "p360",
+          "tone": "info"
+        },
+        {
+          "path": "p361",
+          "tone": "info"
+        },
+        {
+          "path": "p362",
+          "tone": "info"
+        },
+        {
+          "path": "p363",
+          "tone": "info"
+        },
+        {
+          "path": "p364",
+          "tone": "info"
+        },
+        {
+          "path": "p365",
+          "tone": "info"
+        },
+        {
+          "path": "p366",
+          "tone": "info"
+        },
+        {
+          "path": "p367",
+          "tone": "info"
+        },
+        {
+          "path": "p368",
+          "tone": "info"
+        },
+        {
+          "path": "p369",
+          "tone": "info"
+        },
+        {
+          "path": "p370",
+          "tone": "info"
+        },
+        {
+          "path": "p371",
+          "tone": "info"
+        },
+        {
+          "path": "p372",
+          "tone": "info"
+        },
+        {
+          "path": "p373",
+          "tone": "info"
+        },
+        {
+          "path": "p374",
+          "tone": "info"
+        },
+        {
+          "path": "p375",
+          "tone": "info"
+        },
+        {
+          "path": "p376",
+          "tone": "info"
+        },
+        {
+          "path": "p377",
+          "tone": "info"
+        },
+        {
+          "path": "p378",
+          "tone": "info"
+        },
+        {
+          "path": "p379",
+          "tone": "info"
+        },
+        {
+          "path": "p380",
+          "tone": "info"
+        },
+        {
+          "path": "p381",
+          "tone": "info"
+        },
+        {
+          "path": "p382",
+          "tone": "info"
+        },
+        {
+          "path": "p383",
+          "tone": "info"
+        },
+        {
+          "path": "p384",
+          "tone": "info"
+        },
+        {
+          "path": "p385",
+          "tone": "info"
+        },
+        {
+          "path": "p386",
+          "tone": "info"
+        },
+        {
+          "path": "p387",
+          "tone": "info"
+        },
+        {
+          "path": "p388",
+          "tone": "info"
+        },
+        {
+          "path": "p389",
+          "tone": "info"
+        },
+        {
+          "path": "p390",
+          "tone": "info"
+        },
+        {
+          "path": "p391",
+          "tone": "info"
+        },
+        {
+          "path": "p392",
+          "tone": "info"
+        },
+        {
+          "path": "p393",
+          "tone": "info"
+        },
+        {
+          "path": "p394",
+          "tone": "info"
+        },
+        {
+          "path": "p395",
+          "tone": "info"
+        },
+        {
+          "path": "p396",
+          "tone": "info"
+        },
+        {
+          "path": "p397",
+          "tone": "info"
+        },
+        {
+          "path": "p398",
+          "tone": "info"
+        },
+        {
+          "path": "p399",
+          "tone": "info"
+        },
+        {
+          "path": "p400",
+          "tone": "info"
+        },
+        {
+          "path": "p401",
+          "tone": "info"
+        },
+        {
+          "path": "p402",
+          "tone": "info"
+        },
+        {
+          "path": "p403",
+          "tone": "info"
+        },
+        {
+          "path": "p404",
+          "tone": "info"
+        },
+        {
+          "path": "p405",
+          "tone": "info"
+        },
+        {
+          "path": "p406",
+          "tone": "info"
+        },
+        {
+          "path": "p407",
+          "tone": "info"
+        },
+        {
+          "path": "p408",
+          "tone": "info"
+        },
+        {
+          "path": "p409",
+          "tone": "info"
+        },
+        {
+          "path": "p410",
+          "tone": "info"
+        },
+        {
+          "path": "p411",
+          "tone": "info"
+        },
+        {
+          "path": "p412",
+          "tone": "info"
+        },
+        {
+          "path": "p413",
+          "tone": "info"
+        },
+        {
+          "path": "p414",
+          "tone": "info"
+        },
+        {
+          "path": "p415",
+          "tone": "info"
+        },
+        {
+          "path": "p416",
+          "tone": "info"
+        },
+        {
+          "path": "p417",
+          "tone": "info"
+        },
+        {
+          "path": "p418",
+          "tone": "info"
+        },
+        {
+          "path": "p419",
+          "tone": "info"
+        },
+        {
+          "path": "p420",
+          "tone": "info"
+        },
+        {
+          "path": "p421",
+          "tone": "info"
+        },
+        {
+          "path": "p422",
+          "tone": "info"
+        },
+        {
+          "path": "p423",
+          "tone": "info"
+        },
+        {
+          "path": "p424",
+          "tone": "info"
+        },
+        {
+          "path": "p425",
+          "tone": "info"
+        },
+        {
+          "path": "p426",
+          "tone": "info"
+        },
+        {
+          "path": "p427",
+          "tone": "info"
+        },
+        {
+          "path": "p428",
+          "tone": "info"
+        },
+        {
+          "path": "p429",
+          "tone": "info"
+        },
+        {
+          "path": "p430",
+          "tone": "info"
+        },
+        {
+          "path": "p431",
+          "tone": "info"
+        },
+        {
+          "path": "p432",
+          "tone": "info"
+        },
+        {
+          "path": "p433",
+          "tone": "info"
+        },
+        {
+          "path": "p434",
+          "tone": "info"
+        },
+        {
+          "path": "p435",
+          "tone": "info"
+        },
+        {
+          "path": "p436",
+          "tone": "info"
+        },
+        {
+          "path": "p437",
+          "tone": "info"
+        },
+        {
+          "path": "p438",
+          "tone": "info"
+        },
+        {
+          "path": "p439",
+          "tone": "info"
+        },
+        {
+          "path": "p440",
+          "tone": "info"
+        },
+        {
+          "path": "p441",
+          "tone": "info"
+        },
+        {
+          "path": "p442",
+          "tone": "info"
+        },
+        {
+          "path": "p443",
+          "tone": "info"
+        },
+        {
+          "path": "p444",
+          "tone": "info"
+        },
+        {
+          "path": "p445",
+          "tone": "info"
+        },
+        {
+          "path": "p446",
+          "tone": "info"
+        },
+        {
+          "path": "p447",
+          "tone": "info"
+        },
+        {
+          "path": "p448",
+          "tone": "info"
+        },
+        {
+          "path": "p449",
+          "tone": "info"
+        },
+        {
+          "path": "p450",
+          "tone": "info"
+        },
+        {
+          "path": "p451",
+          "tone": "info"
+        },
+        {
+          "path": "p452",
+          "tone": "info"
+        },
+        {
+          "path": "p453",
+          "tone": "info"
+        },
+        {
+          "path": "p454",
+          "tone": "info"
+        },
+        {
+          "path": "p455",
+          "tone": "info"
+        },
+        {
+          "path": "p456",
+          "tone": "info"
+        },
+        {
+          "path": "p457",
+          "tone": "info"
+        },
+        {
+          "path": "p458",
+          "tone": "info"
+        },
+        {
+          "path": "p459",
+          "tone": "info"
+        },
+        {
+          "path": "p460",
+          "tone": "info"
+        },
+        {
+          "path": "p461",
+          "tone": "info"
+        },
+        {
+          "path": "p462",
+          "tone": "info"
+        },
+        {
+          "path": "p463",
+          "tone": "info"
+        },
+        {
+          "path": "p464",
+          "tone": "info"
+        },
+        {
+          "path": "p465",
+          "tone": "info"
+        },
+        {
+          "path": "p466",
+          "tone": "info"
+        },
+        {
+          "path": "p467",
+          "tone": "info"
+        },
+        {
+          "path": "p468",
+          "tone": "info"
+        },
+        {
+          "path": "p469",
+          "tone": "info"
+        },
+        {
+          "path": "p470",
+          "tone": "info"
+        },
+        {
+          "path": "p471",
+          "tone": "info"
+        },
+        {
+          "path": "p472",
+          "tone": "info"
+        },
+        {
+          "path": "p473",
+          "tone": "info"
+        },
+        {
+          "path": "p474",
+          "tone": "info"
+        },
+        {
+          "path": "p475",
+          "tone": "info"
+        },
+        {
+          "path": "p476",
+          "tone": "info"
+        },
+        {
+          "path": "p477",
+          "tone": "info"
+        },
+        {
+          "path": "p478",
+          "tone": "info"
+        },
+        {
+          "path": "p479",
+          "tone": "info"
+        },
+        {
+          "path": "p480",
+          "tone": "info"
+        },
+        {
+          "path": "p481",
+          "tone": "info"
+        },
+        {
+          "path": "p482",
+          "tone": "info"
+        },
+        {
+          "path": "p483",
+          "tone": "info"
+        },
+        {
+          "path": "p484",
+          "tone": "info"
+        },
+        {
+          "path": "p485",
+          "tone": "info"
+        },
+        {
+          "path": "p486",
+          "tone": "info"
+        },
+        {
+          "path": "p487",
+          "tone": "info"
+        },
+        {
+          "path": "p488",
+          "tone": "info"
+        },
+        {
+          "path": "p489",
+          "tone": "info"
+        },
+        {
+          "path": "p490",
+          "tone": "info"
+        },
+        {
+          "path": "p491",
+          "tone": "info"
+        },
+        {
+          "path": "p492",
+          "tone": "info"
+        },
+        {
+          "path": "p493",
+          "tone": "info"
+        },
+        {
+          "path": "p494",
+          "tone": "info"
+        },
+        {
+          "path": "p495",
+          "tone": "info"
+        },
+        {
+          "path": "p496",
+          "tone": "info"
+        },
+        {
+          "path": "p497",
+          "tone": "info"
+        },
+        {
+          "path": "p498",
+          "tone": "info"
+        },
+        {
+          "path": "p499",
+          "tone": "info"
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "rewrite": [
+    {
+      "name": "rename-root-folder-and-descendants",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Projetos/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ],
+      "from": "Projetos",
+      "to": "Trabalho",
+      "expect": [
+        {
+          "path": "Trabalho",
+          "tone": "primary"
+        },
+        {
+          "path": "Trabalho/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "name": "move-subfolder",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Projetos/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ],
+      "from": "Projetos/Web",
+      "to": "Web",
+      "expect": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "name": "move-into-other",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Projetos/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ],
+      "from": "Diário",
+      "to": "Pessoal/Diário",
+      "expect": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Projetos/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Pessoal/Diário",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "name": "delete-folder",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Projetos/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ],
+      "from": "Projetos",
+      "to": null,
+      "expect": [
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "name": "unstyled-folder-noop",
+      "folders": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Projetos/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ],
+      "from": "Notas",
+      "to": "Notas2",
+      "expect": [
+        {
+          "path": "Projetos",
+          "tone": "primary"
+        },
+        {
+          "path": "Projetos/Web",
+          "icon": "folder.code"
+        },
+        {
+          "path": "ProjetosVelhos",
+          "tone": "muted"
+        },
+        {
+          "path": "Diário",
+          "tone": "info"
+        }
+      ]
+    }
+  ]
+}

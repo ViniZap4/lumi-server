@@ -32,22 +32,29 @@ func (s *IssueIndexStore) LoadIssueIndex(ctx context.Context, vaultID uuid.UUID)
 	if err != nil {
 		return nil, 0, false, fmt.Errorf("issue index: state: %w", errMap(err))
 	}
-	if schema != domain.IssueIndexSchema {
+	if schema != domain.IssueIndexStoreSchema {
 		return nil, 0, false, nil
 	}
-	rs, err := s.pool.Query(ctx, `SELECT note_id, path, kind, change_seq, meta FROM issue_index_rows WHERE vault_id = $1`, vaultID)
+	rs, err := s.pool.Query(ctx, `SELECT note_id, path, kind, change_seq, meta, tasks FROM issue_index_rows WHERE vault_id = $1`, vaultID)
 	if err != nil {
 		return nil, 0, false, fmt.Errorf("issue index: rows: %w", errMap(err))
 	}
 	defer rs.Close()
 	for rs.Next() {
 		var r domain.IssueIndexRow
-		var meta []byte
-		if err := rs.Scan(&r.NoteID, &r.Path, &r.Kind, &r.ChangeSeq, &meta); err != nil {
+		var meta, tasks []byte
+		if err := rs.Scan(&r.NoteID, &r.Path, &r.Kind, &r.ChangeSeq, &meta, &tasks); err != nil {
 			return nil, 0, false, fmt.Errorf("issue index: scan: %w", err)
 		}
 		if err := json.Unmarshal(meta, &r.Meta); err != nil {
 			continue // a damaged row is re-read from its file
+		}
+		if len(tasks) > 0 {
+			var t domain.IssueTasks
+			if err := json.Unmarshal(tasks, &t); err != nil {
+				continue
+			}
+			r.Tasks = &t
 		}
 		rows = append(rows, r)
 	}
@@ -64,7 +71,7 @@ func (s *IssueIndexStore) SaveIssueIndex(ctx context.Context, vaultID uuid.UUID,
 		if _, err := tx.Exec(ctx, `
 INSERT INTO issue_index_state (vault_id, watermark, schema) VALUES ($1, $2, $3)
 ON CONFLICT (vault_id) DO UPDATE SET watermark = EXCLUDED.watermark, schema = EXCLUDED.schema`,
-			vaultID, watermark, domain.IssueIndexSchema); err != nil {
+			vaultID, watermark, domain.IssueIndexStoreSchema); err != nil {
 			return fmt.Errorf("issue index: state: %w", errMap(err))
 		}
 		if len(remove) > 0 {
@@ -81,11 +88,17 @@ ON CONFLICT (vault_id) DO UPDATE SET watermark = EXCLUDED.watermark, schema = EX
 			if err != nil {
 				return fmt.Errorf("issue index: meta: %w", err)
 			}
+			var tasks []byte
+			if r.Tasks != nil {
+				if tasks, err = json.Marshal(r.Tasks); err != nil {
+					return fmt.Errorf("issue index: tasks: %w", err)
+				}
+			}
 			b.Queue(`
-INSERT INTO issue_index_rows (vault_id, note_id, path, kind, change_seq, meta) VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO issue_index_rows (vault_id, note_id, path, kind, change_seq, meta, tasks) VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (vault_id, note_id) DO UPDATE SET path = EXCLUDED.path, kind = EXCLUDED.kind,
-  change_seq = EXCLUDED.change_seq, meta = EXCLUDED.meta`,
-				vaultID, r.NoteID, r.Path, r.Kind, r.ChangeSeq, meta)
+  change_seq = EXCLUDED.change_seq, meta = EXCLUDED.meta, tasks = EXCLUDED.tasks`,
+				vaultID, r.NoteID, r.Path, r.Kind, r.ChangeSeq, meta, tasks)
 		}
 		br := tx.SendBatch(ctx, b)
 		for range upsert {

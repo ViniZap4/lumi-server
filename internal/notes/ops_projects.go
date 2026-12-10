@@ -265,6 +265,7 @@ func (rs *runState) freshProjects(ctx context.Context, pctx *ops.Ctx) {
 	pctx.Projects = projectsConfig(rs.bs)
 	pctx.IssueStatuses = issueStatuses(rs.bs)
 	pctx.IssueTypes = issueTypes(rs.bs)
+	quadroCtx(pctx, rs.bs, rs.caller)
 }
 
 var reKeyNum = func(k string) int {

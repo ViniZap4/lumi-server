@@ -317,6 +317,10 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		rs.fail(c.idx, c.call, fromPlanError(oe))
 		return false
 	}
+	if c.call.Op == "issue.list" && view != nil {
+		// task counts from the index (SPEC-QUADRO-VIVO §6.3)
+		rs.addTaskCounts(out.Result, view)
+	}
 	running := map[string]string{}
 	loaded := map[string]bool{}
 	if view == nil {

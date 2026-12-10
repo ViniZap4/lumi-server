@@ -34,6 +34,11 @@ func planNoteMoveAliased(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep,
 		withMeta(n.Text, noteCtx(ctx, st.note, n), plan, pt.meta())
 		st.edits = append(st.edits, plan.Edits...)
 		if plan.Meta != nil {
+			if st.meta != nil { // the moved note's own reference rewrites
+				for k, v := range st.meta.Set {
+					plan.Meta.Set[k] = v
+				}
+			}
 			st.meta, st.cur = plan.Meta, meta
 		}
 	}

@@ -126,7 +126,9 @@ func destructiveCall(c checkedOp) bool {
 // protectedMetaKeys are frontmatter keys no agent writes through
 // note.meta.set: a retired or minted key would forge or recycle an issue
 // key (SPEC-PROJECTS-V2 §7.1).
-var protectedMetaKeys = map[string]bool{"key": true, "released_key": true, "legacy_key": true}
+// `trail` is op-owned too (SPEC-QUADRO-VIVO §5.2): only status writes
+// record it.
+var protectedMetaKeys = map[string]bool{"key": true, "released_key": true, "legacy_key": true, "trail": true}
 
 // agentCallRefused is the agent-only refusals that depend on a call's
 // arguments (SPEC-PROJECTS-V2 §7.1): project rules (what future creates

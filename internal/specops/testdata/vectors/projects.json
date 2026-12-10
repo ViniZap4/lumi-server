@@ -621,7 +621,7 @@
     },
     {
       "args": {
-        "color": "#ff8800",
+        "color": "warning",
         "milestone": "GA",
         "name": "Pagamentos",
         "owner": "@bia",
@@ -660,9 +660,9 @@
             "kind": "markdown",
             "meta": {
               "set": {
-                "color": "#ff8800",
+                "color": "warning",
                 "lumi": "epic",
-                "milestone": "[GA](../milestones/GA.md)",
+                "milestone": "proj/app/milestones/GA.md",
                 "owner": "bia",
                 "start": "2026-12-07",
                 "status": "aberto",
@@ -831,7 +831,7 @@
             "meta": {
               "set": {
                 "lumi": "epic",
-                "milestone": "[[GA]]",
+                "milestone": "proj/app/milestones/GA.md",
                 "status": "aberto",
                 "title": "Busca"
               }
@@ -1277,7 +1277,7 @@
             "kind": "markdown",
             "meta": {
               "set": {
-                "epic": "[Auth](../epicos/Auth.md)",
+                "epic": "proj/app/epicos/Auth.md",
                 "est": 3,
                 "labels": [
                   "web",
@@ -1482,7 +1482,7 @@
                 "assignee": "bia",
                 "due": "2026-12-05",
                 "lumi": "issue",
-                "milestone": "[[GA]]",
+                "milestone": "proj/app/milestones/GA.md",
                 "status": "Fazendo",
                 "title": "Busca"
               }
@@ -3586,7 +3586,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "milestone": "[Beta](../milestones/Beta.md)"
+                "milestone": "proj/app/milestones/Beta.md"
               }
             },
             "meta_inverse": {

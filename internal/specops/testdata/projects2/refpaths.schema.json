@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumi.dev/spec/vectors/projects2/refpaths.schema.json",
+  "title": "lumi projects v2 vectors: refpaths",
+  "description": "Reference keys as book-relative paths (SPEC-PROJECTS-V2 3.4, owner decision 2026-12-08): parse, write, rename, migrate. Replayed by go/ops TestProjects2RefPaths.",
+  "type": "object",
+  "required": [
+    "version",
+    "status",
+    "today",
+    "fixture",
+    "parse",
+    "write",
+    "rename",
+    "migrate"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "active"
+      ]
+    },
+    "decision": {
+      "type": "string"
+    },
+    "pending": {
+      "type": "string"
+    },
+    "today": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fixture": {
+      "type": "object"
+    },
+    "parse": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "from",
+          "expect"
+        ]
+      }
+    },
+    "write": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "op",
+          "args",
+          "notes",
+          "expect"
+        ]
+      }
+    },
+    "rename": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "op",
+          "args",
+          "notes",
+          "expect"
+        ]
+      }
+    },
+    "migrate": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "op",
+          "args",
+          "notes",
+          "expect"
+        ]
+      }
+    }
+  }
+}

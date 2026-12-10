@@ -9,6 +9,10 @@
 #   ops/registry.json            -> internal/specops/registry.json
 #   ops/vectors/*.json           -> internal/specops/testdata/vectors/
 #   vectors/projects2/*.json     -> internal/specops/testdata/projects2/
+#   go/kindstyle/*.go (non-test) -> internal/specops/kindstyle/ (the one
+#                                   import of lumi-spec go/ops rewritten to
+#                                   internal/specops/ops)
+#   vectors/kindstyle/tone.cases.json -> internal/specops/testdata/kindstyle/
 # and the spec commit is recorded in internal/specops/SPEC_COMMIT.
 # internal/specops/sync_test.go fails when the copy drifts from a spec
 # checkout next to the server (../spec in the umbrella, or $LUMI_SPEC_DIR).
@@ -20,13 +24,18 @@ spec=${1:-${LUMI_SPEC_DIR:-../spec}}
 dst=internal/specops
 [ -f "$spec/ops/registry.json" ] || { echo "sync-spec: no lumi-spec checkout at $spec" >&2; exit 1; }
 
-rm -f "$dst"/ops/*.go "$dst"/testdata/vectors/*.json "$dst"/testdata/projects2/*.json
-mkdir -p "$dst/ops" "$dst/testdata/vectors" "$dst/testdata/projects2"
+rm -f "$dst"/ops/*.go "$dst"/kindstyle/*.go "$dst"/testdata/vectors/*.json "$dst"/testdata/projects2/*.json "$dst"/testdata/kindstyle/*.json
+mkdir -p "$dst/ops" "$dst/kindstyle" "$dst/testdata/vectors" "$dst/testdata/projects2" "$dst/testdata/kindstyle"
 for f in "$spec"/go/ops/*.go; do
   case "$f" in *_test.go) continue ;; esac
   cp "$f" "$dst/ops/"
 done
+for f in "$spec"/go/kindstyle/*.go; do
+  case "$f" in *_test.go) continue ;; esac
+  sed 's#"github.com/ViniZap4/lumi-spec/go/ops"#"github.com/ViniZap4/lumi-server/internal/specops/ops"#' "$f" > "$dst/kindstyle/$(basename "$f")"
+done
 cp "$spec/ops/registry.json" "$dst/registry.json"
+cp "$spec/vectors/kindstyle/tone.cases.json" "$dst/testdata/kindstyle/"
 cp "$spec"/ops/vectors/*.json "$dst/testdata/vectors/"
 cp "$spec"/vectors/projects2/*.json "$dst/testdata/projects2/"
 commit=$(cd "$spec" && git rev-parse HEAD 2>/dev/null || echo unknown)

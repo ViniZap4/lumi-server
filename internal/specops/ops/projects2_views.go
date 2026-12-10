@@ -375,7 +375,7 @@ func setNoteField(pt *patch, kind, field string, v any, spec map[string]string) 
 		pt.put(field, s)
 	case sp == "color":
 		if !isStr || !reColor.MatchString(s) {
-			return bad("a tone token, 1 to 6 or #rrggbb")
+			return bad("a tone name (SPEC-CORES-TIPOS §2) or 1 to 6")
 		}
 		pt.put(field, s)
 	case sp == "date":
@@ -872,7 +872,7 @@ func planCyclePlan(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, 
 				pt.put("cycle", nil)
 			}
 		} else {
-			pt.put("cycle", b.wikiLink(r.path, cn.path))
+			b.putRef(pt, "cycle", r.path, "cycle", cn.path)
 		}
 		if s := b.patchStep(r.path, pt); s != nil {
 			steps = append(steps, *s)
@@ -950,7 +950,7 @@ func planCycleClose(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		r := b.byPath[p]
 		ip := newPatch(r.meta)
 		if carry == "next" {
-			ip.put("cycle", b.wikiLink(p, nextPath))
+			b.putRef(ip, "cycle", p, "cycle", nextPath)
 		} else {
 			ip.put("cycle", nil)
 			if r.category != CatBacklog {

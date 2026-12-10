@@ -57,6 +57,16 @@ func TestVendoredSpecInSync(t *testing.T) {
 	for _, f := range srcP2 {
 		pairs["testdata/projects2/"+filepath.Base(f)] = f
 	}
+	srcKS, _ := filepath.Glob(filepath.Join(spec, "go", "kindstyle", "*.go"))
+	wantKS := map[string]bool{}
+	for _, f := range srcKS {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		pairs["kindstyle/"+filepath.Base(f)] = f
+		wantKS[filepath.Base(f)] = true
+	}
+	pairs["testdata/kindstyle/tone.cases.json"] = filepath.Join(spec, "vectors", "kindstyle", "tone.cases.json")
 	for local, src := range pairs {
 		a, err := os.ReadFile(local)
 		if err != nil {
@@ -67,8 +77,18 @@ func TestVendoredSpecInSync(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if strings.HasPrefix(local, "kindstyle/") {
+			// the one rewritten import (scripts/sync-spec.sh)
+			b = bytes.ReplaceAll(b, []byte(`"github.com/ViniZap4/lumi-spec/go/ops"`), []byte(`"github.com/ViniZap4/lumi-server/internal/specops/ops"`))
+		}
 		if !bytes.Equal(a, b) {
 			t.Errorf("%s differs from %s (run scripts/sync-spec.sh)", local, src)
+		}
+	}
+	haveKS, _ := filepath.Glob(filepath.Join("kindstyle", "*.go"))
+	for _, f := range haveKS {
+		if !strings.HasSuffix(f, "_test.go") && !wantKS[filepath.Base(f)] {
+			t.Errorf("%s no longer exists in lumi-spec (run scripts/sync-spec.sh)", f)
 		}
 	}
 	have, _ := filepath.Glob(filepath.Join("ops", "*.go"))

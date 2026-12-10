@@ -57,6 +57,10 @@
     {
       "glob": "index.json",
       "schema": "index.schema.json"
+    },
+    {
+      "glob": "refpaths.json",
+      "schema": "refpaths.schema.json"
     }
   ]
 }

@@ -112,6 +112,20 @@ type Ctx struct {
 	// TaskStatuses is the book's status registry (book_settings
 	// task_statuses; SPEC-PROJECTS §2). Empty = DefaultTaskStatuses.
 	TaskStatuses []TaskStatus `json:"task_statuses,omitempty"`
+	// Quadro vivo (SPEC-QUADRO-VIVO §14). Author is the session's username
+	// (comment.* writes it; never from args), Agent is true for ai:* origins
+	// (written " (agente)"). FlowPolicy is issues.flow_policy (free when
+	// empty; planners enforce only block). Follow is the issue's resolved
+	// follow rule (book default merged with the project override; nil =
+	// the book default {started: doing, all_done: done}; `false` = off).
+	// Trail is issues.trail (nil = true). CommentsHeading is
+	// comments.heading (default "Comentários").
+	Author          string      `json:"author,omitempty"`
+	Agent           bool        `json:"agent,omitempty"`
+	FlowPolicy      string      `json:"flow_policy,omitempty"`
+	Follow          *FollowRule `json:"follow,omitempty"`
+	Trail           *bool       `json:"trail,omitempty"`
+	CommentsHeading string      `json:"comments_heading,omitempty"`
 
 	idn       int
 	statusSet *StatusSet

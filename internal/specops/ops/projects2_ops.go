@@ -183,7 +183,9 @@ func (b *book) findNote(kind, arg string) (*lumiNote, *OpError) {
 	if n := b.noteOf(kind, mdPath(arg)); n != nil {
 		return n, nil
 	}
-	if _, ok := b.in.Notes[mdPath(arg)]; ok {
+	// a path naming a note of another kind is wrong_kind; a bare name is
+	// a name, resolved among notes of the kind only (§3.4)
+	if _, ok := b.in.Notes[mdPath(arg)]; ok && isPathRef(arg) {
 		return nil, errf(ErrWrongKind, "%s is not a %s (lumi: %s)", mdPath(arg), kind, kind)
 	}
 	res := b.resolve(kind, "", arg)
@@ -870,11 +872,11 @@ func (b *book) createIssue(cp createParams) ([]rawStep, any, *OpError) {
 	}
 	links := make([]any, len(projects))
 	for i, p := range projects {
-		links[i] = b.wikiLink(np, p.path, np)
+		links[i] = refPath(p.path)
 	}
 	meta["projects"] = links
 	if parent != nil {
-		meta["parent"] = b.wikiLink(np, parent.path, np)
+		meta["parent"] = refPath(parent.path)
 	}
 	if f.priority != "" {
 		meta["priority"] = f.priority
@@ -899,7 +901,7 @@ func (b *book) createIssue(cp createParams) ([]rawStep, any, *OpError) {
 		if e != nil {
 			continue
 		}
-		meta[r.field] = b.wikiLink(np, n.path, np)
+		meta[r.field] = refPath(n.path)
 	}
 	if f.labels != nil && len(*f.labels) > 0 {
 		meta["labels"] = anyList(*f.labels)
@@ -1011,8 +1013,10 @@ func (b *book) setField(r *issueRow, field string, v any, pt *patch, res map[str
 		if !known {
 			return errf(ErrInvalidArgs, "unknown status %q", s)
 		}
-		pt.put("status", st.ID)
-		closedAtPatch(pt, st.Category, b.today)
+		// SPEC-QUADRO-VIVO §4.1/§5: flow_policy block and the trail
+		if err := statusWrite(b.ctx, b.ctx.FlowPolicy, b.reg, r.meta, pt, r.status, st, b.today); err != nil {
+			return err
+		}
 		res["status"] = st.ID
 	case "priority":
 		if v == nil {
@@ -1102,7 +1106,7 @@ func (b *book) setField(r *issueRow, field string, v any, pt *patch, res map[str
 		if err != nil {
 			return err
 		}
-		pt.put(field, b.wikiLink(r.path, n.path))
+		b.putRef(pt, field, r.path, field, n.path)
 	case "parent":
 		if v == nil {
 			pt.put("parent", nil)
@@ -1119,7 +1123,7 @@ func (b *book) setField(r *issueRow, field string, v any, pt *patch, res map[str
 		if err := b.checkParent(r, r.level, p); err != nil {
 			return err
 		}
-		pt.put("parent", b.wikiLink(r.path, p.path))
+		b.putRef(pt, "issue", r.path, "parent", p.path)
 	case "projects":
 		full, delta, ok := listValue(v)
 		if !ok {
@@ -1156,7 +1160,7 @@ func (b *book) setField(r *issueRow, field string, v any, pt *patch, res map[str
 					}
 				}
 				if !dup {
-					next = append(next, ent{raw: b.wikiLink(r.path, n.path), path: n.path})
+					next = append(next, ent{raw: refPath(n.path), path: n.path})
 				}
 			}
 		} else {
@@ -1165,7 +1169,7 @@ func (b *book) setField(r *issueRow, field string, v any, pt *patch, res map[str
 				return err
 			}
 			for _, n := range ts {
-				raw := b.wikiLink(r.path, n.path)
+				raw := refPath(n.path)
 				for _, e := range cur {
 					if e.path == n.path {
 						raw = e.raw
@@ -1177,9 +1181,24 @@ func (b *book) setField(r *issueRow, field string, v any, pt *patch, res map[str
 		if len(next) == 0 {
 			return errf(ErrInvalidArgs, "an issue keeps at least one project")
 		}
+		// the list is one value: when its membership changes, every
+		// resolvable entry is written as the canonical path (§3.4);
+		// unresolvable ones stay as written
+		changed := len(next) != len(cur)
+		for i := 0; !changed && i < len(next); i++ {
+			changed = next[i].path != cur[i].path || next[i].raw != cur[i].raw
+		}
 		out := make([]any, len(next))
 		for i, e := range next {
 			out[i] = e.raw
+			if changed && e.path != "" {
+				out[i] = refPath(e.path)
+			}
+		}
+		if !changed {
+			for i, e := range cur {
+				out[i] = e.raw
+			}
 		}
 		pt.put("projects", out)
 	case "key":
@@ -1250,8 +1269,10 @@ func planIssueMove2(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		if !ok {
 			return nil, nil, errf(ErrInvalidArgs, "unknown status %q", a.Status)
 		}
-		pt.put("status", st.ID)
-		closedAtPatch(pt, st.Category, b.today)
+		// SPEC-QUADRO-VIVO §4.1/§5: flow_policy block and the trail
+		if err := statusWrite(ctx, ctx.FlowPolicy, b.reg, r.meta, pt, r.status, st, b.today); err != nil {
+			return nil, nil, err
+		}
 		res["status"] = st.ID
 	}
 	if a.Before != "" || a.After != "" || ctx.Neighbors != nil {
@@ -1364,7 +1385,7 @@ func planIssueRelink(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 	return steps, res, nil
 }
 
-// relinkRow rewrites the stale references of r to the current wikilink.
+// relinkRow rewrites the stale references of r to the canonical book-relative path (§3.4).
 func (b *book) relinkRow(r *issueRow, pt *patch) {
 	if len(r.projectsRaw) > 0 {
 		out := make([]any, len(r.projectsRaw))
@@ -1372,7 +1393,7 @@ func (b *book) relinkRow(r *issueRow, pt *patch) {
 		for i, raw := range r.projectsRaw {
 			out[i] = raw
 			if res := b.resolve("project", r.path, raw); res.State == RefStale {
-				out[i] = b.wikiLink(r.path, res.Path)
+				out[i] = refPath(res.Path)
 				changed = true
 			}
 		}
@@ -1385,7 +1406,7 @@ func (b *book) relinkRow(r *issueRow, pt *patch) {
 			continue
 		}
 		if res := b.resolve(f.kind, r.path, f.raw); res.State == RefStale {
-			pt.put(f.field, b.wikiLink(r.path, res.Path))
+			pt.put(f.field, refPath(res.Path))
 		}
 	}
 }

@@ -1153,8 +1153,8 @@
       "expect": {
         "Issues/LUMI-41 S3 Escopo de conta.md": {
           "projects": [
-            "[[Apple]]",
-            "[[Web]]"
+            "Projetos/Apple.md",
+            "Projetos/Web.md"
           ]
         }
       }

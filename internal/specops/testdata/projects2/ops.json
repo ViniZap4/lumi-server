@@ -48,7 +48,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -113,7 +113,7 @@
                 "key": "LUMI-151",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -181,7 +181,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -248,9 +248,9 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]",
-                  "[[Server]]",
-                  "[[Apple]]"
+                  "Projetos/Web.md",
+                  "Projetos/Server.md",
+                  "Projetos/Apple.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -313,7 +313,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Server]]"
+                  "Projetos/Server.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -380,7 +380,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -624,9 +624,9 @@
               "set": {
                 "key": "LUMI-101",
                 "lumi": "issue",
-                "parent": "[[LUMI-41 S3 Escopo de conta]]",
+                "parent": "Issues/LUMI-41 S3 Escopo de conta.md",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -775,9 +775,9 @@
               "set": {
                 "key": "LUMI-101",
                 "lumi": "issue",
-                "parent": "[[LUMI-30 Configurações]]",
+                "parent": "Issues/LUMI-30 Configurações.md",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -844,7 +844,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "Y",
                 "status": "done",
@@ -922,7 +922,7 @@
             "meta": {
               "set": {
                 "assignee": "ana",
-                "cycle": "[[2026-12 sem 3]]",
+                "cycle": "Ciclos/2026-12 sem 3.md",
                 "due": "2026-12-12",
                 "est": 3,
                 "key": "LUMI-101",
@@ -933,10 +933,10 @@
                 "lumi": "issue",
                 "priority": "p2",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "G",
-                "release": "[[v0.3.0]]",
+                "release": "Releases/v0.3.0.md",
                 "start": "2026-12-09",
                 "status": "doing",
                 "title": "Tudo",
@@ -1028,7 +1028,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "G",
                 "status": "backlog",
@@ -1094,7 +1094,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "I",
                 "status": "backlog",
@@ -1175,7 +1175,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "n",
                 "status": "backlog",
@@ -1244,7 +1244,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "AW",
                 "status": "backlog",
@@ -1339,7 +1339,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -1465,7 +1465,7 @@
                 "key": "ISS-47",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "M",
                 "status": "backlog",
@@ -1552,13 +1552,13 @@
               {
                 "from": 0,
                 "to": 0,
-                "insert": "---\nkey: LUMI-2\nlumi: issue\nprojects:\n  - \"[[Web]]\"\nrank: W\nstatus: backlog\ntitle: Novo\ntype: task\n---\n# Novo\n"
+                "insert": "---\nkey: LUMI-2\nlumi: issue\nprojects:\n  - \"Projetos/Web.md\"\nrank: W\nstatus: backlog\ntitle: Novo\ntype: task\n---\n# Novo\n"
               }
             ],
             "inverse": [
               {
                 "from": 0,
-                "to": 110,
+                "to": 118,
                 "insert": ""
               }
             ]
@@ -2212,7 +2212,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "parent": "[[LUMI-30 Configurações]]"
+                "parent": "Issues/LUMI-30 Configurações.md"
               }
             },
             "meta_inverse": {
@@ -2406,8 +2406,8 @@
             "meta": {
               "set": {
                 "projects": [
-                  "[[Web]]",
-                  "[[Server]]"
+                  "Projetos/Web.md",
+                  "Projetos/Server.md"
                 ]
               }
             },
@@ -2460,8 +2460,8 @@
             "meta": {
               "set": {
                 "projects": [
-                  "[[Web]]",
-                  "[[Apple]]"
+                  "Projetos/Web.md",
+                  "Projetos/Apple.md"
                 ]
               }
             },
@@ -2544,8 +2544,8 @@
             "meta": {
               "set": {
                 "projects": [
-                  "[[Server]]",
-                  "[[Apple]]"
+                  "Projetos/Server.md",
+                  "Projetos/Apple.md"
                 ]
               }
             },
@@ -2605,8 +2605,8 @@
             "meta": {
               "set": {
                 "projects": [
-                  "[[Apple]]",
-                  "[[Web]]"
+                  "Projetos/Apple.md",
+                  "Projetos/Web.md"
                 ]
               }
             },
@@ -2768,7 +2768,7 @@
             "meta": {
               "set": {
                 "projects": [
-                  "[[Apple]]"
+                  "Projetos/Apple.md"
                 ]
               }
             },
@@ -3003,7 +3003,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "cycle": "[[2026-12 sem 3]]"
+                "cycle": "Ciclos/2026-12 sem 3.md"
               }
             },
             "meta_inverse": {
@@ -3117,7 +3117,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "release": "[[v0.3.0]]"
+                "release": "Releases/v0.3.0.md"
               }
             },
             "meta_inverse": {
@@ -3849,16 +3849,16 @@
             "note": "Issues/LUMI-1 A.md",
             "edits": [
               {
-                "from": 85,
-                "to": 85,
-                "insert": "  - \"[[Server]]\"\n"
+                "from": 76,
+                "to": 83,
+                "insert": "Projetos/Web.md\"\n  - \"Projetos/Server.md"
               }
             ],
             "inverse": [
               {
-                "from": 85,
-                "to": 102,
-                "insert": ""
+                "from": 76,
+                "to": 116,
+                "insert": "[[Web]]"
               }
             ]
           }
@@ -4802,7 +4802,7 @@
       }
     },
     {
-      "name": "issue.relink/rewrites-stale-references-to-wikilinks",
+      "name": "issue.relink/rewrites-stale-references-to-paths",
       "op": "issue.relink",
       "ctx": {
         "me": "vinizap",
@@ -4891,10 +4891,10 @@
             "inverse": [],
             "meta": {
               "set": {
-                "cycle": "[[Sem 3]]",
-                "parent": "[[LUMI-30 Novo título]]",
+                "cycle": "Ciclos/Sem 3.md",
+                "parent": "Issues/LUMI-30 Novo título.md",
                 "projects": [
-                  "[[Apple]]",
+                  "Projetos/Apple.md",
                   "[[Web]]"
                 ]
               }
@@ -7213,7 +7213,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "cycle": "[[2026-12 sem 3]]"
+                "cycle": "Ciclos/2026-12 sem 3.md"
               }
             },
             "meta_inverse": {
@@ -7228,7 +7228,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "cycle": "[[2026-12 sem 3]]"
+                "cycle": "Ciclos/2026-12 sem 3.md"
               }
             },
             "meta_inverse": {
@@ -7360,7 +7360,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "cycle": "[[2026-12 sem 3]]"
+                "cycle": "Ciclos/2026-12 sem 3.md"
               }
             },
             "meta_inverse": {
@@ -7525,7 +7525,7 @@
             "inverse": [],
             "meta": {
               "set": {
-                "cycle": "[[2026-12 sem 3]]"
+                "cycle": "Ciclos/2026-12 sem 3.md"
               }
             },
             "meta_inverse": {
@@ -8079,11 +8079,133 @@
                 "aliases"
               ]
             }
+          },
+          {
+            "note": "Issues/LUMI-30 Configurações.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md",
+                  "[[Server]]"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md",
+                  "[[Server]]",
+                  "[[Apple]]"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]",
+                  "[[Apple]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-42 Cache de ícones.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-44 Tela de login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
           }
         ],
         "result": {
           "from": "Projetos/Web.md",
-          "rewritten": [],
+          "rewritten": [
+            {
+              "note": "Issues/LUMI-30 Configurações.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-42 Cache de ícones.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-44 Tela de login.md",
+              "count": 1
+            }
+          ],
           "to": "Projetos/Web App.md"
         },
         "absent": [
@@ -8129,11 +8251,31 @@
                 "aliases"
               ]
             }
+          },
+          {
+            "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "release": "Releases/Lançamento 0.3.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "release": "[[v0.3.0]]"
+              }
+            }
           }
         ],
         "result": {
           "from": "Releases/v0.3.0.md",
-          "rewritten": [],
+          "rewritten": [
+            {
+              "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+              "count": 1
+            }
+          ],
           "to": "Releases/Lançamento 0.3.md"
         }
       }
@@ -8176,11 +8318,133 @@
             "kind": "markdown",
             "edits": [],
             "inverse": []
+          },
+          {
+            "note": "Issues/LUMI-30 Configurações.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Novo.md",
+                  "[[Server]]"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Novo.md",
+                  "[[Server]]",
+                  "[[Apple]]"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]",
+                  "[[Apple]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-42 Cache de ícones.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Novo.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Novo.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-44 Tela de login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Novo.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
           }
         ],
         "result": {
           "from": "Projetos/Web.md",
-          "rewritten": [],
+          "rewritten": [
+            {
+              "note": "Issues/LUMI-30 Configurações.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-42 Cache de ícones.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-44 Tela de login.md",
+              "count": 1
+            }
+          ],
           "to": "Projetos/Novo.md"
         }
       }
@@ -8221,7 +8485,7 @@
       }
     },
     {
-      "name": "note.move/model-1-books-are-unchanged",
+      "name": "note.move/model-1-books-get-no-alias",
       "op": "note.move",
       "ctx": {
         "today": "2026-12-08"
@@ -8240,11 +8504,133 @@
             "kind": "markdown",
             "edits": [],
             "inverse": []
+          },
+          {
+            "note": "Issues/LUMI-30 Configurações.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md",
+                  "[[Server]]"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md",
+                  "[[Server]]",
+                  "[[Apple]]"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[[Server]]",
+                  "[[Apple]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-42 Cache de ícones.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-44 Tela de login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]"
+                ]
+              }
+            }
           }
         ],
         "result": {
           "from": "Projetos/Web.md",
-          "rewritten": [],
+          "rewritten": [
+            {
+              "note": "Issues/LUMI-30 Configurações.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-42 Cache de ícones.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-43 Crash ao abrir canvas.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/LUMI-44 Tela de login.md",
+              "count": 1
+            }
+          ],
           "to": "Projetos/Web App.md"
         }
       }
@@ -8787,13 +9173,13 @@
               {
                 "from": 29,
                 "to": 29,
-                "insert": "rules:\n  defaults:\n    est: 2\n    labels:\n      - web\n    type: task\n  folder: \"Issues/{{project}}/YYYY/MM\"\n  template: Modelos/Issue Web.md\n"
+                "insert": "rules:\n  defaults:\n    est: 2\n    labels:\n      - web\n    type: task\n  folder: \"Issues/{{project}}/YYYY/MM\"\n  template: \"Modelos/Issue Web.md\"\n"
               }
             ],
             "inverse": [
               {
                 "from": 29,
-                "to": 170,
+                "to": 172,
                 "insert": ""
               }
             ]
@@ -8892,7 +9278,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "I",
                 "status": "todo",
@@ -8995,7 +9381,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Server]]"
+                  "Projetos/Server.md"
                 ],
                 "rank": "G",
                 "status": "doing",
@@ -9191,7 +9577,7 @@
                 "lumi": "issue",
                 "priority": "p2",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "I",
                 "status": "todo",

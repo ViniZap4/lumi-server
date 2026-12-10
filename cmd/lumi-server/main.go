@@ -618,8 +618,17 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// index whether a registry id is in use or v1 projects remain.
 	calendarSvc.SetProjectsUsage(notesSvc)
 	calendarSvc.SetOverviewEnsurer(notesSvc)
+	notesSvc.SetFolderStyles(calendarSvc)
 	// the persisted issue index (migration 0018): boot reads only what changed
 	notesSvc.SetIssueIndexStore(pg.NewIssueIndexStore(pool))
+	// comment ledger + comment.added; erasure pseudonymises comment authors
+	// (docs/SPEC-QUADRO-VIVO.md §10)
+	notesSvc.SetComments(pg.NewCommentStore(pool), broker)
+	notesSvc.SetUsernameLookup(func(ctx context.Context, id uuid.UUID) (string, error) {
+		u, err := userStore.GetByID(ctx, id)
+		return u.Username, err
+	})
+	usersSvc.SetCommentEraser(notesSvc.PseudonymiseComments)
 	calendarHandlers := calendar.NewHandlers(calendarSvc, fedResolver)
 	go pruneOps(ctx, zlog, opsStore)
 	// AI layer (docs/SPEC-AI.md): `lpk_` agent tokens on the public API,

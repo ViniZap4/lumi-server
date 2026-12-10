@@ -39,7 +39,17 @@
           "properties": {"path": {"type": "string"}, "text": {"type": "string"}, "kind": {"type": "string"}, "meta": {"type": "object"}}},
         "task_statuses": {"type": "array", "items": {"type": "object", "required": ["symbol", "name", "type", "next"], "additionalProperties": false,
           "properties": {"symbol": {"type": "string"}, "name": {"type": "string"}, "type": {"enum": ["TODO", "IN_PROGRESS", "DONE", "CANCELLED", "NON_TASK"]},
-            "next": {"type": "string"}, "icon": {"type": "string"}, "tone": {"type": "string"}}}}
+            "next": {"type": "string"}, "icon": {"type": "string"}, "tone": {"type": "string"}}}},
+        "tz": {"type": "string", "description": "book timezone (IANA)"},
+        "projects": {"type": "object", "description": "projects v2 configuration (SPEC-PROJECTS-V2)"},
+        "issue_statuses": {"type": "array", "items": {"type": "object", "required": ["id", "name", "category"],
+          "properties": {"step": {"type": "integer", "minimum": 0, "maximum": 11}, "to": {"type": "array", "items": {"type": "string"}}}}},
+        "author": {"type": "string", "description": "SPEC-QUADRO-VIVO §10.2: the session's username (comment.*)"},
+        "agent": {"type": "boolean", "description": "ai:* origin: comments are written (agente)"},
+        "flow_policy": {"enum": ["free", "confirm", "block"]},
+        "follow": {"oneOf": [{"const": false}, {"type": "object"}]},
+        "trail": {"type": "boolean"},
+        "comments_heading": {"type": "string"}
       }
     },
     "error": {

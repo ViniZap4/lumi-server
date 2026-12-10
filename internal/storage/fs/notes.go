@@ -156,6 +156,39 @@ func (m *Manager) ReadNoteRaw(slug, relativePath string) ([]byte, error) {
 	return data, nil
 }
 
+// ReadNoteBody returns a note's body (frontmatter stripped) read from at
+// most the first limit bytes of the file: the issue index's bounded task
+// scan (docs/SPEC-QUADRO-VIVO.md §6.3). A missing file is
+// domain.ErrNotFound.
+func (m *Manager) ReadNoteBody(slug, relativePath string, limit int) ([]byte, error) {
+	full, err := m.NotePath(slug, relativePath)
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, domain.ErrNotFound
+		}
+		return nil, fmt.Errorf("storage/fs: read note body: %w", err)
+	}
+	defer f.Close()
+	buf := make([]byte, limit)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, fmt.Errorf("storage/fs: read note body: %w", err)
+	}
+	buf = buf[:n]
+	if !startsWithFrontmatter(buf) {
+		return buf, nil
+	}
+	_, body, perr := ParseFrontmatter(buf)
+	if perr != nil {
+		return buf, nil
+	}
+	return body, nil
+}
+
 // Frontmatter read bounds (SPEC-PROJECTS-V2 §3.5): indexers read the first
 // 8 KiB; a block that does not close within it is read once up to 64 KiB;
 // past that the note counts as having none.

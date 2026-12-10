@@ -27,12 +27,14 @@ func templatesConfig(b domain.BookSettings) (*ops.TemplatesConfig, []ops.FolderR
 
 // planCtx is the context every planner of this request shares.
 func (rs *runState) planCtx() ops.Ctx {
-	return ops.Ctx{
+	c := ops.Ctx{
 		Frontmatter: ops.FrontmatterExternal, Today: rs.today, Now: rs.now, TZ: rs.tz, Book: rs.book,
 		LinkStyle: rs.req.LinkStyle, Daily: rs.daily, Templates: rs.templates, Rules: rs.rules,
 		TaskStatuses: rs.statuses, Me: rs.caller.Username,
 		Projects: projectsConfig(rs.bs), IssueStatuses: issueStatuses(rs.bs), IssueTypes: issueTypes(rs.bs),
 	}
+	quadroCtx(&c, rs.bs, rs.caller)
+	return c
 }
 
 // templateOps are the multi-note ops that may read template notes.

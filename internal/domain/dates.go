@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo; book time zones need it
@@ -86,6 +87,31 @@ type BookSettings struct {
 	Issues        *IssuesSettings   `json:"issues,omitempty"`
 	IssueStatuses []IssueStatus     `json:"issue_statuses,omitempty"`
 	IssueTypes    []IssueType       `json:"issue_types,omitempty"`
+	// Comments is `comments.*` (docs/SPEC-QUADRO-VIVO.md §10.1).
+	Comments *CommentsSettings `json:"comments,omitempty"`
+	// Explorer is `explorer.*`: the folder styles (docs/SPEC-CORES-TIPOS.md §7).
+	Explorer *ExplorerSettings `json:"explorer,omitempty"`
+}
+
+// ExplorerSettings is `explorer.*` of the book settings.
+type ExplorerSettings struct {
+	Folders []FolderStyle `json:"folders,omitempty"`
+}
+
+// FolderStyle is one `explorer.folders` entry (SPEC-CORES-TIPOS §7.1):
+// a tone and/or a folder icon for a book-relative folder path. Inherit
+// nil means true (the tone flows to subfolders).
+type FolderStyle struct {
+	Path    string `json:"path"`
+	Tone    string `json:"tone,omitempty"`
+	Icon    string `json:"icon,omitempty"`
+	Inherit *bool  `json:"inherit,omitempty"`
+}
+
+// CommentsSettings is `comments.*`: the section heading the first comment
+// of a note creates ("" = "Comentários").
+type CommentsSettings struct {
+	Heading string `json:"heading,omitempty"`
 }
 
 // ProjectsSettings is `projects.*` (model 0 or 1 = v1, 2 = v2).
@@ -108,6 +134,53 @@ type ProjectFolders struct {
 type IssuesSettings struct {
 	Prefix string `json:"prefix,omitempty"`
 	Seq    int    `json:"seq,omitempty"`
+	// Quadro vivo (docs/SPEC-QUADRO-VIVO.md §2.1, §5.2, §8.1): the flow
+	// policy (free | confirm | block; "" = free), the follow rule (nil =
+	// the default {started: doing, all_done: done}) and whether status
+	// writes record the trail (nil = true).
+	FlowPolicy string         `json:"flow_policy,omitempty"`
+	Follow     *FollowSetting `json:"follow,omitempty"`
+	Trail      *bool          `json:"trail,omitempty"`
+}
+
+// Follow triggers (SPEC-QUADRO-VIVO §8.1).
+var FollowTriggers = []string{"started", "all_done", "reopened"}
+
+// FollowSetting is `issues.follow`: a status id (or nil: disabled) per
+// trigger, or Off (`follow: false`).
+type FollowSetting struct {
+	Off  bool
+	Rule map[string]*string
+}
+
+// DefaultFollow is the book default {started: doing, all_done: done}.
+func DefaultFollow() *FollowSetting {
+	d, s := "done", "doing"
+	return &FollowSetting{Rule: map[string]*string{"started": &s, "all_done": &d, "reopened": nil}}
+}
+
+func (f FollowSetting) MarshalJSON() ([]byte, error) {
+	if f.Off {
+		return []byte("false"), nil
+	}
+	m := map[string]*string{}
+	for _, k := range FollowTriggers {
+		m[k] = f.Rule[k]
+	}
+	return json.Marshal(m)
+}
+
+func (f *FollowSetting) UnmarshalJSON(b []byte) error {
+	if string(b) == "false" {
+		*f = FollowSetting{Off: true}
+		return nil
+	}
+	var m map[string]*string
+	if err := json.Unmarshal(b, &m); err != nil {
+		return err
+	}
+	*f = FollowSetting{Rule: m}
+	return nil
 }
 
 // IssueStatus and IssueType mirror ops.IssueStatus / ops.IssueType (the
@@ -119,6 +192,9 @@ type IssueStatus struct {
 	Default  bool   `json:"default,omitempty"`
 	Icon     string `json:"icon,omitempty"`
 	Tone     string `json:"tone,omitempty"`
+	// Step and To are the flow keys (SPEC-QUADRO-VIVO §2.1).
+	Step *int      `json:"step,omitempty"`
+	To   *[]string `json:"to,omitempty"`
 }
 
 type IssueType struct {
@@ -139,6 +215,38 @@ func (b BookSettings) ProjectsModel() int {
 }
 
 // TemplatesFolder is the templates folder with the default applied.
+// FlowPolicy is issues.flow_policy with the default applied.
+func (b BookSettings) FlowPolicy() string {
+	if b.Issues != nil && b.Issues.FlowPolicy != "" {
+		return b.Issues.FlowPolicy
+	}
+	return "free"
+}
+
+// TrailOn is issues.trail with the default (true) applied.
+func (b BookSettings) TrailOn() bool {
+	return b.Issues == nil || b.Issues.Trail == nil || *b.Issues.Trail
+}
+
+// EffectiveFollow is issues.follow with the default applied.
+func (b BookSettings) EffectiveFollow() *FollowSetting {
+	if b.Issues != nil && b.Issues.Follow != nil {
+		return b.Issues.Follow
+	}
+	return DefaultFollow()
+}
+
+// CommentsHeading is comments.heading with the default applied.
+func (b BookSettings) CommentsHeading() string {
+	if b.Comments != nil && strings.TrimSpace(b.Comments.Heading) != "" {
+		return strings.TrimSpace(b.Comments.Heading)
+	}
+	return DefaultCommentsHeading
+}
+
+// DefaultCommentsHeading mirrors ops.CommentsHeading.
+const DefaultCommentsHeading = "Comentários"
+
 func (b BookSettings) TemplatesFolder() string {
 	if b.Templates != nil {
 		if f := strings.Trim(strings.TrimSpace(b.Templates.Folder), "/"); f != "" {

@@ -1,0 +1,1514 @@
+{
+  "version": 1,
+  "status": "active",
+  "decision": "Owner decision 2026-12-08 (Option A): lumi never writes wikilinks; frontmatter references are quoted book-relative paths with .md (SPEC-PROJECTS-V2 §3.4, §12 decision 4; SPEC-OPS §7.8 links.convert part: frontmatter and note.move).",
+  "today": "2026-12-08",
+  "fixture": {
+    "Projetos/Web.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "title": "Web",
+        "status": "active",
+        "aliases": [
+          "Web antigo"
+        ]
+      }
+    },
+    "Projetos/Server.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "title": "Server",
+        "status": "active"
+      }
+    },
+    "Projetos/Apple.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "project",
+        "title": "Apple macOS",
+        "status": "active"
+      }
+    },
+    "Server.md": {
+      "text": "# Uma nota comum\n",
+      "meta": {
+        "title": "Server"
+      }
+    },
+    "Ciclos/2026-12 sem 2.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "cycle",
+        "title": "2026-12 sem 2",
+        "start": "2026-12-07",
+        "end": "2026-12-13",
+        "status": "active"
+      }
+    },
+    "Releases/v0.3.0.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "release",
+        "title": "v0.3.0",
+        "status": "open"
+      }
+    },
+    "Issues/2026/11/LUMI-30 Configurações.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "issue",
+        "key": "LUMI-30",
+        "title": "Configurações",
+        "type": "epic",
+        "status": "doing",
+        "rank": "C",
+        "projects": [
+          "Projetos/Web.md"
+        ]
+      }
+    },
+    "Issues/2026/12/LUMI-41 Legado.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "issue",
+        "key": "LUMI-41",
+        "title": "Legado",
+        "type": "feature",
+        "status": "doing",
+        "rank": "F",
+        "projects": [
+          "[[Web]]",
+          "[Server](<../../../Projetos/Server.md>)"
+        ],
+        "parent": "[[LUMI-30 Configurações]]",
+        "cycle": "[[2026-12 sem 2]]",
+        "release": "Releases/v0.3.0.md"
+      }
+    },
+    "Issues/2026/12/LUMI-42 Novo.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "issue",
+        "key": "LUMI-42",
+        "title": "Novo",
+        "type": "task",
+        "status": "todo",
+        "rank": "H",
+        "projects": [
+          "Projetos/Web.md"
+        ],
+        "parent": "Issues/2026/11/LUMI-30 Configurações.md",
+        "cycle": "Ciclos/2026-12 sem 2.md"
+      }
+    },
+    "Issues/2026/12/LUMI-43 Quebrado.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "issue",
+        "key": "LUMI-43",
+        "title": "Quebrado",
+        "type": "bug",
+        "status": "backlog",
+        "rank": "J",
+        "projects": [
+          "[[Nada]]",
+          "Projetos/Web.md"
+        ]
+      }
+    },
+    "Issues/2026/12/LUMI-44 Nomes.md": {
+      "text": "# x\n",
+      "meta": {
+        "lumi": "issue",
+        "key": "LUMI-44",
+        "title": "Nomes",
+        "type": "task",
+        "status": "todo",
+        "rank": "K",
+        "projects": [
+          "Server"
+        ],
+        "parent": "LUMI-30"
+      }
+    }
+  },
+  "parse": [
+    {
+      "name": "legacy-wikilink",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "[[Web]]",
+      "expect": {
+        "state": "ok",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "legacy-wikilink-with-folder-and-alias",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "[[Projetos/Web|o app]]",
+      "expect": {
+        "state": "ok",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "canonical-path",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Projetos/Web.md",
+      "expect": {
+        "state": "ok",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "path-without-md",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Projetos/Web",
+      "expect": {
+        "state": "ok",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "path-case-insensitive-when-unique",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "projetos/web.md",
+      "expect": {
+        "state": "ok",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "markdown-link-relative-to-the-holding-note",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "[Web](<../../../Projetos/Web.md>)",
+      "expect": {
+        "state": "ok",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "markdown-link-from-the-root",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "[Web](/Projetos/Web.md)",
+      "expect": {
+        "state": "ok",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "path-to-a-note-of-another-kind-falls-to-the-stem",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Server.md",
+      "expect": {
+        "state": "stale",
+        "path": "Projetos/Server.md"
+      }
+    },
+    {
+      "name": "stale-path-after-a-rename-resolves-by-alias",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Projetos/Web antigo.md",
+      "expect": {
+        "state": "stale",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "unknown-path-is-broken",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Projetos/Nada.md",
+      "expect": {
+        "state": "broken"
+      }
+    },
+    {
+      "name": "bare-name-is-a-name-not-a-path",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Web",
+      "expect": {
+        "state": "stale",
+        "path": "Projetos/Web.md"
+      }
+    },
+    {
+      "name": "parent-canonical-path",
+      "kind": "issue",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Issues/2026/11/LUMI-30 Configurações.md",
+      "expect": {
+        "state": "ok",
+        "path": "Issues/2026/11/LUMI-30 Configurações.md"
+      }
+    },
+    {
+      "name": "parent-legacy-wikilink",
+      "kind": "issue",
+      "from": "Issues/2026/12/x.md",
+      "ref": "[[LUMI-30 Configurações]]",
+      "expect": {
+        "state": "ok",
+        "path": "Issues/2026/11/LUMI-30 Configurações.md"
+      }
+    },
+    {
+      "name": "parent-stale-path-after-relocate-resolves-by-key",
+      "kind": "issue",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Issues/LUMI-30 Configurações.md",
+      "expect": {
+        "state": "stale",
+        "path": "Issues/2026/11/LUMI-30 Configurações.md"
+      }
+    },
+    {
+      "name": "cycle-canonical-path",
+      "kind": "cycle",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Ciclos/2026-12 sem 2.md",
+      "expect": {
+        "state": "ok",
+        "path": "Ciclos/2026-12 sem 2.md"
+      }
+    },
+    {
+      "name": "release-canonical-path",
+      "kind": "release",
+      "from": "Issues/2026/12/x.md",
+      "ref": "Releases/v0.3.0.md",
+      "expect": {
+        "state": "ok",
+        "path": "Releases/v0.3.0.md"
+      }
+    },
+    {
+      "name": "three-forms-one-note",
+      "kind": "project",
+      "from": "Issues/2026/12/x.md",
+      "refs": [
+        "[[Web]]",
+        "[Web](<../../../Projetos/Web.md>)",
+        "Projetos/Web.md"
+      ],
+      "expect": {
+        "path": "Projetos/Web.md",
+        "state": "ok",
+        "same": true
+      }
+    }
+  ],
+  "write": [
+    {
+      "name": "issue.set/projects-add-writes-a-path",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-42",
+        "field": "projects",
+        "value": {
+          "add": [
+            "Server"
+          ]
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-42 Novo.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web.md",
+                  "Projetos/Server.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "Projetos/Web.md"
+                ]
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "projects",
+          "issue": "Issues/2026/12/LUMI-42 Novo.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "issue.set/projects-add-canonicalises-legacy-entries-of-the-list",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-41",
+        "field": "projects",
+        "value": {
+          "add": [
+            "Apple macOS"
+          ]
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-41 Legado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web.md",
+                  "Projetos/Server.md",
+                  "Projetos/Apple.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[Server](<../../../Projetos/Server.md>)"
+                ]
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "projects",
+          "issue": "Issues/2026/12/LUMI-41 Legado.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "issue.set/projects-add-keeps-a-broken-entry-as-written",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-43",
+        "field": "projects",
+        "value": {
+          "add": [
+            "Server"
+          ]
+        }
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "[[Nada]]",
+                  "Projetos/Web.md",
+                  "Projetos/Server.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Nada]]",
+                  "Projetos/Web.md"
+                ]
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "projects",
+          "issue": "Issues/2026/12/LUMI-43 Quebrado.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "issue.set/parent-writes-a-path",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-43",
+        "field": "parent",
+        "value": "LUMI-30"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "parent": "Issues/2026/11/LUMI-30 Configurações.md"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "parent"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "parent",
+          "issue": "Issues/2026/12/LUMI-43 Quebrado.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "issue.set/cycle-writes-a-path",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-43",
+        "field": "cycle",
+        "value": "2026-12 sem 2"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "cycle": "Ciclos/2026-12 sem 2.md"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "cycle"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "cycle",
+          "issue": "Issues/2026/12/LUMI-43 Quebrado.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "issue.set/release-writes-a-path",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-43",
+        "field": "release",
+        "value": "v0.3.0"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "release": "Releases/v0.3.0.md"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "release"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "release",
+          "issue": "Issues/2026/12/LUMI-43 Quebrado.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "issue.set/parent-same-target-in-legacy-form-is-a-no-op",
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "issue": "LUMI-41",
+        "field": "parent",
+        "value": "LUMI-30"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "result": {
+          "changed": false,
+          "field": "parent",
+          "issue": "Issues/2026/12/LUMI-41 Legado.md"
+        }
+      }
+    },
+    {
+      "name": "issue.set/inline-projects-add-rewrites-only-the-list-value",
+      "tags": [
+        "inline"
+      ],
+      "op": "issue.set",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 1
+        },
+        "today": "2026-12-08",
+        "frontmatter": "inline"
+      },
+      "args": {
+        "issue": "LUMI-1",
+        "field": "projects",
+        "value": {
+          "add": [
+            "Server"
+          ]
+        }
+      },
+      "notes": {
+        "Issues/LUMI-1 A.md": {
+          "text": "---\nlumi: issue\nkey: LUMI-1\ntitle: A\ntype: task\nstatus: todo\nprojects:\n  - \"[[Web]]\"\nrank: M\n---\n# A\n"
+        },
+        "Projetos/Server.md": {
+          "text": "---\nlumi: project\ntitle: Server\n---\n# Server\n"
+        },
+        "Projetos/Web.md": {
+          "text": "---\nlumi: project\ntitle: Web\n---\n# Web\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-1 A.md",
+            "edits": [
+              {
+                "from": 76,
+                "to": 83,
+                "insert": "Projetos/Web.md\"\n  - \"Projetos/Server.md"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 76,
+                "to": 116,
+                "insert": "[[Web]]"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "changed": true,
+          "field": "projects",
+          "issue": "Issues/LUMI-1 A.md"
+        },
+        "output": "---\nlumi: issue\nkey: LUMI-1\ntitle: A\ntype: task\nstatus: todo\nprojects:\n  - \"Projetos/Web.md\"\n  - \"Projetos/Server.md\"\nrank: M\n---\n# A\n"
+      }
+    }
+  ],
+  "rename": [
+    {
+      "name": "note.move/project-rename-rewrites-frontmatter-references",
+      "op": "note.move",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "path": "Projetos/Web.md",
+        "to": "Projetos/Web App.md"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Web.md",
+            "move_to": "Projetos/Web App.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "aliases": [
+                  "Web antigo",
+                  "Web"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "aliases": [
+                  "Web antigo"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/2026/11/LUMI-30 Configurações.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "Projetos/Web.md"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/2026/12/LUMI-41 Legado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md",
+                  "[Server](<../../../Projetos/Server.md>)"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[Server](<../../../Projetos/Server.md>)"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/2026/12/LUMI-42 Novo.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "Projetos/Web.md"
+                ]
+              }
+            }
+          },
+          {
+            "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "[[Nada]]",
+                  "Projetos/Web App.md"
+                ]
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Nada]]",
+                  "Projetos/Web.md"
+                ]
+              }
+            }
+          }
+        ],
+        "result": {
+          "from": "Projetos/Web.md",
+          "to": "Projetos/Web App.md",
+          "rewritten": [
+            {
+              "note": "Issues/2026/11/LUMI-30 Configurações.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/2026/12/LUMI-41 Legado.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/2026/12/LUMI-42 Novo.md",
+              "count": 1
+            },
+            {
+              "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+              "count": 1
+            }
+          ]
+        },
+        "comment": "Only the entries that pointed at the moved note change; the legacy markdown link to Server and the broken [[Nada]] stay as written. [[Web]] is rewritten because no note named Web is left for the shortest-path resolver."
+      }
+    },
+    {
+      "name": "note.move/issue-relocate-rewrites-parent-references",
+      "op": "note.move",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "path": "Issues/2026/11/LUMI-30 Configurações.md",
+        "to": "Issues/2026/12/LUMI-30 Configurações.md"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/11/LUMI-30 Configurações.md",
+            "move_to": "Issues/2026/12/LUMI-30 Configurações.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": []
+          },
+          {
+            "note": "Issues/2026/12/LUMI-42 Novo.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "parent": "Issues/2026/12/LUMI-30 Configurações.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "parent": "Issues/2026/11/LUMI-30 Configurações.md"
+              }
+            }
+          }
+        ],
+        "result": {
+          "from": "Issues/2026/11/LUMI-30 Configurações.md",
+          "to": "Issues/2026/12/LUMI-30 Configurações.md",
+          "rewritten": [
+            {
+              "note": "Issues/2026/12/LUMI-42 Novo.md",
+              "count": 1
+            }
+          ]
+        },
+        "comment": "LUMI-41's [[LUMI-30 Configurações]] still resolves (same stem, shortest path) and is left as written; LUMI-44's bare key is not a link. Issues get no aliases."
+      }
+    },
+    {
+      "name": "note.move/inline-one-hunk-per-reference-value",
+      "tags": [
+        "inline"
+      ],
+      "op": "note.move",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 1
+        },
+        "today": "2026-12-08",
+        "frontmatter": "inline"
+      },
+      "args": {
+        "path": "Projetos/Web.md",
+        "to": "Projetos/Web App.md"
+      },
+      "notes": {
+        "Issues/LUMI-1 A.md": {
+          "text": "---\nlumi: issue\nkey: LUMI-1\ntitle: A\ntype: task\nstatus: todo\nprojects:\n  - \"Projetos/Web.md\"\n  - \"[[Server]]\"\nrank: M\n---\n# A\n"
+        },
+        "Projetos/Server.md": {
+          "text": "---\nlumi: project\ntitle: Server\n---\n# Server\n"
+        },
+        "Projetos/Web.md": {
+          "text": "---\nlumi: project\ntitle: Web\n---\n# Web\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Web.md",
+            "move_to": "Projetos/Web App.md",
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 29,
+                "to": 29,
+                "insert": "aliases:\n  - Web\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 29,
+                "to": 46,
+                "insert": ""
+              }
+            ]
+          },
+          {
+            "note": "Issues/LUMI-1 A.md",
+            "edits": [
+              {
+                "from": 88,
+                "to": 88,
+                "insert": " App"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 88,
+                "to": 92,
+                "insert": ""
+              }
+            ]
+          }
+        ],
+        "result": {
+          "from": "Projetos/Web.md",
+          "to": "Projetos/Web App.md",
+          "rewritten": [
+            {
+              "note": "Issues/LUMI-1 A.md",
+              "count": 1
+            }
+          ]
+        },
+        "outputs": {
+          "Issues/LUMI-1 A.md": "---\nlumi: issue\nkey: LUMI-1\ntitle: A\ntype: task\nstatus: todo\nprojects:\n  - \"Projetos/Web App.md\"\n  - \"[[Server]]\"\nrank: M\n---\n# A\n",
+          "Projetos/Web App.md": "---\nlumi: project\ntitle: Web\naliases:\n  - Web\n---\n# Web\n"
+        }
+      }
+    }
+  ],
+  "migrate": [
+    {
+      "name": "links.convert/frontmatter-dry-run-lists-every-change",
+      "op": "links.convert",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "to": "markdown",
+        "scope": "book",
+        "part": "frontmatter"
+      },
+      "dry_run": true,
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-41 Legado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web.md",
+                  "Projetos/Server.md"
+                ],
+                "parent": "Issues/2026/11/LUMI-30 Configurações.md",
+                "cycle": "Ciclos/2026-12 sem 2.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[Server](<../../../Projetos/Server.md>)"
+                ],
+                "parent": "[[LUMI-30 Configurações]]",
+                "cycle": "[[2026-12 sem 2]]"
+              }
+            }
+          },
+          {
+            "note": "Issues/2026/12/LUMI-44 Nomes.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Server.md"
+                ],
+                "parent": "Issues/2026/11/LUMI-30 Configurações.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "Server"
+                ],
+                "parent": "LUMI-30"
+              }
+            }
+          }
+        ],
+        "writes": false,
+        "result": {
+          "converted": 6,
+          "notes_changed": 2,
+          "skipped": [
+            {
+              "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+              "key": "projects",
+              "text": "[[Nada]]",
+              "reason": "missing"
+            }
+          ],
+          "changes": [
+            {
+              "note": "Issues/2026/12/LUMI-41 Legado.md",
+              "key": "projects",
+              "from": "[[Web]]",
+              "to": "Projetos/Web.md"
+            },
+            {
+              "note": "Issues/2026/12/LUMI-41 Legado.md",
+              "key": "projects",
+              "from": "[Server](<../../../Projetos/Server.md>)",
+              "to": "Projetos/Server.md"
+            },
+            {
+              "note": "Issues/2026/12/LUMI-41 Legado.md",
+              "key": "parent",
+              "from": "[[LUMI-30 Configurações]]",
+              "to": "Issues/2026/11/LUMI-30 Configurações.md"
+            },
+            {
+              "note": "Issues/2026/12/LUMI-41 Legado.md",
+              "key": "cycle",
+              "from": "[[2026-12 sem 2]]",
+              "to": "Ciclos/2026-12 sem 2.md"
+            },
+            {
+              "note": "Issues/2026/12/LUMI-44 Nomes.md",
+              "key": "projects",
+              "from": "Server",
+              "to": "Projetos/Server.md"
+            },
+            {
+              "note": "Issues/2026/12/LUMI-44 Nomes.md",
+              "key": "parent",
+              "from": "LUMI-30",
+              "to": "Issues/2026/11/LUMI-30 Configurações.md"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "links.convert/frontmatter-one-changeset",
+      "op": "links.convert",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "to": "markdown",
+        "scope": "book",
+        "part": "frontmatter"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/2026/12/LUMI-41 Legado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Web.md",
+                  "Projetos/Server.md"
+                ],
+                "parent": "Issues/2026/11/LUMI-30 Configurações.md",
+                "cycle": "Ciclos/2026-12 sem 2.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "[[Web]]",
+                  "[Server](<../../../Projetos/Server.md>)"
+                ],
+                "parent": "[[LUMI-30 Configurações]]",
+                "cycle": "[[2026-12 sem 2]]"
+              }
+            }
+          },
+          {
+            "note": "Issues/2026/12/LUMI-44 Nomes.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "projects": [
+                  "Projetos/Server.md"
+                ],
+                "parent": "Issues/2026/11/LUMI-30 Configurações.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "projects": [
+                  "Server"
+                ],
+                "parent": "LUMI-30"
+              }
+            }
+          }
+        ],
+        "changesets": 1,
+        "result": {
+          "converted": 6,
+          "notes_changed": 2,
+          "skipped": [
+            {
+              "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+              "key": "projects",
+              "text": "[[Nada]]",
+              "reason": "missing"
+            }
+          ]
+        },
+        "rerun": true,
+        "comment": "Already canonical values (LUMI-30, LUMI-42, LUMI-41 release, LUMI-43 Web) are untouched; broken values are reported, never rewritten; bodies are never touched."
+      }
+    },
+    {
+      "name": "links.convert/frontmatter-rerun-is-a-no-op",
+      "op": "links.convert",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "to": "markdown",
+        "scope": "book",
+        "part": "frontmatter"
+      },
+      "notes_replace": {
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Web",
+            "status": "active",
+            "aliases": [
+              "Web antigo"
+            ]
+          }
+        },
+        "Projetos/Server.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Server",
+            "status": "active"
+          }
+        },
+        "Projetos/Apple.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Apple macOS",
+            "status": "active"
+          }
+        },
+        "Server.md": {
+          "text": "# Uma nota comum\n",
+          "meta": {
+            "title": "Server"
+          }
+        },
+        "Ciclos/2026-12 sem 2.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "cycle",
+            "title": "2026-12 sem 2",
+            "start": "2026-12-07",
+            "end": "2026-12-13",
+            "status": "active"
+          }
+        },
+        "Releases/v0.3.0.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "release",
+            "title": "v0.3.0",
+            "status": "open"
+          }
+        },
+        "Issues/2026/11/LUMI-30 Configurações.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "issue",
+            "key": "LUMI-30",
+            "title": "Configurações",
+            "type": "epic",
+            "status": "doing",
+            "rank": "C",
+            "projects": [
+              "Projetos/Web.md"
+            ]
+          }
+        },
+        "Issues/2026/12/LUMI-41 Legado.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "issue",
+            "key": "LUMI-41",
+            "title": "Legado",
+            "type": "feature",
+            "status": "doing",
+            "rank": "F",
+            "projects": [
+              "Projetos/Web.md",
+              "Projetos/Server.md"
+            ],
+            "parent": "Issues/2026/11/LUMI-30 Configurações.md",
+            "cycle": "Ciclos/2026-12 sem 2.md",
+            "release": "Releases/v0.3.0.md"
+          }
+        },
+        "Issues/2026/12/LUMI-42 Novo.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "issue",
+            "key": "LUMI-42",
+            "title": "Novo",
+            "type": "task",
+            "status": "todo",
+            "rank": "H",
+            "projects": [
+              "Projetos/Web.md"
+            ],
+            "parent": "Issues/2026/11/LUMI-30 Configurações.md",
+            "cycle": "Ciclos/2026-12 sem 2.md"
+          }
+        },
+        "Issues/2026/12/LUMI-43 Quebrado.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "issue",
+            "key": "LUMI-43",
+            "title": "Quebrado",
+            "type": "bug",
+            "status": "backlog",
+            "rank": "J",
+            "projects": [
+              "[[Nada]]",
+              "Projetos/Web.md"
+            ]
+          }
+        },
+        "Issues/2026/12/LUMI-44 Nomes.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "issue",
+            "key": "LUMI-44",
+            "title": "Nomes",
+            "type": "task",
+            "status": "todo",
+            "rank": "K",
+            "projects": [
+              "Projetos/Server.md"
+            ],
+            "parent": "Issues/2026/11/LUMI-30 Configurações.md"
+          }
+        }
+      },
+      "notes": {},
+      "expect": {
+        "steps": [],
+        "result": {
+          "converted": 0,
+          "notes_changed": 0,
+          "skipped": [
+            {
+              "note": "Issues/2026/12/LUMI-43 Quebrado.md",
+              "key": "projects",
+              "text": "[[Nada]]",
+              "reason": "missing"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "links.convert/frontmatter-to-wiki-is-refused",
+      "op": "links.convert",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "to": "wiki",
+        "scope": "book",
+        "part": "frontmatter"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "links.convert/frontmatter-with-targets-is-refused",
+      "op": "links.convert",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 44
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "scope": "note",
+        "note": "Issues/2026/12/LUMI-41 Legado.md",
+        "part": "frontmatter",
+        "targets": [
+          {
+            "text": "[[Web]]"
+          }
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "links.convert/frontmatter-inline-one-hunk-per-value-body-untouched",
+      "tags": [
+        "inline"
+      ],
+      "op": "links.convert",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 1
+        },
+        "today": "2026-12-08",
+        "frontmatter": "inline"
+      },
+      "args": {
+        "to": "markdown",
+        "scope": "note",
+        "note": "Issues/LUMI-1 A.md",
+        "part": "frontmatter"
+      },
+      "notes": {
+        "Issues/LUMI-1 A.md": {
+          "text": "---\nlumi: issue\nkey: LUMI-1\ntitle: A\ntype: task\nstatus: todo\nprojects:\n  - \"[[Web]]\"\n  - Server\nparent: \"[[LUMI-2 Pai]]\"\nrank: M\n---\n# A [[Web]]\n"
+        },
+        "Issues/LUMI-2 Pai.md": {
+          "text": "---\nlumi: issue\nkey: LUMI-2\ntitle: Pai\ntype: epic\nstatus: todo\nprojects:\n  - \"Projetos/Web.md\"\n---\n# Pai\n"
+        },
+        "Projetos/Server.md": {
+          "text": "---\nlumi: project\ntitle: Server\n---\n# Server\n"
+        },
+        "Projetos/Web.md": {
+          "text": "---\nlumi: project\ntitle: Web\n---\n# Web\n"
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-1 A.md",
+            "edits": [
+              {
+                "from": 76,
+                "to": 83,
+                "insert": "Projetos/Web.md"
+              },
+              {
+                "from": 89,
+                "to": 95,
+                "insert": "\"Projetos/Server.md\""
+              },
+              {
+                "from": 105,
+                "to": 119,
+                "insert": "Issues/LUMI-2 Pai.md"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 76,
+                "to": 91,
+                "insert": "[[Web]]"
+              },
+              {
+                "from": 97,
+                "to": 117,
+                "insert": "Server"
+              },
+              {
+                "from": 127,
+                "to": 147,
+                "insert": "[[LUMI-2 Pai]]"
+              }
+            ]
+          }
+        ],
+        "result": {
+          "converted": 3,
+          "notes_changed": 1,
+          "skipped": []
+        },
+        "output": "---\nlumi: issue\nkey: LUMI-1\ntitle: A\ntype: task\nstatus: todo\nprojects:\n  - \"Projetos/Web.md\"\n  - \"Projetos/Server.md\"\nparent: \"Issues/LUMI-2 Pai.md\"\nrank: M\n---\n# A [[Web]]\n",
+        "rerun": true,
+        "comment": "The body wikilink stays: part frontmatter never touches the body (part body, the default, is the 1.1.0 behaviour)."
+      }
+    }
+  ]
+}

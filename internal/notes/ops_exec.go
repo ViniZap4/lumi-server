@@ -359,6 +359,14 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 		}
 	}
 
+	caller.caps = role.Capabilities
+	if caller.Username == "" && s.usernameOf != nil {
+		// an agent token carries no session user: the account's own name
+		// (ctx.me, the comment author)
+		if name, err := s.usernameOf(ctx, caller.UserID); err == nil {
+			caller.Username = name
+		}
+	}
 	status, resp, noteIDs, applied := s.runOps(ctx, vaultID, caller, req, checked)
 
 	if useKey {
@@ -401,6 +409,10 @@ type runState struct {
 	// modelFrom is set when this request's project.migrate finish flips
 	// projects.model (the changeset restores it on revert).
 	modelFrom *int
+
+	// ledger is the comment ledger of the note the current group runs on
+	// (loaded only for groups with comment ops).
+	ledger map[string]domain.CommentLedgerRow
 
 	results []OpResult
 	primary *OpError // first real failure, for the status
@@ -855,6 +867,8 @@ type groupPlan struct {
 	outs    []*ops.Output
 	batches [][]crdt.Edit
 	meta    metaFold
+	// ledger are the comment ledger writes owed once the group applies.
+	ledger []commentLedgerAct
 }
 
 // planGroup plans ops one after the other, each against the text the
@@ -868,6 +882,9 @@ func (rs *runState) planGroup(text string, group []checkedOp, base ops.Ctx) (*gr
 		ctx.Meta = meta
 		ctx.Seed = rs.seed(c.idx)
 		ctx.Template = rs.tplNotes[c.idx]
+		if oe := rs.commentPre(c, cur); oe != nil {
+			return nil, &planFailure{at: i, err: oe}
+		}
 		out, oe := runPlanner(c.call.Op, cur, c.call.Args, ctx)
 		if oe != nil {
 			return nil, &planFailure{at: i, err: fromPlanError(oe)}
@@ -875,6 +892,9 @@ func (rs *runState) planGroup(text string, group []checkedOp, base ops.Ctx) (*gr
 		next, err := ops.ApplyWire(cur, out.Edits)
 		if err != nil {
 			return nil, &planFailure{at: i, err: newOpError(codeInternal, nil)}
+		}
+		if oe := rs.commentPost(c, cur, next, out, gp); oe != nil {
+			return nil, &planFailure{at: i, err: oe}
 		}
 		cur = next
 		gp.outs = append(gp.outs, out)
@@ -931,6 +951,14 @@ func (rs *runState) execGroup(ctx context.Context, group []checkedOp) {
 	base := rs.planCtx()
 	base.Kind, base.Meta, base.Path = kind, origMeta, n.Path
 	rs.loadInsertTemplates(ctx, group, base)
+	rs.loadLedger(ctx, n.ID, group)
+	for _, c := range group {
+		if followOps[c.call.Op] && !c.reg.Read && metaStr(origMeta, "lumi") == "issue" {
+			// the issue's rule: the book default or its project's (§8.1)
+			base.Follow = rs.issueFollowRule(ctx, n.Path, origMeta)
+			break
+		}
+	}
 
 	readOnly := true
 	for _, c := range group {
@@ -1002,6 +1030,9 @@ func (rs *runState) execGroup(ctx context.Context, group []checkedOp) {
 		}
 		if res.Changed || metaInv != nil {
 			rs.recordGroupEntry(n, epoch, group, gp, metaInv)
+		}
+		if res.Changed {
+			rs.recordComments(ctx, n, gp.ledger)
 		}
 		if cur, err := s.notes.Get(ctx, rs.vaultID, n.ID); err == nil {
 			epoch = cur.CRDTEpoch

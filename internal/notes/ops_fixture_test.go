@@ -268,7 +268,11 @@ func newOpsFixture(t testing.TB) *opsFixture {
 		capguard.SetUserID(c, uid)
 		// What auth.Required binds (auth's ctxKeySession).
 		c.Locals("auth.session", &domain.Session{UserID: uid, Client: f.client})
-		c.Locals("auth.user", &domain.User{ID: uid, Username: f.username})
+		name := f.username
+		if h := c.Get("X-Test-Username"); h != "" {
+			name = h
+		}
+		c.Locals("auth.user", &domain.User{ID: uid, Username: name})
 		return c.Next()
 	})
 	NewHandlers(svc).RegisterOps(app.Group("/api"))

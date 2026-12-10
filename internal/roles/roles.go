@@ -43,6 +43,7 @@ var knownCaps = map[domain.Capability]struct{}{
 	domain.CapNoteEdit:      {},
 	domain.CapNoteDelete:    {},
 	domain.CapNoteMove:      {},
+	domain.CapNoteComment:   {},
 	domain.CapMembersInvite: {},
 	domain.CapMembersManage: {},
 	domain.CapRolesManage:   {},

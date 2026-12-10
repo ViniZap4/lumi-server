@@ -112,6 +112,12 @@ type Service struct {
 	agentLayer AgentLayer
 	aiFeed     AIFeed
 
+	// comments and commentFeed serve the comment ledger and the
+	// comment.added event (SetComments; SPEC-QUADRO-VIVO §10).
+	comments    CommentStore
+	commentFeed CommentFeed
+	usernameOf  func(ctx context.Context, userID uuid.UUID) (string, error)
+
 	// attachments lists a book's attachments for link ops (SetAttachmentLister).
 	attachments AttachmentLister
 
@@ -131,6 +137,10 @@ type Service struct {
 
 	// imp is the batch import state (import.go).
 	imp importSvc
+
+	// folderStyles follows folder moves/deletes in explorer.folders
+	// (folder_follow.go).
+	folderStyles FolderStyles
 }
 
 // SetFollowerCheck wires "is this vault a federated follower here": a
@@ -800,6 +810,9 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 		s.notifyMetaChanged(vaultID, id)
 	}
 
+	if moved {
+		s.followFolder(ctx, vaultID, in.Actor, n.Path, newPath)
+	}
 	switch {
 	case moved:
 		s.recordAudit(ctx, in.Actor, vaultID, domain.ActionNoteMove, in.IP, in.UA, map[string]any{
@@ -879,6 +892,9 @@ func (s *Service) deleteInternal(ctx context.Context, vaultID uuid.UUID, id stri
 	s.dropLiveDoc(vaultID, id)
 	if notify && s.fedNotify != nil {
 		s.fedNotify.NoteDeleted(vaultID, id)
+	}
+	if notify {
+		defer s.followFolder(ctx, vaultID, actor, n.Path, "")
 	}
 	s.suppressFSEvent(v.Slug, n.Path)
 	if err := s.fs.DeleteNote(v.Slug, n.Path); err != nil && !errors.Is(err, domain.ErrNotFound) {
@@ -1362,6 +1378,7 @@ func (h *Handlers) changes(c *fiber.Ctx) error {
 		}
 		return mapErr(c, err)
 	}
+	h.svc.FillKindMeta(c.UserContext(), vaultID, page.Notes)
 	notesOut := make([]changeNoteDTO, 0, len(page.Notes))
 	for _, n := range page.Notes {
 		notesOut = append(notesOut, changeNoteDTO{noteDTO: toDTO(n), ChangeSeq: n.ChangeSeq})
@@ -1395,6 +1412,9 @@ type noteDTO struct {
 	CRDTEpoch string `json:"crdt_epoch,omitempty"`
 	// Kind is "markdown" or "canvas", derived from the path extension.
 	Kind string `json:"kind"`
+	// Meta is the kind-index frontmatter subset (SPEC-CORES-TIPOS §3.1),
+	// absent when the note has none of its keys.
+	Meta *domain.KindMeta `json:"meta,omitempty"`
 }
 
 func toDTO(n domain.Note) noteDTO {
@@ -1407,6 +1427,7 @@ func toDTO(n domain.Note) noteDTO {
 		UpdatedAt: n.UpdatedAt.UTC().Format(time.RFC3339),
 		CRDTEpoch: n.CRDTEpoch,
 		Kind:      domain.NoteKindOf(n.Path),
+		Meta:      n.Meta,
 	}
 }
 
@@ -1469,6 +1490,7 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 	if err != nil {
 		return mapErr(c, err)
 	}
+	h.svc.FillKindMeta(c.UserContext(), vaultID, notes)
 	out := make([]noteDTO, 0, len(notes))
 	for _, n := range notes {
 		out = append(out, toDTO(n))

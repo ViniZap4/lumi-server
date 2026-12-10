@@ -1,0 +1,589 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "quadro-issues",
+  "vectors": [
+    {
+      "args": {
+        "issue": "LUMI-7",
+        "status": "review"
+      },
+      "ctx": {
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "outputs": {
+          "Issues/LUMI-7 Fluxo.md": "# Fluxo\n"
+        },
+        "result": {
+          "changed": true,
+          "issue": "Issues/LUMI-7 Fluxo.md",
+          "key": "LUMI-7",
+          "status": "review"
+        },
+        "steps": [
+          {
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "status": "review",
+                "trail": {
+                  "at": "2026-12-08T14:00:00-03:00",
+                  "path": "doing review",
+                  "returns": 0,
+                  "visits": "doing:1 review:1"
+                }
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "doing"
+              },
+              "unset": [
+                "trail"
+              ]
+            },
+            "note": "Issues/LUMI-7 Fluxo.md"
+          }
+        ]
+      },
+      "name": "issue.move/writes-trail",
+      "notes": {
+        "Issues/LUMI-7 Fluxo.md": {
+          "text": "# Fluxo\n",
+          "meta": {
+            "key": "LUMI-7",
+            "lumi": "issue",
+            "projects": [],
+            "status": "doing",
+            "title": "Fluxo",
+            "type": "task"
+          }
+        }
+      },
+      "op": "issue.move"
+    },
+    {
+      "args": {
+        "issue": "LUMI-7",
+        "status": "doing"
+      },
+      "ctx": {
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "outputs": {
+          "Issues/LUMI-7 Fluxo.md": "# Fluxo\n"
+        },
+        "result": {
+          "changed": true,
+          "issue": "Issues/LUMI-7 Fluxo.md",
+          "key": "LUMI-7",
+          "status": "doing"
+        },
+        "steps": [
+          {
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "status": "doing",
+                "trail": {
+                  "path": "doing",
+                  "returns": 0,
+                  "visits": "doing:1"
+                }
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "review",
+                "trail": {
+                  "at": "2026-12-08T13:59:50-03:00",
+                  "path": "doing review",
+                  "returns": 0,
+                  "visits": "doing:1 review:1"
+                }
+              }
+            },
+            "note": "Issues/LUMI-7 Fluxo.md"
+          }
+        ]
+      },
+      "name": "issue.move/correction-within-30s",
+      "notes": {
+        "Issues/LUMI-7 Fluxo.md": {
+          "text": "# Fluxo\n",
+          "meta": {
+            "key": "LUMI-7",
+            "lumi": "issue",
+            "projects": [],
+            "status": "review",
+            "title": "Fluxo",
+            "trail": {
+              "at": "2026-12-08T13:59:50-03:00",
+              "path": "doing review",
+              "returns": 0,
+              "visits": "doing:1 review:1"
+            },
+            "type": "task"
+          }
+        }
+      },
+      "op": "issue.move"
+    },
+    {
+      "args": {
+        "issue": "LUMI-7",
+        "status": "done"
+      },
+      "ctx": {
+        "flow_policy": "block",
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "name": "issue.move/block-out-of-flow",
+      "notes": {
+        "Issues/LUMI-7 Fluxo.md": {
+          "text": "# Fluxo\n",
+          "meta": {
+            "key": "LUMI-7",
+            "lumi": "issue",
+            "projects": [],
+            "status": "todo",
+            "title": "Fluxo",
+            "type": "task"
+          }
+        }
+      },
+      "op": "issue.move"
+    },
+    {
+      "args": {
+        "issue": "LUMI-7",
+        "status": "canceled"
+      },
+      "ctx": {
+        "flow_policy": "block",
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "outputs": {
+          "Issues/LUMI-7 Fluxo.md": "# Fluxo\n"
+        },
+        "result": {
+          "changed": true,
+          "issue": "Issues/LUMI-7 Fluxo.md",
+          "key": "LUMI-7",
+          "status": "canceled"
+        },
+        "steps": [
+          {
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "closed_at": "2026-12-08",
+                "status": "canceled",
+                "trail": {
+                  "at": "2026-12-08T14:00:00-03:00",
+                  "path": "todo canceled",
+                  "returns": 0,
+                  "visits": "canceled:1 todo:1"
+                }
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "todo"
+              },
+              "unset": [
+                "closed_at",
+                "trail"
+              ]
+            },
+            "note": "Issues/LUMI-7 Fluxo.md"
+          }
+        ]
+      },
+      "name": "issue.move/block-cancel-is-free",
+      "notes": {
+        "Issues/LUMI-7 Fluxo.md": {
+          "text": "# Fluxo\n",
+          "meta": {
+            "key": "LUMI-7",
+            "lumi": "issue",
+            "projects": [],
+            "status": "todo",
+            "title": "Fluxo",
+            "type": "task"
+          }
+        }
+      },
+      "op": "issue.move"
+    },
+    {
+      "args": {
+        "field": "status",
+        "issue": "LUMI-7",
+        "value": "rejected"
+      },
+      "ctx": {
+        "flow_policy": "block",
+        "issue_statuses": [
+          {
+            "category": "backlog",
+            "default": true,
+            "id": "backlog",
+            "name": "Backlog",
+            "step": 0
+          },
+          {
+            "category": "todo",
+            "id": "todo",
+            "name": "A fazer",
+            "step": 1
+          },
+          {
+            "category": "active",
+            "id": "doing",
+            "name": "Fazendo",
+            "step": 2,
+            "to": [
+              "review"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "review",
+            "name": "Revisão",
+            "step": 3,
+            "to": [
+              "done",
+              "rejected"
+            ]
+          },
+          {
+            "category": "active",
+            "id": "rejected",
+            "name": "Reprovado",
+            "step": 3,
+            "to": [
+              "doing"
+            ]
+          },
+          {
+            "category": "done",
+            "id": "done",
+            "name": "Feito",
+            "step": 4
+          },
+          {
+            "category": "canceled",
+            "id": "canceled",
+            "name": "Cancelado"
+          }
+        ],
+        "now": "2026-12-08T14:00:00-03:00",
+        "projects": {
+          "model": 2
+        },
+        "today": "2026-12-08",
+        "tz": "America/Sao_Paulo"
+      },
+      "expect": {
+        "outputs": {
+          "Issues/LUMI-7 Fluxo.md": "# Fluxo\n"
+        },
+        "result": {
+          "changed": true,
+          "field": "status",
+          "issue": "Issues/LUMI-7 Fluxo.md",
+          "status": "rejected"
+        },
+        "steps": [
+          {
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "status": "rejected",
+                "trail": {
+                  "at": "2026-12-08T14:00:00-03:00",
+                  "path": "review rejected",
+                  "returns": 0,
+                  "visits": "rejected:1 review:1"
+                }
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "review"
+              },
+              "unset": [
+                "trail"
+              ]
+            },
+            "note": "Issues/LUMI-7 Fluxo.md"
+          }
+        ]
+      },
+      "name": "issue.set/status-block-in-flow",
+      "notes": {
+        "Issues/LUMI-7 Fluxo.md": {
+          "text": "# Fluxo\n",
+          "meta": {
+            "key": "LUMI-7",
+            "lumi": "issue",
+            "projects": [],
+            "status": "review",
+            "title": "Fluxo",
+            "type": "task"
+          }
+        }
+      },
+      "op": "issue.set"
+    }
+  ]
+}

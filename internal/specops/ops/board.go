@@ -394,6 +394,7 @@ func planCardToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 	var a struct {
 		Card    CardAddr `json:"card"`
 		Checked *bool    `json:"checked"`
+		followArg
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, err
@@ -435,7 +436,7 @@ func planCardToggle(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 		}
 		return &Plan{Edits: es, Result: res}, nil
 	}
-	return planCardStatusChange(b, c, sym, nil, ctx), nil
+	return withCardFollow(text, b, c, ctx, a.followArg, planCardStatusChange(b, c, sym, nil, ctx)), nil
 }
 
 func mustNorm(t string, es []Edit) []Edit {
@@ -710,6 +711,10 @@ func planLaneRename(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 			withMeta(text, ctx, plan, MetaPatch{Set: map[string]any{"lumi-wip": m}})
 		}
 	}
+	// lumi-flow follows the rename (SPEC-QUADRO-VIVO §2.2)
+	if n := boardFlowOf(text, b, ctx).renamed(l.Title, title); n != nil {
+		planBoardFlowMeta(text, ctx, plan, n)
+	}
 	return plan, nil
 }
 
@@ -728,7 +733,14 @@ func planLaneDelete(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError
 	if err != nil {
 		return nil, err
 	}
-	return &Plan{Edits: []Edit{{l.Start, l.End, ""}}, Result: map[string]any{"lane": l.Title, "cards": len(l.Cards)}}, nil
+	plan := &Plan{Edits: []Edit{{l.Start, l.End, ""}}, Result: map[string]any{"lane": l.Title, "cards": len(l.Cards)}}
+	// lumi-flow drops the lane (SPEC-QUADRO-VIVO §2.2); a flow left with no step goes
+	if n, gone := boardFlowOf(text, b, ctx).without(l.Title); gone {
+		planBoardFlowMeta(text, ctx, plan, nil)
+	} else if n != nil {
+		planBoardFlowMeta(text, ctx, plan, n)
+	}
+	return plan, nil
 }
 
 func planLaneMove(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError) {

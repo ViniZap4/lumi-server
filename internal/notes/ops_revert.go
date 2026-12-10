@@ -69,6 +69,11 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 		}
 		return failRequest(ops.ErrNotFound, map[string]any{"changeset_id": id})
 	}
+	if cs.Origin == originSystem {
+		// a system changeset (comment pseudonymisation on erasure) is
+		// never a member's to revert (SPEC-QUADRO-VIVO §10.4)
+		return failRequest(ops.ErrNotFound, map[string]any{"changeset_id": id})
+	}
 	if cs.RevertedBy != "" {
 		return failRequest(ops.ErrConflict, map[string]any{"reason": "already reverted", "reverted_by": cs.RevertedBy})
 	}
@@ -104,8 +109,14 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 		agent = scoped
 		caller.Agent = scoped
 	}
+	// a changeset of comment ops only is undone with note.comment: its
+	// inverse touches comment callouts only (SPEC-QUADRO-VIVO §10.2)
+	commentOnly := commentOnlyChangeset(cs.Ops, inv)
 	for _, e := range inv.Entries {
 		need := domain.CapNoteEdit
+		if commentOnly {
+			need = domain.CapNoteComment
+		}
 		if e.Created {
 			need = domain.CapNoteDelete
 		}
@@ -117,6 +128,9 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 		}
 		if agent != nil {
 			own := domain.CapNoteEdit
+			if commentOnly {
+				own = domain.CapNoteComment
+			}
 			if e.Created {
 				own = domain.CapNoteCreate
 			}

@@ -39,7 +39,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -108,7 +108,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -179,7 +179,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -247,7 +247,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -331,7 +331,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "G",
                 "type": "task"
@@ -404,7 +404,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -499,7 +499,7 @@
                 "legacy_key": "ABC-9",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -575,7 +575,7 @@
                 "legacy_key": "LUMI-99999",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -651,7 +651,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -773,7 +773,7 @@
       }
     },
     {
-      "name": "adopt/existing-projects-are-unioned-and-unresolved-ones-stay",
+      "name": "adopt/existing-projects-are-unioned-as-paths-and-unresolved-ones-stay",
       "op": "issue.adopt",
       "ctx": {
         "me": "vinizap",
@@ -817,9 +817,9 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Server]]",
+                  "Projetos/Server.md",
                   "[[Nada]]",
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -897,7 +897,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -1020,7 +1020,7 @@
                 "lumi": "issue",
                 "priority": "p2",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "G",
                 "title": "Ideia",
@@ -1104,7 +1104,7 @@
                 "lumi": "issue",
                 "priority": "p0",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "I",
                 "status": "todo",
@@ -1179,7 +1179,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "Y",
                 "status": "done",
@@ -1249,7 +1249,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "G",
                 "status": "backlog",
@@ -1523,7 +1523,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Server]]"
+                  "Projetos/Server.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -1681,13 +1681,13 @@
               {
                 "from": 16,
                 "to": 16,
-                "insert": "key: LUMI-2\nlumi: issue\nprojects:\n  - \"[[Web]]\"\nrank: P\nstatus: backlog\ntitle: Ideia\ntype: task\n"
+                "insert": "key: LUMI-2\nlumi: issue\nprojects:\n  - \"Projetos/Web.md\"\nrank: P\nstatus: backlog\ntitle: Ideia\ntype: task\n"
               }
             ],
             "inverse": [
               {
                 "from": 16,
-                "to": 112,
+                "to": 120,
                 "insert": ""
               }
             ]
@@ -1746,7 +1746,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -1861,7 +1861,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -1932,7 +1932,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -2005,7 +2005,7 @@
                 "key": "LUMI-101",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "K",
                 "status": "backlog",
@@ -2560,7 +2560,7 @@
                 "key": "LUMI-501",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "M",
                 "status": "backlog",
@@ -2617,7 +2617,7 @@
                 "key": "LUMI-501",
                 "lumi": "issue",
                 "projects": [
-                  "[[Web]]"
+                  "Projetos/Web.md"
                 ],
                 "rank": "M",
                 "status": "backlog",

@@ -132,6 +132,65 @@ type Note struct {
 	UpdatedAt time.Time
 	ChangeSeq int64
 	CRDTEpoch string
+	// Meta is the kind-index subset of the frontmatter (SPEC-CORES-TIPOS
+	// §3.1), filled only by the note list and /changes; nil = none known.
+	Meta *KindMeta
+}
+
+// KindMeta is the frontmatter subset clients need to resolve a note's
+// kind without reading it (SPEC-CORES-TIPOS §3.1): only these keys, only
+// when present, strings of at most KindMetaMaxLen bytes (longer → absent).
+type KindMeta struct {
+	Lumi         string `json:"lumi,omitempty"`
+	Type         string `json:"type,omitempty"`
+	Scope        string `json:"scope,omitempty"`
+	LumiView     string `json:"lumi-view,omitempty"`
+	KanbanPlugin string `json:"kanban-plugin,omitempty"`
+	Overview     *bool  `json:"overview,omitempty"`
+}
+
+// KindMetaMaxLen bounds each KindMeta string (bytes).
+const KindMetaMaxLen = 64
+
+// KindMetaOf extracts the kind-index subset of a parsed frontmatter; nil
+// when none of the keys is present with a usable value.
+func KindMetaOf(front map[string]any) *KindMeta {
+	if len(front) == 0 {
+		return nil
+	}
+	str := func(k string) string {
+		v, ok := front[k].(string)
+		if !ok || len(v) > KindMetaMaxLen {
+			return ""
+		}
+		return v
+	}
+	m := KindMeta{Lumi: str("lumi"), Type: str("type"), Scope: str("scope"),
+		LumiView: str("lumi-view"), KanbanPlugin: str("kanban-plugin")}
+	if b, ok := front["overview"].(bool); ok {
+		m.Overview = &b
+	}
+	if m == (KindMeta{}) {
+		return nil
+	}
+	return &m
+}
+
+// Map is the KindMeta as a JSON-shaped map (the index persistence form).
+func (m *KindMeta) Map() map[string]any {
+	if m == nil {
+		return nil
+	}
+	out := map[string]any{}
+	for k, v := range map[string]string{"lumi": m.Lumi, "type": m.Type, "scope": m.Scope, "lumi-view": m.LumiView, "kanban-plugin": m.KanbanPlugin} {
+		if v != "" {
+			out[k] = v
+		}
+	}
+	if m.Overview != nil {
+		out["overview"] = *m.Overview
+	}
+	return out
 }
 
 // NoteTombstone records a deleted note id at the vault seq of the delete.
@@ -331,8 +390,31 @@ type IssueIndexRow struct {
 	Kind      string
 	ChangeSeq int64
 	Meta      map[string]any
+	// Tasks are the body's task counts of an issue row (SPEC-QUADRO-VIVO
+	// §6.3); nil for other kinds.
+	Tasks *IssueTasks
+}
+
+// IssueTasks is an issue's task counts and its open tasks' due dates
+// (sorted, at most 32): `late` is derived at query time from DueOpen and
+// ctx.today. Reg fingerprints the task status registry the counts were
+// made with (a registry change recounts).
+type IssueTasks struct {
+	Done     int      `json:"done"`
+	Doing    int      `json:"doing"`
+	Todo     int      `json:"todo"`
+	Canceled int      `json:"canceled"`
+	DueOpen  []string `json:"due_open"`
+	Reg      string   `json:"reg,omitempty"`
 }
 
 // IssueIndexSchema is index_schema: bump it when the row shape or the
 // kinds change, so persisted rows of the old shape are rebuilt.
-const IssueIndexSchema = 1
+const IssueIndexSchema = 2 // 2: issue rows carry task counts (SPEC-QUADRO-VIVO §6.3)
+
+// IssueIndexStoreSchema is the persisted form's version (issue_index_state
+// .schema): another value rebuilds the index from the files once. It moves
+// with IssueIndexSchema and also when only the stored rows change shape
+// (3: kind-meta rows of plain notes, SPEC-CORES-TIPOS §3.1), which clients
+// never see.
+const IssueIndexStoreSchema = 3

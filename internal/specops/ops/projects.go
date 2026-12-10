@@ -803,7 +803,8 @@ func planRoadmapRead(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any
 
 // ---- creates ---------------------------------------------------------------------
 
-var reColor = regexp.MustCompile(`^(#[0-9a-fA-F]{6}|[1-6]|[a-z][a-z0-9-]{0,31})$`)
+// reColor is the SPEC-CORES-TIPOS §2 tone grammar: hex and free tokens are refused on write.
+var reColor = regexp.MustCompile(`^(ink|muted)$|^(primary|secondary|accent|success|warning|danger|info)(-strong)?$|^[1-6]$`)
 
 // safeName is a title fit for a file name (card.promote's rule).
 func safeName(s string) string {
@@ -822,15 +823,11 @@ func optDate(name, v string) *OpError {
 	return nil
 }
 
-// refLink is a link from note `from` to `target` in ctx.link_style.
-func refLink(in *MultiIn, ctx *Ctx, from, target string) string {
-	title := pmTitle(target, noteMeta(in.Notes[target], ctx))
-	if ctx.LinkStyle == LinkStyleWiki {
-		if t, ok := NewLinkIndex(linkFiles(in)).ShortestWikiTarget(from, target); ok {
-			return "[[" + t + "]]"
-		}
-	}
-	return MarkdownLink(from, target, title, "", false)
+// refLink is a frontmatter reference (`epic`, `milestone`) from note
+// `from` to `target`: its book-relative path, whatever ctx.link_style
+// (SPEC-PROJECTS-V2 §3.4, owner decision 2026-12-08).
+func refLink(_ *MultiIn, _ *Ctx, _, target string) string {
+	return refPath(target)
 }
 
 func bodyWith(title, desc string) string {
@@ -912,7 +909,7 @@ func planEpicCreate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		return nil, nil, errf(ErrInvalidArgs, "target is before start")
 	}
 	if a.Color != "" && !reColor.MatchString(a.Color) {
-		return nil, nil, errf(ErrInvalidArgs, "color is #rrggbb, 1-6 or a theme token")
+		return nil, nil, errf(ErrInvalidArgs, "color is a tone name (SPEC-CORES-TIPOS §2) or 1 to 6")
 	}
 	np, perr := cleanPath(p.join(ProjectEpics, name), ".md")
 	if perr != nil {

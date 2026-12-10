@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -357,7 +357,9 @@
         "target",
         "color",
         "est",
-        "columns"
+        "columns",
+        "trail",
+        "lumi-flow"
       ]
     },
     "dateTarget": {
@@ -1065,12 +1067,12 @@
           "to"
         ]
       },
-      "notes": "Steps: the moved note first (move_to + its own link rewrites), then one step per note whose links were rewritten. Attachments are never moved. Heading renames are out of scope."
+      "notes": "Steps: the moved note first (move_to + its own link rewrites), then one step per note whose links were rewritten. Attachments are never moved. Heading renames are out of scope. Frontmatter reference keys follow the move too (1.9.0, SPEC-PROJECTS-V2 §3.4): a value that resolved to the moved note and would not after becomes its new book-relative path (one hunk inline, one meta key external), counted in rewritten."
     },
     {
       "name": "links.convert",
       "version": 1,
-      "summary": "Convert wikilinks to explicit markdown links (or markdown links to wikilinks) in one note or the whole book; ambiguous and missing targets are skipped and reported.",
+      "summary": "Convert wikilinks to explicit markdown links (or markdown links to wikilinks) in one note or the whole book; ambiguous and missing targets are skipped and reported. With part frontmatter, rewrite the reference keys as book-relative paths (the one-shot reference migration).",
       "summary_pt": "Converter links",
       "caps": [
         "note.edit"
@@ -1149,6 +1151,17 @@
           "include_embeds": {
             "type": "boolean",
             "description": "also rewrite ![[…]] embeds to the full-path form (they have no markdown equivalent)"
+          },
+          "part": {
+            "enum": [
+              "body",
+              "frontmatter"
+            ],
+            "description": "default body. frontmatter (1.9.0, owner decision 2026-12-08): rewrite only the reference keys (projects, parent, cycle, release; model 1: epic, milestone) to the canonical book-relative path; to must be markdown, targets and include_embeds are refused"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "part frontmatter: also list every planned rewrite as result.changes [{note, key, from, to}] (the executor forwards its request-level dry_run and writes nothing)"
           }
         },
         "additionalProperties": false,
@@ -1156,7 +1169,7 @@
           "scope"
         ]
       },
-      "notes": "result: {converted, skipped: [{note, line, text, reason: missing|ambiguous|unsupported}], notes_changed}. One hunk per link."
+      "notes": "result: {converted, skipped: [{note, line, text, reason: missing|ambiguous|unsupported}], notes_changed}. One hunk per link. part frontmatter (1.9.0, SPEC-OPS §7.8, SPEC-PROJECTS-V2 §3.4): skipped entries carry key (and line in inline mode only); inline, one hunk per changed value; external, one meta patch per note with the changed keys; scope book is one changeset, a re-run plans nothing; from an lpk_ token with scope book it always needs confirmation."
     },
     {
       "name": "task.toggle",
@@ -1188,13 +1201,18 @@
           },
           "checked": {
             "type": "boolean"
+          },
+          "follow": {
+            "type": "boolean",
+            "description": "apply the follow rule in the same plan (default true; SPEC-QUADRO-VIVO §8.3). CLI and agents that must not move issues pass false"
           }
         },
         "additionalProperties": false,
         "required": [
           "task"
         ]
-      }
+      },
+      "notes": "Follow (1.9.0, SPEC-QUADRO-VIVO §8.3): on a `lumi: issue` note of a projects.model 2 book (ctx.follow, default {started: doing, all_done: done}) or a card of a note board with lumi-flow.follow, the plan also moves the issue (status + closed_at + trail meta patch) or the card (card.move), forward only; result.follow = {from, to, trigger}. A caller that omits follow gets the step."
     },
     {
       "name": "task.add",
@@ -1430,13 +1448,18 @@
           },
           "checked": {
             "type": "boolean"
+          },
+          "follow": {
+            "type": "boolean",
+            "description": "apply the follow rule in the same plan (default true; SPEC-QUADRO-VIVO §8.3). CLI and agents that must not move issues pass false"
           }
         },
         "additionalProperties": false,
         "required": [
           "card"
         ]
-      }
+      },
+      "notes": "Follow (1.9.0, SPEC-QUADRO-VIVO §8.3): on a `lumi: issue` note of a projects.model 2 book (ctx.follow, default {started: doing, all_done: done}) or a card of a note board with lumi-flow.follow, the plan also moves the issue (status + closed_at + trail meta patch) or the card (card.move), forward only; result.follow = {from, to, trigger}. A caller that omits follow gets the step."
     },
     {
       "name": "card.move",
@@ -2967,13 +2990,18 @@
           },
           "modifier": {
             "$ref": "#/$defs/statusModifier"
+          },
+          "follow": {
+            "type": "boolean",
+            "description": "apply the follow rule in the same plan (default true; SPEC-QUADRO-VIVO §8.3). CLI and agents that must not move issues pass false"
           }
         },
         "additionalProperties": false,
         "required": [
           "task"
         ]
-      }
+      },
+      "notes": "Follow (1.9.0, SPEC-QUADRO-VIVO §8.3): on a `lumi: issue` note of a projects.model 2 book (ctx.follow, default {started: doing, all_done: done}) or a card of a note board with lumi-flow.follow, the plan also moves the issue (status + closed_at + trail meta patch) or the card (card.move), forward only; result.follow = {from, to, trigger}. A caller that omits follow gets the step."
     },
     {
       "name": "card.setStatus",
@@ -3010,13 +3038,473 @@
           },
           "modifier": {
             "$ref": "#/$defs/statusModifier"
+          },
+          "follow": {
+            "type": "boolean",
+            "description": "apply the follow rule in the same plan (default true; SPEC-QUADRO-VIVO §8.3). CLI and agents that must not move issues pass false"
           }
         },
         "additionalProperties": false,
         "required": [
           "card"
         ]
-      }
+      },
+      "notes": "Follow (1.9.0, SPEC-QUADRO-VIVO §8.3): on a `lumi: issue` note of a projects.model 2 book (ctx.follow, default {started: doing, all_done: done}) or a card of a note board with lumi-flow.follow, the plan also moves the issue (status + closed_at + trail meta patch) or the card (card.move), forward only; result.follow = {from, to, trigger}. A caller that omits follow gets the step."
+    },
+    {
+      "name": "task.progress",
+      "version": 1,
+      "summary": "Task progress of a note: done / doing / to-do / cancelled counts (cancelled outside the total, NON_TASK ignored, every depth, outside fenced code and [!comment] callouts), overdue open tasks against ctx.today, the open tasks' due dates and the next open task with the symbol its click leads to.",
+      "summary_pt": "Progresso das tarefas",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_task_progress",
+        "cli": "task progress",
+        "ex": "task progress"
+      },
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "notes": "Result: {done, doing, todo, canceled, total, late, due_open: [date] (sorted, ≤ 32), next?: {line, from, to, task: lineAddr}} (SPEC-QUADRO-VIVO §6.3)."
+    },
+    {
+      "name": "card.task.setStatus",
+      "version": 1,
+      "summary": "Set the status of the n-th task line inside a card (0-based, the card's first line excluded) from the book's task_statuses, or advance it to its `next` (cycle); same rules as task.setStatus. On a board with lumi-flow.follow the card follows its tasks in the same plan.",
+      "summary_pt": "Mudar status de tarefa do cartão",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_card_task_set_status",
+        "cli": "card task status",
+        "ex": "card task status"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/$defs/cardAddr"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "symbol": {
+            "$ref": "#/$defs/statusSymbol"
+          },
+          "cycle": {
+            "type": "boolean"
+          },
+          "modifier": {
+            "$ref": "#/$defs/statusModifier"
+          },
+          "follow": {
+            "type": "boolean",
+            "description": "apply the follow rule in the same plan (default true; SPEC-QUADRO-VIVO §8.3). CLI and agents that must not move issues pass false"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "card",
+          "n"
+        ]
+      },
+      "notes": "Result: {checked, card, n, status?, follow?: {from, to, trigger}} (SPEC-QUADRO-VIVO §8.3, §14)."
+    },
+    {
+      "name": "board.flow.set",
+      "version": 1,
+      "summary": "Set the board's flow (`lumi-flow` frontmatter: steps of lanes, transitions, policy, follow rules, lane tones) as a whole object; null removes it. Validated against the board's lanes (≤ 2 KiB); written in the canonical form, which never contains `[[` or `]]`. The file's lane order never changes.",
+      "summary_pt": "Definir fluxo do quadro",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "board"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_board_flow_set",
+        "cli": "board flow set",
+        "ex": "board flow"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "flow": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "to": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "policy": {
+                    "enum": [
+                      "free",
+                      "confirm",
+                      "block"
+                    ]
+                  },
+                  "follow": {
+                    "type": "object",
+                    "properties": {
+                      "started": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "all_done": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "reopened": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "tones": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/$defs/color"
+                    }
+                  }
+                },
+                "required": [
+                  "steps"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "flow"
+        ]
+      },
+      "notes": "Result: {flow, columns}. lane.rename and lane.delete keep lumi-flow in step (SPEC-QUADRO-VIVO §2.2)."
+    },
+    {
+      "name": "comment.list",
+      "version": 1,
+      "summary": "Comments of a note ([!comment] callouts): threads with their root and replies, resolved state and the open thread count.",
+      "summary_pt": "Listar comentários",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_comment_list",
+        "cli": "comment list",
+        "ex": "comentar list"
+      },
+      "args": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "notes": "Result: {threads: [{root, replies, resolved}], open}; each comment {id, author, agent, at, edited, re?, resolved, body, line, verified?} (verified is the executor's, from the ledger)."
+    },
+    {
+      "name": "comment.add",
+      "version": 1,
+      "summary": "Add a comment (a new thread) at the end of the note's comments section, creating the `## Comentários` heading when absent. The author and time come from the session (ctx.author, ctx.agent, ctx.now).",
+      "summary_pt": "Comentar",
+      "caps": [
+        "note.comment"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_comment_add",
+        "cli": "comment add",
+        "ex": "comentar"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "markdown; the author comes from the session (ctx.author), never from args"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "body"
+        ]
+      },
+      "notes": "Result: {id}. Edits only append to the comments section (SPEC-QUADRO-VIVO §10.2)."
+    },
+    {
+      "name": "comment.reply",
+      "version": 1,
+      "summary": "Reply to a comment: the reply goes after the thread's last comment and names the thread's root (a reply id resolves to its root); replying to a resolved thread reopens it in the same plan.",
+      "summary_pt": "Responder comentário",
+      "caps": [
+        "note.comment"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": false,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_comment_reply",
+        "cli": "comment reply",
+        "ex": "comentar reply"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "re": {
+            "type": "string",
+            "pattern": "^\\^?c[1-9][0-9]{0,8}$",
+            "description": "a comment id (c + a positive integer)"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "markdown; the author comes from the session (ctx.author), never from args"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "re",
+          "body"
+        ]
+      },
+      "notes": "Result: {id}."
+    },
+    {
+      "name": "comment.resolve",
+      "version": 1,
+      "summary": "Resolve a thread: fold every comment of it (`[!comment]-`), one character each. Idempotent.",
+      "summary_pt": "Resolver conversa",
+      "caps": [
+        "note.comment"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_comment_resolve",
+        "cli": "comment resolve",
+        "ex": "comentar resolve"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\^?c[1-9][0-9]{0,8}$",
+            "description": "a comment id (c + a positive integer)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ]
+      },
+      "notes": "Result: {}. The id may name the root or any reply."
+    },
+    {
+      "name": "comment.reopen",
+      "version": 1,
+      "summary": "Reopen a thread: remove the fold sign from every comment of it, one character each. Idempotent.",
+      "summary_pt": "Reabrir conversa",
+      "caps": [
+        "note.comment"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_comment_reopen",
+        "cli": "comment reopen",
+        "ex": "comentar reopen"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\^?c[1-9][0-9]{0,8}$",
+            "description": "a comment id (c + a positive integer)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ]
+      },
+      "notes": "Result: {}."
+    },
+    {
+      "name": "comment.edit",
+      "version": 1,
+      "summary": "Replace a comment's body and mark its header `· editado`. Author only: the executor checks the ledger's user for the comment (never the header text); a comment without a ledger row needs note.edit.",
+      "summary_pt": "Editar comentário",
+      "caps": [
+        "note.comment"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_comment_edit",
+        "cli": "comment edit",
+        "ex": "comentar edit"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\^?c[1-9][0-9]{0,8}$",
+            "description": "a comment id (c + a positive integer)"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "markdown; the author comes from the session (ctx.author), never from args"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "body"
+        ]
+      },
+      "notes": "Result: {id}."
+    },
+    {
+      "name": "comment.delete",
+      "version": 1,
+      "summary": "Delete a comment's callout (and one blank line beside it). Replies of a deleted root stay. The author (ledger) with note.comment, or note.edit.",
+      "summary_pt": "Apagar comentário",
+      "caps": [
+        "note.comment"
+      ],
+      "read": false,
+      "destructive": true,
+      "idempotent": false,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_comment_delete",
+        "cli": "comment delete",
+        "ex": "comentar delete"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\^?c[1-9][0-9]{0,8}$",
+            "description": "a comment id (c + a positive integer)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ]
+      },
+      "notes": "Result: {id, deleted}. Destructive: agents need the destructive scope and a person's confirmation (SPEC-AI §6.3)."
     },
     {
       "name": "milestone.create",
@@ -3340,7 +3828,8 @@
           "field",
           "value"
         ]
-      }
+      },
+      "notes": "1.9.0 (SPEC-QUADRO-VIVO §4.1, §5): every status change also writes the issue's `trail` (ctx.now, unless ctx.trail is false) and, under ctx.flow_policy block, refuses a move that is not a transition with invalid_args, details.reason out_of_flow (moves into or out of a canceled status are never refused)."
     },
     {
       "name": "issue.move",
@@ -3402,7 +3891,8 @@
           }
         },
         "additionalProperties": false
-      }
+      },
+      "notes": "1.9.0 (SPEC-QUADRO-VIVO §4.1, §5): every status change also writes the issue's `trail` (ctx.now, unless ctx.trail is false) and, under ctx.flow_policy block, refuses a move that is not a transition with invalid_args, details.reason out_of_flow (moves into or out of a canceled status are never refused)."
     },
     {
       "name": "issue.list",

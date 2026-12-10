@@ -395,7 +395,7 @@ func TestIssueListSince_DeltaRemovedAndResync(t *testing.T) {
 
 	// since 0: every indexed note (2 projects + 3 issues), meta raw
 	r, o := f.since(0, 0)
-	if r.status != 200 || len(o.Rows) != 5 || len(o.Removed) != 0 || o.More || o.IndexSchema != 1 {
+	if r.status != 200 || len(o.Rows) != 5 || len(o.Removed) != 0 || o.More || o.IndexSchema != IssueIndexSchema {
 		t.Fatalf("since 0: %d %s", r.status, r.raw)
 	}
 	for _, row := range o.Rows {

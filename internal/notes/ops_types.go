@@ -154,7 +154,13 @@ func fromPlanError(e *ops.OpError) *OpError {
 		if d == nil {
 			d = map[string]any{}
 		}
-		d["reason"] = e.Message
+		if _, set := d["reason"]; set {
+			// a planner's own reason code (out_of_flow, SPEC-QUADRO-VIVO
+			// §4.1) wins; the text goes in message
+			d["message"] = e.Message
+		} else {
+			d["reason"] = e.Message
+		}
 	}
 	code := e.Code
 	if code == "internal" {
@@ -254,6 +260,9 @@ type OpsCaller struct {
 	// Agent is set for an `lpk_` request (docs/SPEC-AI.md): scoped to the
 	// route's book by the auth middleware.
 	Agent *domain.AgentContext
+	// caps is the caller's role in the book, set by ExecOps (the comment
+	// ops' authorship fallback, SPEC-QUADRO-VIVO §10.2).
+	caps domain.CapabilitySet
 }
 
 // OpsStore persists idempotency records and changesets

@@ -180,9 +180,10 @@ func folderPatternError(p string) string {
 
 // NormalizeProjectRules validates the `rules` object of a project note
 // (§3.6) and returns it in canonical form (labels as a list, est a
-// number). Unknown keys, a bad folder pattern, a non-note template path,
-// a default with the wrong shape or an object over 2 KiB are errors; the
-// registry ids inside `defaults` are checked where they are used, because
+// number; `follow` per SPEC-QUADRO-VIVO §8.1). Unknown keys, a bad folder
+// pattern, a non-note template path, a default or follow trigger with the
+// wrong shape or an object over 2 KiB are errors; the registry ids inside
+// `defaults` and `follow` are checked where they are used, because
 // a registry can change under a stored rule.
 func NormalizeProjectRules(v any) (map[string]any, string) {
 	m, ok := v.(map[string]any)
@@ -257,6 +258,38 @@ func NormalizeProjectRules(v any) (map[string]any, string) {
 			if len(nd) > 0 {
 				out["defaults"] = nd
 			}
+		case "follow":
+			// SPEC-QUADRO-VIVO §8.1: false turns the book rule off for the
+			// project; an object names triggers merged key by key over it,
+			// null disabling one. Ids are checked against the registry
+			// where the rule is used (an unknown id is ignored there).
+			if b, ok := x.(bool); ok {
+				if b {
+					return nil, "rules.follow is false or an object"
+				}
+				out["follow"] = false
+				continue
+			}
+			f, ok := x.(map[string]any)
+			if !ok {
+				return nil, "rules.follow is false or an object"
+			}
+			nf := map[string]any{}
+			for fk, fv := range f {
+				if fk != "started" && fk != "all_done" && fk != "reopened" {
+					return nil, "rules.follow." + fk + " is not a known trigger"
+				}
+				if fv == nil {
+					nf[fk] = nil
+					continue
+				}
+				s, ok := fv.(string)
+				if !ok || strings.TrimSpace(s) == "" || len(s) > 64 || strings.ContainsAny(s, "\x00\r\n") {
+					return nil, "rules.follow." + fk + " is a status id or null"
+				}
+				nf[fk] = strings.TrimSpace(s)
+			}
+			out["follow"] = nf
 		default:
 			return nil, "rules." + k + " is not a known key"
 		}
@@ -673,12 +706,12 @@ func planIssueAdopt(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		if e != nil {
 			return nil
 		}
-		return b.wikiLink(np, nn.path, np)
+		return refPath(nn.path)
 	}
 	if f.parent != "" {
 		p, _ := b.findIssue(f.parent)
 		if p != nil {
-			if w := b.wikiLink(np, p.path, np); metaString(meta, "parent") != w && !b.sameRef("issue", np, metaString(meta, "parent"), p.path) {
+			if w := refPath(p.path); metaString(meta, "parent") != w && !b.sameRef("issue", np, metaString(meta, "parent"), p.path) {
 				pt.put("parent", w)
 			}
 		}
@@ -703,13 +736,22 @@ func planIssueAdopt(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 	final := append([]any{}, kept...)
 	for _, p := range adoptProjects {
 		if !b.hasProjectRef(np, final, p.path) {
-			final = append(final, b.wikiLink(np, p.path, np))
+			final = append(final, refPath(p.path))
 		}
 	}
 	if len(final) == 0 {
 		return nil, nil, errf(ErrInvalidArgs, "project is required (the note has no projects)")
 	}
 	if !equalAny(final, anyListOf(meta["projects"])) {
+		// the list is one value: its resolvable entries are written as
+		// canonical paths, unresolvable ones stay as written (§3.4)
+		for i, e := range final {
+			if s, ok := e.(string); ok {
+				if r := b.resolve("project", np, s); r.Path != "" {
+					final[i] = refPath(r.Path)
+				}
+			}
+		}
 		pt.put("projects", final)
 	}
 	// rank

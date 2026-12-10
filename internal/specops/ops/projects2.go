@@ -108,6 +108,11 @@ type IssueStatus struct {
 	Default  bool   `json:"default,omitempty"`
 	Icon     string `json:"icon,omitempty"`
 	Tone     string `json:"tone,omitempty"`
+	// Step and To are the flow keys (SPEC-QUADRO-VIVO §2.1): the column
+	// (0–11) and the transitions from this entry. nil = absent; a non-nil
+	// empty To is `to: []` (no transitions).
+	Step *int      `json:"step,omitempty"`
+	To   *[]string `json:"to,omitempty"`
 }
 
 // IssueType is one entry of the book's `issue_types`.
@@ -208,6 +213,9 @@ func ValidateIssueStatuses(list []IssueStatus) string {
 	}
 	if def != 1 {
 		return "exactly one status is the default"
+	}
+	if code := ValidateIssueFlow(list); code != "" {
+		return "invalid flow: " + code
 	}
 	return ""
 }
@@ -487,7 +495,7 @@ func loadBook(in *MultiIn, ctx *Ctx) (*book, *OpError) {
 		}
 		kind, _ := meta["lumi"].(string)
 		switch kind {
-		case "issue", "project", "cycle", "release":
+		case "issue", "project", "cycle", "release", "epic", "milestone":
 		default:
 			continue
 		}
@@ -500,7 +508,7 @@ func loadBook(in *MultiIn, ctx *Ctx) (*book, *OpError) {
 		}
 		byKind[kind] = append(byKind[kind], ln)
 	}
-	for _, k := range []string{"issue", "project", "cycle", "release"} {
+	for _, k := range []string{"issue", "project", "cycle", "release", "epic", "milestone"} {
 		ki := &kindIndex{notes: byKind[k], keys: map[string][]*lumiNote{}}
 		ps := make([]string, len(ki.notes))
 		for i, n := range ki.notes {
@@ -731,8 +739,8 @@ func (b *book) resolve(kind, from, raw string) Ref {
 			}
 			return Ref{Path: p, State: RefOK}
 		}
-	} else if strings.Contains(raw, "/") || strings.HasSuffix(raw, ".md") {
-		if p, amb, ok := ki.ix.Resolve(from, raw, nil); ok {
+	} else if isPathRef(raw) {
+		if p, amb, ok := ki.ix.ResolvePath(raw); ok {
 			if amb {
 				return Ref{State: RefAmbiguous}
 			}
@@ -788,19 +796,6 @@ func ResolveRefInBook(kind, from, raw string, notes map[string]NoteIn, ctx Ctx) 
 		return Ref{}, err
 	}
 	return b.resolve(kind, from, raw), nil
-}
-
-// wikiLink is the shortest unambiguous wikilink from `from` to target,
-// whatever ctx.link_style (§3.4: Obsidian properties only read wikilinks).
-func (b *book) wikiLink(from, target string, extra ...string) string {
-	ix := b.all
-	if len(extra) > 0 {
-		ix = NewLinkIndex(append(linkFiles(b.in), extra...))
-	}
-	if t, ok := ix.ShortestWikiTarget(from, target); ok {
-		return "[[" + t + "]]"
-	}
-	return "[[" + linkName(target) + "]]"
 }
 
 // ---- the tree (§4.2, §6.1) ---------------------------------------------------------

@@ -167,7 +167,7 @@ func NormaliseAIScope(in []string) ([]string, error) {
 // aiUniverse is every vault capability an agent may ever hold. Anything
 // outside it is the hard floor (members, roles, invites, vault.*, audit,
 // admin): no scope, role or policy lifts it.
-var aiUniverse = CapabilitySet{CapNoteRead, CapNoteCreate, CapNoteEdit, CapNoteDelete, CapNoteMove}
+var aiUniverse = CapabilitySet{CapNoteRead, CapNoteCreate, CapNoteEdit, CapNoteDelete, CapNoteMove, CapNoteComment}
 
 // InAgentHardFloor reports whether cap is forbidden to every agent token.
 func InAgentHardFloor(cap Capability) bool {
@@ -199,7 +199,7 @@ func scopeCeiling(scope []string) AICeiling {
 		case AIScopeRead:
 			out.Caps = append(out.Caps, CapNoteRead)
 		case AIScopeWrite:
-			out.Caps = append(out.Caps, CapNoteCreate, CapNoteEdit)
+			out.Caps = append(out.Caps, CapNoteCreate, CapNoteEdit, CapNoteComment)
 		case AIScopeDestructive:
 			out.Caps = append(out.Caps, CapNoteDelete, CapNoteMove)
 			out.Destructive = true

@@ -399,7 +399,7 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 		return errf(ErrInvalidArgs, "%s has no usable title", p.file)
 	}
 	finalProject := path.Join(ctx.folder("project"), ft+".md")
-	projLink := "[[" + ctx.folder("project") + "/" + ft + "]]"
+	projLink := refPath(finalProject) // §3.4: references are paths, never wikilinks
 	prefix := b.ctx.issuePrefix()
 	if ctx.Projects == nil || ctx.Projects.Prefix == "" {
 		var v1 []string
@@ -636,13 +636,7 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 		items = append(items, migItem{path: ep, existing: true})
 	}
 	// ---- the link index of the converted book
-	ix := NewLinkIndex(append(linkFiles(b.in), s.newPaths...))
-	wiki := func(from, target string) string {
-		if t, ok := ix.ShortestWikiTarget(from, target); ok {
-			return "[[" + t + "]]"
-		}
-		return "[[" + linkName(target) + "]]"
-	}
+	refTo := func(_, target string) string { return refPath(target) }
 	epicMs := map[string]string{}
 	for _, ep := range p.epics {
 		epicMs[ep] = p.resolveRef(b.in, ctx, ep, metaString(noteMeta(b.in.Notes[ep], ctx), "milestone"), p.milestones)
@@ -692,18 +686,18 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 		}
 		pt.put("projects", pl)
 		if is.epic != "" {
-			pt.put("parent", wiki(is.path, is.epic))
+			pt.put("parent", refTo(is.path, is.epic))
 		}
 		ms := is.milestone
 		if ms == "" && is.epic != "" {
 			ms = epicMs[is.epic]
 		}
 		if rp, ok := relPath[ms]; ok && ms != "" {
-			pt.put("release", wiki(is.path, rp))
+			pt.put("release", refTo(is.path, rp))
 		}
 		if is.card != nil {
 			if cp, ok := cyclePath[is.card.board]; ok {
-				pt.put("cycle", wiki(is.path, cp))
+				pt.put("cycle", refTo(is.path, cp))
 			}
 			cm := metaOf(firstLine(is.card.b, is.card.card))
 			if cm.Est != nil && meta["est"] == nil {
@@ -763,7 +757,7 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 		}
 		if ms := epicMs[ep]; ms != "" {
 			if rp, ok := relPath[ms]; ok {
-				pt.put("release", wiki(ep, rp))
+				pt.put("release", refTo(ep, rp))
 			}
 		}
 		if _, ok := em["milestone"]; ok {
@@ -774,7 +768,7 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 	for mp, rp := range relPath {
 		pt := s.patchFor(mp)
 		pt.put("legacy", "release")
-		pt.put("release", wiki(mp, rp))
+		pt.put("release", refTo(mp, rp))
 	}
 	// ---- promoted cards: notes and board rewrites
 	for _, it := range items {
@@ -785,7 +779,7 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 		meta := map[string]any{"lumi": "issue", "title": sp.title, "key": sp.key, "type": typeID(map[bool]string{true: "bug", false: reg.DefaultType().ID}[labelsBug(nil, sp.meta.Tags)]),
 			"status": sp.status, "projects": []any{projLink}}
 		if sp.cycle != "" {
-			meta["cycle"] = wiki(sp.np, sp.cycle)
+			meta["cycle"] = refTo(sp.np, sp.cycle)
 		}
 		if sp.meta.Est != nil {
 			meta["est"] = *sp.meta.Est
@@ -806,7 +800,7 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 		s.promoted = append(s.promoted, map[string]any{"board": sp.board, "path": sp.np, "key": sp.key, "title": sp.title})
 	}
 	// ---- ranks
-	s.assignRanks(items, wiki)
+	s.assignRanks(items, refTo)
 	return nil
 }
 

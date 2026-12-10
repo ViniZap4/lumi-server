@@ -198,6 +198,10 @@ type SettingsView struct {
 	IssueStatusesCustom bool                  `json:"issue_statuses_custom"`
 	IssueTypes          []domain.IssueType    `json:"issue_types"`
 	IssueTypesCustom    bool                  `json:"issue_types_custom"`
+	// Comments is comments.* with the default heading (SPEC-QUADRO-VIVO §10.1).
+	Comments domain.CommentsSettings `json:"comments"`
+	// Explorer is explorer.* (folder styles, SPEC-CORES-TIPOS §7).
+	Explorer ExplorerView `json:"explorer"`
 }
 
 // ProjectsView is projects.* with the defaults applied.
@@ -249,6 +253,11 @@ func viewOf(b domain.BookSettings) SettingsView {
 			v.Issues.Prefix = b.Issues.Prefix
 		}
 	}
+	// Quadro vivo (SPEC-QUADRO-VIVO §2.1, §5.2, §8.1) with defaults applied
+	trail := b.TrailOn()
+	v.Issues.FlowPolicy, v.Issues.Follow, v.Issues.Trail = b.FlowPolicy(), b.EffectiveFollow(), &trail
+	v.Comments = domain.CommentsSettings{Heading: b.CommentsHeading()}
+	v.Explorer = explorerView(b)
 	v.IssueStatuses, v.IssueStatusesCustom = b.IssueStatuses, len(b.IssueStatuses) > 0
 	if !v.IssueStatusesCustom {
 		for _, st := range ops.DefaultIssueStatuses() {
@@ -282,6 +291,15 @@ type SettingsPatch struct {
 	IssueStatuses *[]domain.IssueStatus `json:"issue_statuses"`
 	IssueTypes    *[]domain.IssueType   `json:"issue_types"`
 	Force         bool                  `json:"force"`
+	// Comments is comments.* (SPEC-QUADRO-VIVO §10.1).
+	Comments *CommentsPatch `json:"comments"`
+	// Explorer is explorer.* (folder styles, SPEC-CORES-TIPOS §7).
+	Explorer *ExplorerPatch `json:"explorer"`
+}
+
+// CommentsPatch is comments.* in a patch ("" heading = the default).
+type CommentsPatch struct {
+	Heading *string `json:"heading"`
 }
 
 // ProjectsPatch is projects.* in a patch (absent = keep).
@@ -296,6 +314,12 @@ type ProjectsPatch struct {
 type IssuesPatch struct {
 	Prefix *string `json:"prefix"`
 	Seq    *int    `json:"seq"`
+	// Quadro vivo (SPEC-QUADRO-VIVO §2.1, §5.2, §8.1): flow_policy
+	// ("" = free), trail, and follow (an object merged key by key over the
+	// current rule, `false` = off, null = back to the default).
+	FlowPolicy *string         `json:"flow_policy"`
+	Trail      *bool           `json:"trail"`
+	Follow     json.RawMessage `json:"follow"`
 }
 
 // InUseError is a registry change refused because issues still use a
@@ -480,6 +504,12 @@ func (s *Service) updateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 	if err := s.patchProjects(ctx, vaultID, &b, p); err != nil {
 		return SettingsView{}, false, err
 	}
+	if err := patchQuadro(&b, p); err != nil {
+		return SettingsView{}, false, err
+	}
+	if err := patchExplorer(&b, p); err != nil {
+		return SettingsView{}, false, err
+	}
 	if err := s.store.SetBookSettings(ctx, vaultID, b); err != nil {
 		return SettingsView{}, false, err
 	}
@@ -487,7 +517,9 @@ func (s *Service) updateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 	s.record(ctx, userID, &vid, domain.ActionBookSettingsSet, map[string]any{"timezone": p.Timezone != nil, "daily": p.Daily != nil,
 		"templates": p.Templates != nil, "rules": p.Rules != nil, "task_statuses": p.TaskStatuses != nil,
 		"projects": p.Projects != nil, "issues": p.Issues != nil,
-		"issue_statuses": p.IssueStatuses != nil, "issue_types": p.IssueTypes != nil, "force": p.Force})
+		"issue_statuses": p.IssueStatuses != nil, "issue_types": p.IssueTypes != nil, "force": p.Force,
+		"flow":     p.Issues != nil && (p.Issues.FlowPolicy != nil || len(p.Issues.Follow) > 0 || p.Issues.Trail != nil),
+		"comments": p.Comments != nil, "explorer": p.Explorer != nil})
 	if s.feed != nil {
 		s.feed.VaultUpdated(vaultID, "settings")
 	}

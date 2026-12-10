@@ -51,7 +51,7 @@ func TestOps_ProjectManagementFlow(t *testing.T) {
 	}
 	issue := byPath(res.Path)
 	front, body := f.disk(issue)
-	if front["lumi"] != "issue" || front["epic"] != "[Auth](../epicos/Auth.md)" || front["status"] != "Ideias" || !strings.Contains(body, "# Login") {
+	if front["lumi"] != "issue" || front["epic"] != "proj/app/epicos/Auth.md" || front["status"] != "Ideias" || !strings.Contains(body, "# Login") {
 		t.Fatalf("issue on disk: %v %q", front, body)
 	}
 	backlog := byPath("proj/app/backlog.md")

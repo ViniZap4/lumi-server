@@ -49,7 +49,7 @@ func (s TaskStatus) IsTask() bool { return s.Type != StatusNonTask }
 // DefaultTaskStatuses is the registry of a book that never chose one
 // (Obsidian Tasks custom statuses + the Minimal/ITS alternate checkboxes).
 var DefaultTaskStatuses = []TaskStatus{
-	{" ", "A fazer", StatusTodo, "x", "circle", "muted"},
+	{" ", "A fazer", StatusTodo, "/", "circle", "muted"}, // [ ] → [/] → [x] (SPEC-QUADRO-VIVO §9.1)
 	{"x", "Feito", StatusDone, " ", "check", "success"},
 	{"/", "Em andamento", StatusInProgress, "x", "half", "accent"},
 	{"-", "Cancelado", StatusCancelled, " ", "cancel", "muted"},
@@ -339,6 +339,7 @@ func planTaskSetStatus(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpEr
 	var a struct {
 		Task LineAddr `json:"task"`
 		statusArgs
+		followArg
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, err
@@ -355,13 +356,14 @@ func planTaskSetStatus(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpEr
 	if err != nil {
 		return nil, err
 	}
-	return planTaskStatusChange(text, ls, i, sym, mod, ctx)
+	return withTaskFollow(text, ls, i, ctx, a.followArg)(planTaskStatusChange(text, ls, i, sym, mod, ctx))
 }
 
 func planCardSetStatus(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpError) {
 	var a struct {
 		Card CardAddr `json:"card"`
 		statusArgs
+		followArg
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, err
@@ -383,7 +385,7 @@ func planCardSetStatus(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpEr
 	if err != nil {
 		return nil, err
 	}
-	return planCardStatusChange(b, c, sym, mod, ctx), nil
+	return withCardFollow(text, b, c, ctx, a.followArg, planCardStatusChange(b, c, sym, mod, ctx)), nil
 }
 
 // planCardStatusChange sets a card's status (a card without a checkbox
