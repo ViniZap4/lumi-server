@@ -1999,6 +1999,609 @@
       }
     },
     {
+      "name": "nested-milestones-become-same-named-releases",
+      "op": "project.migrate",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos/Lumi App/project.md"
+      },
+      "notes": {
+        "Projetos/Lumi App/milestones/Beta fechado.md": {
+          "text": "# Beta fechado\n\nConvites e onboarding.\n",
+          "meta": {
+            "due": "2026-12-18",
+            "goal": "10 pessoas",
+            "lumi": "milestone",
+            "status": "aberto",
+            "title": "Beta fechado"
+          }
+        },
+        "Projetos/Lumi App/milestones/Protótipo.md": {
+          "text": "# Protótipo\n\nSó para o time.\n",
+          "meta": {
+            "due": "2026-11-26",
+            "lumi": "milestone",
+            "status": "concluído",
+            "title": "Protótipo"
+          }
+        },
+        "Projetos/Lumi App/notas/LUMI-1 Editor.md": {
+          "text": "# Editor\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Protótipo](../milestones/Protótipo.md)",
+            "status": "Feito",
+            "title": "Editor"
+          }
+        },
+        "Projetos/Lumi App/notas/LUMI-2 Convites.md": {
+          "text": "# Convites\n",
+          "meta": {
+            "lumi": "issue",
+            "milestone": "[Beta fechado](<../milestones/Beta fechado.md>)",
+            "status": "A fazer",
+            "title": "Convites"
+          }
+        },
+        "Projetos/Lumi App/project.md": {
+          "text": "# Lumi App\n",
+          "meta": {
+            "key": "LUMI",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi App",
+            "workflow": [
+              "A fazer",
+              "Fazendo",
+              "Feito"
+            ]
+          }
+        },
+        "Projetos/Lumi App/sprints/Sprint 1 · Fundação.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [LUMI-1 Editor](<../notas/LUMI-1 Editor.md>) ^a1\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-27",
+            "goal": "Editor básico",
+            "lumi": "sprint",
+            "start": "2026-11-16",
+            "status": "closed",
+            "title": "Sprint 1 · Fundação"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Ciclos/Sprint 1 · Fundação.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Sprint 1 · Fundação\n\n## Lumi App\n\nEditor básico\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 50,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "end": "2026-11-27",
+                "lumi": "cycle",
+                "start": "2026-11-16",
+                "status": "closed",
+                "title": "Sprint 1 · Fundação"
+              }
+            }
+          },
+          {
+            "note": "Projetos/Lumi App/milestones/Beta fechado.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy": "release",
+                "release": "Releases/Beta fechado.md"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "legacy",
+                "release"
+              ]
+            }
+          },
+          {
+            "note": "Projetos/Lumi App/milestones/Protótipo.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy": "release",
+                "release": "Releases/Protótipo.md"
+              }
+            },
+            "meta_inverse": {
+              "unset": [
+                "legacy",
+                "release"
+              ]
+            }
+          },
+          {
+            "note": "Projetos/Lumi App/notas/LUMI-1 Editor.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "cycle": "Ciclos/Sprint 1 · Fundação.md",
+                "key": "LUMI-1",
+                "projects": [
+                  "Projetos/Lumi App.md"
+                ],
+                "rank": "G",
+                "release": "Releases/Protótipo.md",
+                "status": "done",
+                "type": "task"
+              },
+              "unset": [
+                "milestone"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "milestone": "[Protótipo](../milestones/Protótipo.md)",
+                "status": "Feito"
+              },
+              "unset": [
+                "cycle",
+                "key",
+                "projects",
+                "rank",
+                "release",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "Projetos/Lumi App/notas/LUMI-2 Convites.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-2",
+                "projects": [
+                  "Projetos/Lumi App.md"
+                ],
+                "rank": "k",
+                "release": "Releases/Beta fechado.md",
+                "status": "todo",
+                "type": "task"
+              },
+              "unset": [
+                "milestone"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "milestone": "[Beta fechado](<../milestones/Beta fechado.md>)",
+                "status": "A fazer"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "release",
+                "type"
+              ]
+            }
+          },
+          {
+            "note": "Releases/Beta fechado.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Beta fechado\n\n## Lumi App\n\nConvites e onboarding.\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 52,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "due": "2026-12-18",
+                "goal": "10 pessoas",
+                "lumi": "release",
+                "status": "open",
+                "title": "Beta fechado"
+              }
+            }
+          },
+          {
+            "note": "Releases/Protótipo.md",
+            "create": true,
+            "kind": "markdown",
+            "edits": [
+              {
+                "from": 0,
+                "to": 0,
+                "insert": "# Protótipo\n\n## Lumi App\n\nSó para o time.\n"
+              }
+            ],
+            "inverse": [
+              {
+                "from": 0,
+                "to": 42,
+                "insert": ""
+              }
+            ],
+            "meta": {
+              "set": {
+                "due": "2026-11-26",
+                "lumi": "release",
+                "status": "released",
+                "title": "Protótipo"
+              }
+            }
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "creates": [
+            "Ciclos/Sprint 1 · Fundação.md",
+            "Releases/Beta fechado.md",
+            "Releases/Protótipo.md"
+          ],
+          "dry_run": false,
+          "edits": [
+            "Projetos/Lumi App/milestones/Beta fechado.md",
+            "Projetos/Lumi App/milestones/Protótipo.md",
+            "Projetos/Lumi App/notas/LUMI-1 Editor.md",
+            "Projetos/Lumi App/notas/LUMI-2 Convites.md"
+          ],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [],
+          "promoted_cards": [],
+          "seq": 2,
+          "unlinked_cards": []
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "nested-milestones-merged-into-same-named-releases-rerun-is-a-no-op",
+      "op": "project.migrate",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos/Lumi App/project.md"
+      },
+      "notes": {
+        "Ciclos/Sprint 1 · Fundação.md": {
+          "text": "# Sprint 1 · Fundação\n\n## Lumi App\n\nEditor básico\n",
+          "kind": "markdown",
+          "meta": {
+            "end": "2026-11-27",
+            "lumi": "cycle",
+            "start": "2026-11-16",
+            "status": "closed",
+            "title": "Sprint 1 · Fundação"
+          }
+        },
+        "Projetos/Lumi App/milestones/Beta fechado.md": {
+          "text": "# Beta fechado\n\nConvites e onboarding.\n",
+          "meta": {
+            "due": "2026-12-18",
+            "goal": "10 pessoas",
+            "legacy": "release",
+            "lumi": "milestone",
+            "release": "Releases/Beta fechado.md",
+            "status": "aberto",
+            "title": "Beta fechado"
+          }
+        },
+        "Projetos/Lumi App/milestones/Protótipo.md": {
+          "text": "# Protótipo\n\nSó para o time.\n",
+          "meta": {
+            "due": "2026-11-26",
+            "legacy": "release",
+            "lumi": "milestone",
+            "release": "Releases/Protótipo.md",
+            "status": "concluído",
+            "title": "Protótipo"
+          }
+        },
+        "Projetos/Lumi App/notas/LUMI-1 Editor.md": {
+          "text": "# Editor\n",
+          "meta": {
+            "cycle": "Ciclos/Sprint 1 · Fundação.md",
+            "key": "LUMI-1",
+            "lumi": "issue",
+            "projects": [
+              "Projetos/Lumi App.md"
+            ],
+            "rank": "G",
+            "release": "Releases/Protótipo.md",
+            "status": "done",
+            "title": "Editor",
+            "type": "task"
+          }
+        },
+        "Projetos/Lumi App/notas/LUMI-2 Convites.md": {
+          "text": "# Convites\n",
+          "meta": {
+            "key": "LUMI-2",
+            "lumi": "issue",
+            "projects": [
+              "Projetos/Lumi App.md"
+            ],
+            "rank": "k",
+            "release": "Releases/Beta fechado.md",
+            "status": "todo",
+            "title": "Convites",
+            "type": "task"
+          }
+        },
+        "Projetos/Lumi App/project.md": {
+          "text": "# Lumi App\n",
+          "meta": {
+            "key": "LUMI",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi App",
+            "workflow": [
+              "A fazer",
+              "Fazendo",
+              "Feito"
+            ]
+          }
+        },
+        "Projetos/Lumi App/sprints/Sprint 1 · Fundação.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [LUMI-1 Editor](<../notas/LUMI-1 Editor.md>) ^a1\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-27",
+            "goal": "Editor básico",
+            "lumi": "sprint",
+            "start": "2026-11-16",
+            "status": "closed",
+            "title": "Sprint 1 · Fundação"
+          }
+        },
+        "Releases/Beta fechado.md": {
+          "text": "# Beta fechado\n\n## Lumi App\n\nConvites e onboarding.\n",
+          "kind": "markdown",
+          "meta": {
+            "due": "2026-12-18",
+            "goal": "10 pessoas",
+            "lumi": "release",
+            "status": "open",
+            "title": "Beta fechado"
+          }
+        },
+        "Releases/Protótipo.md": {
+          "text": "# Protótipo\n\n## Lumi App\n\nSó para o time.\n",
+          "kind": "markdown",
+          "meta": {
+            "due": "2026-11-26",
+            "lumi": "release",
+            "status": "released",
+            "title": "Protótipo"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "creates": [],
+          "dry_run": false,
+          "edits": [],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [],
+          "promoted_cards": [],
+          "seq": 2,
+          "unlinked_cards": []
+        }
+      }
+    },
+    {
+      "name": "nested-milestones-merged-into-same-named-releases-finish",
+      "op": "project.migrate",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {
+        "finish": true
+      },
+      "notes": {
+        "Ciclos/Sprint 1 · Fundação.md": {
+          "text": "# Sprint 1 · Fundação\n\n## Lumi App\n\nEditor básico\n",
+          "kind": "markdown",
+          "meta": {
+            "end": "2026-11-27",
+            "lumi": "cycle",
+            "start": "2026-11-16",
+            "status": "closed",
+            "title": "Sprint 1 · Fundação"
+          }
+        },
+        "Projetos/Lumi App/milestones/Beta fechado.md": {
+          "text": "# Beta fechado\n\nConvites e onboarding.\n",
+          "meta": {
+            "due": "2026-12-18",
+            "goal": "10 pessoas",
+            "legacy": "release",
+            "lumi": "milestone",
+            "release": "Releases/Beta fechado.md",
+            "status": "aberto",
+            "title": "Beta fechado"
+          }
+        },
+        "Projetos/Lumi App/milestones/Protótipo.md": {
+          "text": "# Protótipo\n\nSó para o time.\n",
+          "meta": {
+            "due": "2026-11-26",
+            "legacy": "release",
+            "lumi": "milestone",
+            "release": "Releases/Protótipo.md",
+            "status": "concluído",
+            "title": "Protótipo"
+          }
+        },
+        "Projetos/Lumi App/notas/LUMI-1 Editor.md": {
+          "text": "# Editor\n",
+          "meta": {
+            "cycle": "Ciclos/Sprint 1 · Fundação.md",
+            "key": "LUMI-1",
+            "lumi": "issue",
+            "projects": [
+              "Projetos/Lumi App.md"
+            ],
+            "rank": "G",
+            "release": "Releases/Protótipo.md",
+            "status": "done",
+            "title": "Editor",
+            "type": "task"
+          }
+        },
+        "Projetos/Lumi App/notas/LUMI-2 Convites.md": {
+          "text": "# Convites\n",
+          "meta": {
+            "key": "LUMI-2",
+            "lumi": "issue",
+            "projects": [
+              "Projetos/Lumi App.md"
+            ],
+            "rank": "k",
+            "release": "Releases/Beta fechado.md",
+            "status": "todo",
+            "title": "Convites",
+            "type": "task"
+          }
+        },
+        "Projetos/Lumi App/project.md": {
+          "text": "# Lumi App\n",
+          "meta": {
+            "key": "LUMI",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi App",
+            "workflow": [
+              "A fazer",
+              "Fazendo",
+              "Feito"
+            ]
+          }
+        },
+        "Projetos/Lumi App/sprints/Sprint 1 · Fundação.md": {
+          "text": "## A fazer\n\n\n## Feito\n\n**Complete**\n- [x] [LUMI-1 Editor](<../notas/LUMI-1 Editor.md>) ^a1\n",
+          "kind": "board",
+          "meta": {
+            "end": "2026-11-27",
+            "goal": "Editor básico",
+            "lumi": "sprint",
+            "start": "2026-11-16",
+            "status": "closed",
+            "title": "Sprint 1 · Fundação"
+          }
+        },
+        "Releases/Beta fechado.md": {
+          "text": "# Beta fechado\n\n## Lumi App\n\nConvites e onboarding.\n",
+          "kind": "markdown",
+          "meta": {
+            "due": "2026-12-18",
+            "goal": "10 pessoas",
+            "lumi": "release",
+            "status": "open",
+            "title": "Beta fechado"
+          }
+        },
+        "Releases/Protótipo.md": {
+          "text": "# Protótipo\n\n## Lumi App\n\nSó para o time.\n",
+          "kind": "markdown",
+          "meta": {
+            "due": "2026-11-26",
+            "lumi": "release",
+            "status": "released",
+            "title": "Protótipo"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Lumi App/project.md",
+            "move_to": "Projetos/Lumi App.md",
+            "kind": "markdown",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "legacy_key": "LUMI",
+                "legacy_workflow": [
+                  "A fazer",
+                  "Fazendo",
+                  "Feito"
+                ]
+              },
+              "unset": [
+                "key",
+                "workflow"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "key": "LUMI",
+                "workflow": [
+                  "A fazer",
+                  "Fazendo",
+                  "Feito"
+                ]
+              },
+              "unset": [
+                "legacy_key",
+                "legacy_workflow"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "dry_run": false,
+          "model": 2,
+          "moves": [
+            {
+              "from": "Projetos/Lumi App/project.md",
+              "to": "Projetos/Lumi App.md"
+            }
+          ],
+          "settings": {
+            "projects.model": 2
+          }
+        },
+        "absent": [
+          "Projetos/Lumi App/project.md"
+        ]
+      }
+    },
+    {
       "name": "finish-moves-the-project-notes-and-flips-the-book",
       "op": "project.migrate",
       "ctx": {

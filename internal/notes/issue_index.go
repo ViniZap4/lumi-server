@@ -611,12 +611,17 @@ func projectsFolderOf(b domain.BookSettings) string {
 	return "Projetos"
 }
 
-// v1ProjectPaths are the v1 project notes (`lumi: project` named
-// project.md, outside the v2 projects folder), sorted.
+// v1ProjectPaths are the v1 project notes, sorted: `lumi: project` named
+// project.md heading its own folder. The rule is the planner's
+// (isV1ProjectNote, LUMI-287): only a direct child of the v2 projects
+// folder is excluded, so a v1 folder nested in it (`Projetos/Lumi
+// App/project.md`) is still v1 and its notes are read in full for
+// project.migrate (skipping them handed the planner title-only
+// milestones, sprints and boards, and phase 1 never converged).
 func v1ProjectPaths(rows map[string]ops.NoteIn, projectsFolder string) []string {
 	var out []string
 	for p, n := range rows {
-		if k, _ := n.Meta["lumi"].(string); k == "project" && path.Base(p) == "project.md" && !strings.HasPrefix(p, projectsFolder+"/") {
+		if k, _ := n.Meta["lumi"].(string); k == "project" && path.Base(p) == "project.md" && path.Dir(p) != projectsFolder {
 			out = append(out, p)
 		}
 	}

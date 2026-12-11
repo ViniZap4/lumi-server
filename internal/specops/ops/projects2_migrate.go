@@ -456,10 +456,17 @@ func (s *migState) convert(projFile string, a migArgs, promote bool) *OpError {
 					pt.put("status", "open")
 					pt.put("released_at", nil)
 				}
+				fresh := false
 				if sec, ok := section(rn.Text, ft, bodyText); ok {
 					s.appends[rp] = append(s.appends[rp], sec)
+					fresh = true
 				}
-				s.merges = append(s.merges, map[string]any{"into": rp, "from": mp, "kind": "release"})
+				// a merge is reported only when it writes, like a cycle's: a
+				// re-run over a release that already holds this project's
+				// section and dates reports nothing (§9 phase 1 is idempotent)
+				if fresh || !pt.empty() {
+					s.merges = append(s.merges, map[string]any{"into": rp, "from": mp, "kind": "release"})
+				}
 			}
 		} else {
 			meta := map[string]any{"lumi": "release", "title": name, "status": map[bool]string{true: "open", false: "released"}[open]}
