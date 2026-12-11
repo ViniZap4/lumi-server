@@ -711,11 +711,10 @@ func TestAgentProjects_RulesAndKeysAreAPersonsOnly(t *testing.T) {
 	if r := f.agentOps("write", "r1", map[string]any{"ops": []any{op("note.meta.set", ideia.ID, map[string]any{"set": map[string]any{"priority": "p1"}})}}); r.status != 200 {
 		t.Fatalf("ordinary meta.set: %d %s", r.status, r.raw)
 	}
-	// (`rules` is not in note.meta.set's key list at all: on a note that is
-	// no project it is the schema's refusal, not the agent rule's)
-	if r := f.agentOps("write", "r1", map[string]any{"ops": []any{op("note.meta.set", ideia.ID, map[string]any{"set": map[string]any{"rules": "x"}})}}); r.status != http.StatusUnprocessableEntity {
-		t.Fatalf("rules on a plain note: %d %s", r.status, r.raw)
-	}
+	// registry 1.10.0 lists `rules` among note.meta.set's keys: an agent is
+	// refused on any note, since a plain note may become a project later
+	forbidden("meta.set rules on a plain note", op("note.meta.set", ideia.ID, map[string]any{"set": map[string]any{"rules": "x"}}))
+	forbidden("meta.set rules with lumi: project", op("note.meta.set", ideia.ID, map[string]any{"set": map[string]any{"lumi": "project", "rules": map[string]any{"folder": "x"}}}))
 	// a person may set them
 	if r := f.do("POST", "/api/vaults/"+f.vault.ID.String()+"/ops", map[string]any{"ops": []any{op("project.set", "", map[string]any{"project": "Web", "field": "rules", "value": map[string]any{"folder": "Issues/{{project}}"}})}}, nil); r.status != 200 {
 		t.Fatalf("person project.set rules: %d %s", r.status, r.raw)

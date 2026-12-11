@@ -112,6 +112,11 @@ func (r *IssueRegistry) migStatus(raw string, workflow []string, laneComplete bo
 	return "", false
 }
 
+// isV1ProjectNote: a v1 project is a `project.md` with `lumi: project` that
+// heads its own folder. Only a direct child of the v2 projects folder
+// (`Projetos/project.md`, a v2 project titled "project") is excluded; a v1
+// project folder nested inside it (`Projetos/Lumi App/project.md`) is still
+// v1 (LUMI-287).
 func isV1ProjectNote(p string, meta map[string]any, projectsFolder string) bool {
 	if v, _ := meta["lumi"].(string); v != "project" {
 		return false
@@ -119,7 +124,7 @@ func isV1ProjectNote(p string, meta map[string]any, projectsFolder string) bool 
 	if path.Base(p) != "project.md" {
 		return false
 	}
-	return !strings.HasPrefix(p, projectsFolder+"/")
+	return path.Dir(p) != projectsFolder
 }
 
 func planProjectMigrate(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, *OpError) {

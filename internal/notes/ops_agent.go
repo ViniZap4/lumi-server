@@ -158,16 +158,13 @@ func (s *Service) agentCallRefused(ctx context.Context, vaultID uuid.UUID, c che
 				return codeAgentForbidden, map[string]any{"reason": "protected_key", "key": k, "op_index": c.idx}
 			}
 		}
+		// `rules` is a person's on every note (registry 1.10.0 lists it in
+		// the key schema): a plain note may become a project later (`lumi:
+		// project` in the same patch or a later one), so refusing it only
+		// on today's project notes would let an agent plant rules.
 		for _, k := range keys {
-			if k != "rules" {
-				continue
-			}
-			if n, err := s.resolveOpNote(ctx, vaultID, c.call.Note); err == nil {
-				if front, err := s.noteFront(ctx, vaultID, n); err == nil {
-					if kind, _ := front["lumi"].(string); kind == "project" {
-						return codeAgentForbidden, map[string]any{"reason": "project_rules", "key": k, "op_index": c.idx}
-					}
-				}
+			if k == "rules" {
+				return codeAgentForbidden, map[string]any{"reason": "project_rules", "key": k, "op_index": c.idx}
 			}
 		}
 	}

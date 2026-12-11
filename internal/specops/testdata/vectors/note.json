@@ -690,6 +690,142 @@
     {
       "args": {
         "set": {
+          "type": "Bug"
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 28,
+            "insert": "type: bug\n",
+            "to": 28
+          }
+        ],
+        "inverse": [
+          {
+            "from": 28,
+            "insert": "",
+            "to": 38
+          }
+        ],
+        "output": "---\nlumi: issue\ntitle: Erro\ntype: bug\n---\n",
+        "result": {
+          "keys": 1
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Erro\n---\n",
+      "name": "note.meta.set/issue-type-by-name",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "set": {
+          "type": "lenda"
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/issue-type-unknown",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "type": "spike"
+        }
+      },
+      "ctx": {
+        "issue_types": [
+          {
+            "default": true,
+            "id": "story",
+            "level": 0,
+            "name": "História"
+          },
+          {
+            "id": "spike",
+            "level": 0,
+            "name": "Spike"
+          }
+        ],
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "type": "spike"
+          }
+        },
+        "meta_inverse": {
+          "unset": [
+            "type"
+          ]
+        },
+        "output": "x\n",
+        "result": {
+          "keys": 1
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/issue-type-from-the-book-registry",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "type": "receita"
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "type": "receita"
+          }
+        },
+        "meta_inverse": {
+          "unset": [
+            "type"
+          ]
+        },
+        "output": "x\n",
+        "result": {
+          "keys": 1
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/type-is-free-off-issues",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
           "status": "x"
         }
       },

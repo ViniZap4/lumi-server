@@ -1767,6 +1767,238 @@
       }
     },
     {
+      "name": "nested-in-the-projects-folder-is-still-v1",
+      "op": "project.migrate",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {},
+      "notes": {
+        "Projetos/Lumi App/notas/LUMI-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Tema"
+          }
+        },
+        "Projetos/Lumi App/project.md": {
+          "text": "# Lumi App\n",
+          "meta": {
+            "key": "LUMI",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi App"
+          }
+        },
+        "Projetos/project.md": {
+          "text": "# project\n",
+          "meta": {
+            "lumi": "project",
+            "title": "project"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "dry_run": true,
+          "needs_mapping": [],
+          "prefix": "LUMI",
+          "projects": [
+            {
+              "conflicts": [],
+              "creates": [],
+              "dry_run": true,
+              "edits": [
+                "Projetos/Lumi App/notas/LUMI-1 Tema.md"
+              ],
+              "merges": [],
+              "moves": [],
+              "needs_mapping": [],
+              "promoted_cards": [],
+              "seq": 1,
+              "unlinked_cards": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "nested-in-the-projects-folder-dry-run-one",
+      "op": "project.migrate",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos/Lumi App",
+        "dry_run": true
+      },
+      "notes": {
+        "Projetos/Lumi App/notas/LUMI-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Tema"
+          }
+        },
+        "Projetos/Lumi App/project.md": {
+          "text": "# Lumi App\n",
+          "meta": {
+            "key": "LUMI",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi App"
+          }
+        },
+        "Projetos/project.md": {
+          "text": "# project\n",
+          "meta": {
+            "lumi": "project",
+            "title": "project"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "conflicts": [],
+          "creates": [],
+          "dry_run": true,
+          "edits": [
+            "Projetos/Lumi App/notas/LUMI-1 Tema.md"
+          ],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [],
+          "promoted_cards": [],
+          "seq": 1,
+          "unlinked_cards": []
+        }
+      }
+    },
+    {
+      "name": "nested-in-the-projects-folder-converts",
+      "op": "project.migrate",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos/Lumi App/project.md"
+      },
+      "notes": {
+        "Projetos/Lumi App/notas/LUMI-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Tema"
+          }
+        },
+        "Projetos/Lumi App/project.md": {
+          "text": "# Lumi App\n",
+          "meta": {
+            "key": "LUMI",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi App"
+          }
+        },
+        "Projetos/project.md": {
+          "text": "# project\n",
+          "meta": {
+            "lumi": "project",
+            "title": "project"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Projetos/Lumi App/notas/LUMI-1 Tema.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "key": "LUMI-1",
+                "projects": [
+                  "Projetos/Lumi App.md"
+                ],
+                "rank": "V",
+                "status": "done",
+                "type": "task"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "Feito"
+              },
+              "unset": [
+                "key",
+                "projects",
+                "rank",
+                "type"
+              ]
+            }
+          }
+        ],
+        "result": {
+          "conflicts": [],
+          "creates": [],
+          "dry_run": false,
+          "edits": [
+            "Projetos/Lumi App/notas/LUMI-1 Tema.md"
+          ],
+          "merges": [],
+          "moves": [],
+          "needs_mapping": [],
+          "promoted_cards": [],
+          "seq": 1,
+          "unlinked_cards": []
+        }
+      }
+    },
+    {
+      "name": "direct-child-of-the-projects-folder-is-not-v1",
+      "op": "project.migrate",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos"
+      },
+      "notes": {
+        "Projetos/Lumi App/notas/LUMI-1 Tema.md": {
+          "text": "# Tema\n",
+          "meta": {
+            "lumi": "issue",
+            "status": "Feito",
+            "title": "Tema"
+          }
+        },
+        "Projetos/Lumi App/project.md": {
+          "text": "# Lumi App\n",
+          "meta": {
+            "key": "LUMI",
+            "lumi": "project",
+            "status": "active",
+            "title": "Lumi App"
+          }
+        },
+        "Projetos/project.md": {
+          "text": "# project\n",
+          "meta": {
+            "lumi": "project",
+            "title": "project"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
       "name": "finish-moves-the-project-notes-and-flips-the-book",
       "op": "project.migrate",
       "ctx": {

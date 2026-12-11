@@ -901,6 +901,156 @@
     },
     {
       "args": {
+        "flow": {
+          "steps": [
+            [
+              "A fazer"
+            ],
+            [
+              "Fazendo"
+            ],
+            [
+              "Revisão"
+            ],
+            [
+              "Feito"
+            ]
+          ],
+          "tones": {
+            "Fazendo": "3",
+            "Feito": "success",
+            "Revisão": "danger-strong"
+          }
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 25,
+            "insert": "lumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  tones: {Fazendo: 3, Revisão: danger-strong, Feito: success}\n",
+            "to": 25
+          }
+        ],
+        "inverse": [
+          {
+            "from": 25,
+            "insert": "",
+            "to": 152
+          }
+        ],
+        "output": "---\nkanban-plugin: board\nlumi-flow:\n  steps: [ [A fazer], [Fazendo], [Revisão], [Feito] ]\n  tones: {Fazendo: 3, Revisão: danger-strong, Feito: success}\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+        "result": {
+          "columns": [
+            [
+              "A fazer"
+            ],
+            [
+              "Fazendo"
+            ],
+            [
+              "Revisão"
+            ],
+            [
+              "Feito"
+            ]
+          ],
+          "flow": {
+            "steps": [
+              [
+                "A fazer"
+              ],
+              [
+                "Fazendo"
+              ],
+              [
+                "Revisão"
+              ],
+              [
+                "Feito"
+              ]
+            ],
+            "tones": {
+              "Fazendo": "3",
+              "Feito": "success",
+              "Revisão": "danger-strong"
+            }
+          }
+        }
+      },
+      "input": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.flow.set/theme-tones",
+      "op": "board.flow.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "flow": {
+          "steps": [
+            [
+              "A fazer"
+            ],
+            [
+              "Feito"
+            ]
+          ],
+          "tones": {
+            "Feito": "#22aa55"
+          }
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.flow.set/hex-tone-refused",
+      "op": "board.flow.set"
+    },
+    {
+      "args": {
+        "flow": {
+          "steps": [
+            [
+              "A fazer"
+            ],
+            [
+              "Feito"
+            ]
+          ],
+          "tones": {
+            "Feito": "verde"
+          }
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "board",
+        "today": "2026-12-08"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "---\nkanban-plugin: board\n---\n\n## A fazer\n\n- [ ] Migrar TUI\n\t- [ ] parser\n\t- [ ] goldens\n\n\n## Fazendo\n\n\n## Revisão\n\n\n## Feito\n\n**Complete**\n- [x] Planejar\n\n\n%% kanban:settings\n```\n{\"kanban-plugin\":\"board\"}\n```\n%%",
+      "name": "board.flow.set/unknown-tone-refused",
+      "op": "board.flow.set"
+    },
+    {
+      "args": {
         "task": {
           "h": "587a3d25",
           "n": 0

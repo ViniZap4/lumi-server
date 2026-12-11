@@ -945,7 +945,43 @@ func planNoteMetaSet(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpErro
 	if err := validateMetaPatch(a); err != nil {
 		return nil, err
 	}
+	if err := checkIssueType(text, ctx, &a); err != nil {
+		return nil, err
+	}
 	plan := &Plan{Result: map[string]any{"keys": len(a.Set) + len(a.Unset)}}
 	withMeta(text, ctx, plan, a)
 	return plan, nil
+}
+
+// checkIssueType (LUMI-289, SPEC-PROJECTS-V2 §4.2): `type` on an issue
+// (`lumi: issue`, already or in the same patch) must name a type of the
+// book's issue_types registry (the defaults when the book sets none); it
+// is written as the type's id, so a name ("Bug") lands as `bug`. On any
+// other note `type` is a free string (Obsidian books use it freely).
+func checkIssueType(text string, ctx *Ctx, a *MetaPatch) *OpError {
+	v, ok := a.Set["type"]
+	if !ok {
+		return nil
+	}
+	s, isStr := v.(string)
+	if !isStr || strings.TrimSpace(s) == "" {
+		return errf(ErrInvalidArgs, "type is a non-empty string")
+	}
+	lumi, _ := currentMeta(text, ctx)["lumi"].(string)
+	if l, set := a.Set["lumi"].(string); set {
+		lumi = l
+	}
+	if lumi != "issue" {
+		return nil
+	}
+	reg, err := ctx.issueRegistry()
+	if err != nil {
+		return err
+	}
+	t, known := reg.Type(s)
+	if !known {
+		return errf(ErrInvalidArgs, "type %q is not one of the book's issue types", s)
+	}
+	a.Set["type"] = t.ID
+	return nil
 }

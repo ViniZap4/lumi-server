@@ -239,6 +239,9 @@ func vectorQuadroSettings(bs *domain.BookSettings, c ops.Ctx) {
 	for _, st := range c.IssueStatuses {
 		bs.IssueStatuses = append(bs.IssueStatuses, domain.IssueStatus(st))
 	}
+	for _, t := range c.IssueTypes {
+		bs.IssueTypes = append(bs.IssueTypes, domain.IssueType(t))
+	}
 	quadroIssueSettings(bs, c)
 }
 

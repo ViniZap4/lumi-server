@@ -2,7 +2,9 @@ package publish
 
 import (
 	"errors"
+	"log"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/ViniZap4/lumi-server/internal/admin"
 	"github.com/ViniZap4/lumi-server/internal/metrics"
 )
 
@@ -36,8 +39,21 @@ func NewHandlers(svc *Service) *Handlers {
 		ipRL:     newWindowLimiter(PerIPPerMinute, time.Minute),
 		bkRL:     newWindowLimiter(PerBookPerMinute, time.Minute),
 		clock:    time.Now,
-		ClientIP: func(c *fiber.Ctx) string { return c.IP() },
+		ClientIP: clientIPFromEnv(),
 	}
+}
+
+// clientIPFromEnv honours LUMI_PUBLISH_TRUSTED_PROXIES (comma-separated
+// CIDRs/addresses of proxies whose X-Forwarded-For / Tailscale-User-Login
+// is believed; behind the TS_USERSPACE sidecar set it to 127.0.0.1).
+// Unset or invalid keeps the safe default: the peer address.
+func clientIPFromEnv() func(*fiber.Ctx) string {
+	proxies, err := admin.ParseTrustedProxies(os.Getenv("LUMI_PUBLISH_TRUSTED_PROXIES"))
+	if err != nil {
+		log.Printf("publish: ignoring LUMI_PUBLISH_TRUSTED_PROXIES: %v", err)
+		proxies = nil
+	}
+	return TrustedClientIP(proxies)
 }
 
 // Register attaches the public routes. Like every unauthenticated route
