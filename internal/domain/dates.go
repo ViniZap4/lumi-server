@@ -91,6 +91,43 @@ type BookSettings struct {
 	Comments *CommentsSettings `json:"comments,omitempty"`
 	// Explorer is `explorer.*`: the folder styles (docs/SPEC-CORES-TIPOS.md §7).
 	Explorer *ExplorerSettings `json:"explorer,omitempty"`
+	// Properties is `properties:`, the book's property schema
+	// (docs/SPEC-PROPRIEDADES.md §2.3): key → type, options, multi.
+	Properties map[string]PropertySpec `json:"properties,omitempty"`
+}
+
+// PropertySpec is one `properties:` entry. It is written back in the
+// shape clients read (SPEC-PROPRIEDADES §2.3): the bare type string when
+// it has no options and no multi, else {type, options?, multi?}.
+type PropertySpec struct {
+	Type    string   `json:"type"`
+	Options []string `json:"options,omitempty"`
+	Multi   bool     `json:"multi,omitempty"`
+}
+
+// MarshalJSON writes `<type>` or `{type, options?, multi?}`.
+func (p PropertySpec) MarshalJSON() ([]byte, error) {
+	if len(p.Options) == 0 && !p.Multi {
+		return json.Marshal(p.Type)
+	}
+	type plain PropertySpec
+	return json.Marshal(plain(p))
+}
+
+// UnmarshalJSON reads both shapes (the stored settings round-trip).
+func (p *PropertySpec) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*p = PropertySpec{Type: s}
+		return nil
+	}
+	type plain PropertySpec
+	var x plain
+	if err := json.Unmarshal(b, &x); err != nil {
+		return err
+	}
+	*p = PropertySpec(x)
+	return nil
 }
 
 // ExplorerSettings is `explorer.*` of the book settings.

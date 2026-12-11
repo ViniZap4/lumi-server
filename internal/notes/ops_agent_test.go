@@ -384,3 +384,53 @@ func TestAgentOps_WrongBookFailsClosed(t *testing.T) {
 		t.Fatalf("%d %+v", st, resp.Error)
 	}
 }
+
+// User property keys (registry 1.11.0, SPEC-PROPRIEDADES §5): an agent
+// writes them only where the policy and its scope allow note.meta.set,
+// and never lumi's namespace or the protected keys.
+func TestAgentOps_UserPropertyKeys(t *testing.T) {
+	f := newAgentOpsFixture(t, domain.AIPolicyAllowed)
+	m := f.note("Cliente", "markdown", "corpo\n")
+	set := func(args map[string]any) map[string]any {
+		return map[string]any{"ops": []any{op("note.meta.set", m.ID, args)}}
+	}
+	r := f.agentOps("write", "r1", set(map[string]any{"set": map[string]any{"cliente": "Acme", "areas": []any{"web", "mac"}}}))
+	if r.status != 200 || resultCodes(r)[0] != "ok" {
+		t.Fatalf("user keys: %d %s", r.status, r.raw)
+	}
+	if front, _ := f.disk(m); front["cliente"] != "Acme" {
+		t.Fatalf("on disk %v", front)
+	}
+	// lumi's namespace, non-ASCII keys and maps stay invalid_args for agents
+	for _, bad := range []map[string]any{
+		{"set": map[string]any{"lumi-segredo": "x"}},
+		{"set": map[string]any{"lumi_x": "x"}},
+		{"set": map[string]any{"LUMI.x": "x"}},
+		{"unset": []any{"lumi-x"}},
+		{"set": map[string]any{"revisão": "x"}},
+		{"set": map[string]any{"extra": map[string]any{"a": 1}}},
+	} {
+		r := f.agentOps("write", "r1", set(bad))
+		if r.status == 200 && resultCodes(r)[0] == "ok" {
+			t.Fatalf("agent wrote %v: %s", bad, r.raw)
+		}
+		if c := errCode(r); c != "invalid_args" && (len(r.body.Results) == 0 || r.body.Results[0].Error == nil || r.body.Results[0].Error.Code != "invalid_args") {
+			t.Fatalf("%v: %d %s", bad, r.status, r.raw)
+		}
+	}
+	// the protected keys stay a person's
+	if r := f.agentOps("write", "r1", set(map[string]any{"set": map[string]any{"trail": []any{"x"}}})); r.status != 403 || r.body.Error.Details["reason"] != "protected_key" {
+		t.Fatalf("protected: %d %s", r.status, r.raw)
+	}
+	// a read-scope token and a read policy cannot write a user key
+	if r := f.agentOps("read", "r1", set(map[string]any{"set": map[string]any{"cliente": "Globex"}})); r.status != 403 || r.body.Error.Details["reason"] != "token_scope" {
+		t.Fatalf("read scope: %d %s", r.status, r.raw)
+	}
+	f.layer.policy = domain.AIPolicyRead
+	if r := f.agentOps("destr", "r1", set(map[string]any{"set": map[string]any{"cliente": "Globex"}})); r.status != 403 || errCode(r) != "ai_policy_read_only" {
+		t.Fatalf("read policy: %d %s", r.status, r.raw)
+	}
+	if front, _ := f.disk(m); front["cliente"] != "Acme" {
+		t.Fatalf("a refused write changed the note: %v", front)
+	}
+}

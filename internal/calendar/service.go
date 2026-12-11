@@ -202,6 +202,8 @@ type SettingsView struct {
 	Comments domain.CommentsSettings `json:"comments"`
 	// Explorer is explorer.* (folder styles, SPEC-CORES-TIPOS §7).
 	Explorer ExplorerView `json:"explorer"`
+	// Properties is the property schema (SPEC-PROPRIEDADES §2.3; {} when none).
+	Properties map[string]domain.PropertySpec `json:"properties"`
 }
 
 // ProjectsView is projects.* with the defaults applied.
@@ -258,6 +260,7 @@ func viewOf(b domain.BookSettings) SettingsView {
 	v.Issues.FlowPolicy, v.Issues.Follow, v.Issues.Trail = b.FlowPolicy(), b.EffectiveFollow(), &trail
 	v.Comments = domain.CommentsSettings{Heading: b.CommentsHeading()}
 	v.Explorer = explorerView(b)
+	v.Properties = propertiesView(b)
 	v.IssueStatuses, v.IssueStatusesCustom = b.IssueStatuses, len(b.IssueStatuses) > 0
 	if !v.IssueStatusesCustom {
 		for _, st := range ops.DefaultIssueStatuses() {
@@ -295,6 +298,10 @@ type SettingsPatch struct {
 	Comments *CommentsPatch `json:"comments"`
 	// Explorer is explorer.* (folder styles, SPEC-CORES-TIPOS §7).
 	Explorer *ExplorerPatch `json:"explorer"`
+	// Properties replaces the property schema (SPEC-PROPRIEDADES §2.3); {}
+	// clears it, null or absent keeps it. Entries stay raw so wrong types
+	// and unknown fields are refused by the validator.
+	Properties *map[string]any `json:"properties"`
 }
 
 // CommentsPatch is comments.* in a patch ("" heading = the default).
@@ -510,6 +517,9 @@ func (s *Service) updateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 	if err := patchExplorer(&b, p); err != nil {
 		return SettingsView{}, false, err
 	}
+	if err := patchProperties(&b, p); err != nil {
+		return SettingsView{}, false, err
+	}
 	if err := s.store.SetBookSettings(ctx, vaultID, b); err != nil {
 		return SettingsView{}, false, err
 	}
@@ -519,7 +529,7 @@ func (s *Service) updateSettings(ctx context.Context, userID, vaultID uuid.UUID,
 		"projects": p.Projects != nil, "issues": p.Issues != nil,
 		"issue_statuses": p.IssueStatuses != nil, "issue_types": p.IssueTypes != nil, "force": p.Force,
 		"flow":     p.Issues != nil && (p.Issues.FlowPolicy != nil || len(p.Issues.Follow) > 0 || p.Issues.Trail != nil),
-		"comments": p.Comments != nil, "explorer": p.Explorer != nil})
+		"comments": p.Comments != nil, "explorer": p.Explorer != nil, "properties": p.Properties != nil})
 	if s.feed != nil {
 		s.feed.VaultUpdated(vaultID, "settings")
 	}

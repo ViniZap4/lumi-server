@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -332,55 +332,64 @@
       ]
     },
     "metaKey": {
-      "enum": [
-        "title",
-        "tags",
-        "lumi",
-        "status",
-        "due",
-        "start",
-        "end",
-        "goal",
-        "capacity",
-        "key",
-        "owner",
-        "assignee",
-        "workflow",
-        "lumi-wip",
-        "lumi-view",
-        "cadence",
-        "kanban-plugin",
-        "scheduled",
-        "date",
-        "remind",
-        "recurrence",
-        "milestone",
-        "epic",
-        "sprint",
-        "priority",
-        "labels",
-        "target",
-        "color",
-        "est",
-        "columns",
-        "trail",
-        "lumi-flow",
-        "type",
-        "projects",
-        "parent",
-        "rank",
-        "cycle",
-        "release",
-        "closed_at",
-        "aliases",
-        "scope",
-        "filter",
-        "released_at",
-        "rules",
-        "released_key",
-        "legacy",
-        "legacy_key",
-        "legacy_workflow"
+      "anyOf": [
+        {
+          "enum": [
+            "title",
+            "tags",
+            "lumi",
+            "status",
+            "due",
+            "start",
+            "end",
+            "goal",
+            "capacity",
+            "key",
+            "owner",
+            "assignee",
+            "workflow",
+            "lumi-wip",
+            "lumi-view",
+            "cadence",
+            "kanban-plugin",
+            "scheduled",
+            "date",
+            "remind",
+            "recurrence",
+            "milestone",
+            "epic",
+            "sprint",
+            "priority",
+            "labels",
+            "target",
+            "color",
+            "est",
+            "columns",
+            "trail",
+            "lumi-flow",
+            "type",
+            "projects",
+            "parent",
+            "rank",
+            "cycle",
+            "release",
+            "closed_at",
+            "aliases",
+            "scope",
+            "filter",
+            "released_at",
+            "rules",
+            "released_key",
+            "legacy",
+            "legacy_key",
+            "legacy_workflow"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$",
+          "description": "A user property (1.11.0); the planners also refuse lumi, lumi-*, lumi_*, lumi.* and YAML keywords."
+        }
       ]
     },
     "dateTarget": {
@@ -1009,7 +1018,7 @@
     {
       "name": "note.meta.set",
       "version": 1,
-      "summary": "Set or unset frontmatter keys (allow-listed, per-key last-writer-wins, outside the CRDT).",
+      "summary": "Set or unset frontmatter keys (the allow-list plus user properties, per-key last-writer-wins, outside the CRDT).",
       "summary_pt": "Editar propriedades",
       "caps": [
         "note.edit"
@@ -1050,7 +1059,7 @@
         },
         "additionalProperties": false
       },
-      "notes": "1.10.0: the metaKey list matches the planners' allow-list (type, projects, parent, rank, cycle, release, closed_at, aliases, scope, filter, released_at, rules, released_key, legacy, legacy_key, legacy_workflow). `type` on a `lumi: issue` note must name a type of the book's issue_types (defaults when unset) and is written as its id; elsewhere it is a free string (LUMI-289)."
+      "notes": "1.10.0: the metaKey list matches the planners' allow-list (type, projects, parent, rank, cycle, release, closed_at, aliases, scope, filter, released_at, rules, released_key, legacy, legacy_key, legacy_workflow). `type` on a `lumi: issue` note must name a type of the book's issue_types (defaults when unset) and is written as its id; elsewhere it is a free string (LUMI-289). 1.11.0: a key outside the allow-list is a user property (SPEC-PROPRIEDADES §5): ASCII `^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`, not `lumi`/`lumi-*`/`lumi_*`/`lumi.*`, not a YAML keyword (true, false, yes, no, on, off, null, y, n), value a scalar or a flat list of scalars (never a map)."
     },
     {
       "name": "note.move",

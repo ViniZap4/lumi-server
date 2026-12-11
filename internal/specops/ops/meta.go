@@ -42,6 +42,29 @@ var MetaKeys = map[string]bool{
 // ImmutableKeys can never be changed by an op.
 var ImmutableKeys = map[string]bool{"id": true, "created_at": true}
 
+// reUserPropKey is a user property key (1.11.0, SPEC-PROPRIEDADES §5): ASCII,
+// the unquoted top-level form the frontmatter scanner finds again.
+var reUserPropKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`)
+
+// UserPropKey reports whether k is a user property key: outside the
+// allow-list, it matches reUserPropKey, it is not `lumi` / `lumi-*` (lumi's
+// own namespace), not immutable and not a YAML keyword. Its value is a
+// scalar or a flat list of scalars (never a map).
+func UserPropKey(k string) bool {
+	if MetaKeys[k] || ImmutableKeys[k] || !reUserPropKey.MatchString(k) {
+		return false
+	}
+	l := strings.ToLower(k)
+	if l == "lumi" || strings.HasPrefix(l, "lumi-") || strings.HasPrefix(l, "lumi_") || strings.HasPrefix(l, "lumi.") {
+		return false
+	}
+	switch l {
+	case "true", "false", "yes", "no", "on", "off", "null", "y", "n":
+		return false
+	}
+	return true
+}
+
 type fmBlock struct {
 	ok         bool
 	start, end int // whole block [start,end), end after the closing line
@@ -457,8 +480,11 @@ func validateMetaPatch(p MetaPatch) *OpError {
 		if ImmutableKeys[k] {
 			return errf(ErrImmutable, "%s is immutable", k)
 		}
-		if !MetaKeys[k] {
+		if !MetaKeys[k] && !UserPropKey(k) {
 			return errf(ErrInvalidArgs, "key %q is not allowed", k)
+		}
+		if _, isMap := v.(map[string]any); isMap && !MetaKeys[k] {
+			return errf(ErrInvalidArgs, "unsupported value for %q", k)
 		}
 		s, ok := renderMetaKey(k, v, "\n")
 		if !ok {
@@ -473,7 +499,7 @@ func validateMetaPatch(p MetaPatch) *OpError {
 		if ImmutableKeys[k] {
 			return errf(ErrImmutable, "%s is immutable", k)
 		}
-		if !MetaKeys[k] {
+		if !MetaKeys[k] && !UserPropKey(k) {
 			return errf(ErrInvalidArgs, "key %q is not allowed", k)
 		}
 		if _, both := p.Set[k]; both {

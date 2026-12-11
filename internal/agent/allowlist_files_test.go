@@ -32,3 +32,13 @@ func TestAllowlist_NoImportRoute(t *testing.T) {
 		}
 	}
 }
+
+// The book settings (the `properties:` schema among them, SPEC-PROPRIEDADES
+// §2.3) are a person's: no agent route reaches them.
+func TestAllowlist_NoBookSettings(t *testing.T) {
+	for _, m := range []string{http.MethodGet, http.MethodPatch, http.MethodPut, http.MethodPost} {
+		if _, _, ok := matchRoute(m, "/api/vaults/v1/settings"); ok {
+			t.Fatalf("%s settings is agent-reachable", m)
+		}
+	}
+}

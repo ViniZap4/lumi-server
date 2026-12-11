@@ -672,7 +672,7 @@
     {
       "args": {
         "set": {
-          "senha": "123"
+          "lumi-segredo": "123"
         }
       },
       "ctx": {
@@ -685,6 +685,156 @@
       },
       "input": "x\n",
       "name": "note.meta.set/not-allowed",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "aprovado": true,
+          "cliente": "Globex",
+          "horas": 12.5,
+          "relacionado": "Notas/Outra.md",
+          "revisao": "2026-12-24"
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 25,
+            "insert": "Globex",
+            "to": 29
+          },
+          {
+            "from": 30,
+            "insert": "aprovado: true\nhoras: 12.5\nrelacionado: \"Notas/Outra.md\"\nrevisao: 2026-12-24\n",
+            "to": 30
+          }
+        ],
+        "inverse": [
+          {
+            "from": 25,
+            "insert": "Acme",
+            "to": 31
+          },
+          {
+            "from": 32,
+            "insert": "",
+            "to": 109
+          }
+        ],
+        "output": "---\ntitle: Nota\ncliente: Globex\naprovado: true\nhoras: 12.5\nrelacionado: \"Notas/Outra.md\"\nrevisao: 2026-12-24\n---\ncorpo\n",
+        "result": {
+          "keys": 5
+        }
+      },
+      "input": "---\ntitle: Nota\ncliente: Acme\n---\ncorpo\n",
+      "name": "note.meta.set/user-property",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "set": {
+          "areas": [
+            "web",
+            "mac"
+          ]
+        },
+        "unset": [
+          "cliente"
+        ]
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 16,
+            "insert": "areas:\n  - web\n  - mac\n",
+            "to": 30
+          }
+        ],
+        "inverse": [
+          {
+            "from": 16,
+            "insert": "cliente: Acme\n",
+            "to": 39
+          }
+        ],
+        "output": "---\ntitle: Nota\nareas:\n  - web\n  - mac\n---\ncorpo\n",
+        "result": {
+          "keys": 2
+        }
+      },
+      "input": "---\ntitle: Nota\ncliente: Acme\n---\ncorpo\n",
+      "name": "note.meta.set/user-property-list-and-unset",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "set": {
+          "revisão": "2026-12-24"
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/user-property-non-ascii-key",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "extra": {
+            "a": 1
+          }
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/user-property-map",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "set": {
+          "yes": "x"
+        }
+      },
+      "ctx": {
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/user-property-yaml-keyword",
       "op": "note.meta.set"
     },
     {
