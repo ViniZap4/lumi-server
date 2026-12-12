@@ -840,6 +840,50 @@
     {
       "args": {
         "set": {
+          "updated_at": "2020-01-01T00:00:00Z"
+        }
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "---\ntitle: Nota\nupdated_at: 2026-12-01T10:00:00Z\n---\ncorpo\n",
+      "name": "note.meta.set/user-property-derived-updated-at",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "unset": [
+          "updated_at"
+        ]
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "---\ntitle: Nota\nupdated_at: 2026-12-01T10:00:00Z\n---\ncorpo\n",
+      "name": "note.meta.set/user-property-derived-unset",
+      "op": "note.meta.set",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "set": {
           "type": "Bug"
         }
       },

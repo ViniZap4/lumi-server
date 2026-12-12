@@ -409,6 +409,9 @@ func TestAgentOps_UserPropertyKeys(t *testing.T) {
 		{"unset": []any{"lumi-x"}},
 		{"set": map[string]any{"revisão": "x"}},
 		{"set": map[string]any{"extra": map[string]any{"a": 1}}},
+		// lumi derives updated_at: an agent cannot forge or drop it
+		{"set": map[string]any{"updated_at": "2020-01-01T00:00:00Z"}},
+		{"unset": []any{"updated_at"}},
 	} {
 		r := f.agentOps("write", "r1", set(bad))
 		if r.status == 200 && resultCodes(r)[0] == "ok" {
@@ -430,7 +433,7 @@ func TestAgentOps_UserPropertyKeys(t *testing.T) {
 	if r := f.agentOps("destr", "r1", set(map[string]any{"set": map[string]any{"cliente": "Globex"}})); r.status != 403 || errCode(r) != "ai_policy_read_only" {
 		t.Fatalf("read policy: %d %s", r.status, r.raw)
 	}
-	if front, _ := f.disk(m); front["cliente"] != "Acme" {
+	if front, _ := f.disk(m); front["cliente"] != "Acme" || strings.HasPrefix(fmt.Sprint(front["updated_at"]), "2020") {
 		t.Fatalf("a refused write changed the note: %v", front)
 	}
 }

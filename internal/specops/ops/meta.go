@@ -48,10 +48,12 @@ var reUserPropKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`)
 
 // UserPropKey reports whether k is a user property key: outside the
 // allow-list, it matches reUserPropKey, it is not `lumi` / `lumi-*` (lumi's
-// own namespace), not immutable and not a YAML keyword. Its value is a
-// scalar or a flat list of scalars (never a map).
+// own namespace), not immutable, not a key lumi derives or hides
+// (`updated_at`, every hiddenKeys entry: identity, op-owned and structural
+// keys) and not a YAML keyword. Its value is a scalar or a flat list of
+// scalars (never a map).
 func UserPropKey(k string) bool {
-	if MetaKeys[k] || ImmutableKeys[k] || !reUserPropKey.MatchString(k) {
+	if MetaKeys[k] || ImmutableKeys[k] || hiddenKeys[k] || !reUserPropKey.MatchString(k) {
 		return false
 	}
 	l := strings.ToLower(k)

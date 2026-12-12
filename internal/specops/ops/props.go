@@ -86,6 +86,56 @@ var propIssueFields = map[string]PropDesc{
 	"est":      {Type: PropNumber},
 }
 
+// Write routes (SPEC-PROPRIEDADES §4): which op writes a property.
+const (
+	RouteIssueSet = "issue.set"
+	RouteMetaSet  = "note.meta.set"
+)
+
+// propIssueSetFields are the built-in issue fields issue.set writes
+// (projects.model 2, planIssueSet2). `target` and `epic` resolve as
+// built-ins but belong to projects.model 1 (issue.set refuses them with
+// unsupported_model), so they are written as frontmatter keys.
+var propIssueSetFields = map[string]bool{
+	"status": true, "type": true, "priority": true, "assignee": true, "start": true, "due": true,
+	"labels": true, "parent": true, "cycle": true, "release": true, "projects": true, "est": true,
+}
+
+// PropRoute is the op that writes key on a note (issue: the note is
+// `lumi: issue`): RouteIssueSet for the built-in fields issue.set takes,
+// RouteMetaSet for every other key.
+func PropRoute(key string, issue bool) string {
+	if issue && propIssueSetFields[key] {
+		return RouteIssueSet
+	}
+	return RouteMetaSet
+}
+
+// rePropNumber is a typed number: an optional sign, at most 15 digits
+// before and after the decimal mark (`.` or `,`), no leading zero (`0042`
+// stays text, as in §2.5).
+var rePropNumber = regexp.MustCompile(`^-?(?:0|[1-9]\d{0,14})(?:[.,]\d{1,15})?$`)
+
+// PropCoerce types the inline text of a key that has no type yet (a new
+// key with no schema entry, SPEC-PROPRIEDADES §9) the way inference reads
+// a value (§2.5): `true` / `false` become a bool, a number (`,` read as
+// `.`) a number; anything else is the text, trimmed.
+func PropCoerce(s string) any {
+	t := strings.TrimSpace(s)
+	switch t {
+	case "true":
+		return true
+	case "false":
+		return false
+	}
+	if rePropNumber.MatchString(t) {
+		if f, err := strconv.ParseFloat(strings.Replace(t, ",", ".", 1), 64); err == nil {
+			return f
+		}
+	}
+	return t
+}
+
 // knownKeys are typed on every note (Obsidian and SPEC-DATES conventions).
 var knownKeys = map[string]PropDesc{
 	"tags":       {Type: PropTags},
