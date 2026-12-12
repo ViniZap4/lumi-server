@@ -282,6 +282,21 @@ func (c *Ctx) commentsHeading() string {
 	return CommentsHeading
 }
 
+// CommentSectionLines is the note's comments section as 0-based line
+// indices (lines split on "\n"): start is its heading line, end the
+// first line after it (the next heading of the same or a higher level,
+// or the line count). heading is the book's comments.heading ("" = the
+// default); comentarios / comments always match, folded. Only the first
+// such heading counts, headings in fenced code and frontmatter never do,
+// exactly as comment.add finds where to write. ok is false when absent.
+// Readers hide [start, end) from the prose (SPEC-QUADRO-VIVO §10.5).
+func CommentSectionLines(text, heading string) (start, end int, ok bool) {
+	if h := strings.TrimSpace(heading); h == "" {
+		heading = CommentsHeading
+	}
+	return commentSection(scanMarkdown(text), heading)
+}
+
 // commentSection is the comments section: the first heading whose folded
 // text is comentarios / comments (or the book's heading), up to the next
 // heading of the same or a higher level. ok is false when absent.
