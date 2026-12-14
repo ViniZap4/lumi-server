@@ -21,7 +21,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     container:
-      image: golang:1.26.11-bookworm
+      image: golang:1.26.12-bookworm
     timeout-minutes: 30
     env:
       GITEA_URL: ${{ vars.LAN_GIT_URL }}

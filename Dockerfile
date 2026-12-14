@@ -31,7 +31,7 @@ RUN sh scripts/yrs-patched-src.sh third_party/y-crdt third_party/y-crdt-patched 
     && sh scripts/strip-lto.sh third_party/y-crdt-patched/target/release/libyrs.a
 
 # ---- Go build --------------------------------------------------------------
-FROM golang:1.26.11-bookworm AS builder
+FROM golang:1.26.12-bookworm AS builder
 WORKDIR /src
 
 # Pre-fetch Go deps for a stable cache layer.
