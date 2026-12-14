@@ -62,6 +62,8 @@ type View struct {
 	Role       domain.Role
 	Head       int64
 	Federation FederationInfo
+	// Enterprise is the §5.5 payload; nil without an organization.
+	Enterprise *EnterpriseView
 }
 
 // CanRead reports note.read (the feed's capability filter).
@@ -75,7 +77,7 @@ func (v View) CanEdit() bool { return v.Role.Capabilities.Has(domain.CapNoteEdit
 // membership (e.g. a follower replica whose control state dropped the
 // user) are omitted.
 func (s *Service) ListViews(ctx context.Context, userID uuid.UUID) ([]View, error) {
-	vs, err := s.repo.ListForUser(ctx, userID)
+	vs, err := s.listFor(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +95,11 @@ func (s *Service) ListViews(ctx context.Context, userID uuid.UUID) ([]View, erro
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, View{Vault: v, Role: role, Federation: fed})
+		view := View{Vault: v, Role: role, Federation: fed}
+		if err := s.enterpriseView(ctx, &view); err != nil {
+			return nil, err
+		}
+		out = append(out, view)
 		ids = append(ids, v.ID)
 	}
 	if s.heads != nil && len(ids) > 0 {
@@ -124,6 +130,9 @@ func (s *Service) GetView(ctx context.Context, userID, vaultID uuid.UUID) (View,
 		return View{}, err
 	}
 	view := View{Vault: v, Role: role, Federation: fed}
+	if err := s.enterpriseView(ctx, &view); err != nil {
+		return View{}, err
+	}
 	if s.heads != nil {
 		heads, err := s.heads.Heads(ctx, []uuid.UUID{vaultID})
 		if err != nil {

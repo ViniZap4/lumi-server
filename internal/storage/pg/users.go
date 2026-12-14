@@ -129,7 +129,8 @@ func (s *UserStore) CountUsers(ctx context.Context) (int, error) {
 // force-deleted before the account can be erased.
 func (s *UserStore) OwnedVaults(ctx context.Context, id uuid.UUID) ([]domain.Vault, error) {
 	const q = `
-SELECT id, slug, name, created_by, owner_user_id, copied_from, created_at
+SELECT id, slug, name, created_by, owner_user_id, copied_from, created_at,
+       kind, owner_group_id, read_only, archived_at
   FROM vaults
  WHERE owner_user_id = $1
  ORDER BY name ASC`

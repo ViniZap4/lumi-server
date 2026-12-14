@@ -140,6 +140,15 @@ func (s *RoleStore) Delete(ctx context.Context, vaultID, roleID uuid.UUID) error
 		if isSeed {
 			return fmt.Errorf("role store: delete: %w", domain.ErrSeedRoleProtected)
 		}
+		// A role a book grant uses stays (docs/SPEC-ENTERPRISE.md §6.1):
+		// change or delete the grant first.
+		var granted bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM book_grants WHERE role_id = $1)`, roleID).Scan(&granted); err != nil {
+			return fmt.Errorf("role store: delete: grants: %w", errMap(err))
+		}
+		if granted {
+			return fmt.Errorf("role store: delete: %w: role is used by a grant", domain.ErrConflict)
+		}
 		const q = `DELETE FROM vault_roles WHERE vault_id = $1 AND id = $2`
 		tag, err := tx.Exec(ctx, q, vaultID, roleID)
 		if err != nil {

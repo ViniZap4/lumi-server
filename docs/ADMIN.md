@@ -66,6 +66,38 @@ Todas sob `/admin/v1`.
 | `DELETE /tokens/{id}` | — | `204`; revoga (o próprio também, com efeito na próxima chamada); idempotente |
 | `GET /audit?before={id}&limit={n}&scope=all\|admin&user={id}&vault={id}&action={ação}&since={data}&until={data}` | — | `{"entries": [...], "more", "next"}`, mais novas primeiro; `limit` padrão e máximo 100; `next` é o `before` da próxima página |
 
+### Organização, grupos e acesso (onda E1)
+Contrato: `docs/SPEC-ENTERPRISE.md` (§3–§7, §15.1, §16.1). Sem organização, nada muda: estas rotas respondem `422 org_required` (menos `POST /org`) e os payloads de sempre não ganham campos novos. As rotas de admin agem com a posição do dono da organização e contam como step-up feito (o step-up do painel chega na onda E3); a posição nunca alcança livro pessoal.
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `GET /org` | — | a organização, ou `404` sem ela |
+| `POST /org` | `{"name", "slug", "default_role"?, "audit_retention_days", "owners": [ids]}` | `201`; todas as contas viram membros, as de `owners` viram `owner`; `409 org_exists` se já há uma; retenção de 30 a 3650 dias |
+| `PATCH /org` | `{"name"?, "default_role"?}` | a organização |
+| `DELETE /org` | — | `204`; `409 org_in_use` enquanto houver grupo, livro de grupo ou da organização, ou concessão `org` |
+| `GET /org/members?q=&after=&limit=` | — | página de membros com o papel na organização |
+| `PATCH /org/members/{id}` | `{"role": "owner"\|"admin"\|"member"\|"guest"}` | `204`; `409 last_org_owner` ao rebaixar o último dono |
+| `GET /groups`, `GET /groups/tree`, `GET /groups/{id}` | — | grupos (lista plana ou árvore) |
+| `POST /groups` | `{"slug", "name", "parent_id"?, "description"?}` | `201`; `409 group_exists`, `409 group_depth` (no máximo 5 níveis), `422 unknown_group` |
+| `PATCH /groups/{id}` | `{"name"?, "description"?}` | o grupo |
+| `DELETE /groups/{id}` | — | `204`; `409 group_has_children` ou `409 group_owns_books` |
+| `POST /groups/{id}/parent` | `{"parent_id": id\|null}` | `204`; `409 group_cycle`, `409 group_depth` |
+| `GET /groups/{id}/members` | — | membros com `owner`, `maintainer` ou `member` |
+| `PUT /groups/{id}/members/{user}` | `{"role"}` | `204`; `409 last_group_owner` se o grupo é dono de livros e perderia o último dono |
+| `DELETE /groups/{id}/members/{user}` | — | `204`; livros de grupo que a pessoa possuía passam ao dono mais antigo do grupo (`vault.owner_auto_transfer`) |
+| `GET /users/{id}/groups` | — | grupos da conta, com papel e origem |
+| `GET /vaults/{id}/grants` | — | concessões do livro (`subject_kind` `group` ou `org`, papel, `no_inherit`) |
+| `PUT /vaults/{id}/grants` | `{"subject_kind", "subject_id"?, "role_id", "no_inherit"?}` | `200`/`201` concessão; livro pessoal `409 book_kind`; livro federado `409 federated_book` |
+| `DELETE /vaults/{id}/grants/{grant}` | — | `204` |
+| `POST /vaults/{id}/self-add` | `{"role"}` ou `{"role_id"}` | `204`; só com sessão `lps_` (é preciso uma pessoa); só livros de grupo ou da organização (`409 book_kind`); auditado (`org.self_add`) e avisado aos administradores do livro |
+| `PATCH /vaults/{id}` | `{"kind"?, "group_id"?, "read_only"?, "archived"?}` | o livro; troca de tipo segue §5.4 (para `personal` nunca daqui) |
+| `GET /access/matrix?user=\|group=\|vault=` | — | `{"items": [{"user_id", "vault_id", "level", "via", "ceilings"}]}`; exatamente um filtro |
+
+- Livro pessoal: `GET /vaults/{id}` mostra só metadados (tipo, dono, contagens zeradas de membros, concessões e federação) e `GET /vaults/{id}/members` lista só o dono. Notas, títulos e caminhos nunca aparecem.
+- Cofre (com organização): ganha `"kind"`, `"group": {"id", "slug", "name"} | null` e `"read_only"`.
+- Auditoria: `payload` de linhas de nota sai sem `note_id`, `path`, `title`, `from`, `to` e afins (o log do livro, `GET /api/vaults/{id}/audit`, continua com eles para quem tem `audit.read`). Ações novas: `org.create`, `org.update`, `org.delete`, `org.member_role`, `org.self_add`, `group.create`, `group.update`, `group.delete`, `group.reparent`, `group.member_add`, `group.member_role`, `group.member_remove`, `group.self_join`, `grant.create`, `grant.update`, `grant.delete`, `vault.kind_change`, `vault.read_only`, `vault.owner_auto_transfer`.
+- Propagação: gatilhos no Postgres avisam (`pg_notify('lumi_access', …)`) toda mudança de concessão, grupo, papel e participação; o servidor invalida o cache de acesso, manda `vault.access`/`vault.revoked` no feed e fecha sockets que perderam o acesso em até 5 s. O cache só fica ligado enquanto o `LISTEN` está saudável.
+
 ### Formatos
 - Estado (`GET /status`): além das contagens, `db_latency_ms` (ida e volta de uma consulta trivial ao banco, em ms com fração), `users_disabled`, `users_locked` (bloqueados e não desativados), `crdt_bytes` (soma de todos os cofres), `logins_24h` e `login_failures_24h` (linhas `auth.login` e `auth.login_failed` da auditoria nas últimas 24 h), `invites_active` (convites não revogados, não expirados e com usos sobrando) e `go_version`.
 - Usuário: `{"id", "username", "display_name", "state", "disabled_at", "failed_logins", "locked_until", "sessions", "owned_vaults", "vaults", "created_at", "last_login_at", "last_seen_at", "server_admin"}`. `state` é `"active"`, `"disabled"` ou `"locked"` (desativado vence). `sessions` conta as não expiradas; `vaults` conta participações (inclui as que possui). `last_login_at` é a linha `auth.login` mais recente da auditoria; `last_seen_at`, o último uso de uma sessão ainda guardada; `null` quando não há.
@@ -97,6 +129,10 @@ Todas sob `/admin/v1`.
 
 ## Terminal
 `lumi-server help` lista os comandos. `lumi-server admin list [--json]` lista os administradores do servidor; `admin grant <user>` e `admin revoke <user>` dão e tiram a marca (com a mesma recusa do último administrador). `token list` mostra também as sessões de admin (colunas `KIND` e `USER`), e `token revoke <id>` também as encerra. `<user>` aceita nome ou id; `<vault>`, slug ou id. As listas aceitam `--json` (mesmos formatos da API, sem paginação). Senhas: `--password-stdin` lê uma linha do stdin; sem ele, pede duas vezes no terminal, sem eco. `user delete` e `vault delete` pedem para digitar o nome do alvo, ou `--yes` quando o stdin não é um terminal. O terminal só precisa do banco e de `LUMI_ROOT` (as mesmas variáveis do servidor); com o servidor rodando, o efeito no banco é imediato, mas streams do feed abertas fecham na próxima checagem (até 1 min), WebSockets de notas ficam até reconectar e um vínculo de federação já aberto continua até reconectar ou reiniciar — por isso, com o servidor no ar, prefira a API. A exceção são pausa, retomada, ressincronização e promoção de vínculos: o servidor no ar confere as linhas de federação a cada 15 s e aplica o que o terminal mudou.
+
+### Organização (`lumi-server org …`)
+- `lumi-server org create --name <nome> --slug <slug> --owner <usuário> [--owner …] [--retention-days 365] [--default-role member|guest]`: cria a organização sem o painel (docs/SPEC-ENTERPRISE.md §3.1). Pede ao menos um dono; toda conta existente vira `member` e as de `--owner` viram `owner`; a retenção da auditoria vai de 30 a 3650 dias. Auditado como `org.create`. Recusa (`org_exists`) se já houver uma.
+- `lumi-server org show [--json]`: nome, slug, papel padrão, retenção, donos e contagem por papel; sem organização, diz que o servidor segue como antes.
 
 ### Espelhos (`lumi-server mirror …`)
 Um espelho é uma cópia somente leitura de um livro cuja origem é outro servidor (docs/SPEC-ESPELHO-SELADO.md parte A). A origem cria o convite com `POST /api/vaults/{id}/federation-invites {"mode": "mirror", "sever_policy"?: "keep"|"purge"}` (capacidade `vault.federate`); um operador do servidor espelho entra com `POST /api/federation/join {"home_url", "token", "mode": "mirror"}`. No espelho, todo papel vira no máximo `note.read` + `vault.export`: toda escrita responde `403 {"error":"mirror_read_only"}`, nada de fswatch nem de semeadura do CRDT, e `GET /api/vaults` mostra `"mirror": true` e `federation.role: "mirror"`. Quem lê o espelho são os membros que a origem concede como `usuario@url-do-espelho`.

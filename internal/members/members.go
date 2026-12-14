@@ -391,6 +391,9 @@ type memberDTO struct {
 	Capabilities domain.CapabilitySet `json:"capabilities"`
 	IsSeedRole   bool                 `json:"is_seed_role"`
 	JoinedAt     string               `json:"joined_at"`
+	// InvitedBy names who invited the member (LUMI-21); absent when
+	// unknown (every membership before E1), so old payloads are unchanged.
+	InvitedBy *uuid.UUID `json:"invited_by,omitempty"`
 }
 
 func toMemberDTO(m MemberJoined) memberDTO {
@@ -408,6 +411,7 @@ func toMemberDTO(m MemberJoined) memberDTO {
 		Capabilities: caps,
 		IsSeedRole:   m.Role.IsSeed,
 		JoinedAt:     m.Member.JoinedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		InvitedBy:    m.Member.InvitedBy,
 	}
 }
 

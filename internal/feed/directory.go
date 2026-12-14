@@ -25,7 +25,11 @@ type VaultsDirectory struct {
 }
 
 func toAccess(v vaults.View) VaultAccess {
-	return VaultAccess{VaultID: v.Vault.ID, Seq: v.Head, Role: v.Role.Name, CanEdit: v.CanEdit()}
+	acc := VaultAccess{VaultID: v.Vault.ID, Seq: v.Head, Role: v.Role.Name, CanEdit: v.CanEdit()}
+	if e := v.Enterprise; e != nil {
+		acc.Access = &AccessSummary{Level: e.Access.Level, ReadOnly: e.Access.ReadOnly, Via: e.Access.Via, Ceilings: e.Access.Ceilings}
+	}
+	return acc
 }
 
 func (d VaultsDirectory) Readable(ctx context.Context, userID uuid.UUID) ([]VaultAccess, error) {

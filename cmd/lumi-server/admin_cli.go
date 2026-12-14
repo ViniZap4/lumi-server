@@ -68,6 +68,8 @@ const adminUsage = `Administration (docs/ADMIN.md; same rules as the admin API):
   lumi-server publish enable <vault> --slug s [--robots noindex|index]   serve a publish mirror at /p/<slug>
   lumi-server publish disable <vault>
   lumi-server publish list [--json]               (anonymous endpoints also need LUMI_PUBLISH_ENABLED=true)
+  lumi-server org create --name n --slug s --owner <user> [--owner <user>…] [--retention-days 365] [--default-role member|guest]
+  lumi-server org show [--json]                   the organization and its owners
   lumi-server audit [--limit 50] [--before id] [--scope all|admin] [--user u] [--vault v] [--json]
 <user> is a username or id; <vault> a slug or id.`
 
@@ -178,6 +180,7 @@ func (e *cliEnv) dispatch(ctx context.Context, args []string) error {
 			"pause": e.federationOp("pause"), "resume": e.federationOp("resume"), "promote": e.mirrorPromote},
 		"admin":   {"list": e.adminList, "grant": e.adminFlag(true), "revoke": e.adminFlag(false)},
 		"publish": {"enable": e.publishEnable, "disable": e.publishDisable, "list": e.publishList},
+		"org":     {"create": e.orgCreate, "show": e.orgShow},
 	}
 	var fn func(context.Context, *admin.Service, []string) error
 	rest := args[1:]

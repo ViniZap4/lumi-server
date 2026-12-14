@@ -69,6 +69,11 @@ func (s *Service) TransferOwnership(ctx context.Context, vaultID, newOwner, acto
 	if newOwner == v.OwnerUserID {
 		return v, nil
 	}
+	if s.ent != nil {
+		if err := s.ent.CheckTransfer(ctx, v, newOwner); err != nil {
+			return domain.Vault{}, err
+		}
+	}
 
 	member, err := s.memberDir.Get(ctx, vaultID, newOwner)
 	if err != nil {

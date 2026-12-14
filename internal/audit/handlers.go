@@ -28,6 +28,25 @@ type Lister interface {
 	ListForVault(ctx context.Context, vaultID uuid.UUID, limit, offset int) ([]domain.AuditEntry, error)
 }
 
+// Filter narrows the book audit (LUMI-22). Zero values mean "any".
+type Filter struct {
+	Actor  *uuid.UUID
+	Action string // exact action, or a prefix ending in "." / ".*" ("group.*")
+	Since  *time.Time
+	Until  *time.Time
+	Before int64 // id cursor: entries with a smaller id
+}
+
+// Empty reports no filter set.
+func (f Filter) Empty() bool {
+	return f.Actor == nil && f.Action == "" && f.Since == nil && f.Until == nil && f.Before == 0
+}
+
+// FilteredLister is a Lister that also filters (pg.AuditStore).
+type FilteredLister interface {
+	ListForVaultFiltered(ctx context.Context, vaultID uuid.UUID, f Filter, limit, offset int) ([]domain.AuditEntry, error)
+}
+
 // Handlers serves the audit read endpoints.
 type Handlers struct {
 	store    Lister
@@ -72,8 +91,17 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 		return nil
 	}
 	limit, offset := parsePagination(c)
+	f, bad := parseFilter(c)
+	if bad != "" {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "validation", "detail": bad})
+	}
 
-	entries, err := h.store.ListForVault(c.UserContext(), vaultID, limit, offset)
+	var entries []domain.AuditEntry
+	if fl, ok := h.store.(FilteredLister); ok && !f.Empty() {
+		entries, err = fl.ListForVaultFiltered(c.UserContext(), vaultID, f, limit, offset)
+	} else {
+		entries, err = h.store.ListForVault(c.UserContext(), vaultID, limit, offset)
+	}
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
 	}
@@ -87,6 +115,44 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 		"limit":   limit,
 		"offset":  offset,
 	})
+}
+
+// parseFilter reads ?actor=&action=&since=&until=&before= (LUMI-22).
+func parseFilter(c *fiber.Ctx) (Filter, string) {
+	var f Filter
+	if raw := c.Query("actor"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return f, "actor must be a user id"
+		}
+		f.Actor = &id
+	}
+	if raw := c.Query("action"); raw != "" {
+		if len(raw) > 64 {
+			return f, "action too long"
+		}
+		f.Action = raw
+	}
+	for _, p := range []struct {
+		key string
+		dst **time.Time
+	}{{"since", &f.Since}, {"until", &f.Until}} {
+		if raw := c.Query(p.key); raw != "" {
+			t, err := time.Parse(time.RFC3339, raw)
+			if err != nil {
+				return f, p.key + " must be RFC 3339"
+			}
+			*p.dst = &t
+		}
+	}
+	if raw := c.Query("before"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n <= 0 {
+			return f, "before must be a positive entry id"
+		}
+		f.Before = n
+	}
+	return f, ""
 }
 
 func parsePagination(c *fiber.Ctx) (limit, offset int) {

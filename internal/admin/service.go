@@ -20,6 +20,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/orgs"
 	"github.com/ViniZap4/lumi-server/internal/users"
 )
 
@@ -154,6 +155,14 @@ type Vault struct {
 	LastChangeAt      *time.Time // vault_heads.updated_at
 	InvitesActive     int
 	CreatedAt         time.Time
+
+	// Enterprise (docs/SPEC-ENTERPRISE.md §5); shown only when OrgExists.
+	OrgExists bool
+	Kind      string
+	ReadOnly  bool
+	GroupID   *uuid.UUID
+	GroupSlug string
+	GroupName string
 }
 
 // Member is a local vault membership as the operator sees it.
@@ -439,6 +448,9 @@ type Service struct {
 	Planner func(state []byte) (Promotion, error)
 	// Publish is the publish-mirror opt-in store (CLI); nil refuses.
 	Publish PublishStore
+	// Org is the organization service for `lumi-server org …` (CLI);
+	// nil refuses (docs/SPEC-ENTERPRISE.md §3.1).
+	Org *orgs.Service
 
 	Version       string
 	MigrationsDir string
@@ -962,10 +974,31 @@ func (s *Service) SearchVaults(ctx context.Context, f VaultFilter, after string,
 
 // VaultMembers lists the local members (owner first) and the roles.
 func (s *Service) VaultMembers(ctx context.Context, id uuid.UUID) ([]Member, []Role, error) {
-	if _, err := s.Store.GetVault(ctx, id); err != nil {
+	v, err := s.Store.GetVault(ctx, id)
+	if err != nil {
 		return nil, nil, err
 	}
-	return s.Store.VaultMembers(ctx, id)
+	members, roles, err := s.Store.VaultMembers(ctx, id)
+	if err != nil || v.Kind != "personal" {
+		return members, roles, err
+	}
+	// A personal book shows its owner and nothing else (§7.1).
+	var owner []Member
+	for _, m := range members {
+		if m.UserID == v.OwnerID {
+			owner = append(owner, m)
+		}
+	}
+	var keep []Role
+	for _, r := range roles {
+		for _, m := range owner {
+			if m.RoleID == r.ID {
+				r.Members = 1
+				keep = append(keep, r)
+			}
+		}
+	}
+	return owner, keep, nil
 }
 
 // ---- invites -----------------------------------------------------------------------------

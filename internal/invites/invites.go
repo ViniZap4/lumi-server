@@ -112,6 +112,8 @@ type Service struct {
 	publicBaseURL string
 	now           func() time.Time
 	feed          AccessFeed
+	notifier      Notifier
+	pending       PendingLister
 }
 
 type Deps struct {
@@ -172,6 +174,107 @@ func NewService(d Deps) *Service {
 	}
 }
 
+// Notifier tells an invitee about an invite addressed to them (LUMI-26;
+// *feed.Broker): vault.access{pending:true}. Must not block.
+type Notifier interface {
+	PendingInvite(user, vaultID uuid.UUID, role string, inviter uuid.UUID)
+}
+
+// SetNotifier wires the invitee notice.
+func (s *Service) SetNotifier(n Notifier) { s.notifier = n }
+
+// PendingLister lists the invites addressed to a user (*pg.InviteStore).
+type PendingLister interface {
+	PendingForInvitee(ctx context.Context, userID uuid.UUID) ([]domain.PendingInvite, error)
+}
+
+// SetPendingLister wires GET /api/users/me/invites.
+func (s *Service) SetPendingLister(p PendingLister) { s.pending = p }
+
+// TargetedInviteTTL is the lifetime of an invite addressed to a user.
+const TargetedInviteTTL = 7 * 24 * time.Hour
+
+// InviteUser addresses an invite to an account by username (LUMI-26).
+// The caller always gets the same answer whether or not the account
+// exists, is disabled or is already a member: no account enumeration.
+// Errors are returned only for what the caller controls (role, rights).
+func (s *Service) InviteUser(ctx context.Context, vaultID, inviter uuid.UUID, username string, roleID uuid.UUID, ip, ua string) error {
+	if vaultID == uuid.Nil || roleID == uuid.Nil || inviter == uuid.Nil {
+		return fmt.Errorf("%w: vault_id, role_id, inviter_id required", domain.ErrValidation)
+	}
+	role, err := s.roles.GetByID(ctx, roleID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return fmt.Errorf("%w: role does not belong to vault", domain.ErrValidation)
+		}
+		return fmt.Errorf("load role: %w", err)
+	}
+	if role.VaultID != vaultID {
+		return fmt.Errorf("%w: role does not belong to vault", domain.ErrValidation)
+	}
+	vault, err := s.vaults.GetByID(ctx, vaultID)
+	if err != nil {
+		return fmt.Errorf("load vault: %w", err)
+	}
+	if vault.BookKind() == domain.KindPersonal {
+		return domain.ErrBookKind
+	}
+	if err := capguard.AuthorizeGrant(ctx, s.grants, vault, inviter, role); err != nil {
+		return err
+	}
+	name := strings.ToLower(strings.TrimSpace(username))
+	user, err := s.users.GetByUsername(ctx, name)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil // same answer as success
+		}
+		return err
+	}
+	if user.DisabledAt != nil || user.ID == inviter {
+		return nil
+	}
+	if _, err := s.members.Get(ctx, vaultID, user.ID); err == nil {
+		return nil
+	} else if !errors.Is(err, domain.ErrNotFound) {
+		return err
+	}
+	invitee := user.ID
+	if _, err := s.Create(ctx, CreateInput{
+		VaultID: vaultID, RoleID: roleID, InviterID: inviter, MaxUses: 1,
+		ExpiresAt: s.now().UTC().Add(TargetedInviteTTL), IP: ip, UA: ua, InviteeID: &invitee,
+	}); err != nil {
+		return err
+	}
+	if s.notifier != nil {
+		s.notifier.PendingInvite(invitee, vaultID, role.Name, inviter)
+	}
+	return nil
+}
+
+// PendingFor lists the live invites addressed to the user.
+func (s *Service) PendingFor(ctx context.Context, userID uuid.UUID) ([]domain.PendingInvite, error) {
+	if s.pending == nil {
+		return []domain.PendingInvite{}, nil
+	}
+	return s.pending.PendingForInvitee(ctx, userID)
+}
+
+// Decline revokes an invite addressed to the user.
+func (s *Service) Decline(ctx context.Context, userID uuid.UUID, token, ip, ua string) error {
+	inv, err := s.repo.Get(ctx, token)
+	if err != nil {
+		return err
+	}
+	if inv.InviteeUserID == nil || *inv.InviteeUserID != userID {
+		return domain.ErrNotFound
+	}
+	if err := s.repo.Revoke(ctx, token, s.now().UTC()); err != nil {
+		return err
+	}
+	s.recordAudit(ctx, domain.ActionInviteRevoke, &userID, &inv.VaultID, ip, ua, map[string]any{"role_id": inv.RoleID.String(), "declined": true})
+	return nil
+}
+
 func (s *Service) feedJoined(vaultID, userID uuid.UUID) {
 	if s.feed != nil {
 		s.feed.AccessChanged(vaultID, userID)
@@ -187,6 +290,8 @@ type CreateInput struct {
 	EmailHint string
 	IP        string
 	UA        string
+	// InviteeID addresses the invite to one account (LUMI-26).
+	InviteeID *uuid.UUID
 }
 
 func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Invite, error) {
@@ -214,6 +319,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Invite, er
 	if err != nil {
 		return domain.Invite{}, fmt.Errorf("load vault: %w", err)
 	}
+	// A personal book has its owner only (docs/SPEC-ENTERPRISE.md §5.1).
+	if vault.BookKind() == domain.KindPersonal {
+		return domain.Invite{}, domain.ErrBookKind
+	}
 	// No escalation: members.invite alone must not mint an Admin invite.
 	if err := capguard.AuthorizeGrant(ctx, s.grants, vault, in.InviterID, role); err != nil {
 		return domain.Invite{}, err
@@ -228,6 +337,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Invite, er
 		MaxUses:       in.MaxUses,
 		ExpiresAt:     in.ExpiresAt.UTC(),
 		CreatedAt:     now,
+		InviteeUserID: in.InviteeID,
 	}
 	if err := s.repo.Create(ctx, inv); err != nil {
 		return domain.Invite{}, fmt.Errorf("persist invite: %w", err)
@@ -318,6 +428,10 @@ func (s *Service) AcceptWithSignup(ctx context.Context, in AcceptSignupInput) (d
 	}
 	now := s.now().UTC()
 
+	// An invite addressed to an account (LUMI-26) never creates another.
+	if pre, err := s.repo.Get(ctx, in.Token); err == nil && pre.InviteeUserID != nil {
+		return domain.Session{}, domain.ErrNotFound
+	}
 	inv, err := s.repo.IncrementUse(ctx, in.Token, now)
 	if err != nil {
 		return domain.Session{}, err
@@ -343,8 +457,9 @@ func (s *Service) AcceptWithSignup(ctx context.Context, in AcceptSignupInput) (d
 	if err := s.consents.Record(ctx, consent); err != nil {
 		return domain.Session{}, fmt.Errorf("record consent: %w", err)
 	}
+	inviter := inv.InviterUserID
 	if err := s.members.Add(ctx, domain.Member{
-		VaultID: inv.VaultID, UserID: user.ID, RoleID: inv.RoleID, JoinedAt: now,
+		VaultID: inv.VaultID, UserID: user.ID, RoleID: inv.RoleID, JoinedAt: now, InvitedBy: &inviter,
 	}); err != nil {
 		return domain.Session{}, fmt.Errorf("add member: %w", err)
 	}
@@ -381,6 +496,9 @@ func (s *Service) AcceptAsExistingUser(ctx context.Context, in AcceptExistingInp
 	if err != nil {
 		return err
 	}
+	if pre.InviteeUserID != nil && *pre.InviteeUserID != in.UserID {
+		return domain.ErrNotFound // addressed to someone else (LUMI-26)
+	}
 	if err := s.checkUsable(pre); err != nil {
 		return err
 	}
@@ -395,8 +513,9 @@ func (s *Service) AcceptAsExistingUser(ctx context.Context, in AcceptExistingInp
 	if err != nil {
 		return err
 	}
+	inviter := inv.InviterUserID
 	if err := s.members.Add(ctx, domain.Member{
-		VaultID: inv.VaultID, UserID: in.UserID, RoleID: inv.RoleID, JoinedAt: now,
+		VaultID: inv.VaultID, UserID: in.UserID, RoleID: inv.RoleID, JoinedAt: now, InvitedBy: &inviter,
 	}); err != nil {
 		return fmt.Errorf("add member: %w", err)
 	}
@@ -521,6 +640,17 @@ const userIDKey = "auth.user"
 
 type Handlers struct {
 	svc *Service
+	// optional binds the caller's session on the public accept route
+	// (auth.Optional): an existing account accepting with its token.
+	optional fiber.Handler
+}
+
+// WithOptionalAuth binds a present session on the public accept route.
+// Without it the route never sees the caller and an existing account's
+// accept answers 401.
+func (h *Handlers) WithOptionalAuth(mw fiber.Handler) *Handlers {
+	h.optional = mw
+	return h
 }
 
 func NewHandlers(svc *Service) *Handlers { return &Handlers{svc: svc} }
@@ -531,7 +661,11 @@ func NewHandlers(svc *Service) *Handlers { return &Handlers{svc: svc} }
 // app.Group("/api", auth.Required(...)) would still demand a session.
 func (h *Handlers) RegisterPublic(r fiber.Router) {
 	r.Get("/api/invites/:token", h.info)
-	r.Post("/api/invites/:token/accept", h.accept)
+	if h.optional != nil {
+		r.Post("/api/invites/:token/accept", h.optional, h.accept)
+	} else {
+		r.Post("/api/invites/:token/accept", h.accept)
+	}
 }
 
 // RegisterAuthed wires the vault-scoped invite routes on the authed group.
@@ -548,9 +682,44 @@ func (h *Handlers) RegisterAuthed(authedGroup fiber.Router, resolver capguard.Re
 		capguard.RequireCapability(resolver, domain.CapMembersInvite),
 		h.revoke,
 	)
+	authedGroup.Get("/users/me/invites", h.mine)
+	authedGroup.Post("/users/me/invites/:token/decline", h.decline)
+}
+
+func (h *Handlers) mine(c *fiber.Ctx) error {
+	uid, ok := capguard.UserIDFrom(c)
+	if !ok || capguard.AgentFrom(c) != nil {
+		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "session_required"})
+	}
+	rows, err := h.svc.PendingFor(c.UserContext(), uid)
+	if err != nil {
+		return statusFromErr(c, err)
+	}
+	out := make([]fiber.Map, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fiber.Map{
+			"token": r.Token, "vault_id": r.VaultID, "vault_name": r.VaultName, "vault_slug": r.VaultSlug,
+			"role_id": r.RoleID, "role_name": r.RoleName, "inviter_user_id": r.InviterUserID,
+			"inviter_username": r.InviterUsername, "expires_at": r.ExpiresAt, "created_at": r.CreatedAt,
+		})
+	}
+	return c.JSON(fiber.Map{"invites": out})
+}
+
+func (h *Handlers) decline(c *fiber.Ctx) error {
+	uid, ok := capguard.UserIDFrom(c)
+	if !ok || capguard.AgentFrom(c) != nil {
+		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "session_required"})
+	}
+	if err := h.svc.Decline(c.UserContext(), uid, c.Params("token"), c.IP(), string(c.Request().Header.UserAgent())); err != nil {
+		return statusFromErr(c, err)
+	}
+	return c.SendStatus(http.StatusNoContent)
 }
 
 type createReq struct {
+	// User addresses the invite to an account by username (LUMI-26).
+	User      string    `json:"user,omitempty"`
 	RoleID    string    `json:"role_id"`
 	MaxUses   int       `json:"max_uses"`
 	ExpiresAt time.Time `json:"expires_at"`
@@ -578,6 +747,12 @@ func (h *Handlers) create(c *fiber.Ctx) error {
 	roleID, err := uuid.Parse(req.RoleID)
 	if err != nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_role_id"})
+	}
+	if strings.TrimSpace(req.User) != "" {
+		if err := h.svc.InviteUser(c.UserContext(), vaultID, uid, req.User, roleID, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
+			return statusFromErr(c, err)
+		}
+		return c.Status(http.StatusAccepted).JSON(fiber.Map{"status": "sent"})
 	}
 	inv, err := h.svc.Create(c.UserContext(), CreateInput{
 		VaultID:   vaultID,
@@ -612,6 +787,12 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
+		// An invite addressed to an account stays out of the list: its
+		// presence would tell the inviter the username exists (LUMI-26).
+		// The invitee accepts or declines it; it expires in 7 days.
+		if r.InviteeUserID != nil {
+			continue
+		}
 		out = append(out, map[string]any{
 			"token":           r.Token,
 			"vault_id":        r.VaultID.String(),
@@ -742,6 +923,10 @@ func hasAuthHeader(c *fiber.Ctx) bool {
 }
 
 func statusFromErr(c *fiber.Ctx, err error) error {
+	var coded *domain.CodedError
+	if errors.As(err, &coded) {
+		return c.Status(coded.Status).JSON(fiber.Map{"error": coded.Code})
+	}
 	switch {
 	case errors.Is(err, domain.ErrInviteExpired),
 		errors.Is(err, domain.ErrInviteRevoked),

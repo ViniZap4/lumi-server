@@ -325,6 +325,21 @@ func (s *AdminStore) SetDisabled(ctx context.Context, id uuid.UUID, disabled boo
 			return err
 		}
 		if disabled {
+			// The last active org owner stays enabled (SPEC-ENTERPRISE §3.1).
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('lumi_org_owners'))`); err != nil {
+				return errMap(err)
+			}
+			var last bool
+			if err := tx.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM organizations)
+   AND EXISTS (SELECT 1 FROM org_members WHERE user_id = $1 AND role = 'owner')
+   AND NOT EXISTS (SELECT 1 FROM org_members m JOIN users u ON u.id = m.user_id
+                    WHERE m.role = 'owner' AND m.user_id <> $1 AND u.disabled_at IS NULL)`, id).Scan(&last); err != nil {
+				return fmt.Errorf("admin store: last owner: %w", errMap(err))
+			}
+			if last {
+				return domain.ErrLastOrgOwner
+			}
 			if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
 				return fmt.Errorf("admin store: end sessions: %w", errMap(err))
 			}
@@ -487,16 +502,20 @@ SELECT v.id, v.slug, v.name, v.owner_user_id, COALESCE(o.username, ''),
        COALESCE(h.seq, 0), h.updated_at,
        (SELECT count(*) FROM invites i WHERE i.vault_id = v.id AND i.revoked_at IS NULL
            AND i.expires_at > NOW() AND i.use_count < i.max_uses),
-       v.created_at
+       v.created_at,
+       EXISTS (SELECT 1 FROM organizations), v.kind, v.read_only, v.owner_group_id,
+       COALESCE(gr.slug, ''), COALESCE(gr.name, '')
   FROM vaults v
   LEFT JOIN users o ON o.id = v.owner_user_id
-  LEFT JOIN vault_heads h ON h.vault_id = v.id`
+  LEFT JOIN vault_heads h ON h.vault_id = v.id
+  LEFT JOIN groups gr ON gr.id = v.owner_group_id`
 
 func scanAdminVault(row pgx.Row) (admin.Vault, error) {
 	var v admin.Vault
 	err := row.Scan(&v.ID, &v.Slug, &v.Name, &v.OwnerID, &v.OwnerUsername, &v.Members, &v.FederatedMembers,
 		&v.Notes, &v.CRDTBytes, &v.FederationRole, &v.ActiveFederations, &v.FederationMode, &v.Publishing, &v.HeadSeq, &v.LastChangeAt,
-		&v.InvitesActive, &v.CreatedAt)
+		&v.InvitesActive, &v.CreatedAt,
+		&v.OrgExists, &v.Kind, &v.ReadOnly, &v.GroupID, &v.GroupSlug, &v.GroupName)
 	if err != nil {
 		return admin.Vault{}, fmt.Errorf("admin store: vault: %w", errMap(err))
 	}

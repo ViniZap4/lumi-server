@@ -71,3 +71,49 @@ type ResyncRequiredError struct {
 
 func (e *ResyncRequiredError) Error() string { return "resync required" }
 func (e *ResyncRequiredError) Unwrap() error { return ErrResyncRequired }
+
+// CodedError is a refusal with a stable wire code and its HTTP status
+// (the enterprise routes of docs/SPEC-ENTERPRISE.md answer
+// {"error":"<code>"}). Base is the sentinel it wraps for errors.Is.
+type CodedError struct {
+	Status int
+	Code   string
+	Detail string
+	Base   error
+}
+
+func (e *CodedError) Error() string {
+	if e.Detail != "" {
+		return e.Code + ": " + e.Detail
+	}
+	return e.Code
+}
+func (e *CodedError) Unwrap() error { return e.Base }
+
+// WithDetail returns a copy carrying a human-readable detail.
+func (e *CodedError) WithDetail(d string) *CodedError {
+	c := *e
+	c.Detail = d
+	return &c
+}
+
+// Enterprise refusals (docs/SPEC-ENTERPRISE.md).
+var (
+	ErrLastOrgOwner     = &CodedError{Status: 409, Code: "last_org_owner", Base: ErrConflict}
+	ErrLastGroupOwner   = &CodedError{Status: 409, Code: "last_group_owner", Base: ErrConflict}
+	ErrOrgRequired      = &CodedError{Status: 422, Code: "org_required", Base: ErrValidation}
+	ErrOrgExists        = &CodedError{Status: 409, Code: "org_exists", Base: ErrConflict}
+	ErrOrgInUse         = &CodedError{Status: 409, Code: "org_in_use", Base: ErrConflict}
+	ErrBookKind         = &CodedError{Status: 409, Code: "book_kind", Base: ErrConflict}
+	ErrFederatedBook    = &CodedError{Status: 409, Code: "federated", Base: ErrConflict}
+	ErrGroupDepth       = &CodedError{Status: 409, Code: "group_depth", Base: ErrConflict}
+	ErrGroupCycle       = &CodedError{Status: 409, Code: "group_cycle", Base: ErrConflict}
+	ErrGroupHasChildren = &CodedError{Status: 409, Code: "group_has_children", Base: ErrConflict}
+	ErrGroupOwnsBooks   = &CodedError{Status: 409, Code: "group_owns_books", Base: ErrConflict}
+	ErrGroupExists      = &CodedError{Status: 409, Code: "group_exists", Base: ErrConflict}
+	ErrUnknownGroup     = &CodedError{Status: 422, Code: "unknown_group", Base: ErrValidation}
+	ErrUnknownRole      = &CodedError{Status: 422, Code: "unknown_role", Base: ErrValidation}
+	ErrStepUpRequired   = &CodedError{Status: 428, Code: "step_up_required", Base: ErrForbidden}
+	ErrOrgForbidden     = &CodedError{Status: 403, Code: "forbidden", Base: ErrForbidden}
+	ErrReadOnlyBook     = &CodedError{Status: 403, Code: "read_only_book", Base: ErrForbidden}
+)

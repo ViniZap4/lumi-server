@@ -165,6 +165,13 @@ func (h *Handlers) put(c *fiber.Ctx) error {
 	if capguard.RequireMembership(c, h.svc.resolver, vaultID) != nil {
 		return nil
 	}
+	// A caller who can write nothing here (a Viewer, a mirror book) is
+	// refused before the path or the content type is looked at, so a
+	// mirror answers mirror_read_only, never 400/415.
+	if !h.hasCap(c, domain.CapNoteCreate) && !h.hasCap(c, domain.CapNoteEdit) {
+		_ = capguard.Require(c, h.svc.resolver, vaultID, domain.CapNoteCreate)
+		return nil
+	}
 	p, ok := pathParam(c)
 	if !ok {
 		return nil

@@ -35,6 +35,12 @@ const (
 	CapVaultAll      Capability = "vault.*"
 
 	CapAuditRead Capability = "audit.read"
+
+	// CapFolderManage manages restricted folders (docs/SPEC-ENTERPRISE.md
+	// §8, wave E5); CapBookKind changes a book's kind and owning group
+	// (§5.4). Both are held only through "*" among the seed roles.
+	CapFolderManage Capability = "folder.manage"
+	CapBookKind     Capability = "book.kind"
 )
 
 // CapabilitySet is the capability list granted to a role. Values may include

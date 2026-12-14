@@ -16,12 +16,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 
+	"github.com/ViniZap4/lumi-server/internal/access"
 	"github.com/ViniZap4/lumi-server/internal/admin"
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/members"
+	"github.com/ViniZap4/lumi-server/internal/orgs"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
 	"github.com/ViniZap4/lumi-server/internal/storage/pg"
 	"github.com/ViniZap4/lumi-server/internal/users"
@@ -75,6 +77,7 @@ type adminLive struct {
 	links      *federation.Links
 	broker     *feed.Broker
 	hub        *wsync.Hub
+	enterprise *admin.Enterprise
 }
 
 // mirrorPlanner adapts federation.PlanPromotion to the admin service.
@@ -143,6 +146,7 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		StartedAt:      time.Now(),
 		Log:            log,
 		AppName:        "lumi-server admin " + Version,
+		Enterprise:     live.enterprise,
 	}
 	app := api.App()
 
@@ -191,9 +195,13 @@ func buildCLIAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *p
 	membersSvc := members.NewService(memberRepoAdapter{memberStore}, auditStore)
 	membersSvc.SetVaultLookup(vaultStore)
 	membersSvc.SetRoleLookup(roleStore)
-	fedResolver := federation.NewControlResolver(membersSvc, userStore)
+	entStore := pg.NewEnterpriseStore(pool)
+	accessResolver := access.NewResolver(entStore) // uncached: the CLI has no listener
+	fedResolver := federation.NewControlResolver(accessResolver, userStore)
 	membersSvc.SetGrantResolver(fedResolver)
 	vaultsSvc := vaults.NewService(vaultStore, roleStore, memberStore, fsMgr, auditStore, fedResolver)
+	orgsSvc := orgs.NewService(entStore, vaultStore, accessResolver, nil)
+	vaultsSvc.SetEnterprise(orgsSvc)
 
 	fedSvc, err := federation.NewService(ctx, federation.Deps{
 		Keys:        pg.NewServerKeyStore(pool),
@@ -225,6 +233,7 @@ func buildCLIAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *p
 
 	usersSvc := users.NewService(userStore, consentStore, auditStore, auditStore, vaultStore)
 	usersSvc.SetVaultDirRemover(fsMgr)
+	usersSvc.SetBeforeErase(orgsSvc.BeforeErase)
 	usersSvc.SetFederationLister(fedStore)
 	usersSvc.SetControlNotifier(syncControl{svc: fedSvc, log: zlog})
 
@@ -240,6 +249,7 @@ func buildCLIAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *p
 		Mirrors:       fedSvc,
 		Planner:       mirrorPlanner(cfg.publicBaseURL),
 		Publish:       pg.NewPublishStore(pool),
+		Org:           orgsSvc,
 	}, nil
 }
 

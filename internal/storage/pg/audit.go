@@ -3,11 +3,13 @@ package pg
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 )
 
@@ -67,6 +69,40 @@ SELECT id, user_id, vault_id, action, payload, host(ip), user_agent, created_at
  ORDER BY created_at DESC
  LIMIT $2 OFFSET $3`
 	return s.queryEntries(ctx, q, vaultID, limitArg, offset)
+}
+
+// ListForVaultFiltered is ListForVault with the LUMI-22 filters.
+func (s *AuditStore) ListForVaultFiltered(ctx context.Context, vaultID uuid.UUID, f audit.Filter, limit, offset int) ([]domain.AuditEntry, error) {
+	if offset < 0 {
+		offset = 0
+	}
+	var limitArg any
+	if limit > 0 {
+		limitArg = limit
+	}
+	exact, prefix := f.Action, ""
+	if strings.HasSuffix(f.Action, ".*") {
+		exact, prefix = "", strings.TrimSuffix(f.Action, "*")
+	} else if strings.HasSuffix(f.Action, ".") {
+		exact, prefix = "", f.Action
+	}
+	var before any
+	if f.Before > 0 {
+		before = f.Before
+	}
+	const q = `
+SELECT id, user_id, vault_id, action, payload, host(ip), user_agent, created_at
+  FROM audit_log
+ WHERE vault_id = $1
+   AND ($4::uuid IS NULL OR user_id = $4)
+   AND ($5 = '' OR action = $5)
+   AND ($6 = '' OR starts_with(action, $6))
+   AND ($7::timestamptz IS NULL OR created_at >= $7)
+   AND ($8::timestamptz IS NULL OR created_at < $8)
+   AND ($9::bigint IS NULL OR id < $9)
+ ORDER BY created_at DESC, id DESC
+ LIMIT $2 OFFSET $3`
+	return s.queryEntries(ctx, q, vaultID, limitArg, offset, f.Actor, exact, prefix, f.Since, f.Until, before)
 }
 
 // AnonymiseUser is the LGPD erasure routine for audit rows.

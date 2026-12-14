@@ -57,12 +57,12 @@ func TestCalendarStoreAgainstPostgres(t *testing.T) {
 		t.Fatalf("settings round trip: %+v %v", b, err)
 	}
 
-	tok := domain.CalendarToken{ID: uuid.New(), UserID: u.ID, TokenHash: strings.Repeat("c", 64), Prefix: "lpc_abcdef", Name: "Agenda", Books: []uuid.UUID{v.ID}, CreatedAt: now}
+	tok := domain.CalendarToken{ID: uuid.New(), UserID: u.ID, TokenHash: uniqueHash(), Prefix: "lpc_abcdef", Name: "Agenda", Books: []uuid.UUID{v.ID}, CreatedAt: now}
 	if err := store.CreateCalendarToken(ctx, tok, 1); err != nil {
 		t.Fatal(err)
 	}
 	second := tok
-	second.ID, second.TokenHash = uuid.New(), strings.Repeat("d", 64)
+	second.ID, second.TokenHash = uuid.New(), uniqueHash()
 	if err := store.CreateCalendarToken(ctx, second, 1); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("cap: %v", err)
 	}
@@ -91,4 +91,10 @@ func TestCalendarStoreAgainstPostgres(t *testing.T) {
 	if ts, _ := store.ListCalendarTokens(ctx, u.ID); len(ts) != 0 {
 		t.Fatal("tokens outlived their user")
 	}
+}
+
+// uniqueHash is a fresh 64-hex token hash, so reruns on a reused
+// database never collide with an earlier run's rows.
+func uniqueHash() string {
+	return strings.ReplaceAll(uuid.NewString()+uuid.NewString(), "-", "")
 }

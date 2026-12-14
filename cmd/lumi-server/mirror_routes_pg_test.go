@@ -60,7 +60,7 @@ func TestMirrorVault_EveryWriteRouteIsReadOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config{publicBaseURL: "https://mirror.test", registration: "invite-only", auditRetentionDays: 30}
+	cfg := config{publicBaseURL: "https://mirror.test", registration: "invite-only", auditRetentionDays: 30, faviconCacheDir: t.TempDir()}
 	app, drain, shutdown, err := buildApp(ctx, cfg, zerolog.Nop(), pool, fsMgr)
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,132 @@
+## login alice
+POST /api/auth/login
+200 {"token":"<token>","expires_at":"<ts>","user":{"id":"<id1>","username":"alice<sfx>","display_name":"Alice"}}
+
+## login bob
+POST /api/auth/login
+200 {"token":"<token>","expires_at":"<ts>","user":{"id":"<id2>","username":"bob<sfx>","display_name":"Bob"}}
+
+## me
+GET /api/users/me
+200 {"id":"<id1>","username":"alice<sfx>","display_name":"Alice"}
+
+## create book
+POST /api/vaults
+201 {"id":"<id3>","slug":"compat-<sfx>","name":"Compat <sfx>","created_by":"<id1>","owner_user_id":"<id1>","created_at":"<ts>","head":0,"role":"Admin","can_edit":true,"federation":{"role":null,"home_url":null,"status":null,"mode":null},"mirror":false}
+
+## list books
+GET /api/vaults
+200 {"vaults":[{"id":"<id3>","slug":"compat-<sfx>","name":"Compat <sfx>","created_by":"<id1>","owner_user_id":"<id1>","created_at":"<ts>","head":0,"role":"Admin","can_edit":true,"federation":{"role":null,"home_url":null,"status":null,"mode":null},"mirror":false}]}
+
+## get book
+GET /api/vaults/<id3>
+200 {"id":"<id3>","slug":"compat-<sfx>","name":"Compat <sfx>","created_by":"<id1>","owner_user_id":"<id1>","created_at":"<ts>","head":0,"role":"Admin","can_edit":true,"federation":{"role":null,"home_url":null,"status":null,"mode":null},"mirror":false}
+
+## rename
+PATCH /api/vaults/<id3>
+200 {"id":"<id3>","slug":"compat-<sfx>","name":"Renamed <sfx>","created_by":"<id1>","owner_user_id":"<id1>","created_at":"<ts>","head":0,"role":"Admin","can_edit":true,"federation":{"role":null,"home_url":null,"status":null,"mode":null},"mirror":false}
+
+## roles
+GET /api/vaults/<id3>/roles
+200 {"roles":[{"id":"<id4>","vault_id":"<id3>","name":"Admin","capabilities":["*"],"is_seed":true},{"id":"<id5>","vault_id":"<id3>","name":"Commenter","capabilities":["note.read","note.comment"],"is_seed":true},{"id":"<id6>","vault_id":"<id3>","name":"Editor","capabilities":["note.read","note.create","note.edit","note.delete","note.move","note.comment"],"is_seed":true},{"id":"<id7>","vault_id":"<id3>","name":"Viewer","capabilities":["note.read"],"is_seed":true}]}
+
+## members
+GET /api/vaults/<id3>/members
+200 {"members":[{"vault_id":"<id3>","user_id":"<id1>","username":"alice<sfx>","display_name":"Alice","role_id":"<id4>","role_name":"Admin","capabilities":["*"],"is_seed_role":true,"joined_at":"<ts>"}]}
+
+## invite link
+POST /api/vaults/<id3>/invites
+201 {"token":"<token>","url":"https://compat.test/invite/<hex>","expires_at":"<ts>","max_uses":1,"use_count":0}
+
+## invites
+GET /api/vaults/<id3>/invites
+200 {"invites":[{"created_at":"<ts>","email_hint":"","expires_at":"<ts>","inviter_user_id":"<id1>","max_uses":1,"revoked_at":null,"role_id":"<id7>","token":"<token>","use_count":0,"vault_id":"<id3>"}]}
+
+## invite info
+GET /api/invites/<hex>
+200 {"email_hint":"","expires_at":"<ts>","inviter_user_id":"<id1>","max_uses":1,"requires_signup":true,"role_id":"<id7>","role_name":"Viewer","use_count":0,"vault_id":"<id3>","vault_name":"Renamed <sfx>","vault_slug":"compat-<sfx>"}
+
+## stranger reads book
+GET /api/vaults/<id3>
+404 {"error":"not_found"}
+
+## accept
+POST /api/invites/<hex>/accept
+200 {"vault":{"id":"<id8>","name":"","slug":""}}
+
+## members after join
+GET /api/vaults/<id3>/members
+200 {"members":[{"vault_id":"<id3>","user_id":"<id1>","username":"alice<sfx>","display_name":"Alice","role_id":"<id4>","role_name":"Admin","capabilities":["*"],"is_seed_role":true,"joined_at":"<ts>"},{"vault_id":"<id3>","user_id":"<id2>","username":"bob<sfx>","display_name":"Bob","role_id":"<id7>","role_name":"Viewer","capabilities":["note.read"],"is_seed_role":true,"joined_at":"<ts>"}]}
+
+## bob lists books
+GET /api/vaults
+200 {"vaults":[{"id":"<id3>","slug":"compat-<sfx>","name":"Renamed <sfx>","created_by":"<id1>","owner_user_id":"<id1>","created_at":"<ts>","head":0,"role":"Viewer","can_edit":false,"federation":{"role":null,"home_url":null,"status":null,"mode":null},"mirror":false}]}
+
+## bob reads book
+GET /api/vaults/<id3>
+200 {"id":"<id3>","slug":"compat-<sfx>","name":"Renamed <sfx>","created_by":"<id1>","owner_user_id":"<id1>","created_at":"<ts>","head":0,"role":"Viewer","can_edit":false,"federation":{"role":null,"home_url":null,"status":null,"mode":null},"mirror":false}
+
+## bob renames (viewer)
+PATCH /api/vaults/<id3>
+403 {"capability":"vault.manage","error":"capability_missing"}
+
+## promote bob
+PATCH /api/vaults/<id3>/members/<id2>
+204 
+
+## create note
+POST /api/vaults/<id3>/notes
+201 {"id":"hello","vault_id":"<id3>","path":"hello.md","title":"Hello","created_at":"<ts>","updated_at":"<ts>","crdt_epoch":"<crdt_epoch>","kind":"markdown"}
+
+## list notes
+GET /api/vaults/<id3>/notes
+200 {"limit":50,"notes":[{"id":"hello","vault_id":"<id3>","path":"hello.md","title":"Hello","created_at":"<ts>","updated_at":"<ts>","crdt_epoch":"<crdt_epoch>","kind":"markdown"}],"offset":0}
+
+## note content
+GET /api/vaults/<id3>/notes/hello/content
+200 {"body":"first line\n","frontmatter":{"created_at":"<ts>","id":"hello","title":"Hello","updated_at":"<ts>"},"id":"hello","kind":"markdown","path":"hello.md","vault_id":"<id3>"}
+
+## ws ticket edit
+POST /api/vaults/<id3>/notes/hello/ws-ticket
+201 {"ticket":"<ticket>","expires_at":"<ts>","crdt_epoch":"<crdt_epoch>","mode":"edit"}
+
+## demote bob
+PATCH /api/vaults/<id3>/members/<id2>
+204 
+
+## ws ticket edit as viewer
+POST /api/vaults/<id3>/notes/hello/ws-ticket
+403 {"error":"forbidden"}
+
+## ws ticket read as viewer
+POST /api/vaults/<id3>/notes/hello/ws-ticket
+201 {"ticket":"<ticket>","expires_at":"<ts>","crdt_epoch":"<crdt_epoch>","mode":"read"}
+
+## audit
+GET /api/vaults/<id3>/audit?limit=50
+200 {"entries":[{"id":<n>,"user_id":"<id2>","vault_id":"<id3>","action":"invite.accept","payload":{"signup":false},"ip":"0.0.0.0","created_at":"<ts>"},{"id":<n>,"user_id":"<id1>","vault_id":"<id3>","action":"invite.create","payload":{"role_id":"<id7>","max_uses":1,"expires_at":"<ts>"},"ip":"0.0.0.0","created_at":"<ts>"},{"id":<n>,"user_id":"<id2>","vault_id":"<id3>","action":"member.add","payload":{"via":"invite","role_id":"<id7>"},"ip":"0.0.0.0","created_at":"<ts>"},{"id":<n>,"user_id":"<id1>","vault_id":"<id3>","action":"member.role_change","payload":{"role_id_new":"<id6>","role_id_old":"<id7>","member_user_id":"<id2>"},"ip":"0.0.0.0","created_at":"<ts>"},{"id":<n>,"user_id":"<id1>","vault_id":"<id3>","action":"member.role_change","payload":{"role_id_new":"<id7>","role_id_old":"<id6>","member_user_id":"<id2>"},"ip":"0.0.0.0","created_at":"<ts>"},{"id":<n>,"user_id":"<id2>","vault_id":"<id3>","action":"note.create","payload":{"path":"hello.md","title":"Hello","note_id":"hello"},"ip":"0.0.0.0","created_at":"<ts>"},{"id":<n>,"user_id":"<id1>","vault_id":"<id3>","action":"vault.create","payload":{"name":"Compat <sfx>","slug":"compat-<sfx>","vault_id":"<id3>"},"ip":"0.0.0.0","created_at":"<ts>"},{"id":<n>,"user_id":"<id1>","vault_id":"<id3>","action":"vault.update","payload":{"name":"Renamed <sfx>","vault_id":"<id3>"},"ip":"0.0.0.0","created_at":"<ts>"}]}
+
+## audit as viewer
+GET /api/vaults/<id3>/audit
+403 {"capability":"audit.read","error":"capability_missing"}
+
+## transfer to non-member
+POST /api/vaults/<id3>/transfer-ownership
+400 {"error":"validation"}
+
+## remove bob
+DELETE /api/vaults/<id3>/members/<id2>
+204 
+
+## bob after removal
+GET /api/vaults/<id3>
+404 {"error":"not_found"}
+
+## delete book
+DELETE /api/vaults/<id3>
+204 
+
+## list after delete
+GET /api/vaults
+200 {"vaults":[]}
+

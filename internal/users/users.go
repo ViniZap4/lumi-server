@@ -76,6 +76,7 @@ type Service struct {
 	feed          ErasureFeed
 	aiExport      func(ctx context.Context, userID uuid.UUID) (map[string]any, error)
 	commentEraser func(ctx context.Context, userID uuid.UUID) error
+	beforeErase   func(ctx context.Context, userID uuid.UUID) error
 	now           func() time.Time
 }
 
@@ -142,6 +143,13 @@ func (s *Service) UpdateDisplayName(ctx context.Context, id uuid.UUID, name stri
 	return nil
 }
 
+// SetBeforeErase wires the enterprise erasure guard (orgs.Service): it
+// refuses the last org owner and moves group/org books to their next
+// owner. nil disables.
+func (s *Service) SetBeforeErase(fn func(ctx context.Context, userID uuid.UUID) error) {
+	s.beforeErase = fn
+}
+
 // SetVaultDirRemover wires the FS side of erasure. Pass nil to disable
 // (row deletion still succeeds; directories are then orphaned until an
 // operator sweep).
@@ -172,6 +180,31 @@ func (e SoleAdminError) Unwrap() error { return domain.ErrSoleAdminVaults }
 // Delete enacts LGPD right of erasure. Owned vaults block erasure unless
 // forceVaults opts into deleting them (rows in-tx, directories after).
 func (s *Service) Delete(ctx context.Context, id uuid.UUID, forceVaults bool, ip, ua *string) error {
+	// Enterprise (docs/SPEC-ENTERPRISE.md §3.1, §5.3): the last org owner
+	// cannot be erased, and group/org books the user owns move to their
+	// next owner before the owned-vault guard runs.
+	if s.beforeErase != nil {
+		// Refuse first: nothing moves when the erasure would be refused
+		// for the books that stay (standard and personal ones).
+		if !forceVaults {
+			pre, err := s.repo.OwnedVaults(ctx, id)
+			if err != nil {
+				return fmt.Errorf("owned-vault check: %w", err)
+			}
+			var ids []uuid.UUID
+			for _, v := range pre {
+				if k := v.BookKind(); k != domain.KindGroup && k != domain.KindOrg {
+					ids = append(ids, v.ID)
+				}
+			}
+			if len(ids) > 0 {
+				return SoleAdminError{VaultIDs: ids}
+			}
+		}
+		if err := s.beforeErase(ctx, id); err != nil {
+			return err
+		}
+	}
 	owned, err := s.repo.OwnedVaults(ctx, id)
 	if err != nil {
 		return fmt.Errorf("owned-vault check: %w", err)
@@ -563,6 +596,10 @@ func safeFilename(s string) string {
 }
 
 func mapErr(c *fiber.Ctx, err error) error {
+	var coded *domain.CodedError
+	if errors.As(err, &coded) {
+		return c.Status(coded.Status).JSON(fiber.Map{"error": coded.Code})
+	}
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return c.Status(http.StatusNotFound).JSON(fiber.Map{"error": "not_found"})

@@ -109,6 +109,10 @@ func errMap(err error) error {
 			return domain.ErrNotFound
 		case pgerrcode.CheckViolation, pgerrcode.NotNullViolation:
 			return domain.ErrValidation
+		case pgerrcode.RaiseException:
+			if pgErr.Message == "last_org_owner" {
+				return domain.ErrLastOrgOwner
+			}
 		}
 	}
 	return err

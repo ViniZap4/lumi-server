@@ -22,10 +22,10 @@ func NewMemberStore(pool *pgxpool.Pool) *MemberStore {
 
 func (s *MemberStore) Add(ctx context.Context, m domain.Member) error {
 	const q = `
-INSERT INTO vault_members (vault_id, user_id, role_id, joined_at)
-SELECT $1::uuid, $2::uuid, $3::uuid, $4::timestamptz
+INSERT INTO vault_members (vault_id, user_id, role_id, joined_at, invited_by)
+SELECT $1::uuid, $2::uuid, $3::uuid, $4::timestamptz, $5::uuid
  WHERE EXISTS (SELECT 1 FROM vault_roles WHERE id = $3::uuid AND vault_id = $1::uuid)`
-	tag, err := s.pool.Exec(ctx, q, m.VaultID, m.UserID, m.RoleID, m.JoinedAt)
+	tag, err := s.pool.Exec(ctx, q, m.VaultID, m.UserID, m.RoleID, m.JoinedAt, m.InvitedBy)
 	if err != nil {
 		return fmt.Errorf("member store: add: %w", errMap(err))
 	}
@@ -90,7 +90,7 @@ type MemberJoined struct {
 // ListForVault returns members joined with their user + role rows.
 func (s *MemberStore) ListForVault(ctx context.Context, vaultID uuid.UUID) ([]MemberJoined, error) {
 	const q = `
-SELECT m.vault_id, m.user_id, m.role_id, m.joined_at,
+SELECT m.vault_id, m.user_id, m.role_id, m.joined_at, m.invited_by,
        u.id, u.username, u.password_hash, u.display_name, u.created_at,
        r.id, r.vault_id, r.name, r.capabilities, r.is_seed
   FROM vault_members m
@@ -111,7 +111,7 @@ SELECT m.vault_id, m.user_id, m.role_id, m.joined_at,
 			caps []byte
 		)
 		err := rows.Scan(
-			&mj.Member.VaultID, &mj.Member.UserID, &mj.Member.RoleID, &mj.Member.JoinedAt,
+			&mj.Member.VaultID, &mj.Member.UserID, &mj.Member.RoleID, &mj.Member.JoinedAt, &mj.Member.InvitedBy,
 			&mj.User.ID, &mj.User.Username, &mj.User.PasswordHash, &mj.User.DisplayName, &mj.User.CreatedAt,
 			&mj.Role.ID, &mj.Role.VaultID, &mj.Role.Name, &caps, &mj.Role.IsSeed,
 		)

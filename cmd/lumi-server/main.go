@@ -36,6 +36,8 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/rs/zerolog"
 
+	"github.com/ViniZap4/lumi-server/internal/access"
+	"github.com/ViniZap4/lumi-server/internal/admin"
 	"github.com/ViniZap4/lumi-server/internal/agent"
 	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/auth"
@@ -47,10 +49,12 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/files"
 	"github.com/ViniZap4/lumi-server/internal/fswatch"
+	"github.com/ViniZap4/lumi-server/internal/groups"
 	"github.com/ViniZap4/lumi-server/internal/invites"
 	"github.com/ViniZap4/lumi-server/internal/members"
 	"github.com/ViniZap4/lumi-server/internal/metrics"
 	"github.com/ViniZap4/lumi-server/internal/notes"
+	"github.com/ViniZap4/lumi-server/internal/orgs"
 	"github.com/ViniZap4/lumi-server/internal/publish"
 	"github.com/ViniZap4/lumi-server/internal/roles"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
@@ -579,7 +583,14 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// for vaults this server follows, authorization comes from home's
 	// replicated control state. Bound to the federation service below;
 	// until then it transparently delegates to membersSvc.
-	fedResolver := federation.NewControlResolver(membersSvc, userStore)
+	//
+	// Enterprise (docs/SPEC-ENTERPRISE.md, wave E1): the base under the
+	// federation resolver is the effective-access resolver (direct
+	// membership, owner, group and org grants, ceilings), cached and
+	// invalidated by the lumi_access notifications (§6.7).
+	entStore := pg.NewEnterpriseStore(pool)
+	accessResolver := access.NewResolver(entStore)
+	fedResolver := federation.NewControlResolver(accessResolver, userStore)
 	membersSvc.SetGrantResolver(fedResolver)
 	// No-escalation for roles.manage: role capabilities must be covered
 	// by the actor's own role (owner exempt).
@@ -587,11 +598,20 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	vaultsSvc := vaults.NewService(vaultStore, roleStore, memberStore, fsMgr, auditStore, fedResolver)
 	usersSvc := users.NewService(userStore, consentStore, auditStore, auditStore, vaultStore)
 	usersSvc.SetVaultDirRemover(fsMgr)
+	stepUps := orgs.NewStepUps()
+	orgsSvc := orgs.NewService(entStore, vaultStore, accessResolver, stepUps)
+	groupsSvc := groups.NewService(entStore, orgsSvc)
+	orgsSvc.SetRoleResolver(fedResolver)
+	vaultsSvc.SetEnterprise(orgsSvc)
+	usersSvc.SetBeforeErase(orgsSvc.BeforeErase)
 
 	// Account feed (SPEC-LIVROS §3): one SSE stream per account, fed by
 	// every service that changes vaults, notes, memberships or sessions.
 	broker := feed.NewBroker(feed.DefaultConfig(), feed.VaultsDirectory{Source: vaultsSvc}, authSvc.Check, zlog)
 	authSvc.SetSessionListener(broker)
+	broker.SetInvalidator(accessResolver)
+	orgsSvc.SetNotifier(broker)
+	groupsSvc.SetNotifier(broker)
 	vaultsSvc.SetFeedDeps(noteStore, pg.NewFederationStore(pool), cfg.publicBaseURL, broker)
 	membersSvc.SetFeed(broker)
 	rolesSvc.SetFeed(broker)
@@ -639,7 +659,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		return isMirrorLate != nil && isMirrorLate(ctx, v)
 	})
 	agentSvc.SetBookLister(func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
-		vs, err := vaultStore.ListForUser(ctx, userID)
+		vs, err := orgsSvc.Accessible(ctx, userID)
 		ids := make([]uuid.UUID, 0, len(vs))
 		for _, v := range vs {
 			ids = append(ids, v.ID)
@@ -760,6 +780,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	notesSvc.SetFollowerCheck(federationSvc.IsFollowerVault)
 	isMirror = federationSvc.IsMirrorVault
 	isMirrorLate = federationSvc.IsMirrorVault
+	orgsSvc.SetMirrorCheck(federationSvc.IsMirrorVault)
 	federationSvc.SetControlPlane(federation.ControlPlaneDeps{
 		States:     pg.NewControlStateStore(pool),
 		Replicated: pg.NewReplicatedControlStore(pool),
@@ -816,6 +837,8 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		PublicBaseURL: cfg.publicBaseURL,
 		Feed:          broker,
 	})
+	invitesSvc.SetNotifier(broker)
+	invitesSvc.SetPendingLister(inviteStore)
 
 	faviconSvc, err := favicons.NewService(cfg.faviconCacheDir, zlog)
 	if err != nil {
@@ -896,6 +919,11 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		},
 	)
 	wsHandler.SetLogger(zlog)
+	// Access changes (grants, groups, org roles, memberships) reach the
+	// cache, the account feeds and live sockets within the 5 s budget of
+	// docs/SPEC-ENTERPRISE.md §6.7. The cache stays off until LISTEN is up.
+	accessProp := access.NewPropagator(accessResolver, broker, wsHandler)
+	go pg.ListenAccess(ctx, pool, accessProp, zlog)
 	// ws-ticket carries crdt_epoch; a ticket outliving its note's lineage
 	// is refused at redeem (protocol §12).
 	wsHandler.SetEpochLookup(func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, error) {
@@ -918,7 +946,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 					MaxFileMB:    cfg.maxFileMB,
 				}))
 			},
-			invites.NewHandlers(invitesSvc).RegisterPublic,
+			invites.NewHandlers(invitesSvc).WithOptionalAuth(auth.Optional(authSvc)).RegisterPublic,
 			federation.NewHandlers(federationSvc, fedResolver).RegisterPublic,
 			federation.NewRelayHandlers(federationSvc, relayLinks, zlog).Register,
 			publishHandlers.Register,
@@ -928,6 +956,8 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		[]func(fiber.Router){
 			users.NewHandlers(usersSvc, authSvc).Register,
 			vaults.NewHandlers(vaultsSvc).Register,
+			orgs.NewHandlers(orgsSvc, authSvc, entStore).Register,
+			groups.NewHandlers(groupsSvc, stepUps).Register,
 			roles.NewHandlers(rolesSvc, fedResolver).Register,
 			members.NewHandlers(membersSvc, fedResolver).Register,
 			audit.NewHandlers(auditStore, fedResolver).Register,
@@ -949,6 +979,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	adminShutdown, err := startAdmin(ctx, cfg, zlog, pool, adminLive{
 		auth: authSvc, users: usersSvc, vaults: vaultsSvc, federation: federationSvc,
 		links: relayLinks, broker: broker, hub: wsHub,
+		enterprise: &admin.Enterprise{Orgs: orgsSvc, Groups: groupsSvc, Store: entStore},
 	})
 	if err != nil {
 		return nil, nil, nil, err

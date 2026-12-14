@@ -3,6 +3,7 @@
 package domain
 
 import (
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,6 +59,31 @@ type Vault struct {
 	OwnerUserID uuid.UUID
 	CopiedFrom  []byte
 	CreatedAt   time.Time
+
+	// Enterprise (docs/SPEC-ENTERPRISE.md §5, migration 0020). Kind is
+	// standard|personal|group|org ("" reads as standard); OwnerGroupID is
+	// set iff Kind is group; ReadOnly is the book-wide read-only flag
+	// (§6.4); ArchivedAt clamps everyone to ARCHIVE_KEEP (§6.3).
+	Kind         string
+	OwnerGroupID *uuid.UUID
+	ReadOnly     bool
+	ArchivedAt   *time.Time
+}
+
+// Book kinds (docs/SPEC-ENTERPRISE.md §5.1).
+const (
+	KindStandard = "standard"
+	KindPersonal = "personal"
+	KindGroup    = "group"
+	KindOrg      = "org"
+)
+
+// BookKind is v.Kind with the empty value read as standard.
+func (v Vault) BookKind() string {
+	if v.Kind == "" {
+		return KindStandard
+	}
+	return v.Kind
 }
 
 // Role is a named capability set scoped to a single vault. Seed roles
@@ -71,6 +97,35 @@ type Role struct {
 	// MirrorReadOnly marks a role clamped to read-only because the vault
 	// is a mirror on this server: denials answer "mirror_read_only".
 	MirrorReadOnly bool
+	// Access is the enterprise summary of how the role was resolved
+	// (docs/SPEC-ENTERPRISE.md §5.5, §6.6); nil when the resolver that
+	// produced the role does not compute it (federation followers, tests).
+	Access *Access
+}
+
+// Access explains an effective role: the level, every source that
+// contributed (via) and every ceiling that removed something.
+type Access struct {
+	Level    string   `json:"level"` // admin|edit|comment|read
+	ReadOnly bool     `json:"read_only"`
+	Via      []string `json:"via"`
+	Ceilings []string `json:"ceilings"`
+	// Org reports that an organization exists: only then do payloads
+	// carry kind, group and access (§2).
+	Org bool `json:"-"`
+}
+
+// HasCeiling reports whether the named ceiling removed a capability.
+func (a *Access) HasCeiling(name string) bool {
+	if a == nil {
+		return false
+	}
+	for _, c := range a.Ceilings {
+		if c == name {
+			return true
+		}
+	}
+	return false
 }
 
 // MirrorCapabilities is everything a role may keep on a mirror vault.
@@ -84,8 +139,26 @@ func (r Role) ClampToMirror() Role {
 			clamped = append(clamped, c)
 		}
 	}
+	cut := len(clamped) < len(r.Capabilities)
 	r.Capabilities = clamped
 	r.MirrorReadOnly = true
+	if r.Access != nil {
+		// The access summary is shared with the resolver's cache: copy.
+		a := *r.Access
+		a.Ceilings = append([]string(nil), a.Ceilings...)
+		if cut && !a.HasCeiling("mirror") {
+			a.Ceilings = append(a.Ceilings, "mirror")
+			sort.Strings(a.Ceilings)
+		}
+		a.ReadOnly = clamped.Has(CapNoteRead) && !clamped.Has(CapNoteEdit)
+		if a.Level != "none" {
+			a.Level = "read"
+			if !clamped.Has(CapNoteRead) {
+				a.Level = "none"
+			}
+		}
+		r.Access = &a
+	}
 	return r
 }
 
@@ -95,6 +168,8 @@ type Member struct {
 	UserID   uuid.UUID
 	RoleID   uuid.UUID
 	JoinedAt time.Time
+	// InvitedBy is who invited the member (LUMI-21); nil when unknown.
+	InvitedBy *uuid.UUID
 }
 
 // Invite is a one-shot or limited-use registration/join token.
@@ -109,6 +184,23 @@ type Invite struct {
 	ExpiresAt     time.Time
 	CreatedAt     time.Time
 	RevokedAt     *time.Time
+	// InviteeUserID addresses the invite to one account (LUMI-26): only
+	// that account may accept it. nil for link invites.
+	InviteeUserID *uuid.UUID
+}
+
+// PendingInvite is an invite addressed to the reader (LUMI-26).
+type PendingInvite struct {
+	Token           string
+	VaultID         uuid.UUID
+	VaultName       string
+	VaultSlug       string
+	RoleID          uuid.UUID
+	RoleName        string
+	InviterUserID   uuid.UUID
+	InviterUsername string
+	ExpiresAt       time.Time
+	CreatedAt       time.Time
 }
 
 // Note is metadata for a markdown file inside a vault. ID is the filename
@@ -309,6 +401,28 @@ const (
 	ActionMirrorIntegrity           = "mirror.integrity"            // mirror: an integrity pass rewrote files
 	ActionPublishEnable             = "publish.enable"
 	ActionPublishDisable            = "publish.disable"
+
+	// Enterprise (docs/SPEC-ENTERPRISE.md §16.1).
+	ActionOrgCreate          = "org.create"
+	ActionOrgUpdate          = "org.update"
+	ActionOrgDelete          = "org.delete"
+	ActionOrgMemberRole      = "org.member_role"
+	ActionOrgSelfAdd         = "org.self_add"
+	ActionGroupCreate        = "group.create"
+	ActionGroupUpdate        = "group.update"
+	ActionGroupDelete        = "group.delete"
+	ActionGroupReparent      = "group.reparent"
+	ActionGroupSelfJoin      = "group.self_join"
+	ActionGroupMemberAdd     = "group.member_add"
+	ActionGroupMemberRemove  = "group.member_remove"
+	ActionGroupMemberRole    = "group.member_role"
+	ActionGrantCreate        = "grant.create"
+	ActionGrantUpdate        = "grant.update"
+	ActionGrantDelete        = "grant.delete"
+	ActionVaultKindChange    = "vault.kind_change"
+	ActionVaultReadOnly      = "vault.read_only"
+	ActionVaultOwnerAutoMove = "vault.owner_auto_transfer"
+	ActionAuthStepUp         = "auth.step_up"
 )
 
 // Federation binds a vault to a peer server (v3 F1). On the home server the

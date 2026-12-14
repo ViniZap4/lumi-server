@@ -147,17 +147,43 @@ func (s *Subscriber) apply(vaultID uuid.UUID, acc VaultAccess, ok bool, reason s
 	prev, had := s.vaults[vaultID]
 	switch {
 	case ok:
-		if had && prev.Role == acc.Role && prev.CanEdit == acc.CanEdit {
+		if had && prev.Role == acc.Role && prev.CanEdit == acc.CanEdit && prev.Access.equal(acc.Access) {
 			return
 		}
 		acc.VaultID = vaultID
 		s.vaults[vaultID] = acc
-		s.enqueueLocked(frame{EventVaultAccess, mustJSON(accessPayload{VaultID: vaultID, Role: acc.Role, CanEdit: acc.CanEdit})})
+		s.enqueueLocked(frame{EventVaultAccess, mustJSON(accessPayload{VaultID: vaultID, Role: acc.Role, CanEdit: acc.CanEdit, Access: acc.Access})})
 	case had:
 		delete(s.vaults, vaultID)
 		delete(s.heads, vaultID)
 		delete(s.sent, vaultID)
 		s.enqueueLocked(frame{EventVaultRevoked, mustJSON(revokedPayload{VaultID: vaultID, Reason: reason})})
+	}
+}
+
+// notice queues a vault.access carrying reason and actor when the vault is
+// readable on this stream.
+func (s *Subscriber) notice(vaultID uuid.UUID, reason string, actor uuid.UUID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.ready || s.ended {
+		return
+	}
+	acc, ok := s.vaults[vaultID]
+	if !ok {
+		return
+	}
+	a := actor
+	s.enqueueLocked(frame{EventVaultAccess, mustJSON(accessPayload{VaultID: vaultID, Role: acc.Role, CanEdit: acc.CanEdit,
+		Access: acc.Access, Reason: reason, Actor: &a})})
+}
+
+// sendReady queues f once hello went out.
+func (s *Subscriber) sendReady(f frame) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ready && !s.ended {
+		s.enqueueLocked(f)
 	}
 }
 

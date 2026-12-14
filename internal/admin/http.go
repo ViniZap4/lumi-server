@@ -59,6 +59,8 @@ type HTTP struct {
 	StartedAt      time.Time
 	Log            zerolog.Logger
 	AppName        string
+	// Enterprise adds the organization routes (nil: not mounted).
+	Enterprise *Enterprise
 }
 
 type ctxKey int
@@ -133,6 +135,7 @@ func (h *HTTP) App() *fiber.App {
 	v1.Get("/tokens", h.listTokens)
 	v1.Delete("/tokens/:id", h.revokeToken)
 	v1.Get("/audit", h.audit)
+	h.registerEnterprise(v1)
 	// Unknown /admin/v1 paths answer 404 only after authentication, so
 	// the route table is not discoverable without a token.
 	v1.Use(func(c *fiber.Ctx) error { return errorJSON(c, fiber.StatusNotFound, "not_found", "") })
@@ -289,6 +292,10 @@ func (h *HTTP) fail(c *fiber.Ctx, err error) error {
 	var ie *InvalidError
 	if errors.As(err, &ie) {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "validation_failed", "field": ie.Field, "detail": ie.Error()})
+	}
+	var coded *domain.CodedError
+	if errors.As(err, &coded) {
+		return errorJSON(c, coded.Status, coded.Code, coded.Detail)
 	}
 	var sole users.SoleAdminError
 	if errors.As(err, &sole) {
@@ -547,6 +554,11 @@ type VaultFedJSON struct {
 }
 
 type VaultJSON struct {
+	// Kind, Group and ReadOnly appear only once an organization exists
+	// (docs/SPEC-ENTERPRISE.md §2).
+	Kind             *string       `json:"kind,omitempty"`
+	Group            *VaultRefJSON `json:"group,omitempty"`
+	ReadOnly         *bool         `json:"read_only,omitempty"`
 	ID               uuid.UUID     `json:"id"`
 	Slug             string        `json:"slug"`
 	Name             string        `json:"name"`
@@ -566,6 +578,16 @@ func ToVaultJSON(v Vault) VaultJSON {
 	out := VaultJSON{ID: v.ID, Slug: v.Slug, Name: v.Name, Owner: RefJSON{ID: v.OwnerID, Username: v.OwnerUsername},
 		Members: v.Members, FederatedMembers: v.FederatedMembers, Notes: v.Notes, CRDTBytes: v.CRDTBytes, CreatedAt: ts(v.CreatedAt),
 		HeadSeq: v.HeadSeq, LastChangeAt: tsPtr(v.LastChangeAt), InvitesActive: v.InvitesActive}
+	if v.OrgExists {
+		k, ro := v.Kind, v.ReadOnly
+		if k == "" {
+			k = "standard"
+		}
+		out.Kind, out.ReadOnly = &k, &ro
+		if v.GroupID != nil {
+			out.Group = &VaultRefJSON{ID: *v.GroupID, Slug: v.GroupSlug, Name: v.GroupName}
+		}
+	}
 	if v.FederationRole != nil {
 		out.Federation = &VaultFedJSON{Role: *v.FederationRole, ActiveLinks: v.ActiveFederations,
 			Mode: modeOrReplica(v.FederationMode), Publish: v.Publishing}
@@ -738,7 +760,9 @@ func ToAuditJSON(e domain.AuditEntry) AuditJSON {
 	out := AuditJSON{ID: e.ID, CreatedAt: ts(e.CreatedAt), Action: e.Action, UserID: e.UserID,
 		VaultID: e.VaultID, IP: e.IP, UserAgent: e.UserAgent, Payload: json.RawMessage("null")}
 	if len(e.Payload) > 0 && json.Valid(e.Payload) {
-		out.Payload = json.RawMessage(e.Payload)
+		// No note titles, paths or ids in any admin audit response
+		// (docs/SPEC-ENTERPRISE.md §7.1).
+		out.Payload = StripNoteRefs(e.Payload)
 	}
 	return out
 }

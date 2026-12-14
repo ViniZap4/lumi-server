@@ -621,7 +621,7 @@ func TestVaultsDirectory_FiltersByNoteRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != (VaultAccess{readable, 4, "Viewer", false}) || got[1] != (VaultAccess{editor, 9, "Admin", true}) {
+	if len(got) != 2 || got[0] != (VaultAccess{VaultID: readable, Seq: 4, Role: "Viewer"}) || got[1] != (VaultAccess{VaultID: editor, Seq: 9, Role: "Admin", CanEdit: true}) {
 		t.Fatalf("readable = %+v", got)
 	}
 	if _, ok, _ := d.Access(context.Background(), u, blind); ok {

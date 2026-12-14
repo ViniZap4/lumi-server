@@ -79,6 +79,9 @@ type Service struct {
 	feds    FederationLister
 	baseURL string
 	feed    FeedNotifier
+
+	// Organization layer (docs/SPEC-ENTERPRISE.md); nil = pre-E1.
+	ent Enterprise
 }
 
 func NewService(
@@ -226,6 +229,10 @@ type CreateInput struct {
 	CreatedBy uuid.UUID
 	IP        string
 	UserAgent string
+	// Kind, GroupID and GrantRole: docs/SPEC-ENTERPRISE.md §5.2.
+	Kind      string
+	GroupID   *uuid.UUID
+	GrantRole string
 }
 
 // SlugTakenError is returned when the requested slug collides.
@@ -249,6 +256,16 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Vault, err
 	if name == "" {
 		return domain.Vault{}, fmt.Errorf("%w: name is required", domain.ErrValidation)
 	}
+	kind := domain.KindStandard
+	if s.ent != nil {
+		k, err := s.ent.AuthorizeCreate(ctx, in.CreatedBy, in.Kind, in.GroupID)
+		if err != nil {
+			return domain.Vault{}, err
+		}
+		kind = k
+	} else if in.Kind != "" && in.Kind != domain.KindStandard {
+		return domain.Vault{}, domain.ErrOrgRequired
+	}
 	slug := strings.TrimSpace(in.Slug)
 	if slug == "" {
 		slug = SuggestSlug(name)
@@ -268,6 +285,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Vault, err
 		CreatedBy:   in.CreatedBy,
 		OwnerUserID: in.CreatedBy,
 		CreatedAt:   s.now().UTC(),
+		Kind:        kind,
+	}
+	if kind == domain.KindGroup {
+		row.OwnerGroupID = in.GroupID
 	}
 	created, err := s.repo.Create(ctx, row)
 	if err != nil {
@@ -294,6 +315,12 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Vault, err
 	}); err != nil {
 		_ = s.repo.Delete(ctx, created.ID)
 		return domain.Vault{}, fmt.Errorf("add creator as admin: %w", err)
+	}
+	if s.ent != nil && kind == domain.KindGroup {
+		if err := s.ent.AfterCreate(ctx, created, in.CreatedBy, in.GrantRole); err != nil {
+			_ = s.repo.Delete(ctx, created.ID)
+			return domain.Vault{}, fmt.Errorf("book kind: %w", err)
+		}
 	}
 
 	if _, err := s.fs.EnsureVaultDir(created.Slug); err != nil {
@@ -413,10 +440,10 @@ func (h *Handlers) Register(r fiber.Router) {
 	r.Get("/vaults", h.list)
 	r.Post("/vaults", h.create)
 	r.Get("/vaults/:vault", h.detail)
-	r.Patch("/vaults/:vault",
-		capguard.RequireCapability(h.svc.resolver, domain.CapVaultManage),
-		h.update,
-	)
+	// A name or read_only change needs vault.manage; a kind change alone
+	// needs book.kind (docs/SPEC-ENTERPRISE.md §5.4), checked again in
+	// the service with the kind-specific rules.
+	r.Patch("/vaults/:vault", h.patchGuard, h.update)
 	r.Delete("/vaults/:vault",
 		capguard.RequireCapability(h.svc.resolver, domain.CapVaultManage),
 		h.delete,
@@ -477,10 +504,27 @@ type vaultViewDTO struct {
 	// (badge "Espelho de <home> · somente leitura"); federation.home_url
 	// names the home.
 	Mirror bool `json:"mirror"`
+	// Enterprise fields (docs/SPEC-ENTERPRISE.md §5.5): only once an
+	// organization exists (§2).
+	Kind   *string    `json:"kind,omitempty"`
+	Group  *GroupRef  `json:"group,omitempty"`
+	Access *AccessDTO `json:"access,omitempty"`
 }
 
 func toViewDTO(v View) vaultViewDTO {
+	var kind *string
+	var access *AccessDTO
+	var group *GroupRef
+	if e := v.Enterprise; e != nil {
+		k := e.Kind
+		kind, group = &k, e.Group
+		a := e.Access
+		access = &a
+	}
 	return vaultViewDTO{
+		Kind:       kind,
+		Group:      group,
+		Access:     access,
 		vaultDTO:   toDTO(v.Vault),
 		Head:       v.Head,
 		Role:       v.Role.Name,
@@ -513,8 +557,11 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 }
 
 type createReq struct {
-	Name string `json:"name"`
-	Slug string `json:"slug,omitempty"`
+	Name      string     `json:"name"`
+	Slug      string     `json:"slug,omitempty"`
+	Kind      string     `json:"kind,omitempty"`
+	GroupID   *uuid.UUID `json:"group_id,omitempty"`
+	GrantRole string     `json:"grant_role,omitempty"`
 }
 
 func (h *Handlers) create(c *fiber.Ctx) error {
@@ -529,6 +576,9 @@ func (h *Handlers) create(c *fiber.Ctx) error {
 	v, err := h.svc.Create(c.UserContext(), CreateInput{
 		Name:      req.Name,
 		Slug:      req.Slug,
+		Kind:      req.Kind,
+		GroupID:   req.GroupID,
+		GrantRole: req.GrantRole,
 		CreatedBy: u.ID,
 		IP:        c.IP(),
 		UserAgent: string(c.Request().Header.UserAgent()),
@@ -570,7 +620,30 @@ func (h *Handlers) detail(c *fiber.Ctx) error {
 }
 
 type updateReq struct {
-	Name string `json:"name"`
+	Name      string     `json:"name"`
+	Kind      *string    `json:"kind"`
+	GroupID   *uuid.UUID `json:"group_id"`
+	ReadOnly  *bool      `json:"read_only"`
+	GrantRole string     `json:"grant_role"`
+}
+
+// patchGuard is the capability middleware of PATCH /api/vaults/:vault: a
+// body that only changes kind/group_id needs book.kind, anything else
+// vault.manage (as before E1).
+func (h *Handlers) patchGuard(c *fiber.Ctx) error {
+	var keys map[string]json.RawMessage
+	_ = json.Unmarshal(c.Body(), &keys)
+	kindOnly := len(keys) > 0
+	for k := range keys {
+		if k != "kind" && k != "group_id" && k != "grant_role" {
+			kindOnly = false
+		}
+	}
+	cp := domain.CapVaultManage
+	if kindOnly {
+		cp = domain.CapBookKind
+	}
+	return capguard.RequireCapability(h.svc.resolver, cp)(c)
 }
 
 func (h *Handlers) update(c *fiber.Ctx) error {
@@ -586,8 +659,16 @@ func (h *Handlers) update(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
 	}
-	if err := h.svc.UpdateName(c.UserContext(), vaultID, req.Name, u.ID, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
-		return mapErr(c, err)
+	ep := EnterprisePatch{Kind: req.Kind, GroupID: req.GroupID, ReadOnly: req.ReadOnly, GrantRole: req.GrantRole}
+	if !ep.Empty() {
+		if err := h.svc.PatchEnterprise(c.UserContext(), vaultID, u.ID, ep, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
+			return mapErr(c, err)
+		}
+	}
+	if req.Name != "" || ep.Empty() {
+		if err := h.svc.UpdateName(c.UserContext(), vaultID, req.Name, u.ID, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
+			return mapErr(c, err)
+		}
 	}
 	v, err := h.svc.GetView(c.UserContext(), u.ID, vaultID)
 	if err != nil {
@@ -612,6 +693,9 @@ func (h *Handlers) delete(c *fiber.Ctx) error {
 }
 
 func mapErr(c *fiber.Ctx, err error) error {
+	if r, ok := enterpriseErr(c, err); ok {
+		return r
+	}
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return c.Status(http.StatusNotFound).JSON(fiber.Map{"error": "not_found"})

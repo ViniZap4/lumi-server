@@ -33,6 +33,9 @@ const (
 	EventVaultRevoked = "vault.revoked"
 	EventSessionEnded = "session.ended"
 	EventReconnect    = "reconnect"
+	// EventNotice is an account notice with no vault access change
+	// (docs/SPEC-ENTERPRISE.md §4.3 group self-join to group owners).
+	EventNotice = "notice"
 )
 
 // Protocol is the feed protocol version announced in hello.
@@ -58,6 +61,37 @@ type VaultAccess struct {
 	Seq     int64
 	Role    string
 	CanEdit bool
+	// Access is the enterprise access summary (docs/SPEC-ENTERPRISE.md
+	// §5.5); nil without an organization, so payloads stay as before.
+	Access *AccessSummary
+}
+
+// AccessSummary is the "access" object of vault.access (§5.5).
+type AccessSummary struct {
+	Level    string   `json:"level"`
+	ReadOnly bool     `json:"read_only"`
+	Via      []string `json:"via"`
+	Ceilings []string `json:"ceilings"`
+}
+
+func (a *AccessSummary) equal(b *AccessSummary) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if a.Level != b.Level || a.ReadOnly != b.ReadOnly || len(a.Via) != len(b.Via) || len(a.Ceilings) != len(b.Ceilings) {
+		return false
+	}
+	for i := range a.Via {
+		if a.Via[i] != b.Via[i] {
+			return false
+		}
+	}
+	for i := range a.Ceilings {
+		if a.Ceilings[i] != b.Ceilings[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // Directory answers what a user may read. Implementations must apply the
@@ -144,6 +178,7 @@ type Broker struct {
 	users  map[uuid.UUID]map[*Subscriber]struct{}
 	opens  map[uuid.UUID]*bucket
 	closed bool
+	inv    Invalidator
 }
 
 // NewBroker starts the broker's resolver worker. check may be nil
@@ -328,6 +363,9 @@ func (b *Broker) VaultUpdated(vaultID uuid.UUID, fields ...string) {
 
 // VaultDeleted revokes the vault on every stream that could read it.
 func (b *Broker) VaultDeleted(vaultID uuid.UUID) {
+	if inv := b.invalidator(); inv != nil {
+		inv.InvalidateVault(vaultID)
+	}
 	for _, subs := range b.allSubs() {
 		for _, s := range subs {
 			s.apply(vaultID, VaultAccess{}, false, ReasonDeleted)
@@ -335,11 +373,37 @@ func (b *Broker) VaultDeleted(vaultID uuid.UUID) {
 	}
 }
 
+// Invalidator drops cached access answers before the feed re-resolves
+// (*access.Resolver): a service's publication must never be answered from
+// a cache entry older than the change it announces.
+type Invalidator interface {
+	InvalidateMember(vaultID, userID uuid.UUID)
+	InvalidateVault(vaultID uuid.UUID)
+}
+
+// SetInvalidator wires the access cache; nil disables.
+func (b *Broker) SetInvalidator(inv Invalidator) {
+	b.mu.Lock()
+	b.inv = inv
+	b.mu.Unlock()
+}
+
+func (b *Broker) invalidator() Invalidator {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.inv
+}
+
 // AccessChanged re-resolves vault access for the given users (member
 // added/removed/re-roled, invite accepted, ownership transferred, vault
 // created or copied for them) and emits vault.access / vault.revoked.
 func (b *Broker) AccessChanged(vaultID uuid.UUID, userIDs ...uuid.UUID) {
 	users := append([]uuid.UUID(nil), userIDs...)
+	if inv := b.invalidator(); inv != nil {
+		for _, u := range users {
+			inv.InvalidateMember(vaultID, u)
+		}
+	}
 	b.submit(func(ctx context.Context) {
 		for _, u := range users {
 			b.resolveFor(ctx, u, vaultID, b.subsOf(u))
@@ -350,11 +414,64 @@ func (b *Broker) AccessChanged(vaultID uuid.UUID, userIDs ...uuid.UUID) {
 // VaultAccessChanged re-resolves vault access for every connected user
 // (role capabilities edited, federation control state applied).
 func (b *Broker) VaultAccessChanged(vaultID uuid.UUID) {
+	if inv := b.invalidator(); inv != nil {
+		inv.InvalidateVault(vaultID)
+	}
 	b.submit(func(ctx context.Context) {
 		for u, subs := range b.allSubs() {
 			b.resolveFor(ctx, u, vaultID, subs)
 		}
 	})
+}
+
+// AccessRecheckAll re-resolves every stream's readable set (organization
+// or group tree changes, docs/SPEC-ENTERPRISE.md §6.7).
+func (b *Broker) AccessRecheckAll() {
+	b.submit(func(ctx context.Context) {
+		for _, subs := range b.allSubs() {
+			for _, s := range subs {
+				b.recheck(ctx, s)
+			}
+		}
+	})
+}
+
+// Notice sends users a vault.access event carrying a reason and the actor
+// (org self-add, group self-join; docs/SPEC-ENTERPRISE.md §7.3, §4.3),
+// on the streams that can read the vault. Their access is unchanged.
+func (b *Broker) Notice(vaultID uuid.UUID, users []uuid.UUID, reason string, actor uuid.UUID) {
+	for _, u := range users {
+		for _, s := range b.subsOf(u) {
+			s.notice(vaultID, reason, actor)
+		}
+	}
+}
+
+// PendingInvite tells the invitee about an invite addressed to them
+// (SPEC-LIVROS-SERVIDORES §4 gap 3): a vault.access event with
+// pending:true. The vault does not join the readable set; it does once
+// the invite is accepted.
+func (b *Broker) PendingInvite(user, vaultID uuid.UUID, role string, inviter uuid.UUID) {
+	a := inviter
+	data := mustJSON(accessPayload{VaultID: vaultID, Role: role, Pending: true, Reason: "invite", Actor: &a})
+	for _, s := range b.subsOf(user) {
+		s.sendReady(frame{EventVaultAccess, data})
+	}
+}
+
+// UserNotice sends users a notice event {reason, ...fields}.
+func (b *Broker) UserNotice(users []uuid.UUID, reason string, fields map[string]any) {
+	payload := map[string]any{}
+	for k, v := range fields {
+		payload[k] = v
+	}
+	payload["reason"] = reason
+	data := mustJSON(payload)
+	for _, u := range users {
+		for _, s := range b.subsOf(u) {
+			s.sendReady(frame{EventNotice, data})
+		}
+	}
 }
 
 // SessionEnded ends every stream opened with token (logout).
@@ -455,9 +572,13 @@ type headPayload struct {
 }
 
 type accessPayload struct {
-	VaultID uuid.UUID `json:"vault_id"`
-	Role    string    `json:"role"`
-	CanEdit bool      `json:"can_edit"`
+	VaultID uuid.UUID      `json:"vault_id"`
+	Role    string         `json:"role"`
+	CanEdit bool           `json:"can_edit"`
+	Access  *AccessSummary `json:"access,omitempty"`
+	Pending bool           `json:"pending,omitempty"`
+	Reason  string         `json:"reason,omitempty"`
+	Actor   *uuid.UUID     `json:"actor,omitempty"`
 }
 
 type updatedPayload struct {

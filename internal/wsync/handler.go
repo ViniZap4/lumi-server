@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -129,6 +130,65 @@ type Handler struct {
 	epochOf        EpochLookup
 	tickets        *TicketStore
 	log            zerolog.Logger
+
+	// kicks wake live sockets for an immediate re-authorisation (access
+	// revoked: docs/SPEC-ENTERPRISE.md §6.7, within 5 s).
+	kickMu sync.Mutex
+	kicks  map[*kick]struct{}
+}
+
+type kick struct {
+	user, vault uuid.UUID
+	ch          chan struct{}
+}
+
+func (k *kick) fire() {
+	select {
+	case k.ch <- struct{}{}:
+	default:
+	}
+}
+
+func (h *Handler) addKick(user, vault uuid.UUID) *kick {
+	k := &kick{user: user, vault: vault, ch: make(chan struct{}, 1)}
+	h.kickMu.Lock()
+	if h.kicks == nil {
+		h.kicks = map[*kick]struct{}{}
+	}
+	h.kicks[k] = struct{}{}
+	h.kickMu.Unlock()
+	return k
+}
+
+func (h *Handler) dropKick(k *kick) {
+	h.kickMu.Lock()
+	delete(h.kicks, k)
+	h.kickMu.Unlock()
+}
+
+func (h *Handler) fireWhere(match func(*kick) bool) {
+	h.kickMu.Lock()
+	defer h.kickMu.Unlock()
+	for k := range h.kicks {
+		if match(k) {
+			k.fire()
+		}
+	}
+}
+
+// RevalidateUser re-authorises every live socket of the user now.
+func (h *Handler) RevalidateUser(userID uuid.UUID) {
+	h.fireWhere(func(k *kick) bool { return k.user == userID })
+}
+
+// RevalidateVault re-authorises every live socket on the vault now.
+func (h *Handler) RevalidateVault(vaultID uuid.UUID) {
+	h.fireWhere(func(k *kick) bool { return k.vault == vaultID })
+}
+
+// RevalidateAll re-authorises every live socket now.
+func (h *Handler) RevalidateAll() {
+	h.fireWhere(func(*kick) bool { return true })
 }
 
 // NewHandler constructs a Handler. resolver is the capguard resolver
@@ -235,6 +295,9 @@ func (h *Handler) authorizeUser(ctx context.Context, uid, vaultID uuid.UUID, not
 	if !role.Capabilities.Has(need) {
 		if role.MirrorReadOnly {
 			return &rejection{CloseForbidden, "mirror_read_only"}
+		}
+		if !readOnly && role.Access != nil && role.Access.HasCeiling("read_only_book") && role.Capabilities.Has(domain.CapNoteRead) {
+			return &rejection{CloseForbidden, "read_only_book"}
 		}
 		return &rejection{CloseForbidden, "capability_missing"}
 	}
@@ -435,8 +498,8 @@ func (h *Handler) issueTicket(c *fiber.Ctx) error {
 	if rej := h.authorizeUser(c.UserContext(), user.ID, vaultID, noteID, readOnly); rej != nil {
 		switch rej.code {
 		case CloseForbidden:
-			if rej.reason == "mirror_read_only" {
-				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "mirror_read_only"})
+			if rej.reason == "mirror_read_only" || rej.reason == "read_only_book" {
+				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": rej.reason})
 			}
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 		case CloseNotFound:
@@ -601,18 +664,30 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 	// Periodic re-authorisation: a revoked session, removed capability or
 	// deleted note ends the socket with the matching close code.
 	revalDone := make(chan struct{})
+	kk := h.addKick(userID, vaultID)
 	go func() {
 		defer close(revalDone)
-		if RevalidateInterval <= 0 {
-			return
+		defer h.dropKick(kk)
+		var tick <-chan time.Time
+		if RevalidateInterval > 0 {
+			t := time.NewTicker(RevalidateInterval)
+			defer t.Stop()
+			tick = t.C
 		}
-		t := time.NewTicker(RevalidateInterval)
-		defer t.Stop()
 		for {
 			select {
 			case <-sub.Done:
 				return
-			case <-t.C:
+			case <-kk.ch:
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				_, rej := h.authorize(ctx, token, vaultID, noteID, readOnly)
+				cancel()
+				if rej != nil && rej.code != websocket.CloseInternalServerErr {
+					_ = writeCloseCode(c, rej.code, rej.reason)
+					sub.CloseSubscriber()
+					return
+				}
+			case <-tick:
 				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 				_, rej := h.authorize(ctx, token, vaultID, noteID, readOnly)
 				cancel()
