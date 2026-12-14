@@ -458,7 +458,7 @@ func TestPerf_WarmResolveP99(t *testing.T) {
 	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
 	p99 := lat[len(lat)*99/100]
 	t.Logf("warm resolve p99 = %v", p99)
-	if p99 > time.Millisecond {
+	if p99 > time.Millisecond && !raceEnabled {
 		t.Fatalf("warm p99 %v exceeds 1 ms", p99)
 	}
 }
@@ -488,7 +488,7 @@ func TestPerf_MatrixAllUsersAllBooks(t *testing.T) {
 		}
 	}
 	t.Logf("matrix 5000 users × 1000 books: %d rows in %v", rows, best)
-	if best > 300*time.Millisecond {
+	if best > 300*time.Millisecond && !raceEnabled {
 		t.Fatalf("matrix took %v, budget 300 ms", best)
 	}
 }
