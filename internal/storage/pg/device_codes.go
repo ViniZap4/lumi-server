@@ -58,12 +58,12 @@ WHERE requester_ip = $1 AND expires_at > $2 AND state IN ('pending', 'approved',
 }
 
 const deviceCodeCols = `device_code_hash, user_code_hash, client, label, requester_ip, state, interval_s,
-last_poll_at, user_id, COALESCE(approver_ref, ''), COALESCE(root_auth_method, ''), root_expires_at, created_at, expires_at`
+last_poll_at, user_id, COALESCE(approver_ref, ''), COALESCE(root_auth_method, ''), root_expires_at, root_authenticated_at, created_at, expires_at`
 
 func scanDeviceCode(row pgx.Row) (deviceflow.Row, error) {
 	var r deviceflow.Row
 	err := row.Scan(&r.DeviceCodeHash, &r.UserCodeHash, &r.Client, &r.Label, &r.RequesterIP, &r.State, &r.Interval,
-		&r.LastPollAt, &r.UserID, &r.ApproverRef, &r.RootAuthMethod, &r.RootExpiresAt, &r.CreatedAt, &r.ExpiresAt)
+		&r.LastPollAt, &r.UserID, &r.ApproverRef, &r.RootAuthMethod, &r.RootExpiresAt, &r.RootAuthenticatedAt, &r.CreatedAt, &r.ExpiresAt)
 	if err != nil {
 		return deviceflow.Row{}, fmt.Errorf("device codes: get: %w", errMap(err))
 	}
@@ -85,12 +85,13 @@ func (s *DeviceCodeStore) Transition(ctx context.Context, old, next deviceflow.R
 	tag, err := s.pool.Exec(ctx, `
 UPDATE device_codes
    SET state = $2, interval_s = $3, last_poll_at = $4, user_id = $5,
-       approver_ref = NULLIF($6, ''), root_auth_method = NULLIF($7, ''), root_expires_at = $8
+       approver_ref = NULLIF($6, ''), root_auth_method = NULLIF($7, ''), root_expires_at = $8,
+       root_authenticated_at = $12
  WHERE device_code_hash = $1
    AND state = $9 AND interval_s = $10 AND last_poll_at IS NOT DISTINCT FROM $11`,
 		old.DeviceCodeHash, next.State, next.Interval, next.LastPollAt, next.UserID,
 		next.ApproverRef, next.RootAuthMethod, next.RootExpiresAt,
-		old.State, old.Interval, old.LastPollAt)
+		old.State, old.Interval, old.LastPollAt, next.RootAuthenticatedAt)
 	if err != nil {
 		return false, fmt.Errorf("device codes: transition: %w", errMap(err))
 	}

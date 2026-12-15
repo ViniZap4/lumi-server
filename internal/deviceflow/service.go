@@ -61,8 +61,10 @@ type Row struct {
 	ApproverRef    string
 	RootAuthMethod string
 	RootExpiresAt  *time.Time
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
+	// RootAuthenticatedAt is the approver's, inherited by the session.
+	RootAuthenticatedAt *time.Time
+	CreatedAt           time.Time
+	ExpiresAt           time.Time
 }
 
 // Store persists device codes. Only hashes of the codes are stored.
@@ -371,6 +373,8 @@ func (s *Service) issue(ctx context.Context, row Row, ip string) (domain.Session
 		RootAuthMethod: row.RootAuthMethod,
 		ParentRef:      row.ApproverRef,
 		RootExpiresAt:  row.RootExpiresAt,
+
+		RootAuthenticatedAt: row.RootAuthenticatedAt,
 	})
 	if errors.Is(err, domain.ErrTokenExpired) {
 		return domain.Session{}, refuse(400, "expired_token")
@@ -471,8 +475,15 @@ func (s *Service) Deny(ctx context.Context, sess domain.Session, userCode, ip st
 }
 
 func (s *Service) decide(ctx context.Context, sess domain.Session, userCode, ip, op string) error {
+	// Approval and denial happen in the browser or the Apple app only
+	// (§11.1): a TUI or CLI session cannot approve another device.
+	if c := sess.ClientOf(); c != domain.ClientWeb && c != domain.ClientApple {
+		return refuse(403, "client_not_allowed")
+	}
 	if op == "approve" {
-		fresh := s.now().Sub(sess.CreatedAt) <= ApproveFreshness
+		// Fresh means a password/SSO login (inherited by derived
+		// sessions) or a step-up; never the session's own CreatedAt.
+		fresh := auth.FreshlyAuthenticated(sess, s.now())
 		if !fresh && s.cfg.StepUpFresh != nil {
 			fresh = s.cfg.StepUpFresh(sess.Token)
 		}
@@ -506,6 +517,7 @@ func (s *Service) decide(ctx context.Context, sess domain.Session, userCode, ip,
 			next.ApproverRef = auth.SessionRef(sess.Token)
 			next.RootAuthMethod = sess.RootAuthMethodOf()
 			next.RootExpiresAt = sess.RootExpiresAt
+			next.RootAuthenticatedAt = sess.RootAuthenticatedAt
 			action = ActionApprove
 		}
 		moved, err := s.cfg.Store.Transition(ctx, row, next)

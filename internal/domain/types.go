@@ -50,6 +50,10 @@ type Session struct {
 	RootAuthMethod string
 	ParentRef      string
 	RootExpiresAt  *time.Time
+	// RootAuthenticatedAt is when the person last authenticated with a
+	// password or SSO; derived sessions inherit it (nil = unknown, never
+	// fresh). Fresh-authentication gates read it, never CreatedAt.
+	RootAuthenticatedAt *time.Time
 	// Restricted is "" or SessionRestrictedMFAEnrolment (§13.3).
 	Restricted string
 	// StepUpAt is the session's last step-up (§13.4), nil if none.

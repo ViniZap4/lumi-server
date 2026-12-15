@@ -145,7 +145,9 @@ func newHarness() *harness {
 
 // session is a freshly authenticated approving session of user.
 func (h *harness) session(user uuid.UUID) domain.Session {
-	return domain.Session{Token: "tok-" + uuid.NewString(), UserID: user, CreatedAt: h.clock.t, AuthMethod: "password", RootAuthMethod: "password"}
+	at := h.clock.t
+	return domain.Session{Token: "tok-" + uuid.NewString(), UserID: user, CreatedAt: h.clock.t, AuthMethod: "password", RootAuthMethod: "password",
+		Client: domain.ClientWeb, RootAuthenticatedAt: &at}
 }
 
 func code(err error) string {
@@ -449,7 +451,8 @@ func TestDeviceFlow_ApproveNeedsRecentAuth(t *testing.T) {
 	h := newHarness()
 	g, _ := h.svc.Code(ctx, "tui", "", "")
 	old := h.session(uuid.New())
-	old.CreatedAt = h.clock.t.Add(-6 * time.Minute)
+	stale := h.clock.t.Add(-6 * time.Minute)
+	old.CreatedAt, old.RootAuthenticatedAt = stale, &stale
 	if got := code(h.svc.Approve(ctx, old, g.UserCode, "")); got != "reauth_required" {
 		t.Fatalf("stale session: %s", got)
 	}
@@ -503,5 +506,47 @@ func TestTruncateIP(t *testing.T) {
 		if got := TruncateIP(in); got != want {
 			t.Errorf("%q: %q want %q", in, got, want)
 		}
+	}
+}
+
+// TestDeviceFlow_ApproveIgnoresDerivedCreatedAt: a session minted just
+// now by a device link from an old sign-in is not fresh (it inherits
+// root_authenticated_at); CreatedAt never counts.
+func TestDeviceFlow_ApproveIgnoresDerivedCreatedAt(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness()
+	g, _ := h.svc.Code(ctx, "tui", "", "")
+	s := h.session(uuid.New())
+	old := h.clock.t.Add(-2 * time.Hour)
+	s.AuthMethod, s.ParentRef, s.RootAuthenticatedAt = "device_link", "parent", &old
+	if got := code(h.svc.Approve(ctx, s, g.UserCode, "")); got != "reauth_required" {
+		t.Fatalf("derived session: %s", got)
+	}
+	s.RootAuthenticatedAt = nil
+	if got := code(h.svc.Approve(ctx, s, g.UserCode, "")); got != "reauth_required" {
+		t.Fatalf("unknown auth time: %s", got)
+	}
+}
+
+// TestDeviceFlow_DecideOnlyFromWebOrApple (§11.1): a TUI or CLI session
+// can neither approve nor deny a code.
+func TestDeviceFlow_DecideOnlyFromWebOrApple(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness()
+	g, _ := h.svc.Code(ctx, "tui", "", "")
+	for _, c := range []string{domain.ClientTUI, domain.ClientCLI, ""} {
+		s := h.session(uuid.New())
+		s.Client = c
+		if got := code(h.svc.Approve(ctx, s, g.UserCode, "")); got != "client_not_allowed" {
+			t.Fatalf("approve from %q: %s", c, got)
+		}
+		if got := code(h.svc.Deny(ctx, s, g.UserCode, "")); got != "client_not_allowed" {
+			t.Fatalf("deny from %q: %s", c, got)
+		}
+	}
+	s := h.session(uuid.New())
+	s.Client = domain.ClientApple
+	if err := h.svc.Approve(ctx, s, g.UserCode, ""); err != nil {
+		t.Fatalf("apple approve: %v", err)
 	}
 }

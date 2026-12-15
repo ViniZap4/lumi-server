@@ -595,7 +595,7 @@ func (s *Service) AdminUnlink(ctx context.Context, a Actor, user, id uuid.UUID) 
 // ConfirmPrelink is the user accepting a pending pre-link from a session
 // authenticated within 5 minutes (or stepped up).
 func (s *Service) ConfirmPrelink(ctx context.Context, sess domain.Session, steppedUp bool, id uuid.UUID, ip string) error {
-	if !steppedUp && s.now().Sub(sess.CreatedAt) > recentAuth {
+	if !steppedUp && !auth.FreshlyAuthenticated(sess, s.now()) {
 		return fail(http.StatusForbidden, "reauth_required")
 	}
 	if err := s.store.ConfirmIdentity(ctx, sess.UserID, id); err != nil {

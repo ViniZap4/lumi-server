@@ -610,6 +610,9 @@ type Lineage struct {
 	ParentRef      string     // SessionRef of the parent, "" for a root
 	RootExpiresAt  *time.Time // absolute cap inherited from an SSO root
 	Restricted     string     // "" or domain.SessionRestrictedMFAEnrolment (§13.3)
+	// RootAuthenticatedAt is inherited by derived sessions (ParentRef
+	// set); a root session (password or SSO login) is stamped now.
+	RootAuthenticatedAt *time.Time
 }
 
 // LineageFrom is the lineage a session derived from parent inherits:
@@ -620,7 +623,29 @@ func LineageFrom(parent domain.Session, method string) Lineage {
 		RootAuthMethod: parent.RootAuthMethodOf(),
 		ParentRef:      SessionRef(parent.Token),
 		RootExpiresAt:  parent.RootExpiresAt,
+
+		RootAuthenticatedAt: parent.RootAuthenticatedAt,
 	}
+}
+
+// FreshAuthWindow is how recent an authentication must be for
+// fresh-authentication gates (§10.2, §11.3, §13.4).
+const FreshAuthWindow = 5 * time.Minute
+
+// FreshlyAuthenticated reports whether the person behind sess signed in
+// with a password or SSO (root_authenticated_at, inherited by derived
+// sessions) or stepped up within FreshAuthWindow. CreatedAt never
+// counts: redeeming a device link mints a new session, not a new proof.
+func FreshlyAuthenticated(sess domain.Session, now time.Time) bool {
+	if sess.Restricted != "" {
+		return false
+	}
+	if t := sess.RootAuthenticatedAt; t != nil {
+		if age := now.Sub(*t); age > -time.Second && age < FreshAuthWindow {
+			return true
+		}
+	}
+	return StepUpFresh(&sess, now)
 }
 
 func capExpiry(t time.Time, root *time.Time) time.Time {
@@ -651,6 +676,12 @@ func (s *Service) IssueSessionWithLineage(ctx context.Context, userID uuid.UUID,
 		ParentRef:      lin.ParentRef,
 		RootExpiresAt:  lin.RootExpiresAt,
 		Restricted:     lin.Restricted,
+
+		RootAuthenticatedAt: lin.RootAuthenticatedAt,
+	}
+	if lin.ParentRef == "" && lin.RootAuthenticatedAt == nil {
+		t := now
+		sess.RootAuthenticatedAt = &t
 	}
 	if sess.AuthMethod == "" {
 		sess.AuthMethod = "password"

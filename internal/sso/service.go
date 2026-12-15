@@ -45,7 +45,6 @@ const (
 	LinkTicketTTL     = 10 * time.Minute
 	MaxLiveStates     = 1000
 	DefaultSSOSession = 7 * 24 * time.Hour
-	recentAuth        = 5 * time.Minute
 )
 
 // Error is a refusal with a §9.11 code.
@@ -213,6 +212,7 @@ type StartInput struct {
 	ReturnTo  string
 	IP        string
 	link      *uuid.UUID
+	linkRef   string
 }
 
 // StartResult is where to send the browser and the binding cookie value.
@@ -310,7 +310,7 @@ func (s *Service) Start(ctx context.Context, id uuid.UUID, in StartInput) (Start
 	st := State{
 		StateHash: hash, ProviderID: p.ID, Audience: "app", Nonce: nonce, PKCEVerifierEnc: enc,
 		BrowserBindingHash: sha(binding), ReturnTo: in.ReturnTo, Client: in.Client,
-		ClientChallenge: in.Challenge, LinkUserID: in.link, CreatedAt: now, ExpiresAt: now.Add(StateTTL),
+		ClientChallenge: in.Challenge, LinkUserID: in.link, LinkSessionRef: in.linkRef, CreatedAt: now, ExpiresAt: now.Add(StateTTL),
 	}
 	if err := s.store.CreateState(ctx, st, MaxLiveStates); err != nil {
 		if errors.Is(err, domain.ErrRateLimited) {
@@ -350,12 +350,13 @@ func (s *Service) Start(ctx context.Context, id uuid.UUID, in StartInput) (Start
 const linkStartTTL = 60 * time.Second
 
 type pendingLink struct {
-	user      uuid.UUID
-	provider  uuid.UUID
-	client    string
-	challenge string
-	returnTo  string
-	expires   time.Time
+	user       uuid.UUID
+	sessionRef string
+	provider   uuid.UUID
+	client     string
+	challenge  string
+	returnTo   string
+	expires    time.Time
 }
 
 // LinkStart is POST /api/auth/sso/:id/link-start: a signed-in session
@@ -364,7 +365,7 @@ type pendingLink struct {
 // browser navigation cannot send the session header (§10.2). The
 // binding lives in memory: a restart only asks the user to start again.
 func (s *Service) LinkStart(ctx context.Context, sess domain.Session, steppedUp bool, id uuid.UUID, in StartInput) (string, error) {
-	if !steppedUp && s.now().Sub(sess.CreatedAt) > recentAuth {
+	if !steppedUp && !auth.FreshlyAuthenticated(sess, s.now()) {
 		return "", fail(http.StatusForbidden, "reauth_required")
 	}
 	if !s.ReturnToAllowed(in.Client, in.ReturnTo) {
@@ -391,7 +392,7 @@ func (s *Service) LinkStart(ctx context.Context, sess domain.Session, steppedUp 
 		s.linkMu.Unlock()
 		return "", fail(http.StatusTooManyRequests, "rate_limited")
 	}
-	s.links[sha(tok)] = pendingLink{user: sess.UserID, provider: id, client: in.Client, challenge: in.Challenge, returnTo: in.ReturnTo, expires: now.Add(linkStartTTL)}
+	s.links[sha(tok)] = pendingLink{user: sess.UserID, sessionRef: auth.SessionRef(sess.Token), provider: id, client: in.Client, challenge: in.Challenge, returnTo: in.ReturnTo, expires: now.Add(linkStartTTL)}
 	s.linkMu.Unlock()
 	return strings.TrimRight(s.opts.PublicBaseURL, "/") + "/api/auth/sso/" + id.String() + "/start?link=" + url.QueryEscape(tok), nil
 }
@@ -407,7 +408,7 @@ func (s *Service) StartLink(ctx context.Context, id uuid.UUID, token, ip string)
 		return StartResult{}, fail(http.StatusBadRequest, "sso_state_invalid")
 	}
 	uid := pl.user
-	return s.Start(ctx, id, StartInput{Client: pl.client, Challenge: pl.challenge, ReturnTo: pl.returnTo, IP: ip, link: &uid})
+	return s.Start(ctx, id, StartInput{Client: pl.client, Challenge: pl.challenge, ReturnTo: pl.returnTo, IP: ip, link: &uid, linkRef: pl.sessionRef})
 }
 
 // ---- callback ------------------------------------------------------------------
@@ -639,6 +640,14 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 		}
 	}
 	out := Resolve(rules, Identity{Issuer: id.Issuer, Subject: id.Subject, Email: id.Email, EmailVerified: id.EmailVerified, XmsEdov: id.XmsEdov}, linked, accounts, linkUser)
+	if st.LinkUserID != nil && out.Outcome != "link" {
+		// A link flow never signs anyone in: an identity already linked
+		// to this account is a no-op, anything else is in use.
+		if out.Outcome == "login" && out.User == linkUser {
+			return back("sso_linked=1"), nil
+		}
+		return refuse("identity_in_use", "identity_in_use")
+	}
 
 	switch out.Outcome {
 	case "login":
@@ -650,17 +659,25 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 		s.record(ctx, &uid, ActionLogin, map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}, ip)
 		return s.handoff(ctx, p, st, uid)
 	case "link":
-		uid := uuid.MustParse(out.User)
-		now := s.now().UTC()
-		err := s.store.LinkIdentity(ctx, IdentityRow{UserID: uid, ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, ConfirmedAt: &now, LastLoginAt: &now})
-		if errors.Is(err, domain.ErrConflict) {
-			return refuse("identity_in_use", "identity_in_use")
+		// Never link here (link CSRF): the browser that came back may not
+		// belong to the person who started the link. Park the identity;
+		// the initiating session completes it with its PKCE verifier
+		// (POST /api/auth/sso/link/complete, §10.2).
+		if st.LinkSessionRef == "" {
+			return refuse("sso_state_invalid", "link_without_session")
 		}
+		code, err := randomToken(32)
 		if err != nil {
 			return "", err
 		}
-		s.record(ctx, &uid, ActionLink, map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}, ip)
-		return back("sso_linked=1"), nil
+		if err := s.store.CreatePendingLink(ctx, PendingLink{
+			CodeHash: sha(code), ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject,
+			UserID: uuid.MustParse(out.User), SessionRef: st.LinkSessionRef, ClientChallenge: st.ClientChallenge,
+			ExpiresAt: s.now().UTC().Add(LinkTicketTTL),
+		}); err != nil {
+			return "", err
+		}
+		return back("sso_link=" + code), nil
 	case "link_confirm_required":
 		ticket, _ := randomToken(32)
 		err := s.store.CreateLinkTicket(ctx, LinkTicket{
@@ -693,13 +710,22 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 }
 
 func (s *Service) handoff(ctx context.Context, p ProviderRow, st State, uid uuid.UUID) (string, error) {
-	// TODO(enterprise E4, §13.3/T22): before issuing the handoff, ask a
-	// lumi factor unless mfa.SSOSatisfiesMFA(trust_idp_mfa, amr) holds
-	// (and always for admin-audience panel logins, §9.10) when the user
-	// has a factor or the MFA policy requires one. Needs the ID token's
-	// amr in identity and an MFA challenge that carries the SSO lineage
-	// (auth method, root deadline) through to the session it issues;
-	// CompleteMFALogin today issues a password-lineage session.
+	// MFA (§13.3, T22): an SSO login never skips a lumi factor. Until
+	// the MFA challenge can carry the SSO lineage, an account with a
+	// factor (or one the policy requires) is refused here and signs in
+	// with its password and factor instead.
+	challenged, enrol, err := s.auth.SSOMFAState(ctx, uid)
+	if err != nil {
+		return "", err
+	}
+	if challenged || enrol {
+		code := "mfa_required_use_password"
+		if enrol {
+			code = "mfa_enrolment_required"
+		}
+		s.record(ctx, &uid, ActionLoginFailed, map[string]any{"provider": p.Slug, "reason": code}, "")
+		return st.ReturnTo + "#sso_error=" + code, nil
+	}
 	code, err := s.auth.IssueSSOHandoff(ctx, uid, st.ClientChallenge, "sso:"+p.Slug, s.now().UTC().Add(s.SSOSessionTTL(ctx)))
 	if err != nil {
 		return "", err
@@ -841,6 +867,12 @@ func (s *Service) LinkConfirm(ctx context.Context, in LinkConfirmInput) (domain.
 	if u.ID != t.UserID {
 		return domain.Session{}, invalid
 	}
+	// The password alone never skips a lumi factor (§13.3, T22).
+	if challenged, enrol, err := s.auth.SSOMFAState(ctx, u.ID); err != nil {
+		return domain.Session{}, err
+	} else if challenged || enrol {
+		return domain.Session{}, fail(http.StatusForbidden, "mfa_required_use_password")
+	}
 	now := s.now().UTC()
 	if err := s.store.LinkIdentity(ctx, IdentityRow{UserID: u.ID, ProviderID: p.ID, Issuer: t.Issuer, Subject: t.Subject, ConfirmedAt: &now, LastLoginAt: &now}); err != nil {
 		if errors.Is(err, domain.ErrConflict) {
@@ -899,5 +931,38 @@ func (s *Service) Unlink(ctx context.Context, user, id uuid.UUID, ip string) err
 		return err
 	}
 	s.record(ctx, &user, ActionUnlink, map[string]any{"identity": id.String()}, ip)
+	return nil
+}
+
+// CompleteLink is POST /api/auth/sso/link/complete: the session that
+// started the link redeems the code from the callback with its PKCE
+// verifier; only then is the identity linked (§10.2, link CSRF).
+func (s *Service) CompleteLink(ctx context.Context, sess domain.Session, code, verifier, ip string) error {
+	invalid := fail(http.StatusBadRequest, "sso_link_invalid")
+	if code == "" || len(code) > 256 {
+		return invalid
+	}
+	l, err := s.store.ConsumePendingLink(ctx, sha(code))
+	if err != nil || !l.ExpiresAt.After(s.now()) {
+		return invalid
+	}
+	if subtle.ConstantTimeCompare([]byte(l.SessionRef), []byte(auth.SessionRef(sess.Token))) != 1 ||
+		l.UserID != sess.UserID ||
+		subtle.ConstantTimeCompare([]byte(pkceS256(verifier)), []byte(l.ClientChallenge)) != 1 {
+		return invalid
+	}
+	p, err := s.usable(ctx, l.ProviderID)
+	if err != nil {
+		return err
+	}
+	now := s.now().UTC()
+	if err := s.store.LinkIdentity(ctx, IdentityRow{UserID: l.UserID, ProviderID: p.ID, Issuer: l.Issuer, Subject: l.Subject, ConfirmedAt: &now, LastLoginAt: &now}); err != nil {
+		if errors.Is(err, domain.ErrConflict) {
+			return fail(http.StatusConflict, "identity_in_use")
+		}
+		return err
+	}
+	uid := l.UserID
+	s.record(ctx, &uid, ActionLink, map[string]any{"provider": p.Slug, "subject": last4(l.Subject)}, ip)
 	return nil
 }

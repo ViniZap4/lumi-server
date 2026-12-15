@@ -232,3 +232,18 @@ func (s *Service) DropMFAChallenges(user uuid.UUID) {
 		s.mfa.DropUserChallenges(user)
 	}
 }
+
+// SSOMFAState is what an SSO login of user must do about lumi factors
+// (§13.3, T22): challenged when a confirmed factor exists, enrol when
+// the policy requires one the user lacks.
+func (s *Service) SSOMFAState(ctx context.Context, user uuid.UUID) (challenged, enrol bool, err error) {
+	if s.mfa == nil {
+		return false, false, nil
+	}
+	u, err := s.users.GetByID(ctx, user)
+	if err != nil {
+		return false, false, err
+	}
+	challenged, _, enrol, err = s.mfa.LoginState(ctx, u)
+	return challenged, enrol, err
+}

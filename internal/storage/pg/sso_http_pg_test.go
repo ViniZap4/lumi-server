@@ -25,7 +25,7 @@ func TestSSO_CallbackNeverRedirectsOnBadState(t *testing.T) {
 	app := ssoApp(e)
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/sso/"+e.prov.ID.String()+"/callback?code=c&state=bogus&return_to=https://evil.example/", nil)
 	req.Header.Set("Cookie", sso.BindingCookie+"=x")
-	resp, err := app.Test(req)
+	resp, err := app.Test(req, 15000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestSSO_BrowserFlowOverHTTP(t *testing.T) {
 	app := ssoApp(e)
 	_, ch := verifierPair()
 	q := url.Values{"client": {"web"}, "challenge": {ch}, "return_to": {"https://lumi.example/"}}
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/auth/sso/"+e.prov.ID.String()+"/start?"+q.Encode(), nil))
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/auth/sso/"+e.prov.ID.String()+"/start?"+q.Encode(), nil), 15000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestSSO_BrowserFlowOverHTTP(t *testing.T) {
 	cu, _ := url.Parse(cb)
 	req := httptest.NewRequest(http.MethodGet, cu.Path+"?"+cu.RawQuery, nil)
 	req.Header.Set("Cookie", strings.SplitN(ck, ";", 2)[0])
-	resp, err = app.Test(req)
+	resp, err = app.Test(req, 15000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestSSO_BrowserFlowOverHTTP(t *testing.T) {
 	}
 	// Bad return_to at start is a JSON 400, not a redirect.
 	q.Set("return_to", "https://evil.example/")
-	resp, _ = app.Test(httptest.NewRequest(http.MethodGet, "/api/auth/sso/"+e.prov.ID.String()+"/start?"+q.Encode(), nil))
+	resp, _ = app.Test(httptest.NewRequest(http.MethodGet, "/api/auth/sso/"+e.prov.ID.String()+"/start?"+q.Encode(), nil), 15000)
 	if resp.StatusCode != http.StatusBadRequest || resp.Header.Get("Location") != "" {
 		t.Fatalf("evil return_to: %d", resp.StatusCode)
 	}

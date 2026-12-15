@@ -126,10 +126,10 @@ func (s *SSOStore) CreateState(ctx context.Context, st sso.State, maxLive int) e
 		}
 		_, err := tx.Exec(ctx, `
 INSERT INTO sso_states (state_hash, provider_id, audience, nonce, pkce_verifier_enc, browser_binding_hash,
-                        return_to, client, client_challenge, link_user_id, created_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+                        return_to, client, client_challenge, link_user_id, created_at, expires_at, link_session_ref)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13, ''))`,
 			st.StateHash, st.ProviderID, st.Audience, st.Nonce, st.PKCEVerifierEnc, st.BrowserBindingHash,
-			st.ReturnTo, st.Client, st.ClientChallenge, st.LinkUserID, st.CreatedAt, st.ExpiresAt)
+			st.ReturnTo, st.Client, st.ClientChallenge, st.LinkUserID, st.CreatedAt, st.ExpiresAt, st.LinkSessionRef)
 		return errMap(err)
 	})
 }
@@ -140,9 +140,9 @@ func (s *SSOStore) ConsumeState(ctx context.Context, hash string) (sso.State, er
 UPDATE sso_states SET used_at = NOW()
  WHERE state_hash = $1 AND used_at IS NULL AND expires_at > NOW()
 RETURNING state_hash, provider_id, audience, nonce, pkce_verifier_enc, browser_binding_hash,
-          return_to, client, client_challenge, link_user_id, created_at, expires_at`, hash).
+          return_to, client, client_challenge, link_user_id, created_at, expires_at, COALESCE(link_session_ref, '')`, hash).
 		Scan(&st.StateHash, &st.ProviderID, &st.Audience, &st.Nonce, &st.PKCEVerifierEnc, &st.BrowserBindingHash,
-			&st.ReturnTo, &st.Client, &st.ClientChallenge, &st.LinkUserID, &st.CreatedAt, &st.ExpiresAt)
+			&st.ReturnTo, &st.Client, &st.ClientChallenge, &st.LinkUserID, &st.CreatedAt, &st.ExpiresAt, &st.LinkSessionRef)
 	if err != nil {
 		return sso.State{}, errMap(err)
 	}
@@ -299,6 +299,28 @@ func (s *SSOStore) UserSignInMethods(ctx context.Context, user uuid.UUID) (bool,
 SELECT u.password_set, (SELECT count(*) FROM external_identities e WHERE e.user_id = u.id AND e.confirmed_at IS NOT NULL)
   FROM users u WHERE u.id = $1`, user).Scan(&pw, &n)
 	return pw, n, errMap(err)
+}
+
+func (s *SSOStore) CreatePendingLink(ctx context.Context, l sso.PendingLink) error {
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM sso_pending_links WHERE expires_at <= NOW()`); err != nil {
+			return errMap(err)
+		}
+		_, err := tx.Exec(ctx, `
+INSERT INTO sso_pending_links (code_hash, provider_id, issuer, subject, user_id, session_ref, client_challenge, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			l.CodeHash, l.ProviderID, l.Issuer, l.Subject, l.UserID, l.SessionRef, l.ClientChallenge, l.ExpiresAt)
+		return errMap(err)
+	})
+}
+
+func (s *SSOStore) ConsumePendingLink(ctx context.Context, hash string) (sso.PendingLink, error) {
+	var l sso.PendingLink
+	err := s.pool.QueryRow(ctx, `
+DELETE FROM sso_pending_links WHERE code_hash = $1
+RETURNING code_hash, provider_id, issuer, subject, user_id, session_ref, client_challenge, expires_at`, hash).
+		Scan(&l.CodeHash, &l.ProviderID, &l.Issuer, &l.Subject, &l.UserID, &l.SessionRef, &l.ClientChallenge, &l.ExpiresAt)
+	return l, errMap(err)
 }
 
 func (s *SSOStore) CreateLinkTicket(ctx context.Context, t sso.LinkTicket) error {

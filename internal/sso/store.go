@@ -74,9 +74,12 @@ type State struct {
 	Client             string
 	ClientChallenge    string
 	LinkUserID         *uuid.UUID
-	CreatedAt          time.Time
-	ExpiresAt          time.Time
-	UsedAt             *time.Time
+	// LinkSessionRef is the SessionRef of the session that asked for the
+	// link; only that session can complete it (§10.2).
+	LinkSessionRef string
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	UsedAt         *time.Time
 }
 
 // IdentityRow is one external_identities row.
@@ -99,6 +102,18 @@ type LinkTicket struct {
 	Subject         string
 	UserID          uuid.UUID
 	Client          string
+	ClientChallenge string
+	ExpiresAt       time.Time
+}
+
+// PendingLink is one sso_pending_links row (§10.2).
+type PendingLink struct {
+	CodeHash        string
+	ProviderID      uuid.UUID
+	Issuer          string
+	Subject         string
+	UserID          uuid.UUID
+	SessionRef      string
 	ClientChallenge string
 	ExpiresAt       time.Time
 }
@@ -170,6 +185,11 @@ type Store interface {
 	// UserSignInMethods reports whether the user has a usable password
 	// and how many identities.
 	UserSignInMethods(ctx context.Context, user uuid.UUID) (passwordSet bool, identities int, err error)
+
+	// CreatePendingLink parks an identity a link flow brought back;
+	// ConsumePendingLink spends it (domain.ErrNotFound when absent).
+	CreatePendingLink(ctx context.Context, l PendingLink) error
+	ConsumePendingLink(ctx context.Context, codeHash string) (PendingLink, error)
 
 	CreateLinkTicket(ctx context.Context, t LinkTicket) error
 	ConsumeLinkTicket(ctx context.Context, ticketHash string) (LinkTicket, error)

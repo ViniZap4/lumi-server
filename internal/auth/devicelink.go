@@ -68,6 +68,9 @@ type LinkCode struct {
 	// session inherits (§9.8).
 	RootAuthMethod string
 	RootExpiresAt  *time.Time
+	// RootAuthenticatedAt is the issuer's (device) or the SSO login's
+	// (sso) authentication time, inherited by the redeemed session.
+	RootAuthenticatedAt *time.Time
 }
 
 // DeviceLinkStore persists codes and session link groups.
@@ -172,6 +175,8 @@ func (s *Service) IssueDeviceLink(ctx context.Context, sess domain.Session, chal
 
 		RootAuthMethod: sess.RootAuthMethodOf(),
 		RootExpiresAt:  sess.RootExpiresAt,
+
+		RootAuthenticatedAt: sess.RootAuthenticatedAt,
 	}
 	if err := s.links.CreateLinkCode(ctx, lc); err != nil {
 		return "", time.Time{}, fmt.Errorf("auth: store device link: %w", err)
@@ -233,10 +238,12 @@ func (s *Service) RedeemDeviceLinkAs(ctx context.Context, code, verifier, label,
 		s.linkFailed(ctx, &uid, "user_unavailable", ip, userAgent)
 		return domain.Session{}, ErrInvalidLink
 	}
-	lin := Lineage{AuthMethod: "device_link", RootAuthMethod: lc.RootAuthMethod, ParentRef: lc.Issuer, RootExpiresAt: lc.RootExpiresAt}
+	lin := Lineage{AuthMethod: "device_link", RootAuthMethod: lc.RootAuthMethod, ParentRef: lc.Issuer, RootExpiresAt: lc.RootExpiresAt,
+		RootAuthenticatedAt: lc.RootAuthenticatedAt}
 	if lc.Kind == "sso" {
-		// An SSO handoff: the session is the SSO sign-in itself.
-		lin = Lineage{AuthMethod: lc.RootAuthMethod, RootExpiresAt: lc.RootExpiresAt}
+		// An SSO handoff: the session is the SSO sign-in itself,
+		// authenticated when the IdP answered.
+		lin = Lineage{AuthMethod: lc.RootAuthMethod, RootExpiresAt: lc.RootExpiresAt, RootAuthenticatedAt: lc.RootAuthenticatedAt}
 	}
 	sess, err := s.IssueSessionWithLineage(ctx, lc.UserID, kind, lin)
 	if err != nil {
@@ -341,6 +348,8 @@ func (s *Service) IssueSSOHandoff(ctx context.Context, userID uuid.UUID, challen
 		Kind:           "sso",
 		RootAuthMethod: method,
 		RootExpiresAt:  &re,
+
+		RootAuthenticatedAt: &now,
 	}
 	if err := s.links.CreateLinkCode(ctx, lc); err != nil {
 		return "", fmt.Errorf("auth: store sso handoff: %w", err)

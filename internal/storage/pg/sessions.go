@@ -40,12 +40,12 @@ func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
 func (s *SessionStore) Create(ctx context.Context, sess domain.Session) error {
 	const q = `
 INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at, client,
-                      auth_method, root_auth_method, parent_ref, root_expires_at, restricted)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NULLIF($11, ''))`
+                      auth_method, root_auth_method, parent_ref, root_expires_at, restricted, root_authenticated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NULLIF($11, ''), $12)`
 	_, err := s.pool.Exec(ctx, q,
 		hashSessionToken(sess.Token), sess.UserID, sess.CreatedAt, sess.ExpiresAt, sess.LastUsedAt, sess.ClientOf(),
 		sess.AuthMethodOf(), sess.RootAuthMethodOf(), sess.ParentRef, sess.RootExpiresAt,
-		sess.Restricted,
+		sess.Restricted, sess.RootAuthenticatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("session store: create: %w", errMap(err))
@@ -66,12 +66,13 @@ UPDATE sessions
    SET last_used_at = NOW()
  WHERE token_hash = $1
    AND expires_at > NOW()
-RETURNING user_id, created_at, expires_at, last_used_at, client, COALESCE(restricted, ''), step_up_at`
+RETURNING user_id, created_at, expires_at, last_used_at, client, COALESCE(restricted, ''), step_up_at, root_authenticated_at`
 
 	h := hashSessionToken(token)
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, h).Scan(
 		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client, &out.Restricted, &out.StepUpAt,
+		&out.RootAuthenticatedAt,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {
@@ -96,14 +97,14 @@ func (s *SessionStore) GetSession(ctx context.Context, token string) (domain.Ses
 	const q = `
 SELECT user_id, created_at, expires_at, last_used_at, client,
        auth_method, root_auth_method, COALESCE(parent_ref, ''), root_expires_at,
-       COALESCE(restricted, ''), step_up_at
+       COALESCE(restricted, ''), step_up_at, root_authenticated_at
   FROM sessions
  WHERE token_hash = $1`
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, hashSessionToken(token)).Scan(
 		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client,
 		&out.AuthMethod, &out.RootAuthMethod, &out.ParentRef, &out.RootExpiresAt,
-		&out.Restricted, &out.StepUpAt,
+		&out.Restricted, &out.StepUpAt, &out.RootAuthenticatedAt,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {

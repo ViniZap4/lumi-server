@@ -39,6 +39,7 @@ func (h *Handlers) Register(r fiber.Router, required fiber.Handler) {
 	r.Get("/api/auth/sso/:id/callback", h.callback)
 	r.Post("/api/auth/sso/:id/link-start", required, h.linkStart)
 	r.Post("/api/auth/sso/link/confirm", h.linkConfirm)
+	r.Post("/api/auth/sso/link/complete", required, h.linkComplete)
 	r.Get("/api/users/me/identities", required, h.myIdentities)
 	r.Delete("/api/users/me/identities/:id", required, h.unlink)
 	r.Post("/api/users/me/identities/:id/confirm", required, h.confirm)
@@ -241,6 +242,25 @@ func (h *Handlers) confirm(c *fiber.Ctx) error {
 	}
 	stepped := h.stepUp != nil && h.stepUp(sess.Token)
 	if err := h.svc.ConfirmPrelink(c.UserContext(), *sess, stepped, id, h.clientIP(c)); err != nil {
+		return errJSON(c, err)
+	}
+	return c.SendStatus(http.StatusNoContent)
+}
+
+func (h *Handlers) linkComplete(c *fiber.Ctx) error {
+	noStore(c)
+	sess := auth.SessionFromCtx(c)
+	if sess == nil {
+		return c.Status(http.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
+	var body struct {
+		Code     string `json:"code"`
+		Verifier string `json:"verifier"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "validation_failed"})
+	}
+	if err := h.svc.CompleteLink(c.UserContext(), *sess, body.Code, body.Verifier, h.clientIP(c)); err != nil {
 		return errJSON(c, err)
 	}
 	return c.SendStatus(http.StatusNoContent)
