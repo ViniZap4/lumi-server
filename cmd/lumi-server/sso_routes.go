@@ -31,6 +31,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/orgs"
+	"github.com/ViniZap4/lumi-server/internal/secretbox"
 	"github.com/ViniZap4/lumi-server/internal/sso"
 	"github.com/ViniZap4/lumi-server/internal/storage/pg"
 )
@@ -67,11 +68,8 @@ func clientIPFunc(proxies []netip.Prefix) func(*fiber.Ctx) string {
 }
 
 func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *auth.Service, auditStore *pg.AuditStore,
-	userStore *pg.UserStore, broker *feed.Broker, stepUps *orgs.StepUps) (ssoWiring, error) {
-	secrets, err := sso.SecretsFromEnv()
-	if err != nil {
-		return ssoWiring{}, err
-	}
+	userStore *pg.UserStore, broker *feed.Broker, stepUps *orgs.StepUps, box *secretbox.Box) (ssoWiring, error) {
+	secrets := sso.SecretsFromBox(box)
 	cidrs, err := federation.ParseCIDRList(os.Getenv("LUMI_SSO_ALLOWED_CIDRS"))
 	if err != nil {
 		return ssoWiring{}, fmt.Errorf("LUMI_SSO_ALLOWED_CIDRS: %w", err)

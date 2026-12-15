@@ -693,6 +693,13 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 }
 
 func (s *Service) handoff(ctx context.Context, p ProviderRow, st State, uid uuid.UUID) (string, error) {
+	// TODO(enterprise E4, §13.3/T22): before issuing the handoff, ask a
+	// lumi factor unless mfa.SSOSatisfiesMFA(trust_idp_mfa, amr) holds
+	// (and always for admin-audience panel logins, §9.10) when the user
+	// has a factor or the MFA policy requires one. Needs the ID token's
+	// amr in identity and an MFA challenge that carries the SSO lineage
+	// (auth method, root deadline) through to the session it issues;
+	// CompleteMFALogin today issues a password-lineage session.
 	code, err := s.auth.IssueSSOHandoff(ctx, uid, st.ClientChallenge, "sso:"+p.Slug, s.now().UTC().Add(s.SSOSessionTTL(ctx)))
 	if err != nil {
 		return "", err

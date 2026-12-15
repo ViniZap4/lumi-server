@@ -53,10 +53,12 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/invites"
 	"github.com/ViniZap4/lumi-server/internal/members"
 	"github.com/ViniZap4/lumi-server/internal/metrics"
+	"github.com/ViniZap4/lumi-server/internal/mfa"
 	"github.com/ViniZap4/lumi-server/internal/notes"
 	"github.com/ViniZap4/lumi-server/internal/orgs"
 	"github.com/ViniZap4/lumi-server/internal/publish"
 	"github.com/ViniZap4/lumi-server/internal/roles"
+	"github.com/ViniZap4/lumi-server/internal/secretbox"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
 	"github.com/ViniZap4/lumi-server/internal/storage/pg"
 	"github.com/ViniZap4/lumi-server/internal/users"
@@ -569,6 +571,17 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	}
 	// Device links (SPEC-LIVROS §8.4): app ↔ TUI sign-in on the same machine.
 	authSvc.SetDeviceLinkStore(pg.NewDeviceLinkStore(pool))
+	// Second factors (SPEC-ENTERPRISE §13, mfa_routes.go).
+	// One AES-256-GCM keyring (LUMI_SECRET_KEY[_FILE], _PREVIOUS) seals
+	// both TOTP seeds and IdP secrets (§9.8).
+	secretBox, err := secretbox.FromEnv(os.Getenv)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("secret key: %w", err)
+	}
+	mfaSvc, err := buildMFA(cfg, zlog, pool, authSvc, auditStore, secretBox)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("mfa: %w", err)
+	}
 
 	// Bootstrap admin if env supplies credentials and DB is empty.
 	if err := auth.Bootstrap(ctx, authSvc, userStore, auth.BootstrapConfig{
@@ -602,7 +615,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	vaultsSvc := vaults.NewService(vaultStore, roleStore, memberStore, fsMgr, auditStore, fedResolver)
 	usersSvc := users.NewService(userStore, consentStore, auditStore, auditStore, vaultStore)
 	usersSvc.SetVaultDirRemover(fsMgr)
-	stepUps := orgs.NewStepUps()
+	stepUps := orgs.NewStepUps().WithStore(sessionStore)
 	orgsSvc := orgs.NewService(entStore, vaultStore, accessResolver, stepUps)
 	groupsSvc := groups.NewService(entStore, orgsSvc)
 	orgsSvc.SetRoleResolver(fedResolver)
@@ -843,6 +856,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	})
 	invitesSvc.SetNotifier(broker)
 	invitesSvc.SetPendingLister(inviteStore)
+	wireMFA(mfaSvc, usersSvc, invitesSvc)
 
 	faviconSvc, err := favicons.NewService(cfg.faviconCacheDir, zlog)
 	if err != nil {
@@ -935,7 +949,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		return n.CRDTEpoch, err
 	})
 
-	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps)
+	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps, secretBox)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("sso: %w", err)
 	}
@@ -966,7 +980,8 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		[]func(fiber.Router){
 			users.NewHandlers(usersSvc, authSvc).Register,
 			vaults.NewHandlers(vaultsSvc).Register,
-			orgs.NewHandlers(orgsSvc, authSvc, entStore).Register,
+			orgs.NewHandlers(orgsSvc, authSvc, entStore).WithFactors(mfaSvc).Register,
+			mfa.NewHandlers(mfaSvc, authSvc).Register,
 			groups.NewHandlers(groupsSvc, stepUps).Register,
 			roles.NewHandlers(rolesSvc, fedResolver).Register,
 			members.NewHandlers(membersSvc, fedResolver).Register,
@@ -991,6 +1006,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		links: relayLinks, broker: broker, hub: wsHub,
 		enterprise: &admin.Enterprise{Orgs: orgsSvc, Groups: groupsSvc, Store: entStore},
 		providers:  ssoW.svc,
+		mfa:        mfaSvc,
 	})
 	if err != nil {
 		return nil, nil, nil, err

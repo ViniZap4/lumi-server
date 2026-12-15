@@ -114,6 +114,15 @@ type Service struct {
 	feed          AccessFeed
 	notifier      Notifier
 	pending       PendingLister
+	// restrict decides whether a signup's first session is enrolment-only
+	// (docs/SPEC-ENTERPRISE.md §13.3); nil = never.
+	restrict func(ctx context.Context, u domain.User) (string, error)
+}
+
+// SetSessionRestriction makes signup sessions honour the MFA policy: a
+// required factor turns the first session into an enrolment-only one.
+func (s *Service) SetSessionRestriction(fn func(ctx context.Context, u domain.User) (string, error)) {
+	s.restrict = fn
 }
 
 type Deps struct {
@@ -469,6 +478,13 @@ func (s *Service) AcceptWithSignup(ctx context.Context, in AcceptSignupInput) (d
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(SessionTTL),
 		LastUsedAt: now,
+	}
+	if s.restrict != nil {
+		r, err := s.restrict(ctx, user)
+		if err != nil {
+			return domain.Session{}, fmt.Errorf("mfa policy: %w", err)
+		}
+		session.Restricted = r
 	}
 	if err := s.sessions.Create(ctx, session); err != nil {
 		return domain.Session{}, fmt.Errorf("create session: %w", err)
@@ -901,7 +917,7 @@ func (h *Handlers) accept(c *fiber.Ctx) error {
 	if err != nil {
 		return statusFromErr(c, err)
 	}
-	return c.Status(http.StatusCreated).JSON(fiber.Map{
+	out := fiber.Map{
 		"token":      session.Token,
 		"expires_at": session.ExpiresAt,
 		"vault": fiber.Map{
@@ -909,7 +925,11 @@ func (h *Handlers) accept(c *fiber.Ctx) error {
 			"slug": preview.VaultSlug,
 			"name": preview.VaultName,
 		},
-	})
+	}
+	if session.Restricted != "" {
+		out["restricted"] = session.Restricted
+	}
+	return c.Status(http.StatusCreated).JSON(out)
 }
 
 func hasAuthHeader(c *fiber.Ctx) bool {

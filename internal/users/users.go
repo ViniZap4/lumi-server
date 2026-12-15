@@ -78,6 +78,18 @@ type Service struct {
 	commentEraser func(ctx context.Context, userID uuid.UUID) error
 	beforeErase   func(ctx context.Context, userID uuid.UUID) error
 	now           func() time.Time
+	extraExports  []exportSection
+}
+
+// AddExportSection adds a JSON file to the account export (LGPD art. 18),
+// e.g. mfa.json with second-factor metadata (SPEC-ENTERPRISE §16.3).
+func (s *Service) AddExportSection(file string, fn func(ctx context.Context, userID uuid.UUID) (any, error)) {
+	s.extraExports = append(s.extraExports, exportSection{file: file, fn: fn})
+}
+
+type exportSection struct {
+	file string
+	fn   func(ctx context.Context, userID uuid.UUID) (any, error)
 }
 
 // SetAIExport adds the AI layer's data (consent ledger, agent token
@@ -410,6 +422,15 @@ func (s *Service) Export(ctx context.Context, id uuid.UUID) ([]byte, error) {
 			return nil, fmt.Errorf("ai export: %w", err)
 		}
 		if err := writeJSON(zw, "ai.json", ai); err != nil {
+			return nil, err
+		}
+	}
+	for _, x := range s.extraExports {
+		v, err := x.fn(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("%s export: %w", x.file, err)
+		}
+		if err := writeJSON(zw, x.file, v); err != nil {
 			return nil, err
 		}
 	}

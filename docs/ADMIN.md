@@ -60,7 +60,10 @@ Todas sob `/admin/v1`.
 | `POST /federations/{id}/resync` | `{"note_id"?}` | `200` vínculo; só no lado espelho de um espelho: esquece o progresso (`home_seq`) e reconecta com uma passada completa (manifesto + Step1 de cada nota); com `note_id`, reconstrói só aquela nota (descarta o histórico CRDT local, mesma época, e pede o estado completo à origem); precisa do servidor no ar e do vínculo conectado, senão `409` |
 | `GET /invites?vault={id}&state=active\|all` | — | página de convites de cofre, mais novos primeiro; `state` padrão `all` |
 | `DELETE /invites/{id}` | — | `204`; revoga o convite; idempotente (já revogado também responde `204` e é auditado) |
-| `POST /session` | `{"username", "password"}` | sem token; `201` sessão de admin (acima) |
+| `POST /session` | `{"username", "password"}` | sem token; `201` sessão de admin (acima); `401 mfa_required` com fator (abaixo) |
+| `POST /session/mfa` | `{"mfa_token", "method", "code"}` | sem token; `201` sessão de admin |
+| `POST /step-up` | `{"password", "method"?, "code"?}` | `200 {"expires_at"}`; só `lps_` |
+| `POST /users/{id}/mfa/reset` | `{"username"}` | `200 {"factors": n}`; encerra as sessões e avisa o usuário |
 | `DELETE /session` | — | `204`; encerra a sessão `lps_` da chamada; `409` com token `lpa_` |
 | `GET /tokens` | — | página de tokens e sessões de admin por criação |
 | `DELETE /tokens/{id}` | — | `204`; revoga (o próprio também, com efeito na próxima chamada); idempotente |
@@ -97,6 +100,16 @@ Contrato: `docs/SPEC-ENTERPRISE.md` (§3–§7, §15.1, §16.1). Sem organizaç�
 - Cofre (com organização): ganha `"kind"`, `"group": {"id", "slug", "name"} | null` e `"read_only"`.
 - Auditoria: `payload` de linhas de nota sai sem `note_id`, `path`, `title`, `from`, `to` e afins (o log do livro, `GET /api/vaults/{id}/audit`, continua com eles para quem tem `audit.read`). Ações novas: `org.create`, `org.update`, `org.delete`, `org.member_role`, `org.self_add`, `group.create`, `group.update`, `group.delete`, `group.reparent`, `group.member_add`, `group.member_role`, `group.member_remove`, `group.self_join`, `grant.create`, `grant.update`, `grant.delete`, `vault.kind_change`, `vault.read_only`, `vault.owner_auto_transfer`.
 - Propagação: gatilhos no Postgres avisam (`pg_notify('lumi_access', …)`) toda mudança de concessão, grupo, papel e participação; o servidor invalida o cache de acesso, manda `vault.access`/`vault.revoked` no feed e fecha sockets que perderam o acesso em até 5 s. O cache só fica ligado enquanto o `LISTEN` está saudável.
+
+### Segundo fator (onda E4)
+Contrato: `docs/SPEC-ENTERPRISE.md` §13 e §7.4. Sem fator cadastrado e sem política que exija um, nada muda.
+
+- Ambiente: `LUMI_SECRET_KEY` (base64 de 32 bytes) ou `LUMI_SECRET_KEY_FILE`, e `LUMI_SECRET_KEY_PREVIOUS` durante uma rotação. Cifra as sementes TOTP (AES-256-GCM, dados associados `lumi-secret-v1|mfa_factors|<id>|secret_enc`); a chave nunca vai para o banco. Sem chave, cadastrar TOTP responde `409 secret_key_missing` e nenhuma política exige fator (ninguém conseguiria cadastrar). Valor malformado impede a partida. `LUMI_MFA_POLICY`: `off`, `optional`, `required` ou `required_for_admins` (padrão: `optional` com organização, `off` sem; nenhum dos dois exige). Fator cadastrado é sempre pedido, qualquer que seja a política.
+- Login do painel de quem tem fator: `POST /session` responde `401 {"error":"mfa_required","mfa_token":"lmf_…","methods":["totp","recovery"],"expires_at"}`; o painel termina com `POST /session/mfa {"mfa_token", "method": "totp"|"recovery", "code"}` (sem token) → `201` como `POST /session`. O `mfa_token` vale 5 min, uma vez, só para o painel (o do login público não serve); 5 códigos errados o matam; cada código errado conta para o bloqueio da conta e para o limite por IP do listener. Erros: `401 invalid_code`, `401 invalid_mfa_token`, `423 account_locked`. Política que exige fator não recusa o painel de um admin sem fator (o painel não cadastra; o app abre a sessão só de cadastro).
+- `POST /step-up {"password", "method"?, "code"?}` (só sessão `lps_`): marca a sessão por 5 min (`admin_tokens.step_up_at`). Com fator cadastrado, pede senha **e** fator (`401 mfa_required` sem código, `401 invalid_code`). 5 falhas em 10 min encerram a sessão. Token `lpa_` responde `409`. Auditoria `auth.step_up`.
+- `POST /users/{id}/mfa/reset {"username"}` (nome redigitado): `200 {"factors": n}`; apaga fatores e códigos de recuperação, encerra todas as sessões do usuário (app, derivadas e painel, com `session.ended`) e deixa um aviso que ele vê no próximo acesso (`GET /api/users/me/notices`, `kind: "mfa_reset"`). Sessão `lps_` precisa de step-up recente (`428 step_up_required`). Auditoria `auth.mfa.reset`.
+- Terminal (quebra-vidro): `lumi-server user mfa-reset <user>`, mesmo efeito, auditado pelo terminal.
+- As demais rotas de admin continuam contando como step-up feito até o painel (E3) chamar `POST /step-up`.
 
 ### Formatos
 - Estado (`GET /status`): além das contagens, `db_latency_ms` (ida e volta de uma consulta trivial ao banco, em ms com fração), `users_disabled`, `users_locked` (bloqueados e não desativados), `crdt_bytes` (soma de todos os cofres), `logins_24h` e `login_failures_24h` (linhas `auth.login` e `auth.login_failed` da auditoria nas últimas 24 h), `invites_active` (convites não revogados, não expirados e com usos sobrando) e `go_version`.

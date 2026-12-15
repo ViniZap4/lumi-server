@@ -75,14 +75,14 @@ func affected(tag pgconn.CommandTag, what string) error {
 // use the session (server admin and not disabled).
 const tokenSelect = `
 SELECT t.id, t.name, t.created_at, t.last_used_at, t.expires_at, t.revoked_at, t.kind, t.user_id,
-       COALESCE(u.username, ''), COALESCE(u.server_admin AND u.disabled_at IS NULL, false)
+       COALESCE(u.username, ''), COALESCE(u.server_admin AND u.disabled_at IS NULL, false), t.step_up_at
   FROM admin_tokens t
   LEFT JOIN users u ON u.id = t.user_id`
 
 func scanToken(row pgx.Row) (admin.Token, error) {
 	var t admin.Token
 	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.ExpiresAt, &t.RevokedAt,
-		&t.Kind, &t.UserID, &t.Username, &t.UserActive)
+		&t.Kind, &t.UserID, &t.Username, &t.UserActive, &t.StepUpAt)
 	if err != nil {
 		return admin.Token{}, fmt.Errorf("admin store: token: %w", errMap(err))
 	}
@@ -132,6 +132,22 @@ func revokeAdminSessionsTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID) err
 UPDATE admin_tokens SET revoked_at = NOW()
  WHERE user_id = $1 AND kind = 'session' AND revoked_at IS NULL AND expires_at > NOW()`, userID)
 	return err
+}
+
+// MarkTokenStepUp records a panel step-up on a live admin session
+// (SPEC-ENTERPRISE §13.4) with its audit row.
+func (s *AdminStore) MarkTokenStepUp(ctx context.Context, id uuid.UUID, at time.Time, e domain.AuditEntry) error {
+	return s.withAudit(ctx, e, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE admin_tokens SET step_up_at = $2
+ WHERE id = $1 AND kind = 'session' AND revoked_at IS NULL AND expires_at > NOW()`, id, at)
+		if err != nil {
+			return fmt.Errorf("admin store: step-up: %w", errMap(err))
+		}
+		if tag.RowsAffected() == 0 {
+			return fmt.Errorf("admin store: step-up: %w", domain.ErrNotFound)
+		}
+		return nil
+	})
 }
 
 func (s *AdminStore) TouchToken(ctx context.Context, id uuid.UUID, at time.Time) error {

@@ -42,9 +42,12 @@ func Required(svc *Service) fiber.Handler {
 		if strings.HasPrefix(token, domain.AgentTokenPrefix) {
 			return requireAgent(c, svc, token)
 		}
-		sess, user, err := svc.Validate(c.UserContext(), token)
+		sess, user, err := svc.validate(c.UserContext(), token)
 		if err != nil {
 			return mapValidateErr(c, err)
+		}
+		if sess.Restricted != "" && !RestrictedAllowed(c.Method(), c.Path()) {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "mfa_enrolment_required"})
 		}
 		bind(c, sess, user)
 		return c.Next()
@@ -131,6 +134,8 @@ func mapValidateErr(c *fiber.Ctx, err error) error {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "token_expired"})
 	case errors.Is(err, domain.ErrTokenInvalid):
 		return unauthorized(c)
+	case errors.Is(err, domain.ErrMFAEnrolmentRequired):
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "mfa_enrolment_required"})
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "timeout"})
 	default:

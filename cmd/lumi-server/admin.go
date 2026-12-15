@@ -23,6 +23,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/members"
+	"github.com/ViniZap4/lumi-server/internal/mfa"
 	"github.com/ViniZap4/lumi-server/internal/orgs"
 	"github.com/ViniZap4/lumi-server/internal/sso"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
@@ -80,6 +81,7 @@ type adminLive struct {
 	hub        *wsync.Hub
 	enterprise *admin.Enterprise
 	providers  *sso.Service
+	mfa        *mfa.Service
 }
 
 // mirrorPlanner adapts federation.PlanPromotion to the admin service.
@@ -131,6 +133,8 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		Federations:   live.federation,
 		Hasher:        live.auth,
 		Login:         live.auth,
+		Passwords:     live.auth,
+		MFA:           live.mfa,
 		Live:          live.broker,
 		Log:           log,
 		Version:       Version,
@@ -253,6 +257,8 @@ func buildCLIAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *p
 		Planner:       mirrorPlanner(cfg.publicBaseURL),
 		Publish:       pg.NewPublishStore(pool),
 		Org:           orgsSvc,
+		// The CLI only resets factors: no secret key needed.
+		MFA: mfa.NewService(mfa.Config{Store: pg.NewMFAStore(pool), Audit: auditStore, Log: zlog}),
 	}, nil
 }
 

@@ -40,11 +40,12 @@ func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
 func (s *SessionStore) Create(ctx context.Context, sess domain.Session) error {
 	const q = `
 INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at, client,
-                      auth_method, root_auth_method, parent_ref, root_expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10)`
+                      auth_method, root_auth_method, parent_ref, root_expires_at, restricted)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NULLIF($11, ''))`
 	_, err := s.pool.Exec(ctx, q,
 		hashSessionToken(sess.Token), sess.UserID, sess.CreatedAt, sess.ExpiresAt, sess.LastUsedAt, sess.ClientOf(),
 		sess.AuthMethodOf(), sess.RootAuthMethodOf(), sess.ParentRef, sess.RootExpiresAt,
+		sess.Restricted,
 	)
 	if err != nil {
 		return fmt.Errorf("session store: create: %w", errMap(err))
@@ -65,12 +66,12 @@ UPDATE sessions
    SET last_used_at = NOW()
  WHERE token_hash = $1
    AND expires_at > NOW()
-RETURNING user_id, created_at, expires_at, last_used_at, client`
+RETURNING user_id, created_at, expires_at, last_used_at, client, COALESCE(restricted, ''), step_up_at`
 
 	h := hashSessionToken(token)
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, h).Scan(
-		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client,
+		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client, &out.Restricted, &out.StepUpAt,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {
@@ -94,13 +95,15 @@ RETURNING user_id, created_at, expires_at, last_used_at, client`
 func (s *SessionStore) GetSession(ctx context.Context, token string) (domain.Session, error) {
 	const q = `
 SELECT user_id, created_at, expires_at, last_used_at, client,
-       auth_method, root_auth_method, COALESCE(parent_ref, ''), root_expires_at
+       auth_method, root_auth_method, COALESCE(parent_ref, ''), root_expires_at,
+       COALESCE(restricted, ''), step_up_at
   FROM sessions
  WHERE token_hash = $1`
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, hashSessionToken(token)).Scan(
 		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client,
 		&out.AuthMethod, &out.RootAuthMethod, &out.ParentRef, &out.RootExpiresAt,
+		&out.Restricted, &out.StepUpAt,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {
@@ -125,6 +128,43 @@ UPDATE sessions
 		return fmt.Errorf("session store: touch: %w", domain.ErrNotFound)
 	}
 	return nil
+}
+
+// MarkStepUp records a step-up on the session (docs/SPEC-ENTERPRISE.md
+// §13.4). An enrolment-only session cannot be stepped up.
+func (s *SessionStore) MarkStepUp(ctx context.Context, token string, at time.Time) error {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE sessions SET step_up_at = $2 WHERE token_hash = $1 AND restricted IS NULL AND expires_at > NOW()`,
+		hashSessionToken(token), at)
+	if err != nil {
+		return fmt.Errorf("session store: mark step-up: %w", errMap(err))
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("session store: mark step-up: %w", domain.ErrNotFound)
+	}
+	return nil
+}
+
+// ClearRestriction lifts an enrolment-only restriction once the session's
+// user has a confirmed factor (§13.3).
+func (s *SessionStore) ClearRestriction(ctx context.Context, token string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE sessions SET restricted = NULL WHERE token_hash = $1`, hashSessionToken(token))
+	if err != nil {
+		return fmt.Errorf("session store: clear restriction: %w", errMap(err))
+	}
+	return nil
+}
+
+// DeleteRestrictedSessions ends the user's other enrolment-only sessions
+// once a first factor is confirmed: they were opened with the password
+// alone and must not inherit the new factor (§13.3).
+func (s *SessionStore) DeleteRestrictedSessions(ctx context.Context, userID uuid.UUID, exceptToken string) (int, error) {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND restricted IS NOT NULL AND token_hash <> $2`,
+		userID, hashSessionToken(exceptToken))
+	if err != nil {
+		return 0, fmt.Errorf("session store: delete restricted: %w", errMap(err))
+	}
+	return int(tag.RowsAffected()), nil
 }
 
 func (s *SessionStore) Delete(ctx context.Context, token string) error {

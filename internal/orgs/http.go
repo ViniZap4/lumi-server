@@ -23,6 +23,13 @@ type PasswordChecker interface {
 	CheckPassword(ctx context.Context, userID uuid.UUID, password string) error
 }
 
+// FactorChecker is the second factor seen from the step-up (*mfa.Service).
+// With a confirmed factor the step-up asks it too (§13.4, T6).
+type FactorChecker interface {
+	Methods(ctx context.Context, user uuid.UUID) ([]string, error)
+	VerifyFactor(ctx context.Context, user uuid.UUID, method, code, context string) error
+}
+
 // AuditRecorder writes one audit row (step-up).
 type AuditRecorder interface {
 	RecordAudit(ctx context.Context, e domain.AuditEntry) error
@@ -34,6 +41,13 @@ type Handlers struct {
 	svc      *Service
 	password PasswordChecker
 	audit    AuditRecorder
+	factors  FactorChecker
+}
+
+// WithFactors makes the step-up ask the factor of accounts that have one.
+func (h *Handlers) WithFactors(f FactorChecker) *Handlers {
+	h.factors = f
+	return h
 }
 
 func NewHandlers(svc *Service, password PasswordChecker, audit AuditRecorder) *Handlers {
@@ -70,7 +84,7 @@ func ActorFrom(c *fiber.Ctx, steps *StepUps) (Actor, bool) {
 	}
 	return Actor{
 		UserID: u.ID,
-		StepUp: steps != nil && steps.Fresh(SessionKey(sess.Token)),
+		StepUp: steps != nil && steps.FreshSession(sess),
 		IP:     c.IP(),
 		UA:     string(c.Request().Header.UserAgent()),
 	}, true
@@ -139,6 +153,10 @@ func parseID(c *fiber.Ctx, name string) (uuid.UUID, bool) {
 
 type stepUpReq struct {
 	Password string `json:"password"`
+	// Method and Code: the second factor, required when the account has
+	// one (§13.4): "totp" or "recovery".
+	Method string `json:"method"`
+	Code   string `json:"code"`
 }
 
 func (h *Handlers) stepUp(c *fiber.Ctx) error {
@@ -154,18 +172,44 @@ func (h *Handlers) stepUp(c *fiber.Ctx) error {
 	if !steps.Allow(a.UserID) {
 		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": "rate_limited"})
 	}
-	if err := h.password.CheckPassword(c.UserContext(), a.UserID, req.Password); err != nil {
+	ctx := c.UserContext()
+	if err := h.password.CheckPassword(ctx, a.UserID, req.Password); err != nil {
 		if errors.Is(err, domain.ErrInvalidCredentials) {
 			steps.Fail(a.UserID)
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid_credentials"})
 		}
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
 	}
-	steps.Mark(SessionKey(auth.SessionFromCtx(c).Token))
-	if h.audit != nil {
-		_ = h.audit.RecordAudit(c.UserContext(), audit(a, nil, domain.ActionAuthStepUp, map[string]any{"method": "password"}))
+	method := "password"
+	if h.factors != nil {
+		methods, err := h.factors.Methods(ctx, a.UserID)
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
+		}
+		if len(methods) > 0 {
+			// The password was right: asking for the factor spends no
+			// budget; a wrong factor does.
+			if req.Code == "" {
+				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "mfa_required", "methods": methods})
+			}
+			if err := h.factors.VerifyFactor(ctx, a.UserID, req.Method, req.Code, "step_up"); err != nil {
+				if errors.Is(err, domain.ErrMFAInvalidCode) {
+					steps.Fail(a.UserID)
+					return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid_code"})
+				}
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
+			}
+			method = "password+" + req.Method
+		}
 	}
-	return c.JSON(fiber.Map{"expires_at": time.Now().Add(StepUpTTL).UTC().Format(time.RFC3339)})
+	at, err := steps.MarkSession(ctx, auth.SessionFromCtx(c))
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
+	}
+	if h.audit != nil {
+		_ = h.audit.RecordAudit(ctx, audit(a, nil, domain.ActionAuthStepUp, map[string]any{"method": method}))
+	}
+	return c.JSON(fiber.Map{"expires_at": at.Add(StepUpTTL).UTC().Format(time.RFC3339)})
 }
 
 // ---- org ---------------------------------------------------------------------------------

@@ -50,6 +50,7 @@ const adminUsage = `Administration (docs/ADMIN.md; same rules as the admin API):
   lumi-server user create <username> [--display-name s] [--password-stdin]
   lumi-server user password <user> [--password-stdin]   ends the user's sessions
   lumi-server user disable|enable|unlock <user>
+  lumi-server user mfa-reset <user>               remove every second factor (break-glass); ends the user's sessions
   lumi-server user delete <user> [--delete-owned-vaults] [--yes]   LGPD erasure
   lumi-server session list [--user u] [--json]
   lumi-server session revoke <id>
@@ -171,7 +172,7 @@ func (e *cliEnv) dispatch(ctx context.Context, args []string) error {
 	}
 	cmds := map[string]map[string]func(context.Context, *admin.Service, []string) error{
 		"token":   {"create": e.tokenCreate, "list": e.tokenList, "revoke": e.tokenRevoke},
-		"user":    {"list": e.userList, "show": e.userShow, "create": e.userCreate, "password": e.userPassword, "disable": e.userState("disable"), "enable": e.userState("enable"), "unlock": e.userState("unlock"), "delete": e.userDelete},
+		"user":    {"list": e.userList, "show": e.userShow, "create": e.userCreate, "password": e.userPassword, "disable": e.userState("disable"), "enable": e.userState("enable"), "unlock": e.userState("unlock"), "delete": e.userDelete, "mfa-reset": e.userMFAReset},
 		"session": {"list": e.sessionList, "revoke": e.sessionRevoke},
 		"vault":   {"list": e.vaultList, "show": e.vaultShow, "delete": e.vaultDelete},
 		"federation": {"list": e.federationList, "revoke": e.federationRevoke, "status": e.federationStatus,
@@ -551,6 +552,28 @@ func (e *cliEnv) userPassword(ctx context.Context, svc *admin.Service, args []st
 		return err
 	}
 	fmt.Fprintf(e.out, "password of %s replaced; their sessions ended\n", u.Username)
+	e.liveNote("open feed streams close within a minute; open note-sync WebSockets stay until they reconnect")
+	return nil
+}
+
+// userMFAReset is the host's break-glass for a lost second factor
+// (docs/SPEC-ENTERPRISE.md §12, §13.5): every factor and recovery code
+// goes, the user's sessions end and they see a notice at the next
+// sign-in. Audited as auth.mfa.reset by the CLI actor.
+func (e *cliEnv) userMFAReset(ctx context.Context, svc *admin.Service, args []string) error {
+	pos, err := parse(flag.NewFlagSet("user mfa-reset", flag.ContinueOnError), args, 1)
+	if err != nil {
+		return err
+	}
+	u, err := svc.ResolveUser(ctx, pos[0])
+	if err != nil {
+		return err
+	}
+	n, err := svc.ResetMFA(ctx, admin.CLI, admin.Token{}, u.ID, u.Username)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(e.out, "removed %d second factor(s) of %s; their sessions ended\n", n, u.Username)
 	e.liveNote("open feed streams close within a minute; open note-sync WebSockets stay until they reconnect")
 	return nil
 }

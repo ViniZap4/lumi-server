@@ -24,6 +24,7 @@ func NewHandlers(svc *Service) *Handlers {
 func (h *Handlers) Register(app fiber.Router) {
 	app.Post("/api/auth/register", h.RegisterHandler)
 	app.Post("/api/auth/login", h.Login)
+	app.Post("/api/auth/mfa/verify", h.VerifyMFA)
 	app.Post("/api/auth/logout", Required(h.svc), h.Logout)
 	app.Post("/api/auth/device-links", Required(h.svc), h.IssueDeviceLink)
 	app.Post("/api/auth/device-links/redeem", h.RedeemDeviceLink)
@@ -88,6 +89,15 @@ type sessionResp struct {
 	Token     string  `json:"token"`
 	ExpiresAt string  `json:"expires_at"`
 	User      userDTO `json:"user"`
+	// Restricted is "mfa_enrolment" for an enrolment-only session
+	// (docs/SPEC-ENTERPRISE.md §13.3); absent otherwise.
+	Restricted string `json:"restricted,omitempty"`
+}
+
+type mfaVerifyReq struct {
+	MFAToken string `json:"mfa_token"`
+	Method   string `json:"method"`
+	Code     string `json:"code"`
 }
 
 type userDTO struct {
@@ -127,9 +137,10 @@ func (h *Handlers) RegisterHandler(c *fiber.Ctx) error {
 	user, err := h.svc.users.GetByID(c.UserContext(), sess.UserID)
 	if err != nil {
 		return c.Status(fiber.StatusCreated).JSON(sessionResp{
-			Token:     sess.Token,
-			ExpiresAt: sess.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
-			User:      userDTO{ID: sess.UserID.String()},
+			Token:      sess.Token,
+			ExpiresAt:  sess.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+			User:       userDTO{ID: sess.UserID.String()},
+			Restricted: sess.Restricted,
 		})
 	}
 	return c.Status(fiber.StatusCreated).JSON(sessionResp{
@@ -140,6 +151,7 @@ func (h *Handlers) RegisterHandler(c *fiber.Ctx) error {
 			Username:    user.Username,
 			DisplayName: user.DisplayName,
 		},
+		Restricted: sess.Restricted,
 	})
 }
 
@@ -160,8 +172,28 @@ func (h *Handlers) Login(c *fiber.Ctx) error {
 		if errors.As(err, &locked) {
 			return accountLocked(c, locked)
 		}
+		var mfa *domain.MFARequiredError
+		if errors.As(err, &mfa) {
+			return MFARequired(c, mfa)
+		}
 		return mapServiceErr(c, err)
 	}
+	return h.sessionOK(c, sess)
+}
+
+// MFARequired answers a right password on an account with a factor:
+// 401 {"error":"mfa_required","mfa_token":"lmf_…","methods":[…],"expires_at"}.
+func MFARequired(c *fiber.Ctx, e *domain.MFARequiredError) error {
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+		"error":      "mfa_required",
+		"mfa_token":  e.Token,
+		"methods":    e.Methods,
+		"expires_at": e.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+	})
+}
+
+func (h *Handlers) sessionOK(c *fiber.Ctx, sess domain.Session) error {
 	user, err := h.svc.users.GetByID(c.UserContext(), sess.UserID)
 	if err != nil {
 		return mapServiceErr(c, err)
@@ -174,7 +206,31 @@ func (h *Handlers) Login(c *fiber.Ctx) error {
 			Username:    user.Username,
 			DisplayName: user.DisplayName,
 		},
+		Restricted: sess.Restricted,
 	})
+}
+
+// VerifyMFA — POST /api/auth/mfa/verify {mfa_token, method, code}: 200
+// with the session; 401 invalid_code (attempt spent), 401
+// invalid_mfa_token (unknown, expired, used up), 423 account_locked.
+func (h *Handlers) VerifyMFA(c *fiber.Ctx) error {
+	var body mfaVerifyReq
+	if err := c.BodyParser(&body); err != nil {
+		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	sess, err := h.svc.CompleteMFALogin(c.UserContext(), MFAVerifyInput{
+		Token: body.MFAToken, Method: body.Method, Code: body.Code,
+		IP: c.IP(), UserAgent: c.Get(fiber.HeaderUserAgent),
+	})
+	if err != nil {
+		var locked *domain.AccountLockedError
+		if errors.As(err, &locked) {
+			return accountLocked(c, locked)
+		}
+		return mapServiceErr(c, err)
+	}
+	return h.sessionOK(c, sess)
 }
 
 // Logout ends the caller's session. With {"scope":"device"} it also ends
@@ -318,6 +374,10 @@ func accountLocked(c *fiber.Ctx, e *domain.AccountLockedError) error {
 }
 
 func mapServiceErr(c *fiber.Ctx, err error) error {
+	var coded *domain.CodedError
+	if errors.As(err, &coded) {
+		return errorJSON(c, coded.Status, coded.Code, coded.Detail)
+	}
 	switch {
 	case errors.Is(err, ErrInvalidLink):
 		return errorJSON(c, fiber.StatusUnauthorized, "invalid_link", "")

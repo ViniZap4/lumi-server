@@ -1,15 +1,25 @@
 package orgs
 
 import (
+	"context"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/ViniZap4/lumi-server/internal/auth"
+	"github.com/ViniZap4/lumi-server/internal/domain"
 )
 
 // StepUpTTL is how long a step-up mark lasts (docs/SPEC-ENTERPRISE.md
 // §13.4).
-const StepUpTTL = 5 * time.Minute
+const StepUpTTL = auth.StepUpTTL
+
+// StepUpStore persists step-up marks on the session row
+// (sessions.step_up_at, migration 0022; *pg.SessionStore).
+type StepUpStore interface {
+	MarkStepUp(ctx context.Context, token string, at time.Time) error
+}
 
 // stepUpFailLimit bounds wrong passwords per user per window (the login
 // lockout does not count step-up attempts).
@@ -18,14 +28,43 @@ const (
 	stepUpFailWindow = 15 * time.Minute
 )
 
-// StepUps holds the 5-minute step-up marks per session. In memory: the
-// sessions.step_up_at column arrives with E4 (MFA); a restart only asks
-// the user to confirm again.
+// StepUps holds the 5-minute step-up marks per session and the
+// wrong-password budget. With a store (E4) the marks live in
+// sessions.step_up_at and survive restarts; without one (unit tests)
+// they stay in memory.
 type StepUps struct {
 	mu    sync.Mutex
-	marks map[string]time.Time // session key → marked at
+	marks map[string]time.Time // session key → marked at (no store)
 	fails map[uuid.UUID][]time.Time
 	now   func() time.Time
+	store StepUpStore
+}
+
+// WithStore persists marks in the session rows.
+func (s *StepUps) WithStore(st StepUpStore) *StepUps {
+	s.store = st
+	return s
+}
+
+// MarkSession records a fresh step-up for sess.
+func (s *StepUps) MarkSession(ctx context.Context, sess *domain.Session) (time.Time, error) {
+	now := s.now()
+	if s.store != nil {
+		return now, s.store.MarkStepUp(ctx, sess.Token, now)
+	}
+	s.Mark(SessionKey(sess.Token))
+	return now, nil
+}
+
+// FreshSession reports a step-up on sess within StepUpTTL.
+func (s *StepUps) FreshSession(sess *domain.Session) bool {
+	if sess == nil || sess.Restricted != "" {
+		return false
+	}
+	if s.store != nil {
+		return auth.StepUpFresh(sess, s.now())
+	}
+	return s.Fresh(SessionKey(sess.Token))
 }
 
 func NewStepUps() *StepUps {

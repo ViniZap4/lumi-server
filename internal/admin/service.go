@@ -81,6 +81,9 @@ type Token struct {
 	UserID     *uuid.UUID
 	Username   string
 	UserActive bool
+	// StepUpAt is the session's last panel step-up (admin_tokens
+	// .step_up_at, SPEC-ENTERPRISE §13.4); nil for none and for lpa_.
+	StepUpAt *time.Time
 }
 
 // IsSession reports whether t is an admin session ("lps_").
@@ -452,6 +455,12 @@ type Service struct {
 	// nil refuses (docs/SPEC-ENTERPRISE.md §3.1).
 	Org *orgs.Service
 
+	// Second factors (mfa.go): MFA nil refuses the MFA routes; Passwords
+	// checks the panel step-up password.
+	MFA         MFA
+	Passwords   PasswordCheck
+	stepUpFails stepUpFails
+
 	Version       string
 	MigrationsDir string
 
@@ -614,6 +623,12 @@ func (s *Service) CreateSession(ctx context.Context, ip, ua, username, password 
 	if err != nil {
 		return "", Token{}, err
 	}
+	return s.mintSession(ctx, ip, ua, u, "")
+}
+
+// mintSession creates the lps_ session of a completed panel login; mfa
+// names the second factor used ("" for none).
+func (s *Service) mintSession(ctx context.Context, ip, ua string, u domain.User, mfa string) (string, Token, error) {
 	raw, digest := NewSessionToken()
 	now := s.clock().UTC()
 	uid := u.ID
@@ -623,10 +638,14 @@ func (s *Service) CreateSession(ctx context.Context, ip, ua, username, password 
 		UserID: &uid, Username: u.Username, UserActive: true,
 	}
 	a := Actor{TokenID: &t.ID, TokenName: t.Name, IP: ip}
-	e := s.entry(a, ActionSessionCreate, &uid, nil, map[string]any{
+	fields := map[string]any{
 		"username":   u.Username,
 		"expires_at": t.ExpiresAt.Format(time.RFC3339),
-	})
+	}
+	if mfa != "" {
+		fields["mfa"] = mfa
+	}
+	e := s.entry(a, ActionSessionCreate, &uid, nil, fields)
 	if ua != "" {
 		e.UserAgent = &ua
 	}
@@ -1145,6 +1164,10 @@ func (s *Service) entry(a Actor, action string, userID, vaultID *uuid.UUID, fiel
 func (s *Service) endUserSessions(id uuid.UUID) {
 	if s.Live != nil {
 		s.Live.UserSessionsEnded(id, "revoked")
+	}
+	// Pending MFA challenges were opened with the old standing.
+	if s.MFA != nil {
+		s.MFA.DropUserChallenges(id)
 	}
 }
 

@@ -33,6 +33,9 @@ type Service struct {
 	// agent authenticates `lpk_` tokens (SetAgentGate); nil = refused.
 	agent AgentGate
 
+	// mfa is the second factor (SetMFA, mfa.go); nil = no factors.
+	mfa MFAGate
+
 	// Device links (devicelink.go); nil links disables the feature.
 	links        DeviceLinkStore
 	rlLinkIssue  *RateLimiter
@@ -214,7 +217,13 @@ func (s *Service) register(ctx context.Context, in RegisterInput, requireConsent
 		return domain.Session{}, fmt.Errorf("auth: record consent: %w", err)
 	}
 
-	session, err := s.issueSession(ctx, user.ID, client)
+	// A new account has no factor: when the policy requires one, its
+	// first session is enrolment-only (§13.3).
+	restricted, err := s.mfaGate(ctx, user, client, domain.MFAPurposeLogin)
+	if err != nil {
+		return domain.Session{}, fmt.Errorf("auth: register: %w", err)
+	}
+	session, err := s.issueSessionAs(ctx, user.ID, client, restricted)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: register: %w", err)
 	}
@@ -250,13 +259,23 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (domain.Session, err
 	if err != nil {
 		return domain.Session{}, err
 	}
-	session, err := s.issueSession(ctx, user.ID, client)
+	restricted, err := s.mfaGate(ctx, user, client, domain.MFAPurposeLogin)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	s.loginSucceeded(ctx, user)
+	session, err := s.issueSessionAs(ctx, user.ID, client, restricted)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: login issue session: %w", err)
+	}
+	var payload []byte
+	if restricted != "" {
+		payload = mustJSON(map[string]any{"restricted": restricted})
 	}
 	s.recordAudit(ctx, domain.AuditEntry{
 		UserID:    &user.ID,
 		Action:    domain.ActionAuthLogin,
+		Payload:   payload,
 		IP:        nilIfEmpty(in.IP),
 		UserAgent: nilIfEmpty(in.UserAgent),
 	})
@@ -292,6 +311,20 @@ func (s *Service) AdminLogin(ctx context.Context, in LoginInput) (domain.User, e
 		s.recordFailure(ctx, domain.ActionAdminLoginFailed, &id, in, "not_server_admin")
 		return domain.User{}, domain.ErrInvalidCredentials
 	}
+	// A server admin with a factor finishes at POST /admin/v1/session/mfa.
+	// The panel cannot enrol, so a policy that requires a factor the admin
+	// lacks does not refuse the panel (T19): the app's enrolment-only
+	// session enforces it.
+	if s.mfa != nil {
+		challenged, methods, _, err := s.mfa.LoginState(ctx, user)
+		if err != nil {
+			return domain.User{}, fmt.Errorf("auth: admin login mfa: %w", err)
+		}
+		if challenged {
+			return domain.User{}, s.challenge(user, "", domain.MFAPurposeAdmin, methods)
+		}
+	}
+	s.loginSucceeded(ctx, user)
 	return user, nil
 }
 
@@ -366,11 +399,18 @@ func (s *Service) verifyLogin(ctx context.Context, in LoginInput, failAction str
 		return domain.User{}, domain.ErrInvalidCredentials
 	}
 
+	// The lockout counter is cleared only once the whole login succeeds
+	// (loginSucceeded): with a second factor, a right password alone must
+	// not wipe the wrong codes counted against the account (T22).
 	s.rlUser.Reset(username)
+	return user, nil
+}
+
+// loginSucceeded clears the persistent lockout after a complete login.
+func (s *Service) loginSucceeded(ctx context.Context, user domain.User) {
 	if user.FailedLogins > 0 || user.LockedUntil != nil {
 		s.resetLoginFailures(ctx, user.ID)
 	}
-	return user, nil
 }
 
 func (s *Service) Logout(ctx context.Context, token string) error {
@@ -441,6 +481,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, oldPassw
 	if s.listener != nil {
 		s.listener.UserSessionsEnded(userID, "revoked")
 	}
+	s.DropMFAChallenges(userID)
 	s.recordAudit(ctx, domain.AuditEntry{
 		UserID: &userID,
 		Action: domain.ActionAuthPasswordChange,
@@ -464,8 +505,20 @@ func (s *Service) UpdateDisplayName(ctx context.Context, userID uuid.UUID, displ
 	return nil
 }
 
-// Validate is called by the middleware on every authenticated request.
+// Validate checks a full session: an enrolment-only session (§13.3) is
+// refused with domain.ErrMFAEnrolmentRequired. WS, the optional routes
+// and every other caller use it; only Required admits restricted
+// sessions, and then only on the enrolment routes.
 func (s *Service) Validate(ctx context.Context, token string) (domain.Session, domain.User, error) {
+	sess, user, err := s.validate(ctx, token)
+	if err == nil && sess.Restricted != "" {
+		return domain.Session{}, domain.User{}, domain.ErrMFAEnrolmentRequired
+	}
+	return sess, user, err
+}
+
+// validate is Validate without the restriction check.
+func (s *Service) validate(ctx context.Context, token string) (domain.Session, domain.User, error) {
 	// An agent token is never a session (WS, feed, device links…).
 	if token == "" || strings.HasPrefix(token, domain.AgentTokenPrefix) {
 		return domain.Session{}, domain.User{}, domain.ErrTokenInvalid
@@ -495,6 +548,9 @@ func (s *Service) Validate(ctx context.Context, token string) (domain.Session, d
 		return domain.Session{}, domain.User{}, domain.ErrTokenExpired
 	}
 	newExpiry := capExpiry(now.Add(s.cfg.SessionTTL), sess.RootExpiresAt)
+	if sess.Restricted != "" {
+		newExpiry = sess.ExpiresAt // enrolment-only: never slides
+	}
 	if err := s.sessions.TouchSession(ctx, token, now, newExpiry); err == nil {
 		sess.LastUsedAt = now
 		sess.ExpiresAt = newExpiry
@@ -540,6 +596,12 @@ func (s *Service) issueSession(ctx context.Context, userID uuid.UUID, client str
 	return s.IssueSessionWithLineage(ctx, userID, client, Lineage{})
 }
 
+// issueSessionAs issues a password-lineage session, restricted when
+// restricted is non-empty (MFA enrolment, §13.3).
+func (s *Service) issueSessionAs(ctx context.Context, userID uuid.UUID, client, restricted string) (domain.Session, error) {
+	return s.IssueSessionWithLineage(ctx, userID, client, Lineage{Restricted: restricted})
+}
+
 // Lineage is how a new session was established (docs/SPEC-ENTERPRISE.md
 // §9.8). The zero value is a password session.
 type Lineage struct {
@@ -547,6 +609,7 @@ type Lineage struct {
 	RootAuthMethod string     // "" = AuthMethod
 	ParentRef      string     // SessionRef of the parent, "" for a root
 	RootExpiresAt  *time.Time // absolute cap inherited from an SSO root
+	Restricted     string     // "" or domain.SessionRestrictedMFAEnrolment (§13.3)
 }
 
 // LineageFrom is the lineage a session derived from parent inherits:
@@ -587,12 +650,16 @@ func (s *Service) IssueSessionWithLineage(ctx context.Context, userID uuid.UUID,
 		RootAuthMethod: lin.RootAuthMethod,
 		ParentRef:      lin.ParentRef,
 		RootExpiresAt:  lin.RootExpiresAt,
+		Restricted:     lin.Restricted,
 	}
 	if sess.AuthMethod == "" {
 		sess.AuthMethod = "password"
 	}
 	if sess.RootAuthMethod == "" {
 		sess.RootAuthMethod = sess.AuthMethod
+	}
+	if lin.Restricted != "" {
+		sess.ExpiresAt = capExpiry(now.Add(RestrictedSessionTTL), lin.RootExpiresAt)
 	}
 	if !sess.ExpiresAt.After(now) {
 		return domain.Session{}, fmt.Errorf("auth: parent session already expired: %w", domain.ErrTokenExpired)

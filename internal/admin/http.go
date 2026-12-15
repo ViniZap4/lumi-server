@@ -106,6 +106,7 @@ func (h *HTTP) App() *fiber.App {
 	// token. Registered before the group: Fiber runs routes in order and
 	// this handler ends the chain, so h.authed never runs for it.
 	app.Post(basePath+"/session", h.createSession)
+	app.Post(basePath+"/session/mfa", h.createSessionMFA)
 
 	v1 := app.Group(basePath, h.authed)
 	v1.Get("/status", h.status)
@@ -139,6 +140,8 @@ func (h *HTTP) App() *fiber.App {
 	v1.Get("/tokens", h.listTokens)
 	v1.Delete("/tokens/:id", h.revokeToken)
 	v1.Get("/audit", h.audit)
+	v1.Post("/step-up", h.stepUp)
+	v1.Post("/users/:id/mfa/reset", h.resetMFA)
 	h.registerEnterprise(v1)
 	h.registerProviders(v1)
 	// Unknown /admin/v1 paths answer 404 only after authentication, so
@@ -947,6 +950,14 @@ func (h *HTTP) createSession(c *fiber.Ctx) error {
 		return errorJSON(c, fiber.StatusUnauthorized, "invalid_credentials", "")
 	case errors.Is(err, errSessionLoginOff):
 		return errorJSON(c, fiber.StatusNotFound, "not_found", "")
+	}
+	var mfa *domain.MFARequiredError
+	if errors.As(err, &mfa) {
+		c.Set(fiber.HeaderCacheControl, "no-store")
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "mfa_required", "mfa_token": mfa.Token, "methods": mfa.Methods,
+			"expires_at": ts(mfa.ExpiresAt),
+		})
 	}
 	return h.internal(c, err)
 }

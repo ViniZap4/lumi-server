@@ -50,6 +50,10 @@ type Session struct {
 	RootAuthMethod string
 	ParentRef      string
 	RootExpiresAt  *time.Time
+	// Restricted is "" or SessionRestrictedMFAEnrolment (§13.3).
+	Restricted string
+	// StepUpAt is the session's last step-up (§13.4), nil if none.
+	StepUpAt *time.Time
 }
 
 // AuthMethodOf is AuthMethod with "" read as password.
