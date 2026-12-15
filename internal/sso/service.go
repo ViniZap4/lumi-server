@@ -534,6 +534,7 @@ func (s *Service) identify(ctx context.Context, p ProviderRow, code, verifier, n
 		EmailVerified: claims["email_verified"], XmsEdov: claims["xms_edov"],
 		Name: str("name"), UsernameClaim: str(uc),
 	}
+	id.AMR = amrClaim(claims["amr"])
 	gc := p.groupsClaim()
 	if v, ok := claims[gc]; ok {
 		id.Groups = ClaimValues(v)
@@ -656,8 +657,7 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 		if err := s.syncGroups(ctx, p, uid, id, mappings); err != nil {
 			return "", err
 		}
-		s.record(ctx, &uid, ActionLogin, map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}, ip)
-		return s.handoff(ctx, p, st, uid)
+		return s.handoff(ctx, p, st, uid, id, ip)
 	case "link":
 		// Never link here (link CSRF): the browser that came back may not
 		// belong to the person who started the link. Park the identity;
@@ -701,36 +701,56 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 		if err := s.syncGroups(ctx, p, uid, id, mappings); err != nil {
 			return "", err
 		}
-		s.record(ctx, &uid, ActionLogin, map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}, ip)
-		return s.handoff(ctx, p, st, uid)
+		return s.handoff(ctx, p, st, uid, id, ip)
 	case "identity_in_use":
 		return refuse("identity_in_use", "identity_in_use")
 	}
 	return refuse("sso_not_provisioned", "not_provisioned")
 }
 
-func (s *Service) handoff(ctx context.Context, p ProviderRow, st State, uid uuid.UUID) (string, error) {
-	// MFA (§13.3, T22): an SSO login never skips a lumi factor. Until
-	// the MFA challenge can carry the SSO lineage, an account with a
-	// factor (or one the policy requires) is refused here and signs in
-	// with its password and factor instead.
+func (s *Service) handoff(ctx context.Context, p ProviderRow, st State, uid uuid.UUID, id identity, ip string) (string, error) {
+	now := s.now().UTC()
+	rootExp := now.Add(s.SSOSessionTTL(ctx))
+	audit := map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}
+	// MFA (§13.3, T22): the IdP's MFA counts only for a provider trusted
+	// for it whose ID token says so in amr; GitHub never counts.
+	if idpMFA(p, id.AMR) {
+		audit["mfa"] = "idp"
+		s.record(ctx, &uid, ActionLogin, audit, ip)
+		return s.issueHandoff(ctx, p, uid, st.ClientChallenge, rootExp, now, "", st.ReturnTo)
+	}
 	challenged, enrol, err := s.auth.SSOMFAState(ctx, uid)
 	if err != nil {
 		return "", err
 	}
-	if challenged || enrol {
-		code := "mfa_required_use_password"
-		if enrol {
-			code = "mfa_enrolment_required"
+	if challenged {
+		// No handoff yet: the app passes a lumi factor at
+		// POST /api/auth/sso/mfa, which issues the handoff with this
+		// SSO lineage.
+		ch, err := s.mfaChallenge(ctx, uid, st.Client, ssoBound{Kind: "login", Provider: p.ID, Challenge: st.ClientChallenge, RootExpires: rootExp, AuthAt: now})
+		if err != nil {
+			return "", err
 		}
-		s.record(ctx, &uid, ActionLoginFailed, map[string]any{"provider": p.Slug, "reason": code}, "")
-		return st.ReturnTo + "#sso_error=" + code, nil
+		return st.ReturnTo + "#sso_mfa=" + url.QueryEscape(ch.Token) + "&sso_methods=" + url.QueryEscape(strings.Join(ch.Methods, ",")), nil
 	}
-	code, err := s.auth.IssueSSOHandoff(ctx, uid, st.ClientChallenge, "sso:"+p.Slug, s.now().UTC().Add(s.SSOSessionTTL(ctx)))
+	restricted := ""
+	if enrol {
+		restricted = domain.SessionRestrictedMFAEnrolment
+		audit["mfa"] = "enrolment_only"
+	}
+	s.record(ctx, &uid, ActionLogin, audit, ip)
+	return s.issueHandoff(ctx, p, uid, st.ClientChallenge, rootExp, now, restricted, st.ReturnTo)
+}
+
+func (s *Service) issueHandoff(ctx context.Context, p ProviderRow, uid uuid.UUID, challenge string, rootExp, authAt time.Time, restricted, returnTo string) (string, error) {
+	code, err := s.auth.IssueSSOHandoffWith(ctx, uid, challenge, "sso:"+p.Slug, rootExp, auth.SSOHandoffOpts{AuthenticatedAt: &authAt, Restricted: restricted})
 	if err != nil {
 		return "", err
 	}
-	return st.ReturnTo + "#sso=" + code, nil
+	if returnTo == "" {
+		return code, nil
+	}
+	return returnTo + "#sso=" + code, nil
 }
 
 // provision creates a just-in-time account (§10.3).
@@ -867,13 +887,22 @@ func (s *Service) LinkConfirm(ctx context.Context, in LinkConfirmInput) (domain.
 	if u.ID != t.UserID {
 		return domain.Session{}, invalid
 	}
-	// The password alone never skips a lumi factor (§13.3, T22).
-	if challenged, enrol, err := s.auth.SSOMFAState(ctx, u.ID); err != nil {
+	// The password alone never skips a lumi factor (§13.3, T22): with a
+	// factor, nothing is linked until it is passed at
+	// POST /api/auth/sso/mfa (401 mfa_required here, as a password login).
+	challenged, enrol, err := s.auth.SSOMFAState(ctx, u.ID)
+	if err != nil {
 		return domain.Session{}, err
-	} else if challenged || enrol {
-		return domain.Session{}, fail(http.StatusForbidden, "mfa_required_use_password")
 	}
 	now := s.now().UTC()
+	if challenged {
+		ch, err := s.mfaChallenge(ctx, u.ID, t.Client, ssoBound{Kind: "link", Provider: p.ID, Challenge: t.ClientChallenge,
+			RootExpires: now.Add(s.SSOSessionTTL(ctx)), AuthAt: now, Issuer: t.Issuer, Subject: t.Subject})
+		if err != nil {
+			return domain.Session{}, err
+		}
+		return domain.Session{}, ch
+	}
 	if err := s.store.LinkIdentity(ctx, IdentityRow{UserID: u.ID, ProviderID: p.ID, Issuer: t.Issuer, Subject: t.Subject, ConfirmedAt: &now, LastLoginAt: &now}); err != nil {
 		if errors.Is(err, domain.ErrConflict) {
 			return domain.Session{}, fail(http.StatusConflict, "identity_in_use")
@@ -883,7 +912,11 @@ func (s *Service) LinkConfirm(ctx context.Context, in LinkConfirmInput) (domain.
 	uid := u.ID
 	s.record(ctx, &uid, ActionLink, map[string]any{"provider": p.Slug, "subject": last4(t.Subject), "via": "email_offer"}, in.IP)
 	re := now.Add(s.SSOSessionTTL(ctx))
-	return s.auth.IssueSessionWithLineage(ctx, u.ID, t.Client, auth.Lineage{AuthMethod: "sso:" + p.Slug, RootExpiresAt: &re})
+	lin := auth.Lineage{AuthMethod: "sso:" + p.Slug, RootExpiresAt: &re}
+	if enrol {
+		lin.Restricted = domain.SessionRestrictedMFAEnrolment
+	}
+	return s.auth.IssueSessionWithLineage(ctx, u.ID, t.Client, lin)
 }
 
 // ---- identities of the signed-in user (§10.2) -----------------------------------

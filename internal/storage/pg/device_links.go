@@ -32,10 +32,10 @@ func (s *DeviceLinkStore) CreateLinkCode(ctx context.Context, c auth.LinkCode) e
 		}
 		_, err := tx.Exec(ctx, `
 INSERT INTO device_link_codes (code_hash, user_id, issuer_token_hash, challenge, label, created_at, expires_at,
-                               kind, root_auth_method, root_expires_at, root_authenticated_at)
-VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, NULLIF($9, ''), $10, $11)`,
+                               kind, root_auth_method, root_expires_at, root_authenticated_at, restricted)
+VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, NULLIF($9, ''), $10, $11, NULLIF($12, ''))`,
 			c.CodeHash, c.UserID, c.Issuer, c.Challenge, c.Label, c.CreatedAt, c.ExpiresAt,
-			kindOrDevice(c.Kind), c.RootAuthMethod, c.RootExpiresAt, c.RootAuthenticatedAt)
+			kindOrDevice(c.Kind), c.RootAuthMethod, c.RootExpiresAt, c.RootAuthenticatedAt, c.Restricted)
 		if err != nil {
 			return fmt.Errorf("device links: create: %w", errMap(err))
 		}
@@ -55,17 +55,18 @@ WITH spent AS (
   DELETE FROM device_link_codes
    WHERE code_hash = $1
   RETURNING code_hash, user_id, issuer_token_hash, challenge, label, created_at, expires_at,
-            kind, root_auth_method, root_expires_at, root_authenticated_at
+            kind, root_auth_method, root_expires_at, root_authenticated_at, restricted
 )
 SELECT spent.code_hash, spent.user_id, COALESCE(spent.issuer_token_hash, ''), spent.challenge, spent.label,
        spent.created_at, spent.expires_at, spent.kind, COALESCE(spent.root_auth_method, ''), spent.root_expires_at, spent.root_authenticated_at,
+       COALESCE(spent.restricted, ''),
        spent.kind = 'sso' OR EXISTS (SELECT 1 FROM sessions s
                 WHERE s.token_hash = spent.issuer_token_hash
                   AND s.user_id = spent.user_id
                   AND s.expires_at > NOW())
   FROM spent`, codeHash).
 		Scan(&out.CodeHash, &out.UserID, &out.Issuer, &out.Challenge, &out.Label,
-			&out.CreatedAt, &out.ExpiresAt, &out.Kind, &out.RootAuthMethod, &out.RootExpiresAt, &out.RootAuthenticatedAt, &issuerLive)
+			&out.CreatedAt, &out.ExpiresAt, &out.Kind, &out.RootAuthMethod, &out.RootExpiresAt, &out.RootAuthenticatedAt, &out.Restricted, &issuerLive)
 	if err != nil {
 		return auth.LinkCode{}, fmt.Errorf("device links: consume: %w", errMap(err))
 	}

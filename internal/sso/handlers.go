@@ -3,6 +3,7 @@ package sso
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -39,6 +40,7 @@ func (h *Handlers) Register(r fiber.Router, required fiber.Handler) {
 	r.Get("/api/auth/sso/:id/callback", h.callback)
 	r.Post("/api/auth/sso/:id/link-start", required, h.linkStart)
 	r.Post("/api/auth/sso/link/confirm", h.linkConfirm)
+	r.Post("/api/auth/sso/mfa", h.mfa)
 	r.Post("/api/auth/sso/link/complete", required, h.linkComplete)
 	r.Get("/api/users/me/identities", required, h.myIdentities)
 	r.Delete("/api/users/me/identities/:id", required, h.unlink)
@@ -51,6 +53,19 @@ func noStore(c *fiber.Ctx) {
 }
 
 func errJSON(c *fiber.Ctx, err error) error {
+	var locked *domain.AccountLockedError
+	if errors.As(err, &locked) {
+		secs := locked.RetryAfterSeconds()
+		c.Set(fiber.HeaderRetryAfter, strconv.Itoa(secs))
+		return c.Status(fiber.StatusLocked).JSON(fiber.Map{"error": "account_locked", "retry_after": secs})
+	}
+	var coded *domain.CodedError
+	if errors.As(err, &coded) {
+		return c.Status(coded.Status).JSON(fiber.Map{"error": coded.Code})
+	}
+	if errors.Is(err, domain.ErrRateLimited) {
+		return c.Status(http.StatusTooManyRequests).JSON(fiber.Map{"error": "rate_limited"})
+	}
 	var e *Error
 	if errors.As(err, &e) {
 		body := fiber.Map{"error": e.Code}
@@ -198,14 +213,22 @@ func (h *Handlers) linkConfirm(c *fiber.Ctx) error {
 		Label: body.Label, IP: h.clientIP(c), UserAgent: c.Get(fiber.HeaderUserAgent),
 	})
 	if err != nil {
+		var mr *domain.MFARequiredError
+		if errors.As(err, &mr) {
+			return auth.MFARequired(c, mr)
+		}
 		return errJSON(c, err)
 	}
 	u, _ := h.svc.store.UserInfo(c.UserContext(), sess.UserID)
-	return c.JSON(fiber.Map{
+	out := fiber.Map{
 		"token":      sess.Token,
 		"expires_at": sess.ExpiresAt.UTC().Format(time.RFC3339),
 		"user":       fiber.Map{"id": sess.UserID.String(), "username": u.Username},
-	})
+	}
+	if sess.Restricted != "" {
+		out["restricted"] = sess.Restricted
+	}
+	return c.JSON(out)
 }
 
 func (h *Handlers) myIdentities(c *fiber.Ctx) error {
@@ -264,4 +287,32 @@ func (h *Handlers) linkComplete(c *fiber.Ctx) error {
 		return errJSON(c, err)
 	}
 	return c.SendStatus(http.StatusNoContent)
+}
+
+type mfaReq struct {
+	MFAToken string `json:"mfa_token"`
+	Method   string `json:"method"`
+	Code     string `json:"code"`
+}
+
+// mfa is POST /api/auth/sso/mfa {mfa_token, method, code}: the lumi
+// factor of an SSO sign-in (the #sso_mfa token of the callback, or the
+// mfa_token of a pre-link confirm). 200 {"sso": "<handoff code>"}, which
+// the app redeems with its PKCE verifier like a #sso= code; 401
+// invalid_code (attempt spent) | invalid_mfa_token; 423 account_locked;
+// 429 rate_limited; 403 sso_provider_unavailable.
+func (h *Handlers) mfa(c *fiber.Ctx) error {
+	noStore(c)
+	var body mfaReq
+	if err := c.BodyParser(&body); err != nil || len(body.MFAToken) > 256 || len(body.Code) > 64 {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "validation_failed"})
+	}
+	code, err := h.svc.CompleteMFA(c.UserContext(), MFAInput{
+		Token: body.MFAToken, Method: body.Method, Code: body.Code,
+		IP: h.clientIP(c), UserAgent: c.Get(fiber.HeaderUserAgent),
+	})
+	if err != nil {
+		return errJSON(c, err)
+	}
+	return c.JSON(fiber.Map{"sso": code})
 }

@@ -71,6 +71,9 @@ type LinkCode struct {
 	// RootAuthenticatedAt is the issuer's (device) or the SSO login's
 	// (sso) authentication time, inherited by the redeemed session.
 	RootAuthenticatedAt *time.Time
+	// Restricted is "" or domain.SessionRestrictedMFAEnrolment: an SSO
+	// handoff for an account the MFA policy requires to enrol (§13.3).
+	Restricted string
 }
 
 // DeviceLinkStore persists codes and session link groups.
@@ -243,7 +246,8 @@ func (s *Service) RedeemDeviceLinkAs(ctx context.Context, code, verifier, label,
 	if lc.Kind == "sso" {
 		// An SSO handoff: the session is the SSO sign-in itself,
 		// authenticated when the IdP answered.
-		lin = Lineage{AuthMethod: lc.RootAuthMethod, RootExpiresAt: lc.RootExpiresAt, RootAuthenticatedAt: lc.RootAuthenticatedAt}
+		lin = Lineage{AuthMethod: lc.RootAuthMethod, RootExpiresAt: lc.RootExpiresAt, RootAuthenticatedAt: lc.RootAuthenticatedAt,
+			Restricted: lc.Restricted}
 	}
 	sess, err := s.IssueSessionWithLineage(ctx, lc.UserID, kind, lin)
 	if err != nil {
@@ -326,6 +330,24 @@ const SSOHandoffTTL = 60 * time.Second
 // RedeemDeviceLinkAs yields a session whose auth_method is method
 // (sso:<slug>) and whose expiry never passes rootExpires.
 func (s *Service) IssueSSOHandoff(ctx context.Context, userID uuid.UUID, challenge, method string, rootExpires time.Time) (string, error) {
+	return s.IssueSSOHandoffWith(ctx, userID, challenge, method, rootExpires, SSOHandoffOpts{})
+}
+
+// SSOHandoffOpts refine an SSO handoff.
+type SSOHandoffOpts struct {
+	// AuthenticatedAt is when the IdP authenticated the person (nil =
+	// now); an SSO login finished by a lumi factor keeps the callback's
+	// time, never the later factor time.
+	AuthenticatedAt *time.Time
+	// Restricted makes the redeemed session enrolment-only (§13.3).
+	Restricted string
+}
+
+// IssueSSOHandoffWith is IssueSSOHandoff with opts.
+func (s *Service) IssueSSOHandoffWith(ctx context.Context, userID uuid.UUID, challenge, method string, rootExpires time.Time, opts SSOHandoffOpts) (string, error) {
+	if opts.Restricted != "" && opts.Restricted != domain.SessionRestrictedMFAEnrolment {
+		return "", fmt.Errorf("auth: unknown restriction: %w", domain.ErrValidation)
+	}
 	if s.links == nil {
 		return "", ErrDeviceLinksDisabled
 	}
@@ -348,8 +370,13 @@ func (s *Service) IssueSSOHandoff(ctx context.Context, userID uuid.UUID, challen
 		Kind:           "sso",
 		RootAuthMethod: method,
 		RootExpiresAt:  &re,
+		Restricted:     opts.Restricted,
 
 		RootAuthenticatedAt: &now,
+	}
+	if opts.AuthenticatedAt != nil {
+		at := opts.AuthenticatedAt.UTC()
+		lc.RootAuthenticatedAt = &at
 	}
 	if err := s.links.CreateLinkCode(ctx, lc); err != nil {
 		return "", fmt.Errorf("auth: store sso handoff: %w", err)

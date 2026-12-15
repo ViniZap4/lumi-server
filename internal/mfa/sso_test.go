@@ -20,6 +20,13 @@ func TestMFA_SSOWithoutAMRNeedsFactor(t *testing.T) {
 		{true, []string{"fido"}, true},
 		{true, []string{"MFA"}, false}, // exact values only
 		{true, []string{"kba", "sms"}, false},
+		{true, []string{"swk"}, false},
+		{true, []string{"swk", "swk"}, false},
+		{true, []string{"swk", "pin"}, true},
+		{true, []string{"hwk"}, true},
+		{true, []string{"sc"}, true},
+		{true, make([]string, MaxAMR+1), false},
+		{true, append(make([]string, MaxAMR), "mfa"), false},
 	} {
 		if got := SSOSatisfiesMFA(c.trust, c.amr); got != c.want {
 			t.Fatalf("trust=%v amr=%v: %v, want %v", c.trust, c.amr, got, c.want)

@@ -13,11 +13,13 @@ import (
 // logout; everything else answers 403 mfa_enrolment_required.
 const SessionRestrictedMFAEnrolment = "mfa_enrolment"
 
-// MFA challenge purposes: the public password login and the admin panel's
-// password login. A token minted for one never finishes the other.
+// MFA challenge purposes: the public password login, the admin panel's
+// password login and an SSO sign-in that still needs a lumi factor
+// (§13.3). A token minted for one never finishes another.
 const (
 	MFAPurposeLogin = "login"
 	MFAPurposeAdmin = "admin"
+	MFAPurposeSSO   = "sso"
 )
 
 // MFA methods.

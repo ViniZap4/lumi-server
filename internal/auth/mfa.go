@@ -18,10 +18,12 @@ import (
 type MFAGate interface {
 	LoginState(ctx context.Context, u domain.User) (challenged bool, methods []string, enrolRequired bool, err error)
 	NewChallenge(user uuid.UUID, client, purpose string) (string, time.Time, error)
+	NewBoundChallenge(user uuid.UUID, client, purpose, bound string) (string, time.Time, error)
 	PeekChallenge(token, purpose string) (uuid.UUID, string, bool)
 	DropChallenge(token string)
 	DropUserChallenges(user uuid.UUID)
 	VerifyChallenge(ctx context.Context, token, purpose, method, code string) (uuid.UUID, string, error)
+	VerifyBoundChallenge(ctx context.Context, token, purpose, method, code string) (uuid.UUID, string, string, error)
 }
 
 // RestrictionClearer lifts or ends enrolment-only sessions (*pg.SessionStore).
@@ -76,7 +78,7 @@ type MFAVerifyInput struct {
 // attempts and counts toward the account lockout (T22). While the account
 // is locked no code is checked.
 func (s *Service) CompleteMFALogin(ctx context.Context, in MFAVerifyInput) (domain.Session, error) {
-	user, client, err := s.verifyChallenge(ctx, in, domain.MFAPurposeLogin, domain.ActionAuthLoginFailed)
+	user, client, _, err := s.verifyChallenge(ctx, in, domain.MFAPurposeLogin, domain.ActionAuthLoginFailed)
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -98,7 +100,7 @@ func (s *Service) CompleteMFALogin(ctx context.Context, in MFAVerifyInput) (doma
 // second factor (POST /admin/v1/session/mfa). It issues nothing: the
 // admin service mints its own session.
 func (s *Service) AdminCompleteMFA(ctx context.Context, in MFAVerifyInput) (domain.User, error) {
-	user, _, err := s.verifyChallenge(ctx, in, domain.MFAPurposeAdmin, domain.ActionAdminLoginFailed)
+	user, _, _, err := s.verifyChallenge(ctx, in, domain.MFAPurposeAdmin, domain.ActionAdminLoginFailed)
 	if err != nil {
 		return domain.User{}, err
 	}
@@ -108,43 +110,43 @@ func (s *Service) AdminCompleteMFA(ctx context.Context, in MFAVerifyInput) (doma
 	return user, nil
 }
 
-func (s *Service) verifyChallenge(ctx context.Context, in MFAVerifyInput, purpose, failAction string) (domain.User, string, error) {
+func (s *Service) verifyChallenge(ctx context.Context, in MFAVerifyInput, purpose, failAction string) (domain.User, string, string, error) {
 	if s.mfa == nil {
-		return domain.User{}, "", domain.ErrMFATokenInvalid
+		return domain.User{}, "", "", domain.ErrMFATokenInvalid
 	}
 	if !s.rlIP.Allow(in.IP) {
-		return domain.User{}, "", fmt.Errorf("auth: ip throttled: %w", domain.ErrRateLimited)
+		return domain.User{}, "", "", fmt.Errorf("auth: ip throttled: %w", domain.ErrRateLimited)
 	}
 	uid, _, ok := s.mfa.PeekChallenge(in.Token, purpose)
 	if !ok {
-		return domain.User{}, "", domain.ErrMFATokenInvalid
+		return domain.User{}, "", "", domain.ErrMFATokenInvalid
 	}
 	user, err := s.users.GetByID(ctx, uid)
 	if err != nil {
 		s.mfa.DropChallenge(in.Token)
-		return domain.User{}, "", domain.ErrMFATokenInvalid
+		return domain.User{}, "", "", domain.ErrMFATokenInvalid
 	}
 	now := time.Now()
 	switch blockedReason(user, now) {
 	case "account_disabled":
 		s.mfa.DropChallenge(in.Token)
-		return domain.User{}, "", domain.ErrMFATokenInvalid
+		return domain.User{}, "", "", domain.ErrMFATokenInvalid
 	case "account_locked":
 		// The caller proved the password; no code is checked (or
 		// counted) until the lock ends.
-		return domain.User{}, "", &domain.AccountLockedError{RetryAfter: user.LockedUntil.Sub(now)}
+		return domain.User{}, "", "", &domain.AccountLockedError{RetryAfter: user.LockedUntil.Sub(now)}
 	}
-	_, client, err := s.mfa.VerifyChallenge(ctx, in.Token, purpose, in.Method, in.Code)
+	_, client, bound, err := s.mfa.VerifyBoundChallenge(ctx, in.Token, purpose, in.Method, in.Code)
 	if err != nil {
 		if errors.Is(err, domain.ErrMFAInvalidCode) {
 			id := user.ID
 			s.countLoginFailure(ctx, id)
 			s.recordFailure(ctx, failAction, &id, LoginInput{Username: user.Username, IP: in.IP, UserAgent: in.UserAgent}, "mfa_invalid_code")
 		}
-		return domain.User{}, "", err
+		return domain.User{}, "", "", err
 	}
 	s.loginSucceeded(ctx, user)
-	return user, client, nil
+	return user, client, bound, nil
 }
 
 func safeMethod(m string) string {
@@ -246,4 +248,39 @@ func (s *Service) SSOMFAState(ctx context.Context, user uuid.UUID) (challenged, 
 	}
 	challenged, _, enrol, err = s.mfa.LoginState(ctx, u)
 	return challenged, enrol, err
+}
+
+// SSOChallenge mints the lumi-factor challenge an SSO sign-in of user
+// must pass before its handoff code is issued (§13.3, T22): purpose
+// "sso", single use, ChallengeTTL, ChallengeAttempts wrong codes, each
+// counting toward the account lockout. bound is the SSO lineage the
+// finisher needs; it never leaves the server.
+func (s *Service) SSOChallenge(ctx context.Context, user uuid.UUID, client, bound string) (*domain.MFARequiredError, error) {
+	if s.mfa == nil {
+		return nil, domain.ErrMFATokenInvalid
+	}
+	u, err := s.users.GetByID(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	_, methods, _, err := s.mfa.LoginState(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	if methods == nil {
+		methods = []string{}
+	}
+	tok, exp, err := s.mfa.NewBoundChallenge(user, client, domain.MFAPurposeSSO, bound)
+	if err != nil {
+		return nil, err
+	}
+	return &domain.MFARequiredError{Token: tok, Methods: methods, ExpiresAt: exp, UserID: user}, nil
+}
+
+// CompleteSSOMFA passes an SSO sign-in's lumi-factor challenge and
+// returns the user, the client and the bound SSO lineage. It issues
+// nothing: the SSO service issues the handoff with that lineage (never a
+// password session). A password-login mfa_token never passes here.
+func (s *Service) CompleteSSOMFA(ctx context.Context, in MFAVerifyInput) (domain.User, string, string, error) {
+	return s.verifyChallenge(ctx, in, domain.MFAPurposeSSO, domain.ActionAuthLoginFailed)
 }

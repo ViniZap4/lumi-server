@@ -97,9 +97,12 @@ type Service struct {
 }
 
 type challenge struct {
-	user     uuid.UUID
-	client   string
-	purpose  string
+	user    uuid.UUID
+	client  string
+	purpose string
+	// bound is opaque context the challenge carries for its finisher
+	// (the SSO lineage of an SSO login, §13.3); never shown to clients.
+	bound    string
 	expires  time.Time
 	attempts int
 }
@@ -237,6 +240,12 @@ const (
 // NewChallenge mints a single-use mfa_token bound to user, client and
 // purpose. Only its hash is kept.
 func (s *Service) NewChallenge(user uuid.UUID, client, purpose string) (string, time.Time, error) {
+	return s.NewBoundChallenge(user, client, purpose, "")
+}
+
+// NewBoundChallenge is NewChallenge carrying bound, returned only to the
+// caller that passes the challenge (VerifyBoundChallenge).
+func (s *Service) NewBoundChallenge(user uuid.UUID, client, purpose, bound string) (string, time.Time, error) {
 	var b [32]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", time.Time{}, err
@@ -269,7 +278,7 @@ func (s *Service) NewChallenge(user uuid.UUID, client, purpose string) (string, 
 		delete(s.challenges, mine[oldest])
 		mine = append(mine[:oldest], mine[oldest+1:]...)
 	}
-	s.challenges[tokenKey(token)] = &challenge{user: user, client: client, purpose: purpose, expires: exp}
+	s.challenges[tokenKey(token)] = &challenge{user: user, client: client, purpose: purpose, bound: bound, expires: exp}
 	return token, exp, nil
 }
 
@@ -337,8 +346,15 @@ func (s *Service) DropUserChallenges(user uuid.UUID) {
 // UserAttempts per UserAttemptWindow, whatever the token
 // (domain.ErrRateLimited above it).
 func (s *Service) VerifyChallenge(ctx context.Context, token, purpose, method, code string) (uuid.UUID, string, error) {
+	u, c, _, err := s.VerifyBoundChallenge(ctx, token, purpose, method, code)
+	return u, c, err
+}
+
+// VerifyBoundChallenge is VerifyChallenge that also returns the bound
+// context of the challenge (only on success).
+func (s *Service) VerifyBoundChallenge(ctx context.Context, token, purpose, method, code string) (uuid.UUID, string, string, error) {
 	if !strings.HasPrefix(token, challengePrefix) {
-		return uuid.Nil, "", domain.ErrMFATokenInvalid
+		return uuid.Nil, "", "", domain.ErrMFATokenInvalid
 	}
 	k := tokenKey(token)
 	now := s.now()
@@ -349,7 +365,7 @@ func (s *Service) VerifyChallenge(ctx context.Context, token, purpose, method, c
 			delete(s.challenges, k)
 		}
 		s.mu.Unlock()
-		return uuid.Nil, "", domain.ErrMFATokenInvalid
+		return uuid.Nil, "", "", domain.ErrMFATokenInvalid
 	}
 	var recent []time.Time
 	for _, t := range s.attempts[c.user] {
@@ -360,7 +376,7 @@ func (s *Service) VerifyChallenge(ctx context.Context, token, purpose, method, c
 	if len(recent) >= UserAttempts {
 		s.attempts[c.user] = recent
 		s.mu.Unlock()
-		return c.user, c.client, domain.ErrRateLimited
+		return c.user, c.client, "", domain.ErrRateLimited
 	}
 	s.attempts[c.user] = append(recent, now)
 	c.attempts++
@@ -369,14 +385,14 @@ func (s *Service) VerifyChallenge(ctx context.Context, token, purpose, method, c
 
 	err := s.VerifyFactor(ctx, c.user, method, code, purpose)
 	if err == nil {
-		return c.user, c.client, nil
+		return c.user, c.client, c.bound, nil
 	}
 	if c.attempts < ChallengeAttempts && errors.Is(err, domain.ErrMFAInvalidCode) {
 		s.mu.Lock()
 		s.challenges[k] = c
 		s.mu.Unlock()
 	}
-	return c.user, c.client, err
+	return c.user, c.client, "", err
 }
 
 // ---- factor checks -------------------------------------------------------------------

@@ -176,7 +176,7 @@ VALUES ($1, 'totp', '\x00', '\x00', NOW())`, u.ID); err != nil {
 		t.Fatal(err)
 	}
 	frag, _ := e.login(t)
-	if frag.Get("sso") != "" || frag.Get("sso_error") != "mfa_required_use_password" {
+	if frag.Get("sso") != "" || !strings.HasPrefix(frag.Get("sso_mfa"), "lmf_") {
 		t.Fatalf("SSO skipped the factor: %v", frag)
 	}
 }
