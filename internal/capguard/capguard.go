@@ -68,6 +68,46 @@ func Require(c *fiber.Ctx, r Resolver, vaultID uuid.UUID, cap domain.Capability)
 			return respondForbidden(c, cap)
 		}
 	}
+	return attachView(c, vaultID, uid, role)
+}
+
+// ViewHook attaches the caller's restricted-folder view (folders.View) to
+// the request context once a vault check passed (docs/SPEC-ENTERPRISE.md
+// §8.4). Set once at startup; nil = no folder rules anywhere (tests).
+var ViewHook func(ctx context.Context, vaultID, userID uuid.UUID, caps domain.CapabilitySet) (context.Context, error)
+
+// ViewVault reports the vault of the view already attached to ctx
+// (uuid.Nil = none); set by the hook's package.
+var ViewVault func(ctx context.Context) uuid.UUID
+
+// attachView runs ViewHook for the request (once per vault). A failure
+// answers 500: a request never proceeds without its filter.
+func attachView(c *fiber.Ctx, vaultID, uid uuid.UUID, role domain.Role) error {
+	if ViewHook == nil {
+		return nil
+	}
+	ctx := c.UserContext()
+	if ViewVault != nil && ViewVault(ctx) == vaultID {
+		return nil
+	}
+	caps := role.Capabilities
+	if a := AgentFrom(c); a != nil {
+		// An agent sees exactly its owner's view, never more write than
+		// its ceiling allows (§6.5).
+		keep := domain.CapabilitySet{}
+		for _, k := range []domain.Capability{domain.CapNoteRead, domain.CapNoteEdit} {
+			if domain.AgentAllows(role.Capabilities, a.Ceiling, k) {
+				keep = append(keep, k)
+			}
+		}
+		caps = keep
+	}
+	next, err := ViewHook(ctx, vaultID, uid, caps)
+	if err != nil {
+		_ = c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
+		return err
+	}
+	c.SetUserContext(next)
 	return nil
 }
 
@@ -125,13 +165,14 @@ func RequireMembership(c *fiber.Ctx, r Resolver, vaultID uuid.UUID) error {
 	if a := AgentFrom(c); a != nil && a.VaultID != vaultID {
 		return respondAgentForbidden(c, "book_out_of_scope")
 	}
-	if _, err := r.RoleForUser(c.UserContext(), vaultID, uid); err != nil {
+	role, err := r.RoleForUser(c.UserContext(), vaultID, uid)
+	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return respondForbidden(c, "")
 		}
 		return err
 	}
-	return nil
+	return attachView(c, vaultID, uid, role)
 }
 
 // WithVaultID parses the `:vault` URL parameter as a UUID. Returns 400 JSON

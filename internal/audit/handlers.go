@@ -20,6 +20,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 )
 
 // Lister reads vault-scoped audit entries. pg.AuditStore satisfies this; tests
@@ -51,6 +52,21 @@ type FilteredLister interface {
 type Handlers struct {
 	store    Lister
 	resolver capguard.Resolver
+	// notePaths resolves note ids to the paths that decide who may read
+	// about them (restricted folders), in batches; nil: ids are kept.
+	notePaths NotePaths
+}
+
+// NotePaths resolves a batch of note ids to paths; an id missing from the
+// answer resolves to nothing.
+type NotePaths func(ctx context.Context, vaultID uuid.UUID, ids []string) (map[string]string, error)
+
+// SetNotePaths wires the note id resolver of the folder filter (§8.5):
+// rows naming a hidden note by id are omitted, and an id that resolves
+// to nothing omits its row (fail closed). It runs only for readers with a
+// restricted view, once per batch of rows.
+func (h *Handlers) SetNotePaths(fn NotePaths) {
+	h.notePaths = fn
 }
 
 // NewHandlers wires a Handlers around a Lister + capability resolver.
@@ -96,11 +112,24 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "validation", "detail": bad})
 	}
 
+	fetch := func(limit, offset int) ([]domain.AuditEntry, error) {
+		if fl, ok := h.store.(FilteredLister); ok && !f.Empty() {
+			return fl.ListForVaultFiltered(c.UserContext(), vaultID, f, limit, offset)
+		}
+		return h.store.ListForVault(c.UserContext(), vaultID, limit, offset)
+	}
 	var entries []domain.AuditEntry
-	if fl, ok := h.store.(FilteredLister); ok && !f.Empty() {
-		entries, err = fl.ListForVaultFiltered(c.UserContext(), vaultID, f, limit, offset)
+	if v := folders.ForVault(c.UserContext(), vaultID); v.Restricted() {
+		// Rows naming a path the reader cannot see are omitted; pages
+		// are cut after filtering (docs/SPEC-ENTERPRISE.md §8.5, §8.6).
+		var resolve func([]string) (map[string]string, error)
+		if h.notePaths != nil {
+			ctx := c.UserContext()
+			resolve = func(ids []string) (map[string]string, error) { return h.notePaths(ctx, vaultID, ids) }
+		}
+		entries, err = filteredPage(fetch, v, resolve, limit, offset)
 	} else {
-		entries, err = h.store.ListForVault(c.UserContext(), vaultID, limit, offset)
+		entries, err = fetch(limit, offset)
 	}
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
@@ -193,4 +222,146 @@ func toDTO(e domain.AuditEntry) auditDTO {
 		d.Payload = append(d.Payload, e.Payload...)
 	}
 	return d
+}
+
+// maxFilteredAuditScan bounds the rows one filtered page reads.
+const maxFilteredAuditScan = 20_000
+
+// filteredPage reads rows in batches, drops those naming a hidden path
+// or note, and cuts [offset, offset+limit) of what is left. resolve maps
+// the note ids of a whole batch at once (one call per batch, ids already
+// resolved are not asked again); nil leaves ids unchecked.
+func filteredPage(fetch func(limit, offset int) ([]domain.AuditEntry, error), v *folders.View, resolve func([]string) (map[string]string, error), limit, offset int) ([]domain.AuditEntry, error) {
+	const batch = 500
+	out := []domain.AuditEntry{}
+	skipped := 0
+	known := map[string]string{} // id → path
+	asked := map[string]bool{}   // ids already sent to resolve
+	for raw := 0; raw < maxFilteredAuditScan; raw += batch {
+		rows, err := fetch(batch, raw)
+		if err != nil {
+			return nil, err
+		}
+		var ids func(string) (string, bool)
+		if resolve != nil {
+			var want []string
+			for _, e := range rows {
+				collectIDs(e.Payload, func(id string) {
+					if !asked[id] {
+						asked[id] = true
+						want = append(want, id)
+					}
+				})
+			}
+			if len(want) > 0 {
+				got, err := resolve(want)
+				if err != nil {
+					return nil, err
+				}
+				for id, p := range got {
+					known[id] = p
+				}
+			}
+			ids = func(id string) (string, bool) { p, ok := known[id]; return p, ok }
+		}
+		for _, e := range rows {
+			if !auditVisible(v, e.Payload, ids) {
+				continue
+			}
+			if skipped < offset {
+				skipped++
+				continue
+			}
+			out = append(out, e)
+			if len(out) == limit {
+				return out, nil
+			}
+		}
+		if len(rows) < batch {
+			break
+		}
+	}
+	return out, nil
+}
+
+// collectIDs calls fn for every note id a payload names (auditIDKeys).
+func collectIDs(payload []byte, fn func(string)) {
+	if len(payload) == 0 {
+		return
+	}
+	var p any
+	if json.Unmarshal(payload, &p) != nil {
+		return
+	}
+	var walk func(x any, key string)
+	walk = func(x any, key string) {
+		switch t := x.(type) {
+		case map[string]any:
+			for k, val := range t {
+				walk(val, k)
+			}
+		case []any:
+			for _, val := range t {
+				walk(val, key)
+			}
+		case string:
+			if t != "" && auditIDKeys[key] {
+				fn(t)
+			}
+		}
+	}
+	walk(p, "")
+}
+
+// Payload keys that carry book paths, and keys that carry note ids, at
+// any depth (note.op "notes", note.meta "note_id", folder.rename
+// "from"/"to", changesets, comments, re-keys).
+var (
+	auditPathKeys = map[string]bool{"path": true, "old_path": true, "new_path": true, "prefix": true, "from": true, "to": true, "paths": true, "failed_path": true}
+	auditIDKeys   = map[string]bool{"note_id": true, "note_ids": true, "notes": true, "note": true, "new_id": true, "old_id": true, "failed_note": true}
+)
+
+// auditVisible reports whether every path and every note a row names is
+// visible. ids resolves a note id to its path (nil: ids are not checked);
+// an unreadable payload or an id that resolves to nothing hides the row.
+func auditVisible(v *folders.View, payload []byte, ids func(string) (string, bool)) bool {
+	if len(payload) == 0 {
+		return true
+	}
+	var p any
+	if json.Unmarshal(payload, &p) != nil {
+		return false // unreadable: fail closed
+	}
+	return walkVisible(v, p, "", ids)
+}
+
+func walkVisible(v *folders.View, x any, key string, ids func(string) (string, bool)) bool {
+	switch t := x.(type) {
+	case map[string]any:
+		for k, val := range t {
+			if !walkVisible(v, val, k, ids) {
+				return false
+			}
+		}
+	case []any:
+		for _, val := range t {
+			if !walkVisible(v, val, key, ids) {
+				return false
+			}
+		}
+	case string:
+		if t == "" {
+			return true
+		}
+		if auditPathKeys[key] && !v.Visible(t) {
+			return false
+		}
+		if auditIDKeys[key] && ids != nil {
+			path, ok := ids(t)
+			if !ok || !v.Visible(path) {
+				return false
+			}
+		}
+	}
+	return true
 }

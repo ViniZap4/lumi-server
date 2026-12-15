@@ -75,6 +75,8 @@ type Service struct {
 	isMirror func(ctx context.Context, vaultID uuid.UUID) bool
 	books    func(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	now      func() time.Time
+	// noteFilter keeps the note ids a user can see (restricted folders).
+	noteFilter func(ctx context.Context, userID, vaultID uuid.UUID, ids []string) []string
 }
 
 // SetBookLister wires "the books a user belongs to" (token introspection

@@ -19,6 +19,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/metrics"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
@@ -114,6 +115,11 @@ type RelayDeps struct {
 	// of the history it ended (G2). nil disables tombstone-aware
 	// reconciliation.
 	Tombstone TombstoneFunc
+	// FolderRules reads a book's restricted folders
+	// (docs/SPEC-ENTERPRISE.md §8, §14.5). Until E6 a note under any rule
+	// crosses no link, and home drops follower frames touching one. nil =
+	// no rules anywhere.
+	FolderRules func(ctx context.Context, vaultID uuid.UUID) ([]*folders.Rule, error)
 	// Frontmatter / ApplyFrontmatter replicate frontmatter (G1) over
 	// frameNoteMeta2 to v2 peers. nil disables (sending resp. applying).
 	Frontmatter      FrontmatterFunc
@@ -240,7 +246,11 @@ func (l *Links) sessionsFor(vaultID uuid.UUID) []*Session {
 // links on the vault except the one it arrived on. Non-blocking by
 // construction (Session.send drops the link rather than waiting).
 func (l *Links) OnPersist(vaultID uuid.UUID, noteID string, update []byte, originKind string) {
-	for _, s := range l.sessionsFor(vaultID) {
+	sessions := l.sessionsFor(vaultID)
+	if len(sessions) > 0 && l.restrictedNote(vaultID, noteID) {
+		return // restricted notes cross no link until E6 (§14.5)
+	}
+	for _, s := range sessions {
 		if s.originKind() == originKind {
 			continue // don't echo an update back to its source link
 		}
@@ -279,7 +289,7 @@ func (l *Links) contentSessionsFor(vaultID uuid.UUID) []*Session {
 // dedicated hook.)
 func (l *Links) NoteCreated(vaultID uuid.UUID, noteID, path, title string) {
 	sessions := l.contentSessionsFor(vaultID)
-	if len(sessions) == 0 {
+	if len(sessions) == 0 || l.restrictedPath(vaultID, path) {
 		return
 	}
 	var state []byte
@@ -336,7 +346,7 @@ func (l *Links) fanMeta2(vaultID uuid.UUID, noteID string, except *Session) {
 		return
 	}
 	n, err := l.deps.Notes.Get(l.rootCtx, vaultID, noteID)
-	if err != nil {
+	if err != nil || l.restrictedPath(vaultID, n.Path) {
 		return
 	}
 	frame := l.meta2Frame(vaultID, NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title})
@@ -384,6 +394,11 @@ func (l *Links) NoteMoved(vaultID uuid.UUID, noteID, newPath, newTitle string) {
 }
 
 func (l *Links) fanMove(vaultID uuid.UUID, m NoteMeta, except *Session) {
+	if l.restrictedPath(vaultID, m.Path) {
+		// Moved into a restricted folder: links lose the note (§14.5).
+		l.fanDelete(vaultID, m.ID, except)
+		return
+	}
 	frame := EncodeNoteMove(m)
 	for _, s := range l.contentSessionsFor(vaultID) {
 		if s == except {
@@ -754,7 +769,11 @@ func (s *Session) listAllNotes() ([]NoteMeta, error) {
 		if err != nil {
 			return nil, err
 		}
+		rules := s.links.rules(s.vaultID)
 		for _, n := range batch {
+			if folders.UnderAny(rules, n.Path) {
+				continue // restricted: on no link until E6 (§14.5)
+			}
 			out = append(out, NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch})
 		}
 		if len(batch) < page {
@@ -786,6 +805,19 @@ func (s *Session) readLoop() error {
 }
 
 func (s *Session) handleFrame(f Frame) error {
+	if s.role == "home" && f.Type == frameManifest {
+		f.Manifest = s.dropRestrictedManifest(f)
+	}
+	if s.role == "home" && s.touchesRestricted(f) {
+		// Until E6 home drops every follower frame that creates, edits,
+		// moves or deletes a note under a restricted folder (§14.5).
+		id := f.NoteID
+		if id == "" {
+			id = f.Note.ID
+		}
+		s.deny(f, id, "folder")
+		return nil
+	}
 	if s.mode == ModeMirror {
 		var handled bool
 		var err error
@@ -1046,7 +1078,7 @@ func (s *Session) deletedOffline(m NoteMeta) bool {
 // after refusing its delete.
 func (s *Session) reannounce(noteID string) {
 	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID)
-	if err != nil {
+	if err != nil || s.links.restrictedPath(s.vaultID, n.Path) {
 		return
 	}
 	state, err := s.withDoc(noteID, func(doc *crdt.Doc) ([]byte, error) {
@@ -1221,11 +1253,13 @@ func (s *Session) sendStep1(noteID string) {
 func (s *Session) handleStep1(noteID string, sv []byte) error {
 	// Never answer for a note this side does not hold: loading it would
 	// hand out an empty (or lazily seeded) doc for an id the peer made up.
-	if _, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID); err != nil {
+	if n, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil
 		}
 		return err
+	} else if s.links.restrictedPath(s.vaultID, n.Path) {
+		return nil // answered like a note this side does not hold
 	}
 	if s.mode == ModeMirror && s.role == "home" {
 		return s.answerMirrorStep1(noteID, sv)
@@ -1354,4 +1388,91 @@ func countFrame(dir string, frame []byte) {
 	}
 	metrics.RelayFrames.With(dir, kind).Inc()
 	metrics.RelayBytes.With(dir).Add(int64(len(frame)))
+}
+
+// ---- restricted folders (docs/SPEC-ENTERPRISE.md §14.5, until E6) ----------------
+
+// rules returns the book's restricted folders (nil without any). A
+// lookup failure answers a catch-all rule: nothing leaves (fail closed).
+func (l *Links) rules(vaultID uuid.UUID) []*folders.Rule {
+	if l.deps.FolderRules == nil {
+		return nil
+	}
+	rs, err := l.deps.FolderRules(l.rootCtx, vaultID)
+	if err != nil {
+		return []*folders.Rule{{PrefixFold: ""}}
+	}
+	return rs
+}
+
+// restrictedPath reports a path under any rule of the book.
+func (l *Links) restrictedPath(vaultID uuid.UUID, path string) bool {
+	return folders.UnderAny(l.rules(vaultID), path)
+}
+
+// restrictedNote reports a stored note under any rule of the book.
+func (l *Links) restrictedNote(vaultID uuid.UUID, noteID string) bool {
+	rs := l.rules(vaultID)
+	if len(rs) == 0 {
+		return false
+	}
+	n, err := l.deps.Notes.Get(l.rootCtx, vaultID, noteID)
+	if err != nil {
+		return false
+	}
+	return folders.UnderAny(rs, n.Path)
+}
+
+// touchesRestricted reports a follower frame that names a restricted
+// note or a restricted target path.
+func (s *Session) touchesRestricted(f Frame) bool {
+	rs := s.links.rules(s.vaultID)
+	if len(rs) == 0 {
+		return false
+	}
+	var ids []string
+	switch f.Type {
+	case frameNoteAnnounce, frameNoteMove, frameNoteMeta2:
+		if folders.UnderAny(rs, f.Note.Path) {
+			return true
+		}
+		ids = append(ids, f.Note.ID)
+	case frameNoteDelete, frameNoteSync:
+		ids = append(ids, f.NoteID)
+	default:
+		return false
+	}
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if n, err := s.deps.Notes.Get(s.ctx, s.vaultID, id); err == nil && folders.UnderAny(rs, n.Path) {
+			return true
+		}
+	}
+	return false
+}
+
+// dropRestrictedManifest removes the follower's manifest entries that
+// name a restricted path or a restricted note here (each audited once).
+func (s *Session) dropRestrictedManifest(f Frame) []NoteMeta {
+	rs := s.links.rules(s.vaultID)
+	if len(rs) == 0 {
+		return f.Manifest
+	}
+	out := make([]NoteMeta, 0, len(f.Manifest))
+	for _, m := range f.Manifest {
+		hidden := folders.UnderAny(rs, m.Path)
+		if !hidden {
+			if n, err := s.deps.Notes.Get(s.ctx, s.vaultID, m.ID); err == nil && folders.UnderAny(rs, n.Path) {
+				hidden = true
+			}
+		}
+		if hidden {
+			s.deny(f, m.ID, "folder")
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
 }

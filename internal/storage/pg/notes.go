@@ -152,9 +152,9 @@ func (s *NoteStore) Delete(ctx context.Context, vaultID uuid.UUID, id string) (i
 			return err
 		}
 		// The tombstone keeps the epoch of the history it ends (G2).
-		var epoch string
+		var epoch, path string
 		err = tx.QueryRow(ctx,
-			`DELETE FROM notes WHERE vault_id = $1 AND id = $2 RETURNING crdt_epoch`, vaultID, id).Scan(&epoch)
+			`DELETE FROM notes WHERE vault_id = $1 AND id = $2 RETURNING crdt_epoch, path`, vaultID, id).Scan(&epoch, &path)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domain.ErrNotFound
@@ -162,8 +162,8 @@ func (s *NoteStore) Delete(ctx context.Context, vaultID uuid.UUID, id string) (i
 			return err
 		}
 		_, err = tx.Exec(ctx,
-			`INSERT INTO note_tombstones (vault_id, note_id, seq, crdt_epoch) VALUES ($1, $2, $3, $4)`,
-			vaultID, id, seq, epoch)
+			`INSERT INTO note_tombstones (vault_id, note_id, seq, crdt_epoch, old_path) VALUES ($1, $2, $3, $4, $5)`,
+			vaultID, id, seq, epoch, path)
 		if err != nil {
 			return err
 		}
@@ -274,7 +274,7 @@ func (s *NoteStore) Changes(ctx context.Context, vaultID uuid.UUID, after int64,
 		return domain.NoteChanges{}, err
 	}
 
-	trows, err := tx.Query(ctx, `SELECT note_id, seq
+	trows, err := tx.Query(ctx, `SELECT note_id, seq, reason, COALESCE(old_path, ''), COALESCE(new_id, '')
   FROM note_tombstones
  WHERE vault_id = $1 AND seq > $2 AND seq <= $3
  ORDER BY seq
@@ -286,7 +286,7 @@ func (s *NoteStore) Changes(ctx context.Context, vaultID uuid.UUID, after int64,
 	var tombs []domain.NoteTombstone
 	for trows.Next() {
 		var t domain.NoteTombstone
-		if err := trows.Scan(&t.ID, &t.Seq); err != nil {
+		if err := trows.Scan(&t.ID, &t.Seq, &t.Reason, &t.OldPath, &t.NewID); err != nil {
 			return domain.NoteChanges{}, fmt.Errorf("note store: changes tombstone scan: %w", err)
 		}
 		tombs = append(tombs, t)

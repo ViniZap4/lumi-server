@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 )
 
 // copyPageSize bounds each metadata page while walking the source vault.
@@ -106,6 +107,10 @@ func (s *Service) CopyVaultNotes(ctx context.Context, srcVaultID, dstVaultID, ac
 		return 0, fmt.Errorf("copy: destination vault: %w", err)
 	}
 
+	// Copies never include notes under any restricted folder, whoever
+	// copies, and no rule is copied (docs/SPEC-ENTERPRISE.md §8.5).
+	ctx = systemCtx(ctx)
+	rules := s.bookRules(ctx, srcVaultID)
 	copied := 0
 	for offset := 0; ; offset += copyPageSize {
 		batch, err := s.notes.ListForVault(ctx, srcVaultID, copyPageSize, offset)
@@ -113,6 +118,9 @@ func (s *Service) CopyVaultNotes(ctx context.Context, srcVaultID, dstVaultID, ac
 			return copied, fmt.Errorf("copy: list notes: %w", err)
 		}
 		for _, n := range batch {
+			if folders.UnderAny(rules, n.Path) {
+				continue
+			}
 			front, body, err := s.fs.ReadNote(src.Slug, n.Path)
 			if err != nil {
 				return copied, fmt.Errorf("copy: read %q: %w", n.Path, err)

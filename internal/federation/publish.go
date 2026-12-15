@@ -144,6 +144,11 @@ func (s *Session) noteInScope(noteID string) (NoteMeta, bool) {
 		return NoteMeta{}, false
 	}
 	m := NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
+	if s.links.restrictedPath(s.vaultID, n.Path) {
+		// Restricted folders are never published, whatever publish:
+		// true says (docs/SPEC-ENTERPRISE.md §8.5).
+		return m, false
+	}
 	var fm []byte
 	if s.publish.NeedsFrontmatter() {
 		if s.deps.Frontmatter == nil {

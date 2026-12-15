@@ -337,6 +337,11 @@ func (s *Service) ExecOps(ctx context.Context, vaultID uuid.UUID, caller OpsCall
 			if rec.Status == 0 {
 				return failRequest(ops.ErrConflict, map[string]any{"reason": "a request with this idempotency_key is still running"})
 			}
+			// A replay names notes: only while the caller still sees every
+			// one of them (docs/SPEC-ENTERPRISE.md §8.5).
+			if !s.visibleIDs(ctx, vaultID, rec.NoteIDs) {
+				return failRequest(ops.ErrNotFound, nil)
+			}
 			var stored OpsResponse
 			if err := json.Unmarshal(rec.Response, &stored); err != nil {
 				return failRequest(codeInternal, nil)
@@ -928,6 +933,14 @@ func (rs *runState) execGroup(ctx context.Context, group []checkedOp) {
 		}
 		failAll(0, newOpError(code, nil))
 		return
+	}
+	for i, c := range group {
+		if !c.reg.Read {
+			if err := requireWrite(ctx, rs.vaultID, n.Path); err != nil {
+				failAll(i, newOpError(codeFolderDenied, nil))
+				return
+			}
+		}
 	}
 	for i, c := range group {
 		if c.call.Epoch != "" && c.call.Epoch != n.CRDTEpoch {

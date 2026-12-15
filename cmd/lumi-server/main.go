@@ -48,6 +48,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/files"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/fswatch"
 	"github.com/ViniZap4/lumi-server/internal/groups"
 	"github.com/ViniZap4/lumi-server/internal/invites"
@@ -607,6 +608,10 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// invalidated by the lumi_access notifications (§6.7).
 	entStore := pg.NewEnterpriseStore(pool)
 	accessResolver := access.NewResolver(entStore)
+	// Restricted folders (docs/SPEC-ENTERPRISE.md §8): one filter, read
+	// by every surface (folder_routes.go wires the rest).
+	folderStore := pg.NewFolderStore(pool)
+	folderSvc := folders.NewService(folderStore, accessResolver)
 	fedResolver := federation.NewControlResolver(accessResolver, userStore)
 	membersSvc.SetGrantResolver(fedResolver)
 	// No-escalation for roles.manage: role capabilities must be covered
@@ -755,6 +760,8 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		Audit:    federationSvc.RecordRelayAudit,
 		// G2: tombstone-aware manifest reconciliation.
 		Tombstone: noteStore.LastTombstone,
+		// Until E6 restricted notes cross no link (§14.5).
+		FolderRules: folderSvc.Rules,
 		// G1: frontmatter (tags, created_at, …) over frameNoteMeta2.
 		Frontmatter:      notesSvc.FrontmatterForFederation,
 		ApplyFrontmatter: notesSvc.ApplyFrontmatterFromFederation,
@@ -950,6 +957,9 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		return n.CRDTEpoch, err
 	})
 
+	folderW := wireFolders(folderSvc, folderStore, accessResolver, fedResolver, notesSvc, wsHandler, broker, zlog, filesSvc)
+	agentSvc.SetNoteFilter(folderW.noteFilter)
+
 	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps, secretBox)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("sso: %w", err)
@@ -986,7 +996,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			groups.NewHandlers(groupsSvc, stepUps).Register,
 			roles.NewHandlers(rolesSvc, fedResolver).Register,
 			members.NewHandlers(membersSvc, fedResolver).Register,
-			audit.NewHandlers(auditStore, fedResolver).Register,
+			folderW.auditHandlers(auditStore, fedResolver).Register,
 			notes.NewHandlers(notesSvc).Register,
 			notes.NewHandlers(notesSvc).RegisterOps,
 			notes.NewHandlers(notesSvc).RegisterImport,
@@ -998,6 +1008,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			func(r fiber.Router) { invites.NewHandlers(invitesSvc).RegisterAuthed(r, fedResolver) },
 			federation.NewHandlers(federationSvc, fedResolver).RegisterAuthed,
 			wsHandler.RegisterTicket,
+			folderW.handlers.Register,
 		},
 	)
 
@@ -1008,6 +1019,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		enterprise: &admin.Enterprise{Orgs: orgsSvc, Groups: groupsSvc, Store: entStore},
 		providers:  ssoW.svc,
 		mfa:        mfaSvc,
+		folders:    folderStore,
 	})
 	if err != nil {
 		return nil, nil, nil, err

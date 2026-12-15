@@ -21,6 +21,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ViniZap4/lumi-server/internal/audit"
+	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/notes"
 	"github.com/ViniZap4/lumi-server/internal/specops/ops"
@@ -674,7 +675,15 @@ func (s *Service) Feed(ctx context.Context, t domain.CalendarToken) ([]byte, err
 			Overdue: new(bool),
 			Limit:   2000,
 		}
-		items, _, err := s.agenda.Agenda(ctx, vid, q, today.Format("2006-01-02"))
+		// Filtered by the token owner's folder levels at request time
+		// (docs/SPEC-ENTERPRISE.md §8.5): the feed has no request view.
+		bctx := ctx
+		if capguard.ViewHook != nil {
+			if bctx, err = capguard.ViewHook(ctx, vid, t.UserID, r.Capabilities); err != nil {
+				continue // fail closed: the book is left out
+			}
+		}
+		items, _, err := s.agenda.Agenda(bctx, vid, q, today.Format("2006-01-02"))
 		if err != nil {
 			return nil, err
 		}

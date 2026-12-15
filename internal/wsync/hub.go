@@ -571,6 +571,13 @@ func (h *Hub) tryEvict(room *Room) {
 // or to the new note), every subscriber is closed with code/reason, and
 // the doc is closed once the last in-flight holder releases it.
 func (h *Hub) DropNote(vaultID uuid.UUID, noteID string, code int, reason string) {
+	h.DropNoteFor(vaultID, noteID, func(uuid.UUID) (int, string) { return code, reason })
+}
+
+// DropNoteFor is DropNote with a close code chosen per subscriber's user
+// (a re-key: 4404 "rekeyed" for those who still see the note, 4410 for
+// those who lost it, docs/SPEC-ENTERPRISE.md §8.7).
+func (h *Hub) DropNoteFor(vaultID uuid.UUID, noteID string, pick func(userID uuid.UUID) (int, string)) {
 	key := roomKey(vaultID, noteID)
 	h.mu.Lock()
 	room := h.rooms[key]
@@ -616,8 +623,15 @@ func (h *Hub) DropNote(vaultID uuid.UUID, noteID string, code int, reason string
 		subs = append(subs, sub)
 	}
 	room.subsMu.RUnlock()
+	codes := map[uuid.UUID][2]any{}
 	for _, sub := range subs {
-		sub.CloseWithCode(code, reason)
+		c, ok := codes[sub.UserID]
+		if !ok {
+			code, reason := pick(sub.UserID)
+			c = [2]any{code, reason}
+			codes[sub.UserID] = c
+		}
+		sub.CloseWithCode(c[0].(int), c[1].(string))
 	}
 	if idle {
 		room.shutdown()

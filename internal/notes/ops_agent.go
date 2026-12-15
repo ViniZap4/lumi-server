@@ -304,5 +304,8 @@ func (s *Service) publishAIChangeset(rs *runState, reverts string) {
 	if reverts != "" {
 		data["reverts"] = reverts
 	}
+	if s.sendFolderFiltered(context.Background(), rs.vaultID, "ai.changeset", data, "notes", rs.noteIDs()) {
+		return
+	}
 	s.aiFeed.AIChangeset(rs.vaultID, data)
 }

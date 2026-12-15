@@ -41,7 +41,7 @@ func benchRank(i int) string {
 // the fixture (no CRDT: reads and the first write seed lazily).
 func populateIssues(tb testing.TB, f *v2Fixture, n int) {
 	tb.Helper()
-	repo := f.svc.notes.(*fakeNoteRepo)
+	repo := f.svc.rawNotes.(*fakeNoteRepo)
 	statuses := []string{"backlog", "todo", "doing", "done"}
 	base := time.Date(2020, 1, 1, 9, 0, 0, 0, time.UTC)
 	repo.mu.Lock()

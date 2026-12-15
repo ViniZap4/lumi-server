@@ -33,6 +33,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/specops/ops"
 )
 
@@ -534,11 +535,35 @@ func (v *issueView) Release() { v.once.Do(v.b.mu.RUnlock) }
 // issueView syncs the index and returns it read-locked.
 func (s *Service) issueView(ctx context.Context, vaultID uuid.UUID) (*issueView, error) {
 	b := s.issueBook(vaultID)
-	if err := s.syncIssues(ctx, vaultID, b); err != nil {
+	// The index is shared by every caller: it is built unfiltered and
+	// filtered per caller below (docs/SPEC-ENTERPRISE.md §8.5 "indexes
+	// are filtered at query time").
+	if err := s.syncIssues(systemCtx(ctx), vaultID, b); err != nil {
 		return nil, err
 	}
 	b.mu.RLock()
-	return &issueView{b: b, Notes: b.rows, ByPath: b.byPath, Paths: b.paths, WM: b.wm}, nil
+	v := &issueView{b: b, Notes: b.rows, ByPath: b.byPath, Paths: b.paths, WM: b.wm}
+	if fv := folders.ForVault(ctx, vaultID); fv.Restricted() {
+		v.Notes = make(map[string]ops.NoteIn, len(b.rows))
+		for p, n := range b.rows {
+			if fv.Visible(p) {
+				v.Notes[p] = n
+			}
+		}
+		v.ByPath = make(map[string]domain.Note, len(b.byPath))
+		for p, n := range b.byPath {
+			if fv.Visible(p) {
+				v.ByPath[p] = n
+			}
+		}
+		v.Paths = make([]string, 0, len(b.paths))
+		for _, p := range b.paths {
+			if fv.Visible(p) {
+				v.Paths = append(v.Paths, p)
+			}
+		}
+	}
+	return v, nil
 }
 
 // copyNotes is a private copy of the planner rows, for an op that adds

@@ -39,6 +39,12 @@ const (
 	codeInternal            = "internal"
 	codeUnsupportedModel    = ops.ErrUnsupportedModel
 	codeCRDTUnavailable     = "crdt_unavailable"
+	// codeFolderDenied: a write to a path below write level for the
+	// caller (docs/SPEC-ENTERPRISE.md §8.5).
+	codeFolderDenied = "folder_denied"
+	// codeFolderDeclassify: a move out of a rule without folder.manage
+	// on it.
+	codeFolderDeclassify = "folder_declassify"
 )
 
 // opStatus maps an error code to the executor's HTTP status (§6).
@@ -56,7 +62,7 @@ func opStatus(code string) int {
 		return http.StatusNotFound
 	case codeResyncRequired:
 		return http.StatusGone
-	case codeForbidden, codeMirrorReadOnly:
+	case codeForbidden, codeMirrorReadOnly, codeFolderDenied, codeFolderDeclassify:
 		return http.StatusForbidden
 	case codeRateLimited:
 		return http.StatusTooManyRequests
@@ -72,6 +78,10 @@ func opMessagePT(code string) string {
 		return m
 	}
 	switch code {
+	case codeFolderDenied:
+		return "Você não pode escrever nesta pasta."
+	case codeFolderDeclassify:
+		return "Só quem gerencia a pasta restrita pode tirar notas dela."
 	case ops.ErrInvalidArgs:
 		return "Argumentos inválidos para a operação."
 	case ops.ErrImmutable:

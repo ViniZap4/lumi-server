@@ -40,6 +40,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	lfs "github.com/ViniZap4/lumi-server/internal/storage/fs"
 )
 
@@ -195,6 +196,9 @@ func checkParent(root, dir string) error {
 
 // Exists reports whether rel names an existing regular file.
 func (s *Service) Exists(ctx context.Context, vaultID uuid.UUID, rel string) (bool, error) {
+	if v := folders.ForVault(ctx, vaultID); v != nil && !v.Visible(rel) {
+		return false, nil // hidden = missing (docs/SPEC-ENTERPRISE.md §8.5)
+	}
 	abs, _, err := s.resolve(ctx, vaultID, rel)
 	if err != nil {
 		return false, err
@@ -227,6 +231,9 @@ type PutInput struct {
 // atomic landing, change log + vault head, audit. created reports a new
 // path.
 func (s *Service) Put(ctx context.Context, vaultID uuid.UUID, in PutInput) (Info, bool, error) {
+	if v := folders.ForVault(ctx, vaultID); v != nil && !v.CanWrite(in.Path) {
+		return Info{}, false, folders.ErrFolderDenied // before any existence check (§8.6)
+	}
 	abs, root, err := s.resolve(ctx, vaultID, in.Path)
 	if err != nil {
 		return Info{}, false, err
@@ -346,6 +353,12 @@ func land(tmpPath, dst string, exclusive bool) (created bool, err error) {
 
 // Delete removes a file and logs the delete.
 func (s *Service) Delete(ctx context.Context, vaultID uuid.UUID, rel string, actor uuid.UUID, ip, ua string) error {
+	if v := folders.ForVault(ctx, vaultID); v != nil && !v.CanWrite(rel) {
+		if !v.Visible(rel) {
+			return fmt.Errorf("%w: file %q", domain.ErrNotFound, rel)
+		}
+		return folders.ErrFolderDenied
+	}
 	abs, _, err := s.resolve(ctx, vaultID, rel)
 	if err != nil {
 		return err
@@ -374,6 +387,9 @@ func (s *Service) Delete(ctx context.Context, vaultID uuid.UUID, rel string, act
 // Open returns the open file, its info and the strong validator. The
 // caller closes the file.
 func (s *Service) Open(ctx context.Context, vaultID uuid.UUID, rel string) (*os.File, Info, error) {
+	if v := folders.ForVault(ctx, vaultID); v != nil && !v.Visible(rel) {
+		return nil, Info{}, fmt.Errorf("%w: file %q", domain.ErrNotFound, rel)
+	}
 	abs, _, err := s.resolve(ctx, vaultID, rel)
 	if err != nil {
 		return nil, Info{}, err
@@ -435,6 +451,7 @@ func (s *Service) List(ctx context.Context, vaultID uuid.UUID, prefix string) ([
 	}
 	var out []Info
 	truncated := false
+	view := folders.ForVault(ctx, vaultID)
 	err = filepath.WalkDir(start, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == start && errors.Is(err, os.ErrNotExist) {
@@ -465,6 +482,9 @@ func (s *Service) List(ctx context.Context, vaultID uuid.UUID, prefix string) ([
 		rel := filepath.ToSlash(relOS)
 		if !strings.HasPrefix(rel, prefix) || !Allowed(rel) || ValidatePath(rel) != nil {
 			return nil
+		}
+		if view != nil && !view.Visible(rel) {
+			return nil // hidden: absent, and not counted (§8.6)
 		}
 		if len(out) >= MaxListEntries {
 			truncated = true

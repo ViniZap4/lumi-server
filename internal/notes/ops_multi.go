@@ -19,6 +19,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/specops/ops"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
@@ -414,6 +415,10 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 				code = ops.ErrNotFound
 			case errors.Is(err, domain.ErrMirrorReadOnly):
 				code = codeMirrorReadOnly
+			case errors.Is(err, folders.ErrFolderDeclassify):
+				code = codeFolderDeclassify
+			case errors.Is(err, folders.ErrFolderDenied):
+				code = codeFolderDenied
 			case errors.Is(err, domain.ErrValidation):
 				code = ops.ErrInvalidArgs
 			}
@@ -468,6 +473,9 @@ func (rs *runState) applyStep(ctx context.Context, st ops.Step, byPath map[strin
 		if n, ok = byPath[st.Note]; !ok {
 			return csEntry{}, newOpError(ops.ErrNotFound, nil)
 		}
+		if err := requireWrite(ctx, rs.vaultID, n.Path); err != nil {
+			return csEntry{}, newOpError(codeFolderDenied, nil)
+		}
 		base = running[st.Note]
 	}
 	edits := toCRDTEdits(st.Edits)
@@ -513,7 +521,10 @@ func (s *Service) createForOp(ctx context.Context, vaultID uuid.UUID, relPath, k
 	if err != nil {
 		return domain.Note{}, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": err.Error()})
 	}
-	if _, err := s.notes.GetByPath(ctx, vaultID, cleaned); err == nil {
+	if err := requireWrite(ctx, vaultID, cleaned); err != nil {
+		return domain.Note{}, newOpError(codeFolderDenied, nil)
+	}
+	if _, err := s.rawNotes.GetByPath(ctx, vaultID, cleaned); err == nil {
 		return domain.Note{}, newOpError(ops.ErrConflict, map[string]any{"path": cleaned})
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return domain.Note{}, err
@@ -525,6 +536,11 @@ func (s *Service) createForOp(ctx context.Context, vaultID uuid.UUID, relPath, k
 	noteKind := domain.NoteKindOf(cleaned)
 	base := slugifyTitle(domain.NoteStem(cleaned))
 	id := ""
+	if s.needsOpaqueID(ctx, vaultID, cleaned) {
+		// Inside a restricted folder: an opaque id, so title-derived ids
+		// never collide with hidden notes (§8.7).
+		id = folders.OpaqueID()
+	}
 	for i := 0; i < 50 && id == ""; i++ {
 		stem := base
 		if i > 0 {
@@ -534,7 +550,7 @@ func (s *Service) createForOp(ctx context.Context, vaultID uuid.UUID, relPath, k
 		if noteKind == domain.NoteKindCanvas {
 			cand = stem + domain.NoteExtCanvas
 		}
-		if _, err := s.notes.Get(ctx, vaultID, cand); errors.Is(err, domain.ErrNotFound) {
+		if _, err := s.rawNotes.Get(ctx, vaultID, cand); errors.Is(err, domain.ErrNotFound) {
 			id = cand
 		} else if err != nil {
 			return domain.Note{}, err

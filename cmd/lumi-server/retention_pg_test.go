@@ -231,7 +231,12 @@ func TestAudit_PruneWritesSummary(t *testing.T) {
 		t.Fatalf("setup: %d audit, %d history", oldAudit, oldHist)
 	}
 	store := pg.NewRetentionStore(e.pool)
-	res, err := retention.PruneOnce(e.ctx, store, 30, time.Now())
+	// One instant for both passes: the cutoff is truncated to the second,
+	// so a second pass a second later would move the cutoff past the
+	// baselines of the first and re-compact them (a time boundary that
+	// made this test flaky).
+	now := time.Now()
+	res, err := retention.PruneOnce(e.ctx, store, 30, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +276,7 @@ func TestAudit_PruneWritesSummary(t *testing.T) {
 		t.Fatalf("compaction: alice %d baseline rows, bob %d rows", alice, bob)
 	}
 	// A second pass prunes nothing more but still writes its summaries.
-	res, err = retention.PruneOnce(e.ctx, store, 30, time.Now())
+	res, err = retention.PruneOnce(e.ctx, store, 30, now)
 	if err != nil || res.AuditRows != 0 || res.HistoryRows != 0 {
 		t.Fatalf("second pass: %+v %v", res, err)
 	}

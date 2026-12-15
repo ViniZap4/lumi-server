@@ -461,7 +461,7 @@ func TestIssueListSince_DeltaRemovedAndResync(t *testing.T) {
 
 	// below the tombstone floor: 410 resync_required
 	head := f.svc.issueBook(f.vault.ID).wm
-	f.svc.notes.(*fakeNoteRepo).prune(f.vault.ID, head)
+	f.svc.rawNotes.(*fakeNoteRepo).prune(f.vault.ID, head)
 	r, _ = f.since(1, 0)
 	if r.status != http.StatusGone || r.body.Results[0].Error.Code != "resync_required" {
 		t.Fatalf("below floor: %d %s", r.status, r.raw)

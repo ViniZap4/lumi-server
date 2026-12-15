@@ -2,8 +2,10 @@ package agent_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -497,5 +499,43 @@ func TestAgent_PolicyGetAndValidation(t *testing.T) {
 	}
 	if r := f.req("PUT", "/api/vaults/"+f.shared.String()+"/ai-policy", map[string]any{"policy": nil}, h); r.status != 200 || r.body["effective"] != "off" {
 		t.Fatalf("reset: %d %v", r.status, r.body)
+	}
+}
+
+// docs/SPEC-ENTERPRISE.md §8.5: confirmation summaries and ai.confirm
+// events name only notes the owner can see now.
+func TestAgent_ConfirmationSummaryFolderFilter(t *testing.T) {
+	f := newFixture(t)
+	f.consentAll("anthropic")
+	_, tok := f.mint(agent.MintInput{AllBooks: true, Scope: []string{"destructive"}})
+	ctx := context.Background()
+	a, d := f.svc.GateVault(ctx, &domain.AgentContext{Token: tok, RunID: "r1"}, f.personal)
+	if d != nil {
+		t.Fatal(d.Code)
+	}
+	hidden := map[string]bool{"nsecret": true}
+	f.svc.SetNoteFilter(func(_ context.Context, _, _ uuid.UUID, ids []string) []string {
+		var out []string
+		for _, id := range ids {
+			if !hidden[id] {
+				out = append(out, id)
+			}
+		}
+		return out
+	})
+	hash := "2222222222222222222222222222222222222222222222222222222222222222"
+	if _, err := f.svc.RequestConfirmation(ctx, a, f.personal, hash, []string{"destructive"},
+		agent.ConfirmSummary{Ops: []string{"note.delete"}, Notes: []string{"board", "nsecret"}}); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(f.feed.confirms[0]["notes"]) != "[board]" {
+		t.Fatalf("ai.confirm names a hidden note: %v", f.feed.confirms[0]["notes"])
+	}
+	list, err := f.svc.PendingConfirmations(ctx, tok.UserID)
+	if err != nil || len(list) != 1 {
+		t.Fatal(list, err)
+	}
+	if s := string(list[0].Summary); strings.Contains(s, "nsecret") || !strings.Contains(s, "board") {
+		t.Fatalf("summary: %s", s)
 	}
 }

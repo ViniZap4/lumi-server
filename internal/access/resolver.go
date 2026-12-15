@@ -71,6 +71,27 @@ type Resolver struct {
 	books   map[uuid.UUID]bookEntry
 	results map[uuid.UUID]map[uuid.UUID]resultEntry // user → vault → answer
 	entries int
+
+	// hooks hear every book (nil = all) invalidation: caches built on
+	// the same notifications (restricted folder rules) follow it.
+	hooks []func(vaultID *uuid.UUID)
+}
+
+// OnInvalidate registers a hook called after each invalidation (nil
+// vault = everything). Register before serving; hooks must not block.
+func (r *Resolver) OnInvalidate(fn func(vaultID *uuid.UUID)) {
+	r.mu.Lock()
+	r.hooks = append(r.hooks, fn)
+	r.mu.Unlock()
+}
+
+func (r *Resolver) fire(vaultID *uuid.UUID) {
+	r.mu.RLock()
+	hooks := r.hooks
+	r.mu.RUnlock()
+	for _, h := range hooks {
+		h(vaultID)
+	}
 }
 
 // maxEntries bounds the result cache; past it the cache is flushed.
@@ -89,6 +110,7 @@ func (r *Resolver) SetHealthy(ok bool) {
 	r.enabled = ok
 	r.flushLocked()
 	r.mu.Unlock()
+	r.fire(nil)
 }
 
 // Healthy reports whether the cache is in use.
@@ -112,6 +134,7 @@ func (r *Resolver) InvalidateAll() {
 	r.mu.Lock()
 	r.flushLocked()
 	r.mu.Unlock()
+	r.fire(nil)
 }
 
 // InvalidateVault drops every cached answer about one book (its row,
@@ -127,6 +150,7 @@ func (r *Resolver) InvalidateVault(vaultID uuid.UUID) {
 		}
 	}
 	r.mu.Unlock()
+	r.fire(&vaultID)
 }
 
 // InvalidateMember drops the cached answer of one user in one book.

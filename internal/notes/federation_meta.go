@@ -158,7 +158,7 @@ func (s *Service) ApplyFrontmatterFromFederation(ctx context.Context, vaultID uu
 	// show it), when the store supports rewriting it.
 	if raw, ok := want["created_at"].(string); ok {
 		if at, err := time.Parse(time.RFC3339, raw); err == nil && !at.Equal(n.CreatedAt) {
-			if cs, ok := s.notes.(CreatedAtSetter); ok {
+			if cs, ok := s.rawNotes.(CreatedAtSetter); ok {
 				if err := cs.SetCreatedAt(ctx, vaultID, noteID, at.UTC()); err != nil {
 					return err
 				}

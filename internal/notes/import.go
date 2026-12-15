@@ -23,6 +23,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
@@ -424,6 +425,11 @@ func (r *importRun) entry(e ImportEntry) ImportResult {
 	if err := domain.ValidateNotePath(e.Path); err != nil {
 		return fail(ImportInvalid, "invalid_path")
 	}
+	// Each entry needs write level at its path (docs/SPEC-ENTERPRISE.md
+	// §8.5), before any existence check.
+	if err := requireWrite(r.ctx, r.v.ID, e.Path); err != nil {
+		return fail(ImportSkipped, codeFolderDenied)
+	}
 	p, code := parseImportContent(e)
 	if code != "" {
 		return fail(ImportInvalid, code)
@@ -631,6 +637,16 @@ func (r *importRun) freshID(path, kind string) (string, error) {
 	return "", domain.ErrConflict
 }
 
+// idTakenUnseen reports an id held by a note the caller's view hides
+// (the visible ones were found by decide).
+func (r *importRun) idTakenUnseen(id string) bool {
+	if id == "" || !folders.ForVault(r.ctx, r.v.ID).HasRules() {
+		return false
+	}
+	_, err := r.s.rawNotes.Get(r.ctx, r.v.ID, id)
+	return err == nil
+}
+
 // create writes a new note (a new CRDT history).
 func (r *importRun) create(e ImportEntry, p parsedImport, id, path, content, sha string, res ImportResult) ImportResult {
 	res.Status, res.NoteID, res.Path = ImportCreated, id, path
@@ -638,6 +654,20 @@ func (r *importRun) create(e ImportEntry, p parsedImport, id, path, content, sha
 	res.Clamped = clamped
 	if p.kind == domain.NoteKindCanvas {
 		id, res.NoteID = path, path
+	} else if r.s.needsOpaqueID(r.ctx, r.v.ID, path) || r.idTakenUnseen(id) {
+		// Inside a restricted folder, or the id belongs to a note the
+		// caller cannot see (an opaque id named in the file): a fresh
+		// opaque id, so nothing tells the two apart (§8.6, §8.7).
+		id = folders.OpaqueID()
+		res.NoteID = id
+		if p.id != "" {
+			c, ok := rewriteFrontID(content, id)
+			if !ok {
+				res.Status, res.Error, res.NoteID = ImportInvalid, "id_rewrite_failed", ""
+				return res
+			}
+			content, sha = c, normSHA(c)
+		}
 	}
 	if r.dry {
 		r.track(&known{id: id, path: path, sha: sha})

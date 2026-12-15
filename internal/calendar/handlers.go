@@ -30,6 +30,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 )
 
 // Feed rate limits.
@@ -124,7 +125,7 @@ func (h *Handlers) getSettings(c *fiber.Ctx) error {
 	if err != nil {
 		return mapErr(c, err)
 	}
-	return c.JSON(v)
+	return c.JSON(filterSettings(folders.ForVault(c.UserContext(), vid), v))
 }
 
 func (h *Handlers) patchSettings(c *fiber.Ctx) error {
@@ -143,11 +144,20 @@ func (h *Handlers) patchSettings(c *fiber.Ctx) error {
 	if !decodeStrict(c, &p) {
 		return nil
 	}
+	if fv := folders.ForVault(c.UserContext(), vid); fv.Restricted() {
+		cur, err := h.svc.Settings(c.UserContext(), vid)
+		if err != nil {
+			return mapErr(c, err)
+		}
+		if !guardPatch(fv, cur, &p) {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "folder_denied"})
+		}
+	}
 	v, err := h.svc.UpdateSettings(c.UserContext(), uid, vid, p)
 	if err != nil {
 		return mapErr(c, err)
 	}
-	return c.JSON(v)
+	return c.JSON(filterSettings(folders.ForVault(c.UserContext(), vid), v))
 }
 
 // ---- tokens ----------------------------------------------------------------------

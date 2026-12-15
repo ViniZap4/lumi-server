@@ -40,3 +40,20 @@ func (s *Subscriber) sendToUser(f frame) {
 	}
 	s.enqueueLocked(f)
 }
+
+// SendFiltered sends event to every stream that can read the vault, with
+// a payload built per user: build answers false to skip the user (an
+// event naming only notes the user cannot see under a restricted folder,
+// docs/SPEC-ENTERPRISE.md §8.5). build runs outside the stream locks.
+func (b *Broker) SendFiltered(vaultID uuid.UUID, event string, build func(userID uuid.UUID) (any, bool)) {
+	for uid, subs := range b.allSubs() {
+		data, ok := build(uid)
+		if !ok {
+			continue
+		}
+		f := frame{event, mustJSON(data)}
+		for _, s := range subs {
+			s.sendIfReadable(vaultID, f)
+		}
+	}
+}

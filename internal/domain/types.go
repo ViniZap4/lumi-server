@@ -324,6 +324,12 @@ func (m *KindMeta) Map() map[string]any {
 type NoteTombstone struct {
 	ID  string
 	Seq int64
+	// Reason is why the id left (docs/SPEC-ENTERPRISE.md §8.8): "deleted"
+	// (also for rows older than migration 0026), "hidden" (moved into a
+	// restricted folder) or "rekeyed" (NewID is the note's id now).
+	Reason  string
+	OldPath string
+	NewID   string
 }
 
 // NoteChanges is one page of a vault's change log: notes whose ChangeSeq

@@ -72,7 +72,7 @@ func (s *Service) RequestConfirmation(ctx context.Context, a *domain.AgentContex
 	if s.feed != nil {
 		s.feed.AIConfirm(a.Token.UserID, map[string]any{
 			"confirmation_id": c.ID, "vault_id": vaultID, "token_name": a.Token.Name, "runtime": a.Token.Runtime,
-			"ops": sum.Ops, "notes": sum.Notes, "reasons": reasons, "adds_remote_urls": sum.AddsRemoteURLs, "expires_at": c.ExpiresAt,
+			"ops": sum.Ops, "notes": s.visibleNotes(ctx, a.Token.UserID, vaultID, sum.Notes), "reasons": reasons, "adds_remote_urls": sum.AddsRemoteURLs, "expires_at": c.ExpiresAt,
 		})
 	}
 	return ConfirmTicket{ID: c.ID, Token: secret, ExpiresAt: c.ExpiresAt}, nil
@@ -118,8 +118,39 @@ type ConfirmView struct {
 	DecidedByClient string          `json:"decided_by_client,omitempty"`
 }
 
-func (s *Service) confirmView(c domain.AIConfirmation) ConfirmView {
-	return ConfirmView{ID: c.ID, VaultID: c.VaultID, TokenID: c.TokenID, RunID: c.RunID, Reasons: c.Reasons, Summary: c.Summary,
+// SetNoteFilter wires the restricted-folder filter (docs/SPEC-ENTERPRISE.md
+// §8.5): confirmation summaries and ai.confirm events name only notes the
+// owner can see now.
+func (s *Service) SetNoteFilter(fn func(ctx context.Context, userID, vaultID uuid.UUID, ids []string) []string) {
+	s.noteFilter = fn
+}
+
+func (s *Service) visibleNotes(ctx context.Context, userID, vaultID uuid.UUID, ids []string) []string {
+	if s.noteFilter == nil || len(ids) == 0 {
+		return ids
+	}
+	out := s.noteFilter(ctx, userID, vaultID, ids)
+	if out == nil {
+		out = []string{}
+	}
+	return out
+}
+
+func (s *Service) confirmView(ctx context.Context, c domain.AIConfirmation) ConfirmView {
+	summary := c.Summary
+	if s.noteFilter != nil {
+		var sum ConfirmSummary
+		if json.Unmarshal(c.Summary, &sum) == nil && len(sum.Notes) > 0 {
+			if kept := s.visibleNotes(ctx, c.UserID, c.VaultID, sum.Notes); len(kept) != len(sum.Notes) {
+				sum.Notes = kept
+				if sum.Ops == nil {
+					sum.Ops = []string{}
+				}
+				summary, _ = json.Marshal(sum)
+			}
+		}
+	}
+	return ConfirmView{ID: c.ID, VaultID: c.VaultID, TokenID: c.TokenID, RunID: c.RunID, Reasons: c.Reasons, Summary: summary,
 		Status: c.StatusAt(s.now()), CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, DecidedAt: c.DecidedAt, DecidedByClient: c.DecidedByClient}
 }
 
@@ -131,7 +162,7 @@ func (s *Service) PendingConfirmations(ctx context.Context, userID uuid.UUID) ([
 	}
 	out := make([]ConfirmView, 0, len(rows))
 	for _, c := range rows {
-		out = append(out, s.confirmView(c))
+		out = append(out, s.confirmView(ctx, c))
 	}
 	return out, nil
 }
@@ -146,7 +177,7 @@ func (s *Service) ConfirmationFor(ctx context.Context, id string, userID uuid.UU
 	if c.UserID != userID || (a != nil && c.TokenID != a.Token.ID) {
 		return ConfirmView{}, fmt.Errorf("agent: confirmation: %w", domain.ErrNotFound)
 	}
-	return s.confirmView(c), nil
+	return s.confirmView(ctx, c), nil
 }
 
 // ErrNeedsApp refuses a decision from a session without a human UI.
@@ -171,5 +202,5 @@ func (s *Service) Decide(ctx context.Context, userID uuid.UUID, client, id strin
 	}
 	vid := c.VaultID
 	s.record(ctx, userID, &vid, action, map[string]any{"confirmation_id": c.ID, "token_id": c.TokenID, "client": client})
-	return s.confirmView(c), nil
+	return s.confirmView(ctx, c), nil
 }

@@ -82,6 +82,7 @@ type adminLive struct {
 	enterprise *admin.Enterprise
 	providers  *sso.Service
 	mfa        *mfa.Service
+	folders    admin.AdminFolders
 }
 
 // mirrorPlanner adapts federation.PlanPromotion to the admin service.
@@ -155,6 +156,7 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		Enterprise:     live.enterprise,
 		Providers:      live.providers,
 		Retention:      retentionAdmin(cfg, pool),
+		Folders:        live.folders,
 	}
 	app := api.App()
 

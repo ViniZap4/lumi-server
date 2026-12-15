@@ -96,6 +96,9 @@ const (
 	CloseUnauthorized = 4401
 	CloseForbidden    = 4403
 	CloseNotFound     = 4404
+	// CloseAccessLost (terminal): the note became hidden to this user
+	// under a restricted folder (docs/SPEC-ENTERPRISE.md §8.8).
+	CloseAccessLost = 4410
 )
 
 // Socket modes of a ws-ticket.
@@ -120,6 +123,14 @@ type NoteLookup func(ctx context.Context, vaultID uuid.UUID, noteID string) erro
 // the note does not exist).
 type EpochLookup func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, error)
 
+// FolderCheck answers a user's restricted-folder level on a note
+// (docs/SPEC-ENTERPRISE.md §8.4): visible (level ≥ read) and writable
+// (level = write). A missing note is not visible.
+type FolderCheck func(ctx context.Context, vaultID, userID uuid.UUID, caps domain.CapabilitySet, noteID string) (visible, writable bool, err error)
+
+// SetFolderCheck wires the restricted-folder filter (nil = none).
+func (h *Handler) SetFolderCheck(fn FolderCheck) { h.folderCheck = fn }
+
 // Handler bundles the dependencies a WS sync endpoint needs.
 type Handler struct {
 	hub            *Hub
@@ -130,6 +141,7 @@ type Handler struct {
 	epochOf        EpochLookup
 	tickets        *TicketStore
 	log            zerolog.Logger
+	folderCheck    FolderCheck
 
 	// kicks wake live sockets for an immediate re-authorisation (access
 	// revoked: docs/SPEC-ENTERPRISE.md §6.7, within 5 s).
@@ -253,22 +265,25 @@ func (h *Handler) RegisterTicket(r fiber.Router) {
 type rejection struct {
 	code   int
 	reason string
+	// hidden: the note is hidden by a restricted folder; a live socket
+	// closes 4410 instead of 4404 (§8.8), a join is a plain 4404.
+	hidden bool
 }
 
 // authorize runs every gate and returns the user id or the close code.
 func (h *Handler) authorize(ctx context.Context, token string, vaultID uuid.UUID, noteID string, readOnly bool) (uuid.UUID, *rejection) {
 	if token == "" {
-		return uuid.Nil, &rejection{CloseUnauthorized, "unauthorized"}
+		return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "unauthorized"}
 	}
 	uid, err := h.authenticate(ctx, token)
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrTokenExpired):
-			return uuid.Nil, &rejection{CloseUnauthorized, "token_expired"}
+			return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "token_expired"}
 		case errors.Is(err, domain.ErrTokenInvalid), errors.Is(err, domain.ErrUnauthorized), errors.Is(err, domain.ErrNotFound):
-			return uuid.Nil, &rejection{CloseUnauthorized, "unauthorized"}
+			return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "unauthorized"}
 		default:
-			return uuid.Nil, &rejection{websocket.CloseInternalServerErr, "auth_unavailable"}
+			return uuid.Nil, &rejection{code: websocket.CloseInternalServerErr, reason: "auth_unavailable"}
 		}
 	}
 	if rej := h.authorizeUser(ctx, uid, vaultID, noteID, readOnly); rej != nil {
@@ -284,9 +299,9 @@ func (h *Handler) authorizeUser(ctx context.Context, uid, vaultID uuid.UUID, not
 	role, err := h.resolver.RoleForUser(ctx, vaultID, uid)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return &rejection{CloseForbidden, "capability_missing"}
+			return &rejection{code: CloseForbidden, reason: "capability_missing"}
 		}
-		return &rejection{websocket.CloseInternalServerErr, "authz_unavailable"}
+		return &rejection{code: websocket.CloseInternalServerErr, reason: "authz_unavailable"}
 	}
 	need := domain.CapNoteEdit
 	if readOnly {
@@ -294,19 +309,35 @@ func (h *Handler) authorizeUser(ctx context.Context, uid, vaultID uuid.UUID, not
 	}
 	if !role.Capabilities.Has(need) {
 		if role.MirrorReadOnly {
-			return &rejection{CloseForbidden, "mirror_read_only"}
+			return &rejection{code: CloseForbidden, reason: "mirror_read_only"}
 		}
 		if !readOnly && role.Access != nil && role.Access.HasCeiling("read_only_book") && role.Capabilities.Has(domain.CapNoteRead) {
-			return &rejection{CloseForbidden, "read_only_book"}
+			return &rejection{code: CloseForbidden, reason: "read_only_book"}
 		}
-		return &rejection{CloseForbidden, "capability_missing"}
+		return &rejection{code: CloseForbidden, reason: "capability_missing"}
+	}
+	if h.folderCheck != nil {
+		visible, writable, err := h.folderCheck(ctx, vaultID, uid, role.Capabilities, noteID)
+		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				return &rejection{code: CloseNotFound, reason: "note_not_found", hidden: false}
+			}
+			return &rejection{code: websocket.CloseInternalServerErr, reason: "lookup_failed", hidden: false}
+		}
+		if !visible {
+			// Same answer as a missing note (no existence oracle).
+			return &rejection{code: CloseNotFound, reason: "note_not_found", hidden: true}
+		}
+		if !readOnly && !writable {
+			return &rejection{code: CloseForbidden, reason: "folder_denied", hidden: false}
+		}
 	}
 	if h.noteExists != nil {
 		if err := h.noteExists(ctx, vaultID, noteID); err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
-				return &rejection{CloseNotFound, "note_not_found"}
+				return &rejection{code: CloseNotFound, reason: "note_not_found"}
 			}
-			return &rejection{websocket.CloseInternalServerErr, "lookup_failed"}
+			return &rejection{code: websocket.CloseInternalServerErr, reason: "lookup_failed"}
 		}
 	}
 	return nil
@@ -355,7 +386,7 @@ func (h *Handler) upgradeGuard(c *fiber.Ctx) error {
 // redeemTicket consumes ticket and checks it against the requested route.
 // It returns the session token the socket re-validates against.
 func (h *Handler) redeemTicket(c *fiber.Ctx, ticket string, vaultID uuid.UUID, vaultOK bool, noteID string) (string, uuid.UUID, *rejection) {
-	invalid := &rejection{CloseUnauthorized, "ticket_invalid"}
+	invalid := &rejection{code: CloseUnauthorized, reason: "ticket_invalid"}
 	b, err := h.tickets.Consume(ticket)
 	if err != nil {
 		return "", uuid.Nil, invalid
@@ -386,11 +417,11 @@ func (h *Handler) redeemTicket(c *fiber.Ctx, ticket string, vaultID uuid.UUID, v
 		cur, err := h.epochOf(ctx, vaultID, noteID)
 		switch {
 		case errors.Is(err, domain.ErrNotFound):
-			return "", uuid.Nil, &rejection{CloseNotFound, "note_not_found"}
+			return "", uuid.Nil, &rejection{code: CloseNotFound, reason: "note_not_found"}
 		case err != nil:
-			return "", uuid.Nil, &rejection{websocket.CloseInternalServerErr, "lookup_failed"}
+			return "", uuid.Nil, &rejection{code: websocket.CloseInternalServerErr, reason: "lookup_failed"}
 		case cur != b.CRDTEpoch:
-			return "", uuid.Nil, &rejection{CloseUnauthorized, "ticket_stale"}
+			return "", uuid.Nil, &rejection{code: CloseUnauthorized, reason: "ticket_stale"}
 		}
 	}
 	return b.Session, uid, nil
@@ -405,7 +436,7 @@ func (h *Handler) authorizeLegacy(ctx context.Context, token string, vaultID uui
 		if _, r := h.authorizeTokenOnly(ctx, token); r != nil {
 			return uuid.Nil, r
 		}
-		return uuid.Nil, &rejection{CloseNotFound, "note_not_found"}
+		return uuid.Nil, &rejection{code: CloseNotFound, reason: "note_not_found"}
 	default:
 		return h.authorize(ctx, token, vaultID, noteID, false)
 	}
@@ -434,14 +465,14 @@ func clientIDFromQuery(c *fiber.Ctx) uuid.UUID {
 
 func (h *Handler) authorizeTokenOnly(ctx context.Context, token string) (uuid.UUID, *rejection) {
 	if token == "" {
-		return uuid.Nil, &rejection{CloseUnauthorized, "unauthorized"}
+		return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "unauthorized"}
 	}
 	uid, err := h.authenticate(ctx, token)
 	if err != nil {
 		if errors.Is(err, domain.ErrTokenExpired) {
-			return uuid.Nil, &rejection{CloseUnauthorized, "token_expired"}
+			return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "token_expired"}
 		}
-		return uuid.Nil, &rejection{CloseUnauthorized, "unauthorized"}
+		return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "unauthorized"}
 	}
 	return uid, nil
 }
@@ -498,7 +529,7 @@ func (h *Handler) issueTicket(c *fiber.Ctx) error {
 	if rej := h.authorizeUser(c.UserContext(), user.ID, vaultID, noteID, readOnly); rej != nil {
 		switch rej.code {
 		case CloseForbidden:
-			if rej.reason == "mirror_read_only" || rej.reason == "read_only_book" {
+			if rej.reason == "mirror_read_only" || rej.reason == "read_only_book" || rej.reason == "folder_denied" {
 				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": rej.reason})
 			}
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
@@ -683,6 +714,9 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 				_, rej := h.authorize(ctx, token, vaultID, noteID, readOnly)
 				cancel()
 				if rej != nil && rej.code != websocket.CloseInternalServerErr {
+					if rej.hidden {
+						rej.code, rej.reason = CloseAccessLost, "access_lost"
+					}
 					_ = writeCloseCode(c, rej.code, rej.reason)
 					sub.CloseSubscriber()
 					return
@@ -692,6 +726,9 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 				_, rej := h.authorize(ctx, token, vaultID, noteID, readOnly)
 				cancel()
 				if rej != nil && rej.code != websocket.CloseInternalServerErr {
+					if rej.hidden {
+						rej.code, rej.reason = CloseAccessLost, "access_lost"
+					}
 					_ = writeCloseCode(c, rej.code, rej.reason)
 					sub.CloseSubscriber()
 					return

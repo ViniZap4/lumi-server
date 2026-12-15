@@ -332,6 +332,9 @@ func (rs *runState) recordComments(ctx context.Context, n domain.Note, acts []co
 		if a.re != "" {
 			data["re"] = a.re
 		}
+		if s.sendFolderFiltered(ctx, rs.vaultID, "comment.added", data, "note_id", []string{n.ID}) {
+			continue
+		}
 		s.commentFeed.CommentAdded(rs.vaultID, data)
 	}
 }

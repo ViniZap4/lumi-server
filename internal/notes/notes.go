@@ -34,6 +34,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
@@ -91,7 +92,10 @@ func (nopSilencer) SkipNext(string) {}
 // return 503 but the rest of the surface keeps working. This lets the
 // server boot in environments without libyrs (smoke tests, fallback).
 type Service struct {
+	// notes filters by the request's restricted-folder view
+	// (folder_filter.go); rawNotes is the unfiltered repository.
 	notes     NoteRepo
+	rawNotes  NoteRepo
 	vaults    VaultLookup
 	fs        *fs.Manager
 	audit     audit.Recorder
@@ -141,6 +145,9 @@ type Service struct {
 	// folderStyles follows folder moves/deletes in explorer.folders
 	// (folder_follow.go).
 	folderStyles FolderStyles
+
+	// folders are the restricted-folder seams (folder_filter.go).
+	folders FolderDeps
 }
 
 // SetFollowerCheck wires "is this vault a federated follower here": a
@@ -226,7 +233,8 @@ func NewService(
 		silencer = nopSilencer{}
 	}
 	return &Service{
-		notes:    notes,
+		notes:    viewRepo{inner: notes},
+		rawNotes: notes,
 		vaults:   vaults,
 		fs:       fsMgr,
 		audit:    a,
@@ -594,12 +602,12 @@ func (s *Service) allocateNoteID(ctx context.Context, vaultID uuid.UUID, base, k
 			id = stem + domain.NoteExtCanvas
 			relPath = id
 		}
-		if _, err := s.notes.Get(ctx, vaultID, id); err == nil {
+		if _, err := s.rawNotes.Get(ctx, vaultID, id); err == nil {
 			continue
 		} else if !errors.Is(err, domain.ErrNotFound) {
 			return "", "", err
 		}
-		if _, err := s.notes.GetByPath(ctx, vaultID, relPath); err == nil {
+		if _, err := s.rawNotes.GetByPath(ctx, vaultID, relPath); err == nil {
 			continue
 		} else if !errors.Is(err, domain.ErrNotFound) {
 			return "", "", err
@@ -676,6 +684,9 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 	if err != nil {
 		return domain.Note{}, err
 	}
+	if err := requireWrite(ctx, vaultID, n.Path); err != nil {
+		return domain.Note{}, err
+	}
 	v, err := s.vaults.GetByID(ctx, vaultID)
 	if err != nil {
 		return domain.Note{}, err
@@ -702,7 +713,17 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 			return domain.Note{}, err
 		}
 		if cleaned != n.Path {
-			if _, err := s.notes.GetByPath(ctx, vaultID, cleaned); err == nil {
+			// A target the caller cannot write is refused before any
+			// existence check (§8.6); the check itself sees hidden notes
+			// (a writable target is never hidden from the caller).
+			if err := requireWrite(ctx, vaultID, cleaned); err != nil {
+				return domain.Note{}, err
+			}
+			// Leaving a rule needs folder.manage on it (declassify).
+			if err := folders.ForVault(ctx, vaultID).MayMove(n.Path, cleaned); err != nil {
+				return domain.Note{}, err
+			}
+			if _, err := s.rawNotes.GetByPath(ctx, vaultID, cleaned); err == nil {
 				return domain.Note{}, fmt.Errorf("%w: path %q already exists", domain.ErrConflict, cleaned)
 			} else if !errors.Is(err, domain.ErrNotFound) {
 				return domain.Note{}, err
@@ -796,12 +817,27 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 	if !edited && !moved {
 		return n, nil
 	}
-	if err := s.upsertMeta(ctx, updated); err != nil {
+	// A move into a restricted folder takes an opaque id in the same
+	// transaction as the move (§8.7): no crash leaves it there under a
+	// title-derived id.
+	rekeyed := ""
+	if moved && s.movesIntoRule(ctx, vaultID, n.Path, newPath) && s.folders.Move != nil {
+		nid := folders.OpaqueID()
+		s.dropRekeyed(ctx, vaultID, id, newPath)
+		head, err := s.folders.Move(ctx, vaultID, in.Actor, nil, []folders.NoteMove{{
+			ID: id, From: n.Path, To: newPath, Title: newTitle, NewID: nid,
+		}}, nil)
+		if err != nil {
+			return domain.Note{}, err
+		}
+		s.AfterRekey(ctx, vaultID, []folders.Rekeyed{{OldID: id, NewID: nid, Path: newPath, Seq: head}})
+		rekeyed = nid
+	} else if err := s.upsertMeta(ctx, updated); err != nil {
 		return domain.Note{}, err
 	}
 	// Path/title changes are metadata-only: the CRDT persist hook never
 	// sees them, so federated peers need an explicit nudge.
-	if (moved || newTitle != n.Title) && s.fedNotify != nil {
+	if rekeyed == "" && (moved || newTitle != n.Title) && s.fedNotify != nil {
 		s.fedNotify.NoteMoved(vaultID, id, newPath, newTitle)
 	}
 	// Tags and the publish flag live only in the frontmatter: replicate
@@ -812,6 +848,9 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 
 	if moved {
 		s.followFolder(ctx, vaultID, in.Actor, n.Path, newPath)
+		if rekeyed != "" {
+			updated.ID, id = rekeyed, rekeyed
+		}
 	}
 	switch {
 	case moved:
@@ -1060,6 +1099,9 @@ func (s *Service) ApplyDiff(
 	if err != nil {
 		return SnapshotResult{}, err
 	}
+	if err := requireWrite(ctx, vaultID, n.Path); err != nil {
+		return SnapshotResult{}, err
+	}
 	// WantState: the response carries the post-merge state so the
 	// client has its next base without a /snapshot round-trip.
 	opts := wsync.ApplyOptions{Actor: actor, Origin: originKind, Mirror: wsync.MirrorNow, WantText: true, WantState: true}
@@ -1127,6 +1169,9 @@ func (s *Service) ApplyUpdate(
 	}
 	n, err := s.notes.Get(ctx, vaultID, id)
 	if err != nil {
+		return SnapshotResult{}, err
+	}
+	if err := requireWrite(ctx, vaultID, n.Path); err != nil {
 		return SnapshotResult{}, err
 	}
 	res, err := s.docs.ApplyUpdate(ctx, vaultID, id, update, wsync.ApplyOptions{
@@ -1322,6 +1367,12 @@ type changeNoteDTO struct {
 type tombstoneDTO struct {
 	ID  string `json:"id"`
 	Seq int64  `json:"seq"`
+	// Reason (deleted|hidden|rekeyed) and NewID (rekeyed) are sent once
+	// a book has restricted folders or the entry is not a plain delete
+	// (docs/SPEC-ENTERPRISE.md §8.8); books without rules keep the old
+	// shape byte for byte.
+	Reason string `json:"reason,omitempty"`
+	NewID  string `json:"new_id,omitempty"`
 }
 
 // fileChangeDTO is an attachment change (SPEC.md "Files"): op "put"
@@ -1384,8 +1435,13 @@ func (h *Handlers) changes(c *fiber.Ctx) error {
 		notesOut = append(notesOut, changeNoteDTO{noteDTO: toDTO(n), ChangeSeq: n.ChangeSeq})
 	}
 	deleted := make([]tombstoneDTO, 0, len(page.Deleted))
+	withReason := folders.ForVault(c.UserContext(), vaultID).HasRules()
 	for _, t := range page.Deleted {
-		deleted = append(deleted, tombstoneDTO{ID: t.ID, Seq: t.Seq})
+		d := tombstoneDTO{ID: t.ID, Seq: t.Seq}
+		if t.Reason != "" && (withReason || t.Reason != "deleted") {
+			d.Reason, d.NewID = t.Reason, t.NewID
+		}
+		deleted = append(deleted, d)
 	}
 	files := make([]fileChangeDTO, 0, len(page.Files))
 	for _, f := range page.Files {
@@ -1924,6 +1980,10 @@ func mapErr(c *fiber.Ctx, err error) error {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_path"})
 	case errors.Is(err, domain.ErrUnauthorized):
 		return c.Status(http.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	case errors.Is(err, folders.ErrFolderDeclassify):
+		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "folder_declassify"})
+	case errors.Is(err, folders.ErrFolderDenied):
+		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "folder_denied"})
 	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrCapabilityMissing):
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	default:

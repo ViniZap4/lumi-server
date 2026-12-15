@@ -12,6 +12,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/specops/ops"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
@@ -90,6 +91,15 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 	}
 	if s.ops.sealed != nil && s.ops.sealed(ctx, cs.VaultID) {
 		return failRequest(codeSealedClientOnly, nil)
+	}
+	// The route has no :vault, so no view travels yet: attach the
+	// caller's, so every note of the changeset is re-checked (§8.5).
+	if s.folders.View != nil && folders.FromContext(ctx) == nil {
+		v, err := s.folders.View(ctx, cs.VaultID, caller.UserID, role.Capabilities)
+		if err != nil {
+			return failRequest(codeInternal, nil)
+		}
+		ctx = folders.WithView(ctx, v)
 	}
 	if role.MirrorReadOnly || s.isMirror(ctx, cs.VaultID) {
 		return failRequest(codeMirrorReadOnly, nil)

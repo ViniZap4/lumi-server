@@ -15,6 +15,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 )
 
 // Handlers mounts the attachment routes (SPEC.md "Files"). They are
@@ -175,6 +176,11 @@ func (h *Handlers) put(c *fiber.Ctx) error {
 	p, ok := pathParam(c)
 	if !ok {
 		return nil
+	}
+	// A path the caller cannot write is refused before any existence
+	// check (docs/SPEC-ENTERPRISE.md §8.6).
+	if v := folders.ForVault(c.UserContext(), vaultID); v != nil && !v.CanWrite(p) {
+		return mapErr(c, folders.ErrFolderDenied)
 	}
 	ifNoneMatchStar := strings.TrimSpace(c.Get(fiber.HeaderIfNoneMatch)) == "*"
 	exists, err := h.svc.Exists(c.UserContext(), vaultID, p)
@@ -388,6 +394,8 @@ func mapErr(c *fiber.Ctx, err error) error {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_path"})
 	case errors.Is(err, domain.ErrConflict):
 		return c.Status(http.StatusConflict).JSON(fiber.Map{"error": "conflict"})
+	case errors.Is(err, folders.ErrFolderDenied):
+		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "folder_denied"})
 	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrCapabilityMissing):
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	default:
