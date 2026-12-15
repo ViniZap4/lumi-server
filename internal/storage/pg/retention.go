@@ -172,6 +172,15 @@ func (s *RetentionStore) BookKind(ctx context.Context, vault uuid.UUID) (string,
 
 // HistoryRows reads every row up to `to` that names the book or no book,
 // in replay order, plus the earliest row time of the whole table.
+// Now is the database clock, which stamps access_history rows.
+func (s *RetentionStore) Now(ctx context.Context) (time.Time, error) {
+	var t time.Time
+	if err := s.pool.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&t); err != nil {
+		return time.Time{}, fmt.Errorf("retention store: now: %w", errMap(err))
+	}
+	return t, nil
+}
+
 func (s *RetentionStore) HistoryRows(ctx context.Context, vault uuid.UUID, to time.Time) ([]retention.Row, *time.Time, error) {
 	var first *time.Time
 	if err := s.pool.QueryRow(ctx, `SELECT MIN(at) FROM access_history`).Scan(&first); err != nil {

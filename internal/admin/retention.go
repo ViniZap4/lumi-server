@@ -336,6 +336,25 @@ type HolderJSON struct {
 
 // historyWindow reads ?at=: an RFC 3339 instant, or a YYYY-MM-DD day
 // (UTC; the whole day counts). Future bounds clamp to now.
+// clockStore is a RetentionStore that can read the database clock.
+type clockStore interface {
+	Now(ctx context.Context) (time.Time, error)
+}
+
+// historyNow is "now" for an access-history window. History rows are
+// stamped by the database clock, so when the store can read it that
+// clock wins: a server clock behind the database's would otherwise clamp
+// an instant to before rows already written.
+func (h *HTTP) historyNow(ctx context.Context) time.Time {
+	now := h.Retention.now().UTC()
+	if cs, ok := h.Retention.Store.(clockStore); ok {
+		if db, err := cs.Now(ctx); err == nil && db.After(now) {
+			return db.UTC()
+		}
+	}
+	return now
+}
+
 func historyWindow(c *fiber.Ctx, now time.Time) (time.Time, time.Time, error) {
 	raw := c.Query("at")
 	if raw == "" {
@@ -369,7 +388,7 @@ func (h *HTTP) accessHistory(c *fiber.Ctx) error {
 	if vault == nil {
 		return badRequest(c, "vault", "required")
 	}
-	from, to, err := historyWindow(c, h.Retention.now().UTC())
+	from, to, err := historyWindow(c, h.historyNow(c.UserContext()))
 	if err != nil {
 		return err
 	}
