@@ -98,6 +98,15 @@ func (s *Service) SetAIExport(fn func(ctx context.Context, userID uuid.UUID) (ma
 	s.aiExport = fn
 }
 
+// AddExportPart adds one more JSON file to the account export (for
+// example enterprise.json, docs/SPEC-ENTERPRISE.md §16.3). A failing part
+// fails the export.
+func (s *Service) AddExportPart(file string, fn func(ctx context.Context, userID uuid.UUID) (map[string]any, error)) {
+	s.AddExportSection(file, func(ctx context.Context, userID uuid.UUID) (any, error) {
+		return fn(ctx, userID)
+	})
+}
+
 // ErasureFeed hears LGPD erasure so the account feed ends the user's
 // streams and revokes force-deleted vaults for their other members
 // (implemented by *feed.Broker). Must not block.

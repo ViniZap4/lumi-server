@@ -65,6 +65,9 @@ type HTTP struct {
 	// Providers adds the SSO provider and policy routes (nil: not
 	// mounted; docs/SPEC-ENTERPRISE.md §15.1, wave E2).
 	Providers *sso.Service
+	// Retention adds the E7 routes: audit export, retention policy,
+	// access history (nil: not mounted).
+	Retention *Retention
 }
 
 type ctxKey int
@@ -144,6 +147,7 @@ func (h *HTTP) App() *fiber.App {
 	v1.Post("/users/:id/mfa/reset", h.resetMFA)
 	h.registerEnterprise(v1)
 	h.registerProviders(v1)
+	h.registerRetention(v1)
 	// Unknown /admin/v1 paths answer 404 only after authentication, so
 	// the route table is not discoverable without a token.
 	v1.Use(func(c *fiber.Ctx) error { return errorJSON(c, fiber.StatusNotFound, "not_found", "") })
@@ -1228,46 +1232,11 @@ func (h *HTTP) audit(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	q := AuditQuery{Limit: limit}
-	if raw := c.Query("before"); raw != "" {
-		n, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || n < 1 {
-			return badRequest(c, "before", "must be a positive audit entry id")
-		}
-		q.Before = n
-	}
-	switch c.Query("scope") {
-	case "", "all":
-	case "admin":
-		q.AdminOn = true
-	default:
-		return badRequest(c, "scope", "must be all or admin")
-	}
-	if q.UserID, err = queryUUID(c, "user"); err != nil {
+	q, err := auditFilters(c)
+	if err != nil {
 		return err
 	}
-	if q.VaultID, err = queryUUID(c, "vault"); err != nil {
-		return err
-	}
-	if raw := c.Query("action"); raw != "" {
-		if len(raw) > 64 || !auditActionPattern.MatchString(raw) {
-			return badRequest(c, "action", `must be an action like auth.login, or a prefix like auth.*`)
-		}
-		if strings.HasSuffix(raw, ".*") {
-			q.Action, q.ActionPrefix = strings.Clone(strings.TrimSuffix(raw, "*")), true
-		} else {
-			q.Action = strings.Clone(raw)
-		}
-	}
-	if q.Since, err = queryTime(c, "since"); err != nil {
-		return err
-	}
-	if q.Until, err = queryTime(c, "until"); err != nil {
-		return err
-	}
-	if q.Since != nil && q.Until != nil && !q.Until.After(*q.Since) {
-		return badRequest(c, "until", "must be after since")
-	}
+	q.Limit = limit
 	list, more, err := h.Service.ListAudit(c.UserContext(), q)
 	if err != nil {
 		return h.fail(c, err)
@@ -1282,6 +1251,52 @@ func (h *HTTP) audit(c *fiber.Ctx) error {
 		next = &n
 	}
 	return c.JSON(fiber.Map{"entries": out, "more": more, "next": next})
+}
+
+// auditFilters reads the GET /audit filters (shared with /audit/export).
+func auditFilters(c *fiber.Ctx) (AuditQuery, error) {
+	var err error
+	q := AuditQuery{}
+	if raw := c.Query("before"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 1 {
+			return q, badRequest(c, "before", "must be a positive audit entry id")
+		}
+		q.Before = n
+	}
+	switch c.Query("scope") {
+	case "", "all":
+	case "admin":
+		q.AdminOn = true
+	default:
+		return q, badRequest(c, "scope", "must be all or admin")
+	}
+	if q.UserID, err = queryUUID(c, "user"); err != nil {
+		return q, err
+	}
+	if q.VaultID, err = queryUUID(c, "vault"); err != nil {
+		return q, err
+	}
+	if raw := c.Query("action"); raw != "" {
+		if len(raw) > 64 || !auditActionPattern.MatchString(raw) {
+			return q, badRequest(c, "action", `must be an action like auth.login, or a prefix like auth.*`)
+		}
+		if strings.HasSuffix(raw, ".*") {
+			q.Action, q.ActionPrefix = strings.Clone(strings.TrimSuffix(raw, "*")), true
+		} else {
+			q.Action = strings.Clone(raw)
+		}
+	}
+	if q.Since, err = queryTime(c, "since"); err != nil {
+		return q, err
+	}
+	if q.Until, err = queryTime(c, "until"); err != nil {
+		return q, err
+	}
+	if q.Since != nil && q.Until != nil && !q.Until.After(*q.Since) {
+		return q, badRequest(c, "until", "must be after since")
+	}
+	return q, nil
 }
 
 func (h *HTTP) endUserSessions(c *fiber.Ctx) error {

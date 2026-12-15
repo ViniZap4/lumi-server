@@ -154,6 +154,7 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		AppName:        "lumi-server admin " + Version,
 		Enterprise:     live.enterprise,
 		Providers:      live.providers,
+		Retention:      retentionAdmin(cfg, pool),
 	}
 	app := api.App()
 

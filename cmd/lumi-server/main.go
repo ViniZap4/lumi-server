@@ -686,6 +686,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	authSvc.SetAgentGate(agentSvc)
 	notesSvc.SetAgentLayer(agentLayer{agentSvc}, broker)
 	usersSvc.SetAIExport(agentSvc.ExportAI)
+	wireRetention(ctx, cfg, zlog, pool, usersSvc)
 	go pruneAgent(ctx, zlog, agentSvc)
 	// Mirror vaults (docs/SPEC-ESPELHO-SELADO.md part A) accept CRDT
 	// writes only from their home link. Bound to the federation service
