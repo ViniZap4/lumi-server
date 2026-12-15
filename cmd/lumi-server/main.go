@@ -193,6 +193,9 @@ func realMain(args []string) int {
 			if isAdminCommand(args[0]) {
 				return adminCLI(args) // docs/ADMIN.md
 			}
+			if isSSOCommand(args[0]) {
+				return ssoCLI(args) // sso_cli.go
+			}
 			fmt.Fprintf(os.Stderr, "unknown command %q\n", args[0])
 			printUsage()
 			return exitUsage
@@ -213,6 +216,7 @@ Usage:
 
 Configuration is via environment variables. See .env.example.`)
 	fmt.Fprintln(os.Stderr, "\n"+adminUsage)
+	fmt.Fprintln(os.Stderr, "\n"+ssoUsage)
 }
 
 // ---------------------------------------------------------------- config ----
@@ -931,13 +935,19 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		return n.CRDTEpoch, err
 	})
 
+	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("sso: %w", err)
+	}
+
 	registerRoutes(app, auth.Required(authSvc),
 		// Public (or self-guarding) /api routes. Auth handlers mix public
 		// login/register with per-route Required guards.
 		[]func(fiber.Router){
 			auth.NewHandlers(authSvc).Register,
+			ssoW.register,
 			func(r fiber.Router) {
-				r.Get("/api/info", infoHandler(serverInfo{
+				r.Get("/api/info", infoHandlerSSO(ssoW.info, serverInfo{
 					Name:         serverDisplayName(cfg),
 					Version:      Version,
 					Protocol:     feed.Protocol,
@@ -980,6 +990,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		auth: authSvc, users: usersSvc, vaults: vaultsSvc, federation: federationSvc,
 		links: relayLinks, broker: broker, hub: wsHub,
 		enterprise: &admin.Enterprise{Orgs: orgsSvc, Groups: groupsSvc, Store: entStore},
+		providers:  ssoW.svc,
 	})
 	if err != nil {
 		return nil, nil, nil, err
@@ -1007,6 +1018,10 @@ type serverInfo struct {
 	// MaxFileMB is LUMI_MAX_FILE_MB: clients size attachment uploads (and
 	// the link job's manifest) against it (SPEC-LIVROS-SERVIDORES §2.2).
 	MaxFileMB int `json:"max_file_mb"`
+	// PasswordLogin and Providers appear only once single sign-on is
+	// configured (docs/SPEC-ENTERPRISE.md §12, §2).
+	PasswordLogin string `json:"password_login,omitempty"`
+	Providers     any    `json:"providers,omitempty"`
 }
 
 func infoHandler(info serverInfo) fiber.Handler {

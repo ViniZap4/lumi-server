@@ -61,6 +61,13 @@ type LinkCode struct {
 	Label     string
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	// Kind is "device" (minted by a session; Issuer set) or "sso" (an SSO
+	// handoff code, docs/SPEC-ENTERPRISE.md §9.3; Issuer empty).
+	Kind string
+	// RootAuthMethod and RootExpiresAt carry the lineage the redeemed
+	// session inherits (§9.8).
+	RootAuthMethod string
+	RootExpiresAt  *time.Time
 }
 
 // DeviceLinkStore persists codes and session link groups.
@@ -161,6 +168,10 @@ func (s *Service) IssueDeviceLink(ctx context.Context, sess domain.Session, chal
 		Label:     cleanLabel(label),
 		CreatedAt: now,
 		ExpiresAt: now.Add(DeviceLinkTTL),
+		Kind:      "device",
+
+		RootAuthMethod: sess.RootAuthMethodOf(),
+		RootExpiresAt:  sess.RootExpiresAt,
 	}
 	if err := s.links.CreateLinkCode(ctx, lc); err != nil {
 		return "", time.Time{}, fmt.Errorf("auth: store device link: %w", err)
@@ -222,9 +233,24 @@ func (s *Service) RedeemDeviceLinkAs(ctx context.Context, code, verifier, label,
 		s.linkFailed(ctx, &uid, "user_unavailable", ip, userAgent)
 		return domain.Session{}, ErrInvalidLink
 	}
-	sess, err := s.issueSession(ctx, lc.UserID, kind)
+	lin := Lineage{AuthMethod: "device_link", RootAuthMethod: lc.RootAuthMethod, ParentRef: lc.Issuer, RootExpiresAt: lc.RootExpiresAt}
+	if lc.Kind == "sso" {
+		// An SSO handoff: the session is the SSO sign-in itself.
+		lin = Lineage{AuthMethod: lc.RootAuthMethod, RootExpiresAt: lc.RootExpiresAt}
+	}
+	sess, err := s.IssueSessionWithLineage(ctx, lc.UserID, kind, lin)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: device link session: %w", err)
+	}
+	if lc.Kind == "sso" {
+		s.recordAudit(ctx, domain.AuditEntry{
+			UserID:    &uid,
+			Action:    ActionDeviceLinkRedeem,
+			Payload:   mustJSON(map[string]any{"kind": "sso", "label": cleanLabel(label)}),
+			IP:        nilIfEmpty(ip),
+			UserAgent: nilIfEmpty(userAgent),
+		})
+		return sess, nil
 	}
 	if err := s.links.LinkSessions(ctx, lc.Issuer, sess.Token); err != nil {
 		// A session that can't be grouped would escape "sign out on this
@@ -282,4 +308,42 @@ func (s *Service) LogoutDevice(ctx context.Context, token string) (int, error) {
 		Payload: mustJSON(map[string]any{"linked_sessions": n}),
 	})
 	return n + 1, nil
+}
+
+// SSOHandoffTTL bounds an SSO handoff code (docs/SPEC-ENTERPRISE.md §9.3).
+const SSOHandoffTTL = 60 * time.Second
+
+// IssueSSOHandoff mints the single-use handoff code an SSO callback puts
+// in the app's URL fragment: a device-link code of kind "sso", bound to
+// the app's PKCE challenge, with no issuer session. Redeeming it through
+// RedeemDeviceLinkAs yields a session whose auth_method is method
+// (sso:<slug>) and whose expiry never passes rootExpires.
+func (s *Service) IssueSSOHandoff(ctx context.Context, userID uuid.UUID, challenge, method string, rootExpires time.Time) (string, error) {
+	if s.links == nil {
+		return "", ErrDeviceLinksDisabled
+	}
+	if len(challenge) != challengeLen || !isBase64URL(challenge) {
+		return "", fmt.Errorf("auth: challenge must be base64url SHA-256: %w", domain.ErrValidation)
+	}
+	code, err := IssueToken()
+	if err != nil {
+		return "", err
+	}
+	now := time.Now().UTC()
+	re := rootExpires.UTC()
+	lc := LinkCode{
+		CodeHash:       HashLinkCode(code),
+		UserID:         userID,
+		Challenge:      challenge,
+		Label:          "sso",
+		CreatedAt:      now,
+		ExpiresAt:      now.Add(SSOHandoffTTL),
+		Kind:           "sso",
+		RootAuthMethod: method,
+		RootExpiresAt:  &re,
+	}
+	if err := s.links.CreateLinkCode(ctx, lc); err != nil {
+		return "", fmt.Errorf("auth: store sso handoff: %w", err)
+	}
+	return code, nil
 }

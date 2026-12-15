@@ -24,6 +24,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/members"
 	"github.com/ViniZap4/lumi-server/internal/orgs"
+	"github.com/ViniZap4/lumi-server/internal/sso"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
 	"github.com/ViniZap4/lumi-server/internal/storage/pg"
 	"github.com/ViniZap4/lumi-server/internal/users"
@@ -78,6 +79,7 @@ type adminLive struct {
 	broker     *feed.Broker
 	hub        *wsync.Hub
 	enterprise *admin.Enterprise
+	providers  *sso.Service
 }
 
 // mirrorPlanner adapts federation.PlanPromotion to the admin service.
@@ -147,6 +149,7 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		Log:            log,
 		AppName:        "lumi-server admin " + Version,
 		Enterprise:     live.enterprise,
+		Providers:      live.providers,
 	}
 	app := api.App()
 

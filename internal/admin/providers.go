@@ -1,0 +1,225 @@
+package admin
+
+import (
+	"errors"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	"github.com/ViniZap4/lumi-server/internal/sso"
+)
+
+// Identity provider, mapping and policy routes (docs/SPEC-ENTERPRISE.md
+// §12, §15.1, wave E2). Secrets are write-only: no answer carries one.
+// Every mutation is audited by the sso service. Step-up arrives with
+// the panel confirmations (E3), like the E1 enterprise routes.
+
+func (h *HTTP) registerProviders(v1 fiber.Router) {
+	if h.Providers == nil {
+		return
+	}
+	v1.Get("/providers", h.provList)
+	v1.Post("/providers", h.provCreate)
+	v1.Get("/providers/:id", h.provGet)
+	v1.Patch("/providers/:id", h.provUpdate)
+	v1.Delete("/providers/:id", h.provDelete)
+	v1.Get("/providers/:id/mappings", h.provMappings)
+	v1.Put("/providers/:id/mappings", h.provCreateMapping)
+	v1.Delete("/providers/:id/mappings/:m", h.provDeleteMapping)
+	v1.Post("/users/:id/identities", h.provPrelink)
+	v1.Delete("/users/:id/identities/:iid", h.provAdminUnlink)
+	v1.Get("/policies", h.polGet)
+	v1.Put("/policies/:key", h.polSet)
+}
+
+func ssoActor(c *fiber.Ctx) sso.Actor {
+	a := actorOf(c)
+	t := tokenOf(c)
+	out := sso.Actor{IP: a.IP, IsSession: t.IsSession()}
+	if a.TokenID != nil {
+		out.AdminTokenID = *a.TokenID
+	}
+	if t.IsSession() && t.UserID != nil {
+		u := *t.UserID
+		out.UserID = &u
+	}
+	return out
+}
+
+func (h *HTTP) ssoFail(c *fiber.Ctx, err error) error {
+	var e *sso.Error
+	if errors.As(err, &e) {
+		return errorJSON(c, e.Status, e.Code, e.Reason)
+	}
+	return h.fail(c, err)
+}
+
+func (h *HTTP) provList(c *fiber.Ctx) error {
+	out, err := h.Providers.ListProviderViews(c.UserContext())
+	if err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.JSON(fiber.Map{"items": out})
+}
+
+type providerOut struct {
+	sso.ProviderView
+	OnlySignIn int `json:"only_sign_in_accounts"`
+}
+
+func (h *HTTP) provGet(c *fiber.Ctx) error {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	v, err := h.Providers.GetProviderView(c.UserContext(), id)
+	if err != nil {
+		return h.ssoFail(c, err)
+	}
+	n, _ := h.Providers.OnlySignIn(c.UserContext(), id)
+	return c.JSON(providerOut{ProviderView: v, OnlySignIn: n})
+}
+
+func (h *HTTP) provCreate(c *fiber.Ctx) error {
+	var in sso.ProviderInput
+	if err := c.BodyParser(&in); err != nil {
+		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
+	}
+	v, err := h.Providers.CreateProvider(c.UserContext(), ssoActor(c), in)
+	if err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(v)
+}
+
+func (h *HTTP) provUpdate(c *fiber.Ctx) error {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	var in sso.ProviderInput
+	if err := c.BodyParser(&in); err != nil {
+		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
+	}
+	v, err := h.Providers.UpdateProvider(c.UserContext(), ssoActor(c), id, in)
+	if err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.JSON(v)
+}
+
+func (h *HTTP) provDelete(c *fiber.Ctx) error {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	if err := h.Providers.DeleteProvider(c.UserContext(), ssoActor(c), id); err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *HTTP) provMappings(c *fiber.Ctx) error {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	ms, err := h.Providers.ListMappings(c.UserContext(), id)
+	if err != nil {
+		return h.ssoFail(c, err)
+	}
+	type m struct {
+		ID      uuid.UUID `json:"id"`
+		Claim   string    `json:"claim"`
+		Value   string    `json:"value"`
+		GroupID uuid.UUID `json:"group_id"`
+		Created string    `json:"created_at"`
+	}
+	out := []m{}
+	for _, x := range ms {
+		out = append(out, m{x.ID, x.Claim, x.Value, x.GroupID, ts(x.CreatedAt)})
+	}
+	return c.JSON(fiber.Map{"items": out})
+}
+
+func (h *HTTP) provCreateMapping(c *fiber.Ctx) error {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	var in sso.MappingInput
+	if err := c.BodyParser(&in); err != nil {
+		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
+	}
+	m, err := h.Providers.CreateMapping(c.UserContext(), ssoActor(c), id, in)
+	if err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"id": m.ID, "claim": m.Claim, "value": m.Value, "group_id": m.GroupID, "created_at": ts(m.CreatedAt)})
+}
+
+func (h *HTTP) provDeleteMapping(c *fiber.Ctx) error {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	mid, ok := idParam(c, "m")
+	if !ok {
+		return notFound(c)
+	}
+	if err := h.Providers.DeleteMapping(c.UserContext(), ssoActor(c), id, mid); err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *HTTP) polGet(c *fiber.Ctx) error {
+	return c.JSON(h.Providers.GetPolicies(c.UserContext()))
+}
+
+func (h *HTTP) polSet(c *fiber.Ctx) error {
+	var body struct {
+		Value string `json:"value"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
+	}
+	if err := h.Providers.SetPolicy(c.UserContext(), ssoActor(c), c.Params("key"), body.Value); err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.JSON(h.Providers.GetPolicies(c.UserContext()))
+}
+
+func (h *HTTP) provPrelink(c *fiber.Ctx) error {
+	user, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	var body struct {
+		ProviderID uuid.UUID `json:"provider_id"`
+		Subject    string    `json:"subject"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
+	}
+	id, err := h.Providers.Prelink(c.UserContext(), ssoActor(c), user, body.ProviderID, body.Subject)
+	if err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"id": id, "pending": true})
+}
+
+func (h *HTTP) provAdminUnlink(c *fiber.Ctx) error {
+	user, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	iid, ok := idParam(c, "iid")
+	if !ok {
+		return notFound(c)
+	}
+	if err := h.Providers.AdminUnlink(c.UserContext(), ssoActor(c), user, iid); err != nil {
+		return h.ssoFail(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}

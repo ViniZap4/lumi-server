@@ -37,6 +37,9 @@ type Service struct {
 	links        DeviceLinkStore
 	rlLinkIssue  *RateLimiter
 	rlLinkRedeem *RateLimiter
+
+	// passwordPolicy reads password_login (policy.go); nil = enabled.
+	passwordPolicy func(ctx context.Context) string
 }
 
 // SessionListener hears about sessions ending so long-lived streams (the
@@ -131,8 +134,22 @@ func canonicaliseUsername(raw string) (string, error) {
 
 // Register creates a new user, records consent, and issues an initial session.
 func (s *Service) Register(ctx context.Context, in RegisterInput) (domain.Session, error) {
+	if u, err := canonicaliseUsername(in.Username); err == nil && ReservedUsername(u) {
+		return domain.Session{}, fmt.Errorf("auth: username is reserved: %w", domain.ErrValidation)
+	}
 	return s.register(ctx, in, s.cfg.RequireConsent)
 }
+
+// reservedUsernames are never assigned to a new account by registration
+// or provisioning (docs/SPEC-ENTERPRISE.md §10.3, authoritative list).
+// The bootstrap admin and existing accounts are unaffected.
+var reservedUsernames = map[string]bool{
+	"admin": true, "root": true, "system": true, "lumi": true, "api": true,
+	"support": true, "owner": true, "null": true, "anonymous": true,
+}
+
+// ReservedUsername reports whether u is on the reserved list.
+func ReservedUsername(u string) bool { return reservedUsernames[u] }
 
 // registerSkippingConsent is the bootstrap entry point.
 func (s *Service) registerSkippingConsent(ctx context.Context, in RegisterInput) (domain.Session, error) {
@@ -225,6 +242,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (domain.Session, err
 	client, err := domain.NormaliseClient(in.Client)
 	if err != nil {
 		return domain.Session{}, err
+	}
+	if s.policyRefuses(ctx, in) {
+		return domain.Session{}, domain.ErrInvalidCredentials
 	}
 	user, err := s.verifyLogin(ctx, in, domain.ActionAuthLoginFailed)
 	if err != nil {
@@ -470,7 +490,11 @@ func (s *Service) Validate(ctx context.Context, token string) (domain.Session, d
 		return domain.Session{}, domain.User{}, domain.ErrTokenInvalid
 	}
 
-	newExpiry := now.Add(s.cfg.SessionTTL)
+	if sess.RootExpiresAt != nil && !sess.RootExpiresAt.After(now) {
+		_ = s.sessions.DeleteSession(ctx, token)
+		return domain.Session{}, domain.User{}, domain.ErrTokenExpired
+	}
+	newExpiry := capExpiry(now.Add(s.cfg.SessionTTL), sess.RootExpiresAt)
 	if err := s.sessions.TouchSession(ctx, token, now, newExpiry); err == nil {
 		sess.LastUsedAt = now
 		sess.ExpiresAt = newExpiry
@@ -513,6 +537,39 @@ func (s *Service) Check(ctx context.Context, token string) (reason string, err e
 }
 
 func (s *Service) issueSession(ctx context.Context, userID uuid.UUID, client string) (domain.Session, error) {
+	return s.IssueSessionWithLineage(ctx, userID, client, Lineage{})
+}
+
+// Lineage is how a new session was established (docs/SPEC-ENTERPRISE.md
+// §9.8). The zero value is a password session.
+type Lineage struct {
+	AuthMethod     string     // password | sso:<slug> | device | device_link
+	RootAuthMethod string     // "" = AuthMethod
+	ParentRef      string     // SessionRef of the parent, "" for a root
+	RootExpiresAt  *time.Time // absolute cap inherited from an SSO root
+}
+
+// LineageFrom is the lineage a session derived from parent inherits:
+// its root method and its absolute cap, with method as its own.
+func LineageFrom(parent domain.Session, method string) Lineage {
+	return Lineage{
+		AuthMethod:     method,
+		RootAuthMethod: parent.RootAuthMethodOf(),
+		ParentRef:      SessionRef(parent.Token),
+		RootExpiresAt:  parent.RootExpiresAt,
+	}
+}
+
+func capExpiry(t time.Time, root *time.Time) time.Time {
+	if root != nil && root.Before(t) {
+		return *root
+	}
+	return t
+}
+
+// IssueSessionWithLineage issues a session that records how it was
+// established; its expiry never passes lin.RootExpiresAt.
+func (s *Service) IssueSessionWithLineage(ctx context.Context, userID uuid.UUID, client string, lin Lineage) (domain.Session, error) {
 	token, err := IssueToken()
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: issue token: %w", err)
@@ -522,9 +579,23 @@ func (s *Service) issueSession(ctx context.Context, userID uuid.UUID, client str
 		Token:      token,
 		UserID:     userID,
 		CreatedAt:  now,
-		ExpiresAt:  now.Add(s.cfg.SessionTTL),
+		ExpiresAt:  capExpiry(now.Add(s.cfg.SessionTTL), lin.RootExpiresAt),
 		LastUsedAt: now,
 		Client:     client,
+
+		AuthMethod:     lin.AuthMethod,
+		RootAuthMethod: lin.RootAuthMethod,
+		ParentRef:      lin.ParentRef,
+		RootExpiresAt:  lin.RootExpiresAt,
+	}
+	if sess.AuthMethod == "" {
+		sess.AuthMethod = "password"
+	}
+	if sess.RootAuthMethod == "" {
+		sess.RootAuthMethod = sess.AuthMethod
+	}
+	if !sess.ExpiresAt.After(now) {
+		return domain.Session{}, fmt.Errorf("auth: parent session already expired: %w", domain.ErrTokenExpired)
 	}
 	if err := s.sessions.CreateSession(ctx, sess); err != nil {
 		return domain.Session{}, fmt.Errorf("auth: persist session: %w", err)

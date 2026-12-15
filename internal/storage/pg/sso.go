@@ -1,0 +1,475 @@
+package pg
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/sso"
+)
+
+// SSOStore implements sso.Store (docs/SPEC-ENTERPRISE.md §9–§12,
+// migration 0021). States, tickets and bindings are stored as hashes;
+// secrets arrive already sealed.
+type SSOStore struct {
+	pool *pgxpool.Pool
+}
+
+func NewSSOStore(pool *pgxpool.Pool) *SSOStore { return &SSOStore{pool: pool} }
+
+var _ sso.Store = (*SSOStore)(nil)
+
+const providerCols = `id, slug, display_name, kind, issuer, COALESCE(discovery_url, ''), client_id,
+       client_secret_enc, COALESCE(secret_key_id, ''), scopes, config, enabled, created_by, created_at, updated_at`
+
+func scanProvider(row pgx.Row) (sso.ProviderRow, error) {
+	var p sso.ProviderRow
+	var cfg []byte
+	if err := row.Scan(&p.ID, &p.Slug, &p.DisplayName, &p.Kind, &p.Issuer, &p.DiscoveryURL, &p.ClientID,
+		&p.SecretEnc, &p.SecretKeyID, &p.Scopes, &cfg, &p.Enabled, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt); err != nil {
+		return sso.ProviderRow{}, errMap(err)
+	}
+	if len(cfg) > 0 {
+		if err := json.Unmarshal(cfg, &p.Config); err != nil {
+			return sso.ProviderRow{}, fmt.Errorf("sso store: provider config: %w", err)
+		}
+	}
+	return p, nil
+}
+
+func (s *SSOStore) ListProviders(ctx context.Context) ([]sso.ProviderRow, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+providerCols+` FROM identity_providers ORDER BY slug`)
+	if err != nil {
+		return nil, errMap(err)
+	}
+	defer rows.Close()
+	var out []sso.ProviderRow
+	for rows.Next() {
+		p, err := scanProvider(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *SSOStore) GetProvider(ctx context.Context, id uuid.UUID) (sso.ProviderRow, error) {
+	return scanProvider(s.pool.QueryRow(ctx, `SELECT `+providerCols+` FROM identity_providers WHERE id = $1`, id))
+}
+
+func scopesOf(p sso.ProviderRow) []string {
+	if p.Scopes == nil {
+		return []string{}
+	}
+	return p.Scopes
+}
+
+func (s *SSOStore) CreateProvider(ctx context.Context, p sso.ProviderRow) (sso.ProviderRow, error) {
+	cfg, _ := json.Marshal(p.Config)
+	return scanProvider(s.pool.QueryRow(ctx, `
+INSERT INTO identity_providers (id, slug, display_name, kind, issuer, discovery_url, client_id,
+                                client_secret_enc, secret_key_id, scopes, config, enabled, created_by)
+VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8, NULLIF($9, ''), $10, $11, $12, $13)
+RETURNING `+providerCols,
+		p.ID, p.Slug, p.DisplayName, p.Kind, p.Issuer, p.DiscoveryURL, p.ClientID,
+		p.SecretEnc, p.SecretKeyID, scopesOf(p), cfg, p.Enabled, p.CreatedBy))
+}
+
+func (s *SSOStore) UpdateProvider(ctx context.Context, p sso.ProviderRow) error {
+	cfg, _ := json.Marshal(p.Config)
+	tag, err := s.pool.Exec(ctx, `
+UPDATE identity_providers
+   SET slug = $2, display_name = $3, issuer = $4, discovery_url = NULLIF($5, ''), client_id = $6,
+       client_secret_enc = $7, secret_key_id = NULLIF($8, ''), scopes = $9, config = $10, enabled = $11,
+       updated_at = NOW()
+ WHERE id = $1`,
+		p.ID, p.Slug, p.DisplayName, p.Issuer, p.DiscoveryURL, p.ClientID, p.SecretEnc, p.SecretKeyID,
+		scopesOf(p), cfg, p.Enabled)
+	if err != nil {
+		return errMap(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *SSOStore) DeleteProvider(ctx context.Context, id uuid.UUID) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM identity_providers WHERE id = $1`, id)
+	if err != nil {
+		return errMap(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *SSOStore) CreateState(ctx context.Context, st sso.State, maxLive int) error {
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM sso_states WHERE expires_at <= NOW() - interval '1 hour'`); err != nil {
+			return errMap(err)
+		}
+		var live int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM sso_states WHERE used_at IS NULL AND expires_at > NOW()`).Scan(&live); err != nil {
+			return errMap(err)
+		}
+		if live >= maxLive {
+			return domain.ErrRateLimited
+		}
+		_, err := tx.Exec(ctx, `
+INSERT INTO sso_states (state_hash, provider_id, audience, nonce, pkce_verifier_enc, browser_binding_hash,
+                        return_to, client, client_challenge, link_user_id, created_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+			st.StateHash, st.ProviderID, st.Audience, st.Nonce, st.PKCEVerifierEnc, st.BrowserBindingHash,
+			st.ReturnTo, st.Client, st.ClientChallenge, st.LinkUserID, st.CreatedAt, st.ExpiresAt)
+		return errMap(err)
+	})
+}
+
+func (s *SSOStore) ConsumeState(ctx context.Context, hash string) (sso.State, error) {
+	var st sso.State
+	err := s.pool.QueryRow(ctx, `
+UPDATE sso_states SET used_at = NOW()
+ WHERE state_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+RETURNING state_hash, provider_id, audience, nonce, pkce_verifier_enc, browser_binding_hash,
+          return_to, client, client_challenge, link_user_id, created_at, expires_at`, hash).
+		Scan(&st.StateHash, &st.ProviderID, &st.Audience, &st.Nonce, &st.PKCEVerifierEnc, &st.BrowserBindingHash,
+			&st.ReturnTo, &st.Client, &st.ClientChallenge, &st.LinkUserID, &st.CreatedAt, &st.ExpiresAt)
+	if err != nil {
+		return sso.State{}, errMap(err)
+	}
+	return st, nil
+}
+
+const identityCols = `id, user_id, provider_id, issuer, subject, linked_at, confirmed_at, last_login_at`
+
+func scanIdentity(row pgx.Row) (sso.IdentityRow, error) {
+	var r sso.IdentityRow
+	err := row.Scan(&r.ID, &r.UserID, &r.ProviderID, &r.Issuer, &r.Subject, &r.LinkedAt, &r.ConfirmedAt, &r.LastLoginAt)
+	return r, errMap(err)
+}
+
+func (s *SSOStore) FindIdentity(ctx context.Context, issuer, subject string) (sso.IdentityRow, error) {
+	return scanIdentity(s.pool.QueryRow(ctx, `SELECT `+identityCols+` FROM external_identities WHERE issuer = $1 AND subject = $2`, issuer, subject))
+}
+
+func (s *SSOStore) IdentitiesOfUser(ctx context.Context, user uuid.UUID) ([]sso.IdentityRow, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+identityCols+` FROM external_identities WHERE user_id = $1 ORDER BY linked_at`, user)
+	if err != nil {
+		return nil, errMap(err)
+	}
+	defer rows.Close()
+	var out []sso.IdentityRow
+	for rows.Next() {
+		r, err := scanIdentity(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *SSOStore) LinkIdentity(ctx context.Context, r sso.IdentityRow) error {
+	_, err := s.pool.Exec(ctx, `
+INSERT INTO external_identities (user_id, provider_id, issuer, subject, confirmed_at, last_login_at)
+VALUES ($1, $2, $3, $4, $5, $6)`, r.UserID, r.ProviderID, r.Issuer, r.Subject, r.ConfirmedAt, r.LastLoginAt)
+	return errMap(err)
+}
+
+func (s *SSOStore) TouchIdentity(ctx context.Context, id uuid.UUID) error {
+	_, err := s.pool.Exec(ctx, `UPDATE external_identities SET last_login_at = NOW() WHERE id = $1`, id)
+	return errMap(err)
+}
+
+func (s *SSOStore) ConfirmIdentity(ctx context.Context, user, id uuid.UUID) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE external_identities SET confirmed_at = NOW() WHERE id = $1 AND user_id = $2 AND confirmed_at IS NULL`, id, user)
+	if err != nil {
+		return errMap(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *SSOStore) EndUserSessions(ctx context.Context, user uuid.UUID) error {
+	_, err := NewSessionStore(s.pool).DeleteSessionsForUser(ctx, user)
+	return err
+}
+
+func (s *SSOStore) DeleteIdentity(ctx context.Context, user, id uuid.UUID) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM external_identities WHERE id = $1 AND user_id = $2`, id, user)
+	if err != nil {
+		return errMap(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func scanUserInfo(row pgx.Row) (sso.UserInfo, error) {
+	var u sso.UserInfo
+	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.Disabled, &u.ServerAdmin)
+	return u, errMap(err)
+}
+
+const userInfoCols = `id, username, COALESCE(email, ''), disabled_at IS NOT NULL, server_admin`
+
+func (s *SSOStore) ActiveUsersByEmail(ctx context.Context, email string) ([]sso.UserInfo, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+userInfoCols+` FROM users WHERE lower(email) = lower($1) AND disabled_at IS NULL`, email)
+	if err != nil {
+		return nil, errMap(err)
+	}
+	defer rows.Close()
+	var out []sso.UserInfo
+	for rows.Next() {
+		u, err := scanUserInfo(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *SSOStore) UserInfo(ctx context.Context, id uuid.UUID) (sso.UserInfo, error) {
+	return scanUserInfo(s.pool.QueryRow(ctx, `SELECT `+userInfoCols+` FROM users WHERE id = $1`, id))
+}
+
+func (s *SSOStore) UsernameTaken(ctx context.Context, username string) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE username = $1)`, username).Scan(&ok)
+	return ok, errMap(err)
+}
+
+func (s *SSOStore) CreateJITUser(ctx context.Context, nu sso.NewUser, id sso.IdentityRow, c domain.Consent) (domain.User, error) {
+	u := domain.User{ID: uuid.New(), Username: nu.Username, PasswordHash: nu.PasswordHash, DisplayName: nu.DisplayName}
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var email any
+		if nu.Email != "" {
+			email = nu.Email
+		}
+		if err := tx.QueryRow(ctx, `
+INSERT INTO users (id, username, password_hash, display_name, email, email_verified_at, password_set)
+VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::text IS NULL THEN NULL ELSE NOW() END, FALSE)
+RETURNING created_at`, u.ID, u.Username, u.PasswordHash, u.DisplayName, email).Scan(&u.CreatedAt); err != nil {
+			return errMap(err)
+		}
+		if nu.OrgRole == "member" || nu.OrgRole == "guest" {
+			// The users trigger added the org default role; the
+			// provider's default wins (§10.3). Never owner/admin.
+			if _, err := tx.Exec(ctx, `UPDATE org_members SET role = $2 WHERE user_id = $1 AND role IN ('member', 'guest')`, u.ID, nu.OrgRole); err != nil {
+				return errMap(err)
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+INSERT INTO external_identities (user_id, provider_id, issuer, subject, confirmed_at, last_login_at)
+VALUES ($1, $2, $3, $4, $5, $6)`, u.ID, id.ProviderID, id.Issuer, id.Subject, id.ConfirmedAt, id.LastLoginAt); err != nil {
+			return errMap(err)
+		}
+		var ip any
+		if c.IP != nil {
+			ip = *c.IP
+		}
+		_, err := tx.Exec(ctx, `
+INSERT INTO user_consents (user_id, tos_version, privacy_version, accepted_at, ip, user_agent)
+VALUES ($1, $2, $3, NOW(), $4::inet, NULL)`, u.ID, c.TosVersion, c.PrivacyVersion, ip)
+		return errMap(err)
+	})
+	if err != nil {
+		return domain.User{}, err
+	}
+	return u, nil
+}
+
+func (s *SSOStore) UserSignInMethods(ctx context.Context, user uuid.UUID) (bool, int, error) {
+	var pw bool
+	var n int
+	err := s.pool.QueryRow(ctx, `
+SELECT u.password_set, (SELECT count(*) FROM external_identities e WHERE e.user_id = u.id AND e.confirmed_at IS NOT NULL)
+  FROM users u WHERE u.id = $1`, user).Scan(&pw, &n)
+	return pw, n, errMap(err)
+}
+
+func (s *SSOStore) CreateLinkTicket(ctx context.Context, t sso.LinkTicket) error {
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM sso_link_tickets WHERE expires_at <= NOW()`); err != nil {
+			return errMap(err)
+		}
+		_, err := tx.Exec(ctx, `
+INSERT INTO sso_link_tickets (ticket_hash, provider_id, issuer, subject, user_id, client, client_challenge, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			t.TicketHash, t.ProviderID, t.Issuer, t.Subject, t.UserID, t.Client, t.ClientChallenge, t.ExpiresAt)
+		return errMap(err)
+	})
+}
+
+func (s *SSOStore) ConsumeLinkTicket(ctx context.Context, hash string) (sso.LinkTicket, error) {
+	var t sso.LinkTicket
+	err := s.pool.QueryRow(ctx, `
+DELETE FROM sso_link_tickets WHERE ticket_hash = $1
+RETURNING ticket_hash, provider_id, issuer, subject, user_id, client, client_challenge, expires_at`, hash).
+		Scan(&t.TicketHash, &t.ProviderID, &t.Issuer, &t.Subject, &t.UserID, &t.Client, &t.ClientChallenge, &t.ExpiresAt)
+	return t, errMap(err)
+}
+
+func (s *SSOStore) ListMappings(ctx context.Context, provider uuid.UUID) ([]sso.MappingRow, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT id, provider_id, claim, value, group_id, created_at FROM group_mappings WHERE provider_id = $1 ORDER BY created_at`, provider)
+	if err != nil {
+		return nil, errMap(err)
+	}
+	defer rows.Close()
+	var out []sso.MappingRow
+	for rows.Next() {
+		var m sso.MappingRow
+		if err := rows.Scan(&m.ID, &m.ProviderID, &m.Claim, &m.Value, &m.GroupID, &m.CreatedAt); err != nil {
+			return nil, errMap(err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func (s *SSOStore) CreateMapping(ctx context.Context, m sso.MappingRow) (sso.MappingRow, error) {
+	err := s.pool.QueryRow(ctx, `
+INSERT INTO group_mappings (provider_id, claim, value, group_id) VALUES ($1, $2, $3, $4)
+RETURNING id, created_at`, m.ProviderID, m.Claim, m.Value, m.GroupID).Scan(&m.ID, &m.CreatedAt)
+	return m, errMap(err)
+}
+
+func (s *SSOStore) DeleteMapping(ctx context.Context, provider, id uuid.UUID) (sso.MappingRow, error) {
+	var m sso.MappingRow
+	err := s.pool.QueryRow(ctx, `
+DELETE FROM group_mappings WHERE id = $1 AND provider_id = $2
+RETURNING id, provider_id, claim, value, group_id, created_at`, id, provider).
+		Scan(&m.ID, &m.ProviderID, &m.Claim, &m.Value, &m.GroupID, &m.CreatedAt)
+	return m, errMap(err)
+}
+
+// SyncGroups is §10.4 for one user and provider, in one transaction.
+func (s *SSOStore) SyncGroups(ctx context.Context, user, provider uuid.UUID, want []uuid.UUID) (int, int, error) {
+	added, removed := 0, 0
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if want == nil {
+			want = []uuid.UUID{}
+		}
+		// Rows of this user's mapped groups that the claim selects.
+		tag, err := tx.Exec(ctx, `
+INSERT INTO group_members (group_id, user_id, role, manual, idp_provider_id)
+SELECT g, $1, 'member', FALSE, $2 FROM unnest($3::uuid[]) AS g
+ON CONFLICT (group_id, user_id) DO NOTHING`, user, provider, want)
+		if err != nil {
+			return errMap(err)
+		}
+		added = int(tag.RowsAffected())
+		// A manual row of a wanted group takes this provider's mark when
+		// it has none (a row keeps one provider mark, v1).
+		if _, err := tx.Exec(ctx, `
+UPDATE group_members SET idp_provider_id = $2
+ WHERE user_id = $1 AND group_id = ANY($3::uuid[]) AND idp_provider_id IS NULL`, user, provider, want); err != nil {
+			return errMap(err)
+		}
+		// Rows marked by this provider that the claim no longer selects:
+		// automatic rows go, manual rows lose the mark.
+		tag, err = tx.Exec(ctx, `
+DELETE FROM group_members
+ WHERE user_id = $1 AND idp_provider_id = $2 AND NOT manual AND NOT (group_id = ANY($3::uuid[]))`, user, provider, want)
+		if err != nil {
+			return errMap(err)
+		}
+		removed = int(tag.RowsAffected())
+		_, err = tx.Exec(ctx, `
+UPDATE group_members SET idp_provider_id = NULL
+ WHERE user_id = $1 AND idp_provider_id = $2 AND manual AND NOT (group_id = ANY($3::uuid[]))`, user, provider, want)
+		return errMap(err)
+	})
+	return added, removed, err
+}
+
+// ClearMappingMarks settles a deleted mapping (§10.4): only when no
+// other mapping of the provider targets the group.
+func (s *SSOStore) ClearMappingMarks(ctx context.Context, provider, group uuid.UUID) error {
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var others bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM group_mappings WHERE provider_id = $1 AND group_id = $2)`, provider, group).Scan(&others); err != nil {
+			return errMap(err)
+		}
+		if others {
+			return nil
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM group_members WHERE group_id = $1 AND idp_provider_id = $2 AND NOT manual`, group, provider); err != nil {
+			return errMap(err)
+		}
+		_, err := tx.Exec(ctx, `UPDATE group_members SET idp_provider_id = NULL WHERE group_id = $1 AND idp_provider_id = $2`, group, provider)
+		return errMap(err)
+	})
+}
+
+func (s *SSOStore) DeleteSessionsByRoot(ctx context.Context, method string) ([]uuid.UUID, error) {
+	return NewSessionStore(s.pool).DeleteSessionsByRoot(ctx, method)
+}
+
+func (s *SSOStore) CountOnlySignIn(ctx context.Context, provider uuid.UUID) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `
+SELECT count(*) FROM users u
+ WHERE NOT u.password_set
+   AND EXISTS (SELECT 1 FROM external_identities e WHERE e.user_id = u.id AND e.provider_id = $1)
+   AND NOT EXISTS (SELECT 1 FROM external_identities e WHERE e.user_id = u.id AND e.provider_id <> $1 AND e.confirmed_at IS NOT NULL)`, provider).Scan(&n)
+	return n, errMap(err)
+}
+
+func (s *SSOStore) GetSetting(ctx context.Context, key string) (string, bool, error) {
+	var raw []byte
+	err := s.pool.QueryRow(ctx, `SELECT value FROM server_settings WHERE key = $1`, key).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, errMap(err)
+	}
+	var v string
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return "", false, nil
+	}
+	return v, true, nil
+}
+
+func (s *SSOStore) SetSetting(ctx context.Context, key, value string, by *uuid.UUID) error {
+	raw, _ := json.Marshal(value)
+	_, err := s.pool.Exec(ctx, `
+INSERT INTO server_settings (key, value, updated_by, updated_at) VALUES ($1, $2, $3, NOW())
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()`, key, raw, by)
+	return errMap(err)
+}
+
+func (s *SSOStore) AdminSessionAuthMethod(ctx context.Context, tokenID uuid.UUID) (string, error) {
+	var m string
+	err := s.pool.QueryRow(ctx, `SELECT COALESCE(auth_method, '') FROM admin_tokens WHERE id = $1 AND kind = 'session'`, tokenID).Scan(&m)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return m, errMap(err)
+}
+
+func (s *SSOStore) SSOAdminsElsewhere(ctx context.Context, user uuid.UUID) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `
+SELECT count(DISTINCT u.id) FROM users u
+  JOIN external_identities e ON e.user_id = u.id AND e.confirmed_at IS NOT NULL
+  JOIN identity_providers p ON p.id = e.provider_id AND p.enabled
+ WHERE u.id <> $1 AND u.disabled_at IS NULL
+   AND (u.server_admin OR EXISTS (SELECT 1 FROM org_members o WHERE o.user_id = u.id AND o.role = 'owner'))`, user).Scan(&n)
+	return n, errMap(err)
+}

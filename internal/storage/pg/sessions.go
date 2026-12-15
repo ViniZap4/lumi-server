@@ -39,10 +39,12 @@ func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
 // Create / CreateSession (alias) inserts a new session row.
 func (s *SessionStore) Create(ctx context.Context, sess domain.Session) error {
 	const q = `
-INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at, client)
-VALUES ($1, $2, $3, $4, $5, $6)`
+INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at, client,
+                      auth_method, root_auth_method, parent_ref, root_expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10)`
 	_, err := s.pool.Exec(ctx, q,
 		hashSessionToken(sess.Token), sess.UserID, sess.CreatedAt, sess.ExpiresAt, sess.LastUsedAt, sess.ClientOf(),
+		sess.AuthMethodOf(), sess.RootAuthMethodOf(), sess.ParentRef, sess.RootExpiresAt,
 	)
 	if err != nil {
 		return fmt.Errorf("session store: create: %w", errMap(err))
@@ -91,12 +93,14 @@ RETURNING user_id, created_at, expires_at, last_used_at, client`
 // that explicitly via TouchSession.
 func (s *SessionStore) GetSession(ctx context.Context, token string) (domain.Session, error) {
 	const q = `
-SELECT user_id, created_at, expires_at, last_used_at, client
+SELECT user_id, created_at, expires_at, last_used_at, client,
+       auth_method, root_auth_method, COALESCE(parent_ref, ''), root_expires_at
   FROM sessions
  WHERE token_hash = $1`
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, hashSessionToken(token)).Scan(
 		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client,
+		&out.AuthMethod, &out.RootAuthMethod, &out.ParentRef, &out.RootExpiresAt,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {
@@ -181,4 +185,28 @@ func (s *SessionStore) PurgeExpired(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("session store: purge: %w", errMap(err))
 	}
 	return tag.RowsAffected(), nil
+}
+
+// DeleteSessionsByRoot ends every session whose root_auth_method is
+// method (a provider being disabled or deleted, docs/SPEC-ENTERPRISE.md
+// §9.8, T28) and returns the users whose sessions ended.
+func (s *SessionStore) DeleteSessionsByRoot(ctx context.Context, method string) ([]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `DELETE FROM sessions WHERE root_auth_method = $1 RETURNING user_id`, method)
+	if err != nil {
+		return nil, fmt.Errorf("session store: delete by root: %w", errMap(err))
+	}
+	defer rows.Close()
+	seen := map[uuid.UUID]bool{}
+	var out []uuid.UUID
+	for rows.Next() {
+		var u uuid.UUID
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		if !seen[u] {
+			seen[u] = true
+			out = append(out, u)
+		}
+	}
+	return out, rows.Err()
 }

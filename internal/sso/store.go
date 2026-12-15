@@ -1,0 +1,209 @@
+package sso
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/ViniZap4/lumi-server/internal/domain"
+)
+
+// Config is identity_providers.config (docs/SPEC-ENTERPRISE.md §9.1).
+type Config struct {
+	Vendor              string   `json:"vendor,omitempty"`
+	AllowedEmailDomains []string `json:"allowed_email_domains,omitempty"`
+	EmailLinking        bool     `json:"email_linking,omitempty"`
+	JIT                 bool     `json:"jit,omitempty"`
+	JITUnrestricted     bool     `json:"jit_unrestricted,omitempty"`
+	AllowAdminLogin     bool     `json:"allow_admin_login,omitempty"`
+	DefaultOrgRole      string   `json:"default_org_role,omitempty"`
+	GroupsClaim         string   `json:"groups_claim,omitempty"`
+	AllowedTenants      []string `json:"allowed_tenants,omitempty"`
+	HostedDomain        string   `json:"hosted_domain,omitempty"`
+	AllowedOrgs         []string `json:"allowed_orgs,omitempty"`
+	TrustIdPMFA         *bool    `json:"trust_idp_mfa,omitempty"`
+	UsernameClaim       string   `json:"username_claim,omitempty"`
+}
+
+// ProviderRow is one identity_providers row.
+type ProviderRow struct {
+	ID           uuid.UUID
+	Slug         string
+	DisplayName  string
+	Kind         string // oidc | github
+	Issuer       string
+	DiscoveryURL string
+	ClientID     string
+	SecretEnc    []byte
+	SecretKeyID  string
+	Scopes       []string
+	Config       Config
+	Enabled      bool
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// rules is the provider as the reference rules read it.
+func (p ProviderRow) rules() Provider {
+	return Provider{
+		Slug: p.Slug, Kind: p.Kind, Vendor: p.Config.Vendor, Issuer: p.Issuer, ClientID: p.ClientID,
+		AllowedTenants: p.Config.AllowedTenants, HostedDomain: p.Config.HostedDomain,
+		EmailLinking: p.Config.EmailLinking, AllowedEmailDomains: p.Config.AllowedEmailDomains,
+		AllowedOrgs: p.Config.AllowedOrgs, JIT: p.Config.JIT, JITUnrestricted: p.Config.JITUnrestricted,
+	}
+}
+
+func (p ProviderRow) groupsClaim() string {
+	if p.Config.GroupsClaim == "" {
+		return "groups"
+	}
+	return p.Config.GroupsClaim
+}
+
+// State is one sso_states row.
+type State struct {
+	StateHash          string
+	ProviderID         uuid.UUID
+	Audience           string
+	Nonce              string
+	PKCEVerifierEnc    []byte
+	BrowserBindingHash string
+	ReturnTo           string
+	Client             string
+	ClientChallenge    string
+	LinkUserID         *uuid.UUID
+	CreatedAt          time.Time
+	ExpiresAt          time.Time
+	UsedAt             *time.Time
+}
+
+// IdentityRow is one external_identities row.
+type IdentityRow struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	ProviderID  uuid.UUID
+	Issuer      string
+	Subject     string
+	LinkedAt    time.Time
+	ConfirmedAt *time.Time
+	LastLoginAt *time.Time
+}
+
+// LinkTicket is one sso_link_tickets row.
+type LinkTicket struct {
+	TicketHash      string
+	ProviderID      uuid.UUID
+	Issuer          string
+	Subject         string
+	UserID          uuid.UUID
+	Client          string
+	ClientChallenge string
+	ExpiresAt       time.Time
+}
+
+// MappingRow is one group_mappings row.
+type MappingRow struct {
+	ID         uuid.UUID
+	ProviderID uuid.UUID
+	Claim      string
+	Value      string
+	GroupID    uuid.UUID
+	CreatedAt  time.Time
+}
+
+// UserInfo is what resolution reads about an account.
+type UserInfo struct {
+	ID          uuid.UUID
+	Username    string
+	Email       string
+	Disabled    bool
+	ServerAdmin bool
+}
+
+// NewUser is a just-in-time account (§10.3).
+type NewUser struct {
+	Username     string
+	PasswordHash string // random, unusable
+	DisplayName  string
+	Email        string // verified email or ""
+	OrgRole      string // member | guest | "" (org default)
+}
+
+// Store is the persistence of single sign-on (*pg.SSOStore).
+type Store interface {
+	ListProviders(ctx context.Context) ([]ProviderRow, error)
+	GetProvider(ctx context.Context, id uuid.UUID) (ProviderRow, error)
+	CreateProvider(ctx context.Context, p ProviderRow) (ProviderRow, error)
+	UpdateProvider(ctx context.Context, p ProviderRow) error
+	DeleteProvider(ctx context.Context, id uuid.UUID) error
+
+	// CreateState inserts a state unless maxLive live states exist
+	// (domain.ErrRateLimited).
+	CreateState(ctx context.Context, s State, maxLive int) error
+	// ConsumeState marks the state used and returns it as it was; a used,
+	// expired or unknown state is domain.ErrNotFound.
+	ConsumeState(ctx context.Context, stateHash string) (State, error)
+
+	FindIdentity(ctx context.Context, issuer, subject string) (IdentityRow, error)
+	IdentitiesOfUser(ctx context.Context, user uuid.UUID) ([]IdentityRow, error)
+	// LinkIdentity inserts a link; domain.ErrConflict when (issuer,
+	// subject) or (user, provider) is taken.
+	LinkIdentity(ctx context.Context, r IdentityRow) error
+	TouchIdentity(ctx context.Context, id uuid.UUID) error
+	// ConfirmIdentity confirms a pending pre-link of user (§7.4).
+	ConfirmIdentity(ctx context.Context, user, id uuid.UUID) error
+	// EndUserSessions ends every session of user (panel sessions too).
+	EndUserSessions(ctx context.Context, user uuid.UUID) error
+	DeleteIdentity(ctx context.Context, user, id uuid.UUID) error
+
+	// ActiveUsersByEmail lists active accounts whose email matches,
+	// case-insensitively.
+	ActiveUsersByEmail(ctx context.Context, email string) ([]UserInfo, error)
+	// UserInfo reads one account (domain.ErrNotFound when absent).
+	UserInfo(ctx context.Context, id uuid.UUID) (UserInfo, error)
+	UsernameTaken(ctx context.Context, username string) (bool, error)
+	// CreateJITUser creates the account, records its SSO consent and
+	// links the identity in one transaction.
+	CreateJITUser(ctx context.Context, u NewUser, id IdentityRow, consent domain.Consent) (domain.User, error)
+	// UserSignInMethods reports whether the user has a usable password
+	// and how many identities.
+	UserSignInMethods(ctx context.Context, user uuid.UUID) (passwordSet bool, identities int, err error)
+
+	CreateLinkTicket(ctx context.Context, t LinkTicket) error
+	ConsumeLinkTicket(ctx context.Context, ticketHash string) (LinkTicket, error)
+
+	ListMappings(ctx context.Context, provider uuid.UUID) ([]MappingRow, error)
+	CreateMapping(ctx context.Context, m MappingRow) (MappingRow, error)
+	DeleteMapping(ctx context.Context, provider, id uuid.UUID) (MappingRow, error)
+	// SyncGroups applies §10.4 for one user and provider in one
+	// transaction: want is the set of mapped groups the claim selects.
+	SyncGroups(ctx context.Context, user, provider uuid.UUID, want []uuid.UUID) (added, removed int, err error)
+	// ClearMappingMarks is the mapping-delete settlement of §10.4.
+	ClearMappingMarks(ctx context.Context, provider, group uuid.UUID) error
+
+	// DeleteSessionsByRoot ends every session rooted in method.
+	DeleteSessionsByRoot(ctx context.Context, method string) ([]uuid.UUID, error)
+	// CountOnlySignIn counts accounts whose only sign-in is this provider.
+	CountOnlySignIn(ctx context.Context, provider uuid.UUID) (int, error)
+
+	GetSetting(ctx context.Context, key string) (string, bool, error)
+	SetSetting(ctx context.Context, key, value string, by *uuid.UUID) error
+	// AdminSessionAuthMethod is admin_tokens.auth_method of a panel
+	// session ("" when unknown or a token).
+	AdminSessionAuthMethod(ctx context.Context, tokenID uuid.UUID) (string, error)
+	// SSOAdminsElsewhere counts server admins or org owners other than
+	// user with a confirmed identity of an enabled provider.
+	SSOAdminsElsewhere(ctx context.Context, user uuid.UUID) (int, error)
+}
+
+// Audit is the audit_log writer.
+type Audit interface {
+	Record(ctx context.Context, e domain.AuditEntry) error
+}
+
+// SessionListener hears sessions ended in bulk (the account feed).
+type SessionListener interface {
+	UserSessionsEnded(userID uuid.UUID, reason string)
+}

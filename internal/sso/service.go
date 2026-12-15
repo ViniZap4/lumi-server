@@ -1,0 +1,896 @@
+package sso
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/rs/zerolog"
+
+	"github.com/ViniZap4/lumi-server/internal/auth"
+	"github.com/ViniZap4/lumi-server/internal/domain"
+)
+
+// Audit actions (docs/SPEC-ENTERPRISE.md §16.1).
+const (
+	ActionLogin         = "auth.sso.login"
+	ActionLoginFailed   = "auth.sso.login_failed"
+	ActionProvision     = "auth.sso.provision"
+	ActionLink          = "auth.sso.link"
+	ActionUnlink        = "auth.sso.unlink"
+	ActionGroupSync     = "group.idp_sync"
+	ActionIdPCreate     = "idp.create"
+	ActionIdPUpdate     = "idp.update"
+	ActionIdPDelete     = "idp.delete"
+	ActionMappingCreate = "idp.mapping.create"
+	ActionMappingDelete = "idp.mapping.delete"
+	ActionPolicySet     = "policy.set"
+	ActionSecretsRotate = "secrets.rotate"
+)
+
+// Lifetimes and limits (§9.3, §10.1).
+const (
+	StateTTL          = 10 * time.Minute
+	LinkTicketTTL     = 10 * time.Minute
+	MaxLiveStates     = 1000
+	DefaultSSOSession = 7 * 24 * time.Hour
+	recentAuth        = 5 * time.Minute
+)
+
+// Error is a refusal with a §9.11 code.
+type Error struct {
+	Status int
+	Code   string
+	Reason string // sso_token_invalid detail (§9.5 reason)
+}
+
+func (e *Error) Error() string { return "sso: " + e.Code }
+
+func fail(status int, code string) *Error { return &Error{Status: status, Code: code} }
+
+// ErrStateInvalid is an unknown, used, expired or unbound state: the
+// callback renders a static page and never redirects (T11).
+var ErrStateInvalid = fail(http.StatusBadRequest, "sso_state_invalid")
+
+// Options configure the service.
+type Options struct {
+	PublicBaseURL  string   // LUMI_PUBLIC_BASE_URL: redirect_uri base
+	AllowedOrigins []string // LUMI_ALLOWED_ORIGINS: web return_to
+	Net            NetPolicy
+	Secrets        *Secrets
+	Logger         zerolog.Logger
+	TosVersion     string
+	PrivacyVersion string
+	// GraphBaseURL overrides Microsoft Graph (tests); "" = DefaultGraphBase.
+	GraphBaseURL string
+}
+
+// Service runs single sign-on.
+type Service struct {
+	store    Store
+	auth     *auth.Service
+	audit    Audit
+	opts     Options
+	client   *http.Client
+	oidc     *oidcRuntime
+	listener SessionListener
+	now      func() time.Time
+
+	rlStartIP     *auth.RateLimiter
+	rlStartGlobal *auth.RateLimiter
+
+	linkMu sync.Mutex
+	links  map[string]pendingLink
+}
+
+// NewService builds the service.
+func NewService(store Store, authSvc *auth.Service, audit Audit, opts Options) *Service {
+	c := opts.Net.Client()
+	s := &Service{
+		store: store, auth: authSvc, audit: audit, opts: opts, client: c, now: time.Now,
+		rlStartIP:     auth.NewRateLimiter(20, time.Minute, 10*time.Minute),
+		rlStartGlobal: auth.NewRateLimiter(600, time.Minute, 10*time.Minute),
+		links:         map[string]pendingLink{},
+	}
+	s.oidc = newOIDCRuntime(c, func() time.Time { return s.now() })
+	return s
+}
+
+// SetSessionListener wires the account feed (session.ended on provider
+// disable).
+func (s *Service) SetSessionListener(l SessionListener) { s.listener = l }
+
+func sha(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+func randomToken(n int) (string, error) {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+func pkceS256(v string) string {
+	sum := sha256.Sum256([]byte(v))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+func (s *Service) record(ctx context.Context, uid *uuid.UUID, action string, payload map[string]any, ip string) {
+	if s.audit == nil {
+		return
+	}
+	b, _ := json.Marshal(payload)
+	e := domain.AuditEntry{UserID: uid, Action: action, Payload: b}
+	if ip != "" {
+		e.IP = &ip
+	}
+	if err := s.audit.Record(ctx, e); err != nil {
+		s.opts.Logger.Warn().Str("action", action).Msg("sso: audit record failed")
+	}
+}
+
+// last4 is how a subject appears in audit payloads (§16.1).
+func last4(sub string) string {
+	if len(sub) <= 4 {
+		return "…"
+	}
+	return "…" + sub[len(sub)-4:]
+}
+
+// SSOSessionTTL is sso_session_ttl (server_settings, default 7 days,
+// bounded 1 h–30 d).
+func (s *Service) SSOSessionTTL(ctx context.Context) time.Duration {
+	v, ok, err := s.store.GetSetting(ctx, "sso_session_ttl")
+	if err != nil || !ok {
+		return DefaultSSOSession
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d < time.Hour || d > 30*24*time.Hour {
+		return DefaultSSOSession
+	}
+	return d
+}
+
+// PasswordLogin is password_login (default enabled); auth reads it on
+// every login.
+func (s *Service) PasswordLogin(ctx context.Context) string {
+	v, ok, err := s.store.GetSetting(ctx, "password_login")
+	if err != nil || !ok {
+		return auth.PasswordEnabled
+	}
+	return v
+}
+
+// ---- public provider list ------------------------------------------------------
+
+// PublicProvider is the GET /api/auth/sso/providers entry.
+type PublicProvider struct {
+	ID          uuid.UUID `json:"id"`
+	Slug        string    `json:"slug"`
+	DisplayName string    `json:"display_name"`
+	Kind        string    `json:"kind"`
+}
+
+// EnabledProviders lists enabled providers (none when the secret key is
+// missing: they refuse logins anyway, §9.8).
+func (s *Service) EnabledProviders(ctx context.Context) ([]PublicProvider, error) {
+	ps, err := s.store.ListProviders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []PublicProvider{}
+	if !s.opts.Secrets.Available() {
+		return out, nil
+	}
+	for _, p := range ps {
+		if p.Enabled && p.Kind != "saml" {
+			out = append(out, PublicProvider{ID: p.ID, Slug: p.Slug, DisplayName: p.DisplayName, Kind: p.Kind})
+		}
+	}
+	return out, nil
+}
+
+// ---- start ---------------------------------------------------------------------
+
+// StartInput is GET /api/auth/sso/:id/start.
+type StartInput struct {
+	Client    string // web | apple
+	Challenge string // S256 of the app's verifier
+	ReturnTo  string
+	IP        string
+	link      *uuid.UUID
+}
+
+// StartResult is where to send the browser and the binding cookie value.
+type StartResult struct {
+	Location string
+	Binding  string
+}
+
+func (s *Service) redirectURI(p ProviderRow) string {
+	return strings.TrimRight(s.opts.PublicBaseURL, "/") + "/api/auth/sso/" + p.ID.String() + "/callback"
+}
+
+// ReturnToAllowed is the allow-list of §9.3: an origin of
+// LUMI_ALLOWED_ORIGINS followed by "/" (web), or exactly lumi://sso
+// (apple).
+func (s *Service) ReturnToAllowed(client, rt string) bool {
+	switch client {
+	case "apple":
+		return rt == "lumi://sso"
+	case "web":
+		for _, o := range s.opts.AllowedOrigins {
+			o = strings.TrimRight(o, "/")
+			if o != "" && o != "*" && rt == o+"/" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func validChallenge(c string) bool {
+	if len(c) != 43 {
+		return false
+	}
+	for i := 0; i < len(c); i++ {
+		ch := c[i]
+		if !(ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '-' || ch == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// usable loads an enabled provider that can sign people in.
+func (s *Service) usable(ctx context.Context, id uuid.UUID) (ProviderRow, error) {
+	p, err := s.store.GetProvider(ctx, id)
+	if err != nil || !p.Enabled || (p.Kind != "oidc" && p.Kind != "github") {
+		return ProviderRow{}, fail(http.StatusNotFound, "not_found")
+	}
+	if !s.opts.Secrets.Available() {
+		return ProviderRow{}, fail(http.StatusConflict, "secret_key_missing")
+	}
+	return p, nil
+}
+
+// Start writes the state row and returns the IdP authorization URL.
+func (s *Service) Start(ctx context.Context, id uuid.UUID, in StartInput) (StartResult, error) {
+	if !s.ReturnToAllowed(in.Client, in.ReturnTo) {
+		return StartResult{}, fail(http.StatusBadRequest, "return_to_invalid")
+	}
+	if !validChallenge(in.Challenge) {
+		return StartResult{}, fail(http.StatusBadRequest, "challenge_invalid")
+	}
+	if !s.rlStartGlobal.Allow("all") || (in.IP != "" && !s.rlStartIP.Allow(in.IP)) {
+		return StartResult{}, fail(http.StatusTooManyRequests, "rate_limited")
+	}
+	p, err := s.usable(ctx, id)
+	if err != nil {
+		return StartResult{}, err
+	}
+	var authz string
+	if p.Kind == "oidc" {
+		d, err := s.oidc.discover(ctx, p)
+		if err != nil {
+			s.opts.Logger.Warn().Str("provider", p.Slug).Err(err).Msg("sso: discovery failed")
+			return StartResult{}, fail(http.StatusBadGateway, "sso_provider_unavailable")
+		}
+		authz = d.AuthorizationEndpoint
+	} else {
+		authz = githubAuthorize(p)
+	}
+	state, err := randomToken(32)
+	if err != nil {
+		return StartResult{}, err
+	}
+	nonce, _ := randomToken(32)
+	verifier, _ := randomToken(48)
+	binding, _ := randomToken(32)
+	hash := sha(state)
+	enc, _, err := s.opts.Secrets.Seal("sso_states", hash, "pkce_verifier_enc", []byte(verifier))
+	if err != nil {
+		return StartResult{}, fail(http.StatusConflict, "secret_key_missing")
+	}
+	now := s.now().UTC()
+	st := State{
+		StateHash: hash, ProviderID: p.ID, Audience: "app", Nonce: nonce, PKCEVerifierEnc: enc,
+		BrowserBindingHash: sha(binding), ReturnTo: in.ReturnTo, Client: in.Client,
+		ClientChallenge: in.Challenge, LinkUserID: in.link, CreatedAt: now, ExpiresAt: now.Add(StateTTL),
+	}
+	if err := s.store.CreateState(ctx, st, MaxLiveStates); err != nil {
+		if errors.Is(err, domain.ErrRateLimited) {
+			return StartResult{}, fail(http.StatusTooManyRequests, "rate_limited")
+		}
+		return StartResult{}, err
+	}
+	q := url.Values{
+		"response_type":         {"code"},
+		"client_id":             {p.ClientID},
+		"redirect_uri":          {s.redirectURI(p)},
+		"state":                 {state},
+		"code_challenge":        {pkceS256(verifier)},
+		"code_challenge_method": {"S256"},
+	}
+	if p.Kind == "oidc" {
+		scopes := []string{"openid", "email", "profile"}
+		for _, sc := range p.Scopes {
+			if sc != "openid" && sc != "email" && sc != "profile" {
+				scopes = append(scopes, sc)
+			}
+		}
+		q.Set("scope", strings.Join(scopes, " "))
+		q.Set("nonce", nonce)
+		q.Set("response_mode", "query")
+	} else {
+		q.Set("scope", githubScopes(p))
+	}
+	sep := "?"
+	if strings.Contains(authz, "?") {
+		sep = "&"
+	}
+	return StartResult{Location: authz + sep + q.Encode(), Binding: binding}, nil
+}
+
+// linkStartTTL bounds the single-use start URL of a link (§9.3).
+const linkStartTTL = 60 * time.Second
+
+type pendingLink struct {
+	user      uuid.UUID
+	provider  uuid.UUID
+	client    string
+	challenge string
+	returnTo  string
+	expires   time.Time
+}
+
+// LinkStart is POST /api/auth/sso/:id/link-start: a signed-in session
+// authenticated within 5 minutes (or with a fresh step-up) gets a
+// single-use start URL (60 s) that carries the link binding, because a
+// browser navigation cannot send the session header (§10.2). The
+// binding lives in memory: a restart only asks the user to start again.
+func (s *Service) LinkStart(ctx context.Context, sess domain.Session, steppedUp bool, id uuid.UUID, in StartInput) (string, error) {
+	if !steppedUp && s.now().Sub(sess.CreatedAt) > recentAuth {
+		return "", fail(http.StatusForbidden, "reauth_required")
+	}
+	if !s.ReturnToAllowed(in.Client, in.ReturnTo) {
+		return "", fail(http.StatusBadRequest, "return_to_invalid")
+	}
+	if !validChallenge(in.Challenge) {
+		return "", fail(http.StatusBadRequest, "challenge_invalid")
+	}
+	if _, err := s.usable(ctx, id); err != nil {
+		return "", err
+	}
+	tok, err := randomToken(32)
+	if err != nil {
+		return "", err
+	}
+	s.linkMu.Lock()
+	now := s.now()
+	for k, v := range s.links {
+		if !v.expires.After(now) {
+			delete(s.links, k)
+		}
+	}
+	if len(s.links) >= MaxLiveStates {
+		s.linkMu.Unlock()
+		return "", fail(http.StatusTooManyRequests, "rate_limited")
+	}
+	s.links[sha(tok)] = pendingLink{user: sess.UserID, provider: id, client: in.Client, challenge: in.Challenge, returnTo: in.ReturnTo, expires: now.Add(linkStartTTL)}
+	s.linkMu.Unlock()
+	return strings.TrimRight(s.opts.PublicBaseURL, "/") + "/api/auth/sso/" + id.String() + "/start?link=" + url.QueryEscape(tok), nil
+}
+
+// StartLink is the navigation to a link-start URL: it spends the
+// single-use token and starts a link flow.
+func (s *Service) StartLink(ctx context.Context, id uuid.UUID, token, ip string) (StartResult, error) {
+	s.linkMu.Lock()
+	pl, ok := s.links[sha(token)]
+	delete(s.links, sha(token))
+	s.linkMu.Unlock()
+	if !ok || pl.provider != id || !pl.expires.After(s.now()) {
+		return StartResult{}, fail(http.StatusBadRequest, "sso_state_invalid")
+	}
+	uid := pl.user
+	return s.Start(ctx, id, StartInput{Client: pl.client, Challenge: pl.challenge, ReturnTo: pl.returnTo, IP: ip, link: &uid})
+}
+
+// ---- callback ------------------------------------------------------------------
+
+// CallbackInput is the IdP's redirect back.
+type CallbackInput struct {
+	Code     string
+	State    string
+	IdPError string
+	Binding  string // __Host-lumi_sso cookie
+	IP       string
+}
+
+// Callback finishes a sign-in and returns where to send the browser:
+// return_to with #sso=<handoff>, #sso_error=<code>[&sso_pending=<t>] or
+// #sso_linked=1. An invalid state is ErrStateInvalid (static page).
+func (s *Service) Callback(ctx context.Context, id uuid.UUID, in CallbackInput) (string, error) {
+	if in.State == "" || in.Binding == "" || len(in.State) > 256 {
+		return "", ErrStateInvalid
+	}
+	st, err := s.store.ConsumeState(ctx, sha(in.State))
+	if err != nil {
+		return "", ErrStateInvalid
+	}
+	if st.ProviderID != id || st.Audience != "app" ||
+		subtle.ConstantTimeCompare([]byte(st.BrowserBindingHash), []byte(sha(in.Binding))) != 1 ||
+		!st.ExpiresAt.After(s.now()) {
+		return "", ErrStateInvalid
+	}
+	back := func(frag string) string { return st.ReturnTo + "#" + frag }
+	p, err := s.usable(ctx, id)
+	if err != nil {
+		var e *Error
+		if errors.As(err, &e) && e.Code == "secret_key_missing" {
+			return back("sso_error=sso_provider_unavailable"), nil
+		}
+		return back("sso_error=sso_provider_unavailable"), nil
+	}
+	if in.IdPError != "" || in.Code == "" {
+		s.record(ctx, nil, ActionLoginFailed, map[string]any{"provider": p.Slug, "reason": "idp_error"}, in.IP)
+		return back("sso_error=sso_cancelled"), nil
+	}
+	verifier, err := s.opts.Secrets.Open("sso_states", st.StateHash, "pkce_verifier_enc", st.PKCEVerifierEnc)
+	if err != nil {
+		return back("sso_error=sso_provider_unavailable"), nil
+	}
+	id2, err := s.identify(ctx, p, in.Code, string(verifier), st.Nonce)
+	if err != nil {
+		var e *Error
+		if errors.As(err, &e) {
+			s.record(ctx, nil, ActionLoginFailed, map[string]any{"provider": p.Slug, "reason": nz(e.Reason, e.Code)}, in.IP)
+			return back("sso_error=" + e.Code), nil
+		}
+		s.opts.Logger.Warn().Str("provider", p.Slug).Err(err).Msg("sso: provider call failed")
+		s.record(ctx, nil, ActionLoginFailed, map[string]any{"provider": p.Slug, "reason": "provider_unavailable"}, in.IP)
+		return back("sso_error=sso_provider_unavailable"), nil
+	}
+	return s.finish(ctx, p, st, id2, in.IP)
+}
+
+func nz(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// identify exchanges the code and validates what comes back.
+func (s *Service) identify(ctx context.Context, p ProviderRow, code, verifier, nonce string) (identity, error) {
+	secret := ""
+	if p.SecretEnc != nil {
+		b, err := s.opts.Secrets.Open("identity_providers", p.ID.String(), "client_secret_enc", p.SecretEnc)
+		if err != nil {
+			return identity{}, fail(http.StatusBadGateway, "sso_provider_unavailable")
+		}
+		secret = string(b)
+	}
+	if p.Kind == "github" {
+		at, err := githubExchange(ctx, s.client, p, secret, code, s.redirectURI(p), verifier)
+		if err != nil {
+			return identity{}, err
+		}
+		id, reason, err := githubIdentity(ctx, s.client, p, at)
+		at = "" // the access token is discarded after this request (T13)
+		_ = at
+		if err != nil {
+			return identity{}, err
+		}
+		if reason == "org_not_allowed" {
+			return identity{}, fail(http.StatusForbidden, "org_not_allowed")
+		}
+		if reason != "" {
+			return identity{}, &Error{Status: http.StatusUnauthorized, Code: "sso_token_invalid", Reason: reason}
+		}
+		return id, nil
+	}
+	d, err := s.oidc.discover(ctx, p)
+	if err != nil {
+		return identity{}, err
+	}
+	tr, err := exchange(ctx, s.client, d.TokenEndpoint, p.ClientID, secret, code, s.redirectURI(p), verifier)
+	if err != nil {
+		return identity{}, err
+	}
+	claims, reason, err := s.oidc.ValidateRaw(ctx, p, d, tr.IDToken, nonce)
+	if err != nil {
+		return identity{}, err
+	}
+	switch reason {
+	case "ok":
+	case "tenant_not_allowed", "hd_mismatch":
+		return identity{}, &Error{Status: http.StatusForbidden, Code: reason, Reason: reason}
+	default:
+		return identity{}, &Error{Status: http.StatusUnauthorized, Code: "sso_token_invalid", Reason: reason}
+	}
+	str := func(k string) string { v, _ := claims[k].(string); return v }
+	uc := p.Config.UsernameClaim
+	if uc == "" {
+		uc = "preferred_username"
+	}
+	id := identity{
+		Issuer: str("iss"), Subject: str("sub"), Email: str("email"),
+		EmailVerified: claims["email_verified"], XmsEdov: claims["xms_edov"],
+		Name: str("name"), UsernameClaim: str(uc),
+	}
+	gc := p.groupsClaim()
+	if v, ok := claims[gc]; ok {
+		id.Groups = ClaimValues(v)
+	} else if names, ok := claims["_claim_names"].(map[string]any); ok {
+		if _, over := names[gc]; over {
+			// Overage: the groups live behind Graph. lumi never follows
+			// the URL in _claim_sources (T3); for Entra it asks Graph
+			// with its own app-only token; a failure (or any other
+			// vendor) fails closed when the provider has mappings.
+			id.Overage = true
+			if p.Config.Vendor == "entra" {
+				if gs, err := s.graphGroups(ctx, d, p, secret, str("oid")); err == nil {
+					id.Groups, id.Overage = gs, false
+				} else {
+					s.opts.Logger.Warn().Str("provider", p.Slug).Err(err).Msg("sso: graph overage failed")
+				}
+			}
+		}
+	}
+	return id, nil
+}
+
+// emailDomainOK is the JIT email allow-list rule checked on every login
+// when JIT relies on it (§9.6).
+func emailDomainOK(p ProviderRow, verified string) bool {
+	if !p.Config.JIT || len(p.Config.AllowedEmailDomains) == 0 {
+		return true
+	}
+	return verified != "" && domainAllowed(p.rules(), verified)
+}
+
+func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identity, ip string) (string, error) {
+	back := func(frag string) string { return st.ReturnTo + "#" + frag }
+	refuse := func(code, reason string) (string, error) {
+		s.record(ctx, nil, ActionLoginFailed, map[string]any{"provider": p.Slug, "reason": reason, "subject": last4(id.Subject)}, ip)
+		return back("sso_error=" + code), nil
+	}
+	rules := p.rules()
+	verified := VerifiedEmail(rules, Identity{Email: id.Email, EmailVerified: id.EmailVerified, XmsEdov: id.XmsEdov})
+	if !emailDomainOK(p, verified) {
+		return refuse("sso_not_provisioned", "email_domain")
+	}
+	mappings, err := s.store.ListMappings(ctx, p.ID)
+	if err != nil {
+		return "", err
+	}
+	if id.Overage && len(mappings) > 0 {
+		return refuse("sso_groups_unavailable", "groups_overage")
+	}
+
+	// Build the reference inputs from the rows that can matter.
+	linked := []Linked{}
+	accounts := []Account{}
+	seen := map[uuid.UUID]bool{}
+	addUser := func(u UserInfo) {
+		if seen[u.ID] {
+			return
+		}
+		seen[u.ID] = true
+		state := "active"
+		if u.Disabled {
+			state = "disabled"
+		}
+		accounts = append(accounts, Account{Username: u.ID.String(), Email: u.Email, State: state})
+		if rows, err := s.store.IdentitiesOfUser(ctx, u.ID); err == nil {
+			for _, r := range rows {
+				if r.ConfirmedAt == nil {
+					continue
+				}
+				slug := ""
+				if r.ProviderID == p.ID {
+					slug = p.Slug
+				}
+				linked = append(linked, Linked{Provider: slug, Issuer: r.Issuer, Subject: r.Subject, User: r.UserID.String()})
+			}
+		}
+	}
+	userOf := func(uid uuid.UUID) {
+		if u, err := s.store.UserInfo(ctx, uid); err == nil {
+			addUser(u)
+		}
+	}
+	existing, ferr := s.store.FindIdentity(ctx, id.Issuer, id.Subject)
+	switch {
+	case ferr == nil && existing.ConfirmedAt != nil:
+		userOf(existing.UserID)
+	case ferr == nil:
+		// A pending pre-link (§7.4) holds the identity but does not sign
+		// in until the user confirms it.
+		return refuse("sso_not_provisioned", "prelink_pending")
+	case !errors.Is(ferr, domain.ErrNotFound):
+		return "", ferr
+	}
+	linkUser := ""
+	if st.LinkUserID != nil {
+		linkUser = st.LinkUserID.String()
+		userOf(*st.LinkUserID)
+	}
+	if verified != "" && p.Config.EmailLinking {
+		if us, err := s.store.ActiveUsersByEmail(ctx, verified); err == nil {
+			for _, u := range us {
+				addUser(u)
+			}
+		}
+	}
+	out := Resolve(rules, Identity{Issuer: id.Issuer, Subject: id.Subject, Email: id.Email, EmailVerified: id.EmailVerified, XmsEdov: id.XmsEdov}, linked, accounts, linkUser)
+
+	switch out.Outcome {
+	case "login":
+		uid := uuid.MustParse(out.User)
+		_ = s.store.TouchIdentity(ctx, existing.ID)
+		if err := s.syncGroups(ctx, p, uid, id, mappings); err != nil {
+			return "", err
+		}
+		s.record(ctx, &uid, ActionLogin, map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}, ip)
+		return s.handoff(ctx, p, st, uid)
+	case "link":
+		uid := uuid.MustParse(out.User)
+		now := s.now().UTC()
+		err := s.store.LinkIdentity(ctx, IdentityRow{UserID: uid, ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, ConfirmedAt: &now, LastLoginAt: &now})
+		if errors.Is(err, domain.ErrConflict) {
+			return refuse("identity_in_use", "identity_in_use")
+		}
+		if err != nil {
+			return "", err
+		}
+		s.record(ctx, &uid, ActionLink, map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}, ip)
+		return back("sso_linked=1"), nil
+	case "link_confirm_required":
+		ticket, _ := randomToken(32)
+		err := s.store.CreateLinkTicket(ctx, LinkTicket{
+			TicketHash: sha(ticket), ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject,
+			UserID: uuid.MustParse(out.User), Client: st.Client, ClientChallenge: st.ClientChallenge,
+			ExpiresAt: s.now().UTC().Add(LinkTicketTTL),
+		})
+		if err != nil {
+			return "", err
+		}
+		return back("sso_error=link_confirm_required&sso_pending=" + ticket), nil
+	case "provision":
+		uid, err := s.provision(ctx, p, id, verified, ip)
+		if err != nil {
+			var e *Error
+			if errors.As(err, &e) {
+				return refuse(e.Code, e.Code)
+			}
+			return "", err
+		}
+		if err := s.syncGroups(ctx, p, uid, id, mappings); err != nil {
+			return "", err
+		}
+		s.record(ctx, &uid, ActionLogin, map[string]any{"provider": p.Slug, "subject": last4(id.Subject)}, ip)
+		return s.handoff(ctx, p, st, uid)
+	case "identity_in_use":
+		return refuse("identity_in_use", "identity_in_use")
+	}
+	return refuse("sso_not_provisioned", "not_provisioned")
+}
+
+func (s *Service) handoff(ctx context.Context, p ProviderRow, st State, uid uuid.UUID) (string, error) {
+	code, err := s.auth.IssueSSOHandoff(ctx, uid, st.ClientChallenge, "sso:"+p.Slug, s.now().UTC().Add(s.SSOSessionTTL(ctx)))
+	if err != nil {
+		return "", err
+	}
+	return st.ReturnTo + "#sso=" + code, nil
+}
+
+// provision creates a just-in-time account (§10.3).
+func (s *Service) provision(ctx context.Context, p ProviderRow, id identity, verified, ip string) (uuid.UUID, error) {
+	email := id.Email
+	if verified == "" {
+		email = ""
+	} else if us, err := s.store.ActiveUsersByEmail(ctx, verified); err == nil && len(us) > 0 {
+		email = "" // never attach, and never take an email another account holds
+	}
+	claims := Claims{UsernameClaim: id.UsernameClaim, Email: id.Email, Name: id.Name}
+	var taken []string
+	var username string
+	for i := 0; i <= MaxSuffix+1; i++ {
+		u, code := DeriveUsername(claims, taken)
+		if code != "" {
+			return uuid.Nil, fail(http.StatusConflict, code)
+		}
+		t, err := s.store.UsernameTaken(ctx, u)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if !t {
+			username = u
+			break
+		}
+		taken = append(taken, u)
+	}
+	if username == "" {
+		return uuid.Nil, fail(http.StatusConflict, "username_exhausted")
+	}
+	pw, _ := randomToken(32)
+	hash, err := s.auth.HashPassword(pw)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	name := strings.TrimSpace(id.Name)
+	if len([]rune(name)) > 80 {
+		name = string([]rune(name)[:80])
+	}
+	now := s.now().UTC()
+	u, err := s.store.CreateJITUser(ctx, NewUser{
+		Username: username, PasswordHash: hash, DisplayName: name, Email: email, OrgRole: p.Config.DefaultOrgRole,
+	}, IdentityRow{ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, ConfirmedAt: &now, LastLoginAt: &now},
+		domain.Consent{TosVersion: nz(s.opts.TosVersion, "sso:"+p.Slug), PrivacyVersion: nz(s.opts.PrivacyVersion, "sso:"+p.Slug), AcceptedAt: now, IP: strPtr(ip)})
+	if errors.Is(err, domain.ErrConflict) {
+		return uuid.Nil, fail(http.StatusConflict, "identity_in_use")
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	uid := u.ID
+	s.record(ctx, &uid, ActionProvision, map[string]any{"provider": p.Slug, "subject": last4(id.Subject), "username": u.Username}, ip)
+	return u.ID, nil
+}
+
+func strPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// syncGroups applies the provider's mappings on every login (§10.4):
+// exact, case-sensitive values of the configured claim only; member role
+// only.
+func (s *Service) syncGroups(ctx context.Context, p ProviderRow, uid uuid.UUID, id identity, mappings []MappingRow) error {
+	if len(mappings) == 0 {
+		return nil
+	}
+	claim := p.groupsClaim()
+	want := []uuid.UUID{}
+	seen := map[uuid.UUID]bool{}
+	for _, m := range mappings {
+		if m.Claim != claim && !(p.Kind == "github" && m.Claim == "teams") {
+			continue
+		}
+		for _, v := range id.Groups {
+			if v == m.Value && !seen[m.GroupID] {
+				seen[m.GroupID] = true
+				want = append(want, m.GroupID)
+			}
+		}
+	}
+	added, removed, err := s.store.SyncGroups(ctx, uid, p.ID, want)
+	if err != nil {
+		return err
+	}
+	if added+removed > 0 {
+		s.record(ctx, &uid, ActionGroupSync, map[string]any{"provider": p.Slug, "added": added, "removed": removed}, "")
+	}
+	return nil
+}
+
+// ---- link confirm --------------------------------------------------------------
+
+// LinkConfirmInput is POST /api/auth/sso/link/confirm.
+type LinkConfirmInput struct {
+	Ticket    string
+	Username  string
+	Password  string
+	Verifier  string // the app's PKCE verifier of the start
+	Label     string
+	IP        string
+	UserAgent string
+}
+
+// LinkConfirm proves the local account's password, links the identity
+// and signs in (§10.1 step 3). A wrong password counts toward the
+// account's lockout. The ticket is single use.
+func (s *Service) LinkConfirm(ctx context.Context, in LinkConfirmInput) (domain.Session, error) {
+	invalid := fail(http.StatusUnauthorized, "invalid_credentials")
+	if in.Ticket == "" || len(in.Ticket) > 256 {
+		return domain.Session{}, invalid
+	}
+	t, err := s.store.ConsumeLinkTicket(ctx, sha(in.Ticket))
+	if err != nil || !t.ExpiresAt.After(s.now()) {
+		return domain.Session{}, invalid
+	}
+	if subtle.ConstantTimeCompare([]byte(pkceS256(in.Verifier)), []byte(t.ClientChallenge)) != 1 {
+		return domain.Session{}, invalid
+	}
+	p, err := s.usable(ctx, t.ProviderID)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	u, err := s.auth.VerifyPassword(ctx, auth.LoginInput{Username: in.Username, Password: in.Password, IP: in.IP, UserAgent: in.UserAgent, Client: t.Client})
+	if err != nil {
+		if errors.Is(err, domain.ErrRateLimited) {
+			return domain.Session{}, fail(http.StatusTooManyRequests, "rate_limited")
+		}
+		return domain.Session{}, invalid
+	}
+	if u.ID != t.UserID {
+		return domain.Session{}, invalid
+	}
+	now := s.now().UTC()
+	if err := s.store.LinkIdentity(ctx, IdentityRow{UserID: u.ID, ProviderID: p.ID, Issuer: t.Issuer, Subject: t.Subject, ConfirmedAt: &now, LastLoginAt: &now}); err != nil {
+		if errors.Is(err, domain.ErrConflict) {
+			return domain.Session{}, fail(http.StatusConflict, "identity_in_use")
+		}
+		return domain.Session{}, err
+	}
+	uid := u.ID
+	s.record(ctx, &uid, ActionLink, map[string]any{"provider": p.Slug, "subject": last4(t.Subject), "via": "email_offer"}, in.IP)
+	re := now.Add(s.SSOSessionTTL(ctx))
+	return s.auth.IssueSessionWithLineage(ctx, u.ID, t.Client, auth.Lineage{AuthMethod: "sso:" + p.Slug, RootExpiresAt: &re})
+}
+
+// ---- identities of the signed-in user (§10.2) -----------------------------------
+
+// MyIdentity is GET /api/users/me/identities.
+type MyIdentity struct {
+	ID          uuid.UUID  `json:"id"`
+	Provider    string     `json:"provider"`
+	Issuer      string     `json:"issuer"`
+	Subject     string     `json:"subject_hint"`
+	LinkedAt    time.Time  `json:"linked_at"`
+	LastLoginAt *time.Time `json:"last_login_at"`
+	Pending     bool       `json:"pending,omitempty"`
+}
+
+func (s *Service) MyIdentities(ctx context.Context, user uuid.UUID) ([]MyIdentity, error) {
+	rows, err := s.store.IdentitiesOfUser(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	names := map[uuid.UUID]string{}
+	if ps, err := s.store.ListProviders(ctx); err == nil {
+		for _, p := range ps {
+			names[p.ID] = p.Slug
+		}
+	}
+	out := []MyIdentity{}
+	for _, r := range rows {
+		out = append(out, MyIdentity{ID: r.ID, Provider: names[r.ProviderID], Issuer: r.Issuer, Subject: last4(r.Subject),
+			LinkedAt: r.LinkedAt, LastLoginAt: r.LastLoginAt, Pending: r.ConfirmedAt == nil})
+	}
+	return out, nil
+}
+
+// Unlink removes an identity unless it is the account's only sign-in.
+func (s *Service) Unlink(ctx context.Context, user, id uuid.UUID, ip string) error {
+	pw, n, err := s.store.UserSignInMethods(ctx, user)
+	if err != nil {
+		return err
+	}
+	if !pw && n <= 1 {
+		return fail(http.StatusConflict, "last_sign_in_method")
+	}
+	if err := s.store.DeleteIdentity(ctx, user, id); err != nil {
+		return err
+	}
+	s.record(ctx, &user, ActionUnlink, map[string]any{"identity": id.String()}, ip)
+	return nil
+}

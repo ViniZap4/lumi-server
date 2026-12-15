@@ -25,6 +25,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/sso"
 	"github.com/ViniZap4/lumi-server/internal/users"
 )
 
@@ -61,6 +62,9 @@ type HTTP struct {
 	AppName        string
 	// Enterprise adds the organization routes (nil: not mounted).
 	Enterprise *Enterprise
+	// Providers adds the SSO provider and policy routes (nil: not
+	// mounted; docs/SPEC-ENTERPRISE.md §15.1, wave E2).
+	Providers *sso.Service
 }
 
 type ctxKey int
@@ -136,6 +140,7 @@ func (h *HTTP) App() *fiber.App {
 	v1.Delete("/tokens/:id", h.revokeToken)
 	v1.Get("/audit", h.audit)
 	h.registerEnterprise(v1)
+	h.registerProviders(v1)
 	// Unknown /admin/v1 paths answer 404 only after authentication, so
 	// the route table is not discoverable without a token.
 	v1.Use(func(c *fiber.Ctx) error { return errorJSON(c, fiber.StatusNotFound, "not_found", "") })

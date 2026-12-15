@@ -40,6 +40,33 @@ type Session struct {
 	// Client is the kind of client the session was issued to (web, tui,
 	// apple, cli; "" reads as cli). See client.go.
 	Client string
+	// Lineage (docs/SPEC-ENTERPRISE.md §9.8): AuthMethod is how this
+	// session was established (password, sso:<slug>, device,
+	// device_link; "" reads as password), RootAuthMethod the method of
+	// the session it descends from, ParentRef the parent's SessionRef,
+	// and RootExpiresAt the absolute deadline inherited from an SSO root
+	// (nil = none): sliding renewal never passes it.
+	AuthMethod     string
+	RootAuthMethod string
+	ParentRef      string
+	RootExpiresAt  *time.Time
+}
+
+// AuthMethodOf is AuthMethod with "" read as password.
+func (s Session) AuthMethodOf() string {
+	if s.AuthMethod == "" {
+		return "password"
+	}
+	return s.AuthMethod
+}
+
+// RootAuthMethodOf is RootAuthMethod with "" read as the session's own
+// method.
+func (s Session) RootAuthMethodOf() string {
+	if s.RootAuthMethod == "" {
+		return s.AuthMethodOf()
+	}
+	return s.RootAuthMethod
 }
 
 // Vault is the unit of organisation. May be local-only on disk or
