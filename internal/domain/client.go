@@ -15,6 +15,11 @@ const (
 	ClientTUI   = "tui"
 	ClientApple = "apple"
 	ClientCLI   = "cli"
+	// ClientExchange is a session a trusted backend obtained through the
+	// token exchange (docs/SPEC-ENTERPRISE.md §9.12.5). It is never
+	// accepted by NormaliseClient: no login, register or redeem body can
+	// declare it. Ops origin op:exchange.
+	ClientExchange = "exchange"
 )
 
 // DefaultClient is the kind of a session whose sign-in did not say (older

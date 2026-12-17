@@ -308,3 +308,41 @@ func (f *FakeIdP) IDToken(nonce string) string {
 	}
 	return input + "." + b64(sig)
 }
+
+// AccessToken signs an access token with exactly claims (header typ
+// at+jwt) with the current key: the token-exchange tests' subject tokens
+// (docs/SPEC-ENTERPRISE.md §9.12).
+func (f *FakeIdP) AccessToken(claims map[string]any) string {
+	f.mu.Lock()
+	k := f.keys[f.current]
+	f.mu.Unlock()
+	return SignJWT(k.alg, k.kid, "at+jwt", k.rsa, k.ec, claims)
+}
+
+// SignJWT signs claims as a compact JWS (RS256 with r, ES256 with e).
+func SignJWT(alg, kid, typ string, r *rsa.PrivateKey, e *ecdsa.PrivateKey, claims map[string]any) string {
+	h := map[string]string{"alg": alg, "kid": kid}
+	if typ != "" {
+		h["typ"] = typ
+	}
+	hdr, _ := json.Marshal(h)
+	body, _ := json.Marshal(claims)
+	input := b64(hdr) + "." + b64(body)
+	sum := sha256.Sum256([]byte(input))
+	var sig []byte
+	if r != nil {
+		sig, _ = rsa.SignPKCS1v15(rand.Reader, r, crypto.SHA256, sum[:])
+	} else {
+		rr, s, _ := ecdsa.Sign(rand.Reader, e, sum[:])
+		sig = make([]byte, 64)
+		rr.FillBytes(sig[:32])
+		s.FillBytes(sig[32:])
+	}
+	return input + "." + b64(sig)
+}
+
+// PublicJWK is the public JWK of an RSA key.
+func PublicJWK(kid string, k *rsa.PublicKey) map[string]any {
+	return map[string]any{"kty": "RSA", "kid": kid, "alg": "RS256", "use": "sig",
+		"n": b64(k.N.Bytes()), "e": b64(big.NewInt(int64(k.E)).Bytes())}
+}

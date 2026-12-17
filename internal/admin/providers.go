@@ -28,6 +28,14 @@ func (h *HTTP) registerProviders(v1 fiber.Router) {
 	v1.Delete("/providers/:id/mappings/:m", h.provDeleteMapping)
 	v1.Post("/users/:id/identities", h.provPrelink)
 	v1.Delete("/users/:id/identities/:iid", h.provAdminUnlink)
+	// Exchange clients (§9.12.2): 404 unless LUMI_TOKEN_EXCHANGE=on.
+	v1.Get("/providers/:id/exchange-clients", h.exList)
+	v1.Post("/providers/:id/exchange-clients", h.exCreate)
+	v1.Get("/providers/:id/exchange-clients/:cid", h.exGet)
+	v1.Patch("/providers/:id/exchange-clients/:cid", h.exUpdate)
+	v1.Delete("/providers/:id/exchange-clients/:cid", h.exDelete)
+	v1.Post("/providers/:id/exchange-clients/:cid/keys", h.exKeyAdd)
+	v1.Delete("/providers/:id/exchange-clients/:cid/keys/:kid", h.exKeyRemove)
 	v1.Get("/policies", h.polGet)
 	v1.Put("/policies/:key", h.polSet)
 }

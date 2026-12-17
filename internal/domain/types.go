@@ -58,7 +58,13 @@ type Session struct {
 	Restricted string
 	// StepUpAt is the session's last step-up (§13.4), nil if none.
 	StepUpAt *time.Time
+	// ExchangeClientID is the exchange client of a ClientExchange
+	// session (§9.12.5), nil otherwise.
+	ExchangeClientID *uuid.UUID
 }
+
+// IsExchange reports a token-exchange session (§9.12.5).
+func (s Session) IsExchange() bool { return s.Client == ClientExchange }
 
 // AuthMethodOf is AuthMethod with "" read as password.
 func (s Session) AuthMethodOf() string {

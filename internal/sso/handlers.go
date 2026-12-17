@@ -45,6 +45,9 @@ func (h *Handlers) Register(r fiber.Router, required fiber.Handler) {
 	r.Get("/api/users/me/identities", required, h.myIdentities)
 	r.Delete("/api/users/me/identities/:id", required, h.unlink)
 	r.Post("/api/users/me/identities/:id/confirm", required, h.confirm)
+	// The exchange answers 404 unless LUMI_TOKEN_EXCHANGE=on and an
+	// enabled client exists (§9.12.1): one answer, no feature oracle.
+	r.Post("/api/auth/exchange", h.exchange)
 }
 
 func noStore(c *fiber.Ctx) {

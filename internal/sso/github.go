@@ -51,6 +51,9 @@ type identity struct {
 	// AMR is the OIDC ID token's amr (RFC 8176), strings only; nil for
 	// GitHub, a missing claim, or a malformed one (§13.3).
 	AMR []string
+	// TID and OID are Entra's tenant and object ids (§9.12.4), "" when
+	// absent.
+	TID, OID string
 }
 
 func ghGet(ctx context.Context, c *http.Client, p ProviderRow, path, token string, v any) error {

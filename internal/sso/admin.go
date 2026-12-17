@@ -165,6 +165,23 @@ func (s *Service) validate(p *ProviderRow) error {
 	if len(p.Scopes) > 16 {
 		return bad("scopes")
 	}
+	// Token exchange (§9.12.2, §9.12.4).
+	if len(p.Config.ExchangeAudiences) > 4 {
+		return bad("config.exchange_audiences")
+	}
+	for _, a := range p.Config.ExchangeAudiences {
+		if a == "" || len(a) > 512 {
+			return bad("config.exchange_audiences")
+		}
+	}
+	switch p.Config.StableSubject {
+	case "", StableSubjectSub, StableSubjectEntraID:
+	default:
+		return bad("config.stable_subject")
+	}
+	if p.Config.Vendor == "entra" {
+		p.Config.StableSubject = StableSubjectEntraID // forced (§9.12.4)
+	}
 	return nil
 }
 
@@ -274,6 +291,10 @@ func (s *Service) UpdateProvider(ctx context.Context, a Actor, id uuid.UUID, in 
 	if wasEnabled && !p.Enabled || oldSlug != p.Slug {
 		ended = s.endSessions(ctx, "sso:"+oldSlug)
 	}
+	if wasEnabled && !p.Enabled {
+		pid := p.ID
+		ended += s.endExchange(ctx, ExchangeSessionFilter{Provider: &pid}, "provider_disabled", map[string]any{"provider": p.Slug})
+	}
 	s.record(ctx, a.UserID, ActionIdPUpdate, map[string]any{"provider": p.Slug, "enabled": p.Enabled,
 		"secret_changed": in.ClientSecret != nil, "sessions_ended": ended, "admin_token": a.AdminTokenID.String()}, a.IP)
 	return s.view(p), nil
@@ -298,7 +319,19 @@ func (s *Service) DeleteProvider(ctx context.Context, a Actor, id uuid.UUID) err
 			_ = s.store.ClearMappingMarks(ctx, id, m.GroupID)
 		}
 	}
-	if err := s.store.DeleteProvider(ctx, id); err != nil {
+	// The provider's exchange sessions end in the delete's transaction
+	// (the client rows cascade with it), so a session committed while
+	// the delete waited still reaches the streams (§9.12.9).
+	if s.ex != nil {
+		ended, err := s.ex.store.DeleteProviderEndingExchange(ctx, id)
+		if err != nil {
+			return err
+		}
+		s.closeEnded(ended)
+		if len(ended) > 0 {
+			s.record(ctx, nil, ActionExchangeSessionsEnded, map[string]any{"provider": p.Slug, "count": len(ended), "cause": "provider_deleted"}, "")
+		}
+	} else if err := s.store.DeleteProvider(ctx, id); err != nil {
 		return err
 	}
 	s.oidc.forget(id)
@@ -585,8 +618,12 @@ func (s *Service) Prelink(ctx context.Context, a Actor, user, provider uuid.UUID
 
 // AdminUnlink removes an identity of user (admin route), audited.
 func (s *Service) AdminUnlink(ctx context.Context, a Actor, user, id uuid.UUID) error {
+	prov := s.identityProvider(ctx, user, id)
 	if err := s.store.DeleteIdentity(ctx, user, id); err != nil {
 		return err
+	}
+	if prov != uuid.Nil {
+		s.endIdentityExchange(ctx, user, prov)
 	}
 	s.record(ctx, a.UserID, ActionUnlink, map[string]any{"user": user.String(), "identity": id.String(), "admin_token": a.AdminTokenID.String()}, a.IP)
 	return nil

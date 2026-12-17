@@ -49,6 +49,11 @@ func Required(svc *Service) fiber.Handler {
 		if sess.Restricted != "" && !RestrictedAllowed(c.Method(), c.Path()) {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "mfa_enrolment_required"})
 		}
+		// Token-exchange sessions: default-deny route allow-list
+		// (docs/SPEC-ENTERPRISE.md §9.12.5).
+		if sess.IsExchange() && !ExchangeAllowed(c.Method(), c.Path()) {
+			return exchangeForbidden(c)
+		}
 		bind(c, sess, user)
 		return c.Next()
 	}
@@ -66,7 +71,9 @@ func Optional(svc *Service) fiber.Handler {
 			return c.Next()
 		}
 		sess, user, err := svc.Validate(c.UserContext(), token)
-		if err != nil {
+		// An exchange session never binds on an optional route: those
+		// routes are outside its allow-list (§9.12.5).
+		if err != nil || sess.IsExchange() {
 			return c.Next()
 		}
 		bind(c, sess, user)

@@ -43,6 +43,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/calendar"
 	"github.com/ViniZap4/lumi-server/internal/crdt"
+	"github.com/ViniZap4/lumi-server/internal/deviceflow"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/favicons"
 	"github.com/ViniZap4/lumi-server/internal/federation"
@@ -225,24 +226,30 @@ Configuration is via environment variables. See .env.example.`)
 // ---------------------------------------------------------------- config ----
 
 type config struct {
-	databaseURL        string
-	root               string
-	port               int
-	bindAddr           string
-	requireTLS         bool
-	allowedOrigins     []string
-	registration       string
-	auditRetentionDays int
-	wsMaxUserConns     int
-	adminUsername      string
-	adminPassword      string
-	tosVersion         string
-	privacyVersion     string
-	publicBaseURL      string
-	serverName         string
-	logFormat          string
-	logLevel           string
-	autoMigrate        bool
+	databaseURL    string
+	root           string
+	port           int
+	bindAddr       string
+	requireTLS     bool
+	allowedOrigins []string
+	// tokenExchange is LUMI_TOKEN_EXCHANGE=on (docs/SPEC-ENTERPRISE.md
+	// §9.12.1): the host operator's half of the exchange opt-in.
+	tokenExchange string
+	// deviceVerificationURI is LUMI_DEVICE_VERIFICATION_URI (§11.6),
+	// env-only, validated at boot.
+	deviceVerificationURI string
+	registration          string
+	auditRetentionDays    int
+	wsMaxUserConns        int
+	adminUsername         string
+	adminPassword         string
+	tosVersion            string
+	privacyVersion        string
+	publicBaseURL         string
+	serverName            string
+	logFormat             string
+	logLevel              string
+	autoMigrate           bool
 
 	// Federation outbound policy + who may join remote vaults.
 	federationNet       federation.NetPolicy
@@ -261,18 +268,21 @@ type config struct {
 
 func loadConfig() (config, error) {
 	c := config{
-		databaseURL:    os.Getenv("LUMI_DATABASE_URL"),
-		root:           os.Getenv("LUMI_ROOT"),
-		bindAddr:       envDefault("LUMI_BIND_ADDR", "0.0.0.0"),
-		registration:   envDefault("LUMI_REGISTRATION", "invite-only"),
-		adminUsername:  os.Getenv("LUMI_ADMIN_USERNAME"),
-		adminPassword:  os.Getenv("LUMI_ADMIN_PASSWORD"),
-		tosVersion:     os.Getenv("LUMI_TOS_VERSION"),
-		privacyVersion: os.Getenv("LUMI_PRIVACY_VERSION"),
-		publicBaseURL:  os.Getenv("LUMI_PUBLIC_BASE_URL"),
-		serverName:     os.Getenv("LUMI_SERVER_NAME"),
-		logFormat:      envDefault("LUMI_LOG_FORMAT", "json"),
-		logLevel:       envDefault("LUMI_LOG_LEVEL", "info"),
+		databaseURL:   os.Getenv("LUMI_DATABASE_URL"),
+		tokenExchange: strings.TrimSpace(os.Getenv("LUMI_TOKEN_EXCHANGE")),
+
+		deviceVerificationURI: strings.TrimSpace(os.Getenv("LUMI_DEVICE_VERIFICATION_URI")),
+		root:                  os.Getenv("LUMI_ROOT"),
+		bindAddr:              envDefault("LUMI_BIND_ADDR", "0.0.0.0"),
+		registration:          envDefault("LUMI_REGISTRATION", "invite-only"),
+		adminUsername:         os.Getenv("LUMI_ADMIN_USERNAME"),
+		adminPassword:         os.Getenv("LUMI_ADMIN_PASSWORD"),
+		tosVersion:            os.Getenv("LUMI_TOS_VERSION"),
+		privacyVersion:        os.Getenv("LUMI_PRIVACY_VERSION"),
+		publicBaseURL:         os.Getenv("LUMI_PUBLIC_BASE_URL"),
+		serverName:            os.Getenv("LUMI_SERVER_NAME"),
+		logFormat:             envDefault("LUMI_LOG_FORMAT", "json"),
+		logLevel:              envDefault("LUMI_LOG_LEVEL", "info"),
 	}
 	port, err := envInt("LUMI_PORT", 8080)
 	if err != nil {
@@ -371,6 +381,19 @@ func (c config) validate() error {
 	}
 	if (c.adminUsername == "") != (c.adminPassword == "") {
 		problems = append(problems, "LUMI_ADMIN_USERNAME and LUMI_ADMIN_PASSWORD must be set together")
+	}
+	switch c.tokenExchange {
+	case "", "off", "on":
+	default:
+		problems = append(problems, fmt.Sprintf("LUMI_TOKEN_EXCHANGE must be 'on' or 'off', got %q", c.tokenExchange))
+	}
+	if c.tokenExchange == "on" && c.publicBaseURL == "" {
+		problems = append(problems, "LUMI_TOKEN_EXCHANGE=on needs LUMI_PUBLIC_BASE_URL (the client assertion audience)")
+	}
+	if c.deviceVerificationURI != "" {
+		if err := deviceflow.CheckVerificationURI(c.deviceVerificationURI, c.allowedOrigins); err != nil {
+			problems = append(problems, "LUMI_DEVICE_VERIFICATION_URI "+err.Error())
+		}
 	}
 	if c.publicBaseURL != "" {
 		if _, err := url.ParseRequestURI(c.publicBaseURL); err != nil {
@@ -914,7 +937,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	app.Use(requestid.New())
 	app.Use(recover.New())
 	app.Use(securityHeaders())
-	app.Use(corsMiddleware(cfg.allowedOrigins))
+	app.Use(corsMiddleware(cfg.allowedOrigins, "/api/auth/exchange"))
 	app.Use(accessLog(zlog))
 
 	// Health.
@@ -960,10 +983,12 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	folderW := wireFolders(folderSvc, folderStore, accessResolver, fedResolver, notesSvc, wsHandler, broker, zlog, filesSvc)
 	agentSvc.SetNoteFilter(folderW.noteFilter)
 
-	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps, secretBox)
+	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps, secretBox,
+		exchangeListener{broker: broker, ws: wsHandler})
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("sso: %w", err)
 	}
+	go ssoW.svc.SweepExchangeReplay(ctx)
 
 	registerRoutes(app, auth.Required(authSvc),
 		// Public (or self-guarding) /api routes. Auth handlers mix public
@@ -1311,12 +1336,20 @@ func securityHeaders() fiber.Handler {
 	}
 }
 
-func corsMiddleware(allowed []string) fiber.Handler {
+// corsMiddleware answers CORS for allowed origins; the noCORS paths
+// (server-to-server only, e.g. the token exchange) never get CORS
+// headers or a preflight answer.
+func corsMiddleware(allowed []string, noCORS ...string) fiber.Handler {
 	allowSet := make(map[string]struct{}, len(allowed))
 	for _, o := range allowed {
 		allowSet[o] = struct{}{}
 	}
 	return func(c *fiber.Ctx) error {
+		for _, p := range noCORS {
+			if strings.EqualFold(strings.TrimRight(c.Path(), "/"), p) {
+				return c.Next()
+			}
+		}
 		origin := c.Get("Origin")
 		if origin != "" {
 			if _, ok := allowSet[origin]; ok {

@@ -7,8 +7,8 @@ monorepo for the full architecture, data model, API surface, and rollout plan.
 
 ## Status
 
-- `main` — v1 (single-password REST + WebSocket sync hub).
-- `v2`   — current branch. v2 implementation in progress per SPEC.md.
+- `main` is the v2 server (multi-tenant, Yjs CRDT sync, federation, optional enterprise layer). The v1 single-password hub is gone.
+- Go 1.26 (`toolchain go1.26.12`), Postgres 16, yrs via cgo (`make libyrs`).
 
 ## Quick start (dev)
 
@@ -17,6 +17,8 @@ cp .env.example .env
 docker compose up -d postgres
 make dev
 ```
+
+Tests: `GOTOOLCHAIN=go1.26.12 go test ./...` (needs `make libyrs` first; DB tests read `LUMI_TEST_DATABASE_URL`). Docs: `docs/` (ADMIN, AI, FILES, IMPORT, OPS).
 
 ## Layout
 
@@ -38,7 +40,11 @@ internal/
     pg/                    sqlc-generated queries
   users/                   user CRUD
   vaults/                  vault CRUD
-migrations/                SQL migrations
+  access/ orgs/ groups/ folders/   enterprise layer: org, groups, grants, restricted folders
+  sso/ mfa/ deviceflow/ secretbox/ retention/   SSO, MFA, TUI device flow, secret keyring, audit prune
+  wsync/ crdt/ federation/ feed/   live sync, yrs wrapper, server-to-server relay, SSE feed
+  admin/ publish/ calendar/        admin API, publish mirrors, ICS feeds
+migrations/                SQL migrations (numbered by merge order, see scripts/check-migrations.sh)
 ```
 
 ## Pillars

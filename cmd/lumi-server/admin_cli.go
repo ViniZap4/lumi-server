@@ -470,13 +470,11 @@ func (e *cliEnv) userShow(ctx context.Context, svc *admin.Service, args []string
 	if err != nil {
 		return err
 	}
-	out := admin.ToUserJSON(time.Now())(u)
-	if out.OwnedVaultIDs, err = svc.Store.OwnedVaultIDs(ctx, u.ID); err != nil {
+	owned, err := svc.Store.OwnedVaultIDs(ctx, u.ID)
+	if err != nil {
 		return err
 	}
-	if out.OwnedVaultIDs == nil {
-		out.OwnedVaultIDs = []uuid.UUID{}
-	}
+	out := admin.ToUserDetailJSON(time.Now(), u, owned)
 	if *asJSON {
 		return printJSON(e.out, out)
 	}

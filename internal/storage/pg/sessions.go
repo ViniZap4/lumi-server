@@ -40,17 +40,52 @@ func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
 func (s *SessionStore) Create(ctx context.Context, sess domain.Session) error {
 	const q = `
 INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at, client,
-                      auth_method, root_auth_method, parent_ref, root_expires_at, restricted, root_authenticated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NULLIF($11, ''), $12)`
+                      auth_method, root_auth_method, parent_ref, root_expires_at, restricted, root_authenticated_at,
+                      exchange_client_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, NULLIF($11, ''), $12, $13)`
 	_, err := s.pool.Exec(ctx, q,
 		hashSessionToken(sess.Token), sess.UserID, sess.CreatedAt, sess.ExpiresAt, sess.LastUsedAt, sess.ClientOf(),
 		sess.AuthMethodOf(), sess.RootAuthMethodOf(), sess.ParentRef, sess.RootExpiresAt,
-		sess.Restricted, sess.RootAuthenticatedAt,
+		sess.Restricted, sess.RootAuthenticatedAt, sess.ExchangeClientID,
 	)
 	if err != nil {
 		return fmt.Errorf("session store: create: %w", errMap(err))
 	}
 	return nil
+}
+
+// CreateExchangeSession inserts a token-exchange session only while its
+// client is enabled, its jwks still holds kid and its provider is
+// enabled (docs/SPEC-ENTERPRISE.md §9.12.9). The client and provider
+// rows are locked FOR SHARE: a concurrent disable or key change waits
+// for this insert and then ends the session, or wins and this insert
+// sees it (domain.ErrExchangeRevoked).
+func (s *SessionStore) CreateExchangeSession(ctx context.Context, sess domain.Session, kid string) error {
+	if sess.ExchangeClientID == nil {
+		return domain.ErrExchangeRevoked
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var ok bool
+		err := tx.QueryRow(ctx, `
+SELECT TRUE FROM exchange_clients c JOIN identity_providers p ON p.id = c.provider_id
+ WHERE c.id = $1 AND c.enabled AND p.enabled
+   AND c.jwks->'keys' @> jsonb_build_array(jsonb_build_object('kid', $2::text))
+   FOR SHARE OF c, p`, *sess.ExchangeClientID, kid).Scan(&ok)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.ErrExchangeRevoked
+		}
+		if err != nil {
+			return errMap(err)
+		}
+		_, err = tx.Exec(ctx, `
+INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_used_at, client,
+                      auth_method, root_auth_method, parent_ref, root_expires_at, restricted, root_authenticated_at,
+                      exchange_client_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, NULL, NULL, $10)`,
+			hashSessionToken(sess.Token), sess.UserID, sess.CreatedAt, sess.ExpiresAt, sess.LastUsedAt, sess.ClientOf(),
+			sess.AuthMethodOf(), sess.RootAuthMethodOf(), sess.RootExpiresAt, sess.ExchangeClientID)
+		return errMap(err)
+	})
 }
 
 // CreateSession is an alias matching internal/auth.SessionStore.
@@ -97,14 +132,14 @@ func (s *SessionStore) GetSession(ctx context.Context, token string) (domain.Ses
 	const q = `
 SELECT user_id, created_at, expires_at, last_used_at, client,
        auth_method, root_auth_method, COALESCE(parent_ref, ''), root_expires_at,
-       COALESCE(restricted, ''), step_up_at, root_authenticated_at
+       COALESCE(restricted, ''), step_up_at, root_authenticated_at, exchange_client_id
   FROM sessions
  WHERE token_hash = $1`
 	out := domain.Session{Token: token}
 	err := s.pool.QueryRow(ctx, q, hashSessionToken(token)).Scan(
 		&out.UserID, &out.CreatedAt, &out.ExpiresAt, &out.LastUsedAt, &out.Client,
 		&out.AuthMethod, &out.RootAuthMethod, &out.ParentRef, &out.RootExpiresAt,
-		&out.Restricted, &out.StepUpAt, &out.RootAuthenticatedAt,
+		&out.Restricted, &out.StepUpAt, &out.RootAuthenticatedAt, &out.ExchangeClientID,
 	)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrNotFound) {

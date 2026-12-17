@@ -13,6 +13,8 @@ package main
 //	LUMI_SSO_ALLOWED_CIDRS                   private IdP ranges allowed for outbound calls (§9.7)
 //	LUMI_TRUSTED_PROXIES                     proxies whose X-Forwarded-For names the client IP (§11.2)
 //	LUMI_WEB_BASE_URL                        web app origin for the device-flow page (default: first LUMI_ALLOWED_ORIGINS)
+//	LUMI_DEVICE_VERIFICATION_URI             device-flow approval page (§11.6): https, origin in LUMI_ALLOWED_ORIGINS, checked at boot
+//	LUMI_TOKEN_EXCHANGE                      "on" enables the token exchange for trusted backends (§9.12); off by default
 
 import (
 	"context"
@@ -22,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 
@@ -68,7 +71,7 @@ func clientIPFunc(proxies []netip.Prefix) func(*fiber.Ctx) string {
 }
 
 func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *auth.Service, auditStore *pg.AuditStore,
-	userStore *pg.UserStore, broker *feed.Broker, stepUps *orgs.StepUps, box *secretbox.Box) (ssoWiring, error) {
+	userStore *pg.UserStore, broker *feed.Broker, stepUps *orgs.StepUps, box *secretbox.Box, exl sso.ExchangeListener) (ssoWiring, error) {
 	secrets := sso.SecretsFromBox(box)
 	cidrs, err := federation.ParseCIDRList(os.Getenv("LUMI_SSO_ALLOWED_CIDRS"))
 	if err != nil {
@@ -90,15 +93,24 @@ func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *a
 	})
 	svc.SetSessionListener(broker)
 	authSvc.SetPasswordPolicy(svc.PasswordLogin)
+	if cfg.tokenExchange == "on" {
+		svc.EnableExchange(store, exl)
+	}
 
 	web := strings.TrimRight(os.Getenv("LUMI_WEB_BASE_URL"), "/")
 	if web == "" && len(cfg.allowedOrigins) > 0 && cfg.allowedOrigins[0] != "*" {
 		web = strings.TrimRight(cfg.allowedOrigins[0], "/")
 	}
+	verification := web + "/#/dispositivo"
+	if cfg.deviceVerificationURI != "" {
+		// Validated at boot (config.validate): env only, never the
+		// admin API or org policy (§11.6, T35).
+		verification = cfg.deviceVerificationURI
+	}
 	fresh := func(tok string) bool { return stepUps.Fresh(orgs.SessionKey(tok)) }
 	dev := deviceflow.NewService(deviceflow.Config{
 		Store: pg.NewDeviceCodeStore(pool), Sessions: authSvc, Users: userStore, Audit: auditStore,
-		Logger: zlog, VerificationURI: web + "/#/dispositivo", StepUpFresh: fresh,
+		Logger: zlog, VerificationURI: verification, StepUpFresh: fresh,
 	})
 	ipFn := clientIPFunc(proxies)
 	ssoH := sso.NewHandlers(svc, ipFn, fresh)
@@ -154,5 +166,25 @@ func infoHandlerSSO(extra func(context.Context) (string, []sso.PublicProvider), 
 		}
 		c.Set(fiber.HeaderCacheControl, "no-cache")
 		return c.JSON(out)
+	}
+}
+
+// exchangeListener closes the live streams of ended exchange sessions:
+// the account feed by session key, the note sockets by an immediate
+// re-check of the user's sockets (§9.12.9: within 5 s).
+type exchangeListener struct {
+	broker *feed.Broker
+	ws     interface{ RevalidateUser(uuid.UUID) }
+}
+
+func (l exchangeListener) SessionKeyEnded(key, reason string) {
+	if l.broker != nil {
+		l.broker.SessionKeyEnded(key, reason)
+	}
+}
+
+func (l exchangeListener) RevalidateUser(u uuid.UUID) {
+	if l.ws != nil {
+		l.ws.RevalidateUser(u)
 	}
 }

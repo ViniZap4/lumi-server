@@ -24,6 +24,11 @@ type Config struct {
 	AllowedOrgs         []string `json:"allowed_orgs,omitempty"`
 	TrustIdPMFA         *bool    `json:"trust_idp_mfa,omitempty"`
 	UsernameClaim       string   `json:"username_claim,omitempty"`
+	// ExchangeAudiences are the aud values that mean this server in the
+	// provider's access tokens (§9.12.2); StableSubject is sub or
+	// entra_oid (forced for vendor entra, §9.12.4).
+	ExchangeAudiences []string `json:"exchange_audiences,omitempty"`
+	StableSubject     string   `json:"stable_subject,omitempty"`
 }
 
 // ProviderRow is one identity_providers row.
@@ -53,6 +58,13 @@ func (p ProviderRow) rules() Provider {
 		EmailLinking: p.Config.EmailLinking, AllowedEmailDomains: p.Config.AllowedEmailDomains,
 		AllowedOrgs: p.Config.AllowedOrgs, JIT: p.Config.JIT, JITUnrestricted: p.Config.JITUnrestricted,
 	}
+}
+
+// exchangeRules is the provider as the exchange reference reads it.
+func (p ProviderRow) exchangeRules() ExchangeProvider {
+	trust := p.Config.TrustIdPMFA != nil && *p.Config.TrustIdPMFA && p.Kind == "oidc"
+	return ExchangeProvider{Provider: p.rules(), ExchangeAudiences: p.Config.ExchangeAudiences,
+		StableSubject: p.Config.StableSubject, TrustIdPMFA: trust, Disabled: !p.Enabled}
 }
 
 func (p ProviderRow) groupsClaim() string {
@@ -92,6 +104,9 @@ type IdentityRow struct {
 	LinkedAt    time.Time
 	ConfirmedAt *time.Time
 	LastLoginAt *time.Time
+	// StableSubject is the provider's stable subject (§9.12.4,
+	// "entra:<tid>:<oid>"), "" until an interactive login records it.
+	StableSubject string
 }
 
 // LinkTicket is one sso_link_tickets row.

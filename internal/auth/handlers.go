@@ -249,6 +249,9 @@ func (h *Handlers) Logout(c *fiber.Ctx) error {
 	switch body.Scope {
 	case "", "session":
 	case "device":
+		if sess.IsExchange() {
+			return errorJSON(c, fiber.StatusForbidden, "exchange_forbidden", "")
+		}
 		if _, err := h.svc.LogoutDevice(c.UserContext(), sess.Token); err != nil {
 			return mapServiceErr(c, err)
 		}

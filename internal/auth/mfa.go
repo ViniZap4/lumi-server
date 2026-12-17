@@ -220,7 +220,7 @@ const StepUpTTL = 5 * time.Minute
 // StepUpFresh reports a step-up on sess within StepUpTTL of now. A mark
 // in the future (clock skew between replicas) counts only up to 1 s.
 func StepUpFresh(sess *domain.Session, now time.Time) bool {
-	if sess == nil || sess.StepUpAt == nil || sess.Restricted != "" {
+	if sess == nil || sess.StepUpAt == nil || sess.Restricted != "" || sess.IsExchange() {
 		return false
 	}
 	age := now.Sub(*sess.StepUpAt)

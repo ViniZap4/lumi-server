@@ -275,7 +275,7 @@ func (s *Service) Code(ctx context.Context, client, label, ip string) (Grant, er
 			DeviceCode:              dc,
 			UserCode:                shown,
 			VerificationURI:         s.cfg.VerificationURI,
-			VerificationURIComplete: s.cfg.VerificationURI + "?code=" + shown,
+			VerificationURIComplete: CompleteURI(s.cfg.VerificationURI, shown),
 			ExpiresIn:               ExpiresIn,
 			Interval:                Interval,
 		}, nil

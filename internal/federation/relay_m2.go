@@ -78,6 +78,14 @@ func (s *Session) sendResumeChanges(seq int64) (bool, error) {
 				n := ch.Notes[i]
 				i++
 				m := NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
+				after = max(after, n.ChangeSeq)
+				if s.links.restrictedPath(s.vaultID, n.Path) {
+					// Restricted folders cross no link (docs/SPEC-ENTERPRISE.md
+					// §14.5): never their metadata; a copy the mirror may hold
+					// from before the move is deleted.
+					s.sendWait(EncodeNoteDelete(n.ID))
+					continue
+				}
 				s.sendWait(EncodeNoteAnnounce(m))
 				if s.speaksV2() {
 					if frame := s.links.meta2Frame(s.vaultID, m); frame != nil {

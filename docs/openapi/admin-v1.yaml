@@ -1,0 +1,3887 @@
+openapi: 3.1.0
+info:
+  title: lumi admin API (/admin/v1) and the organization routes an admin client uses
+  version: 1.0.0
+  description: |
+    Machine-readable contract of the lumi server's admin API, served at
+    `/admin/v1` on its own listener (`LUMI_ADMIN_ADDR`), plus the public
+    `/api` organization, group, grant and restricted-folder routes a second
+    admin client uses with a user session.
+
+    Prose contract: `server/docs/ADMIN.md` (pt-BR) and
+    `docs/SPEC-ENTERPRISE.md`. Stability: see "Estabilidade" in ADMIN.md.
+    `/admin/v1` is stable within v1: changes are additive only (new routes,
+    new optional request fields, new response fields, new error codes on
+    an existing status). A removal or an incompatible change needs
+    `/admin/v2` and at least one release of notice through the
+    `Deprecation` header on the old route. Clients must ignore unknown
+    response fields.
+
+    Conventions:
+    - Errors are `{"error": "<code>", "detail"?: "...", "field"?: "..."}`.
+      Codes are stable and never translated.
+    - Timestamps are RFC 3339 UTC; `null` when absent.
+    - Admin request bodies are strict JSON (`Content-Type:
+      application/json`, unknown fields and trailing data answer `400
+      validation_failed`) unless an operation says otherwise. Bodies are
+      limited to 16 KiB on the admin listener (`413 payload_too_large`).
+    - Pages are `{"items": [...], "more": bool, "next": string|null}`;
+      `?limit=` 1..200 (default 200), `?after=<next>`.
+    - A malformed id in the path answers `404 not_found`, like an unknown one.
+    - Unknown `/admin/v1` paths answer `404` only after authentication.
+    - Step-up: operations marked `x-lumi-step-up: true` answer `428
+      {"error":"step_up_required"}` to a session without a fresh step-up.
+      On the admin listener only an `lps_` session is ever asked (`POST
+      /admin/v1/step-up`, 5 minutes); an `lpa_` token confirms by typed
+      target instead. On the public API the step-up is `POST
+      /api/auth/step-up`.
+    - `403 reauth_required` is a different refusal: routes that need a
+      session signed in within the last 5 minutes (SSO pre-link
+      confirmation, the device flow) send it; a fresh sign-in, not a
+      step-up, clears it.
+    - This file documents the codes and field names as sent. Some differ
+      between surfaces and are kept for compatibility: the public org and
+      group routes answer `400 validation` where the admin API answers `400
+      validation_failed`; bad ids are `invalid_vault`, `invalid_user`,
+      `invalid_group` or `invalid_vault_id` depending on the route; SSO
+      input refusals are `422 invalid`; a federated book is `409
+      federated`.
+  license:
+    name: GNU AGPL v3 (see LICENSE)
+servers:
+  - url: http://localhost:8081
+    description: Admin listener (`LUMI_ADMIN_ADDR`); every `/admin/...` path.
+  - url: http://localhost:8080
+    description: Public API; every `/api/...` path.
+tags:
+  - {name: health, description: Container health check.}
+  - {name: auth, description: 'Admin tokens, panel sessions and step-up.'}
+  - {name: users}
+  - {name: sessions, description: Sessions of the public API.}
+  - {name: vaults, description: Books (vaults in code).}
+  - {name: federations}
+  - {name: invites}
+  - {name: audit}
+  - {name: org, description: The optional organization (SPEC-ENTERPRISE §3).}
+  - {name: groups, description: Nested groups (SPEC-ENTERPRISE §4).}
+  - {name: grants, description: Book grants and the access matrix (SPEC-ENTERPRISE §5–§6).}
+  - {name: sso, description: 'Identity providers, claim mappings and login policies (SPEC-ENTERPRISE §9–§12).'}
+  - {name: retention, description: 'Audit export, retention policy, access history (SPEC-ENTERPRISE §16).'}
+  - {name: folders, description: Restricted folders (SPEC-ENTERPRISE §8).}
+security:
+  - adminBearer: []
+x-lumi-stability:
+  version: v1
+  policy: additive-only
+  deprecation: A route or field removed in v2 first carries a `Deprecation` header for at least one release.
+
+paths:
+  /admin/healthz:
+    get:
+      operationId: healthz
+      tags: [health]
+      summary: Liveness check, no token.
+      security: []
+      responses:
+        '200':
+          description: The listener is up.
+          content:
+            application/json:
+              schema: {type: object, required: [status], properties: {status: {const: ok}}}
+
+  # ---- auth ---------------------------------------------------------------
+  /admin/v1/session:
+    post:
+      operationId: createSession
+      tags: [auth]
+      summary: Panel login of a server admin (lps_ session, 12 h).
+      description: |
+        No bearer token. Same rules as the public login (bcrypt, per-IP and
+        per-user limits, persistent lockout) plus the admin listener's per-IP
+        failure budget. Unknown user, wrong password, disabled account and an
+        account without `server_admin` all get `401 invalid_credentials`. An
+        admin with a confirmed second factor gets `401 mfa_required` with an
+        `mfa_token` to finish at `POST /admin/v1/session/mfa`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+      responses:
+        '201': {$ref: '#/components/responses/AdminSessionCreated'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401':
+          description: Refused login, or a second factor is needed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/MFARequired'}
+                  - allOf:
+                      - {$ref: '#/components/schemas/Error'}
+                      - {properties: {error: {const: invalid_credentials}}}
+        '404': {$ref: '#/components/responses/LoginOff'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '423': {$ref: '#/components/responses/AccountLocked'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: endSession
+      tags: [auth]
+      summary: Sign out the caller's own lps_ session.
+      responses:
+        '204': {description: Session ended (audited `admin.session.logout`).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/session/mfa:
+    post:
+      operationId: createSessionMFA
+      tags: [auth]
+      summary: Second step of a panel login answered `mfa_required`.
+      description: The `mfa_token` is valid 5 minutes, once, for the panel only; 5 wrong codes kill it. Each wrong code counts toward the account lockout and the per-IP budget.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfa_token, method, code]
+              properties:
+                mfa_token: {type: string, description: '`lmf_…`'}
+                method: {enum: [totp, recovery]}
+                code: {type: string}
+      responses:
+        '201': {$ref: '#/components/responses/AdminSessionCreated'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401':
+          description: Wrong code, unknown or spent token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [invalid_code, invalid_mfa_token, invalid_credentials]}}}
+        '404': {$ref: '#/components/responses/LoginOff'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '423': {$ref: '#/components/responses/AccountLocked'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/step-up:
+    post:
+      operationId: stepUp
+      tags: [auth]
+      summary: Mark the caller's lps_ session as stepped up for 5 minutes.
+      description: |
+        Password, plus the second factor when the admin has one. 5 failures in
+        10 minutes end the session. An `lpa_` token answers `409 conflict`.
+        Audited `auth.step_up`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: {type: string, minLength: 1}
+                method: {enum: [totp, recovery]}
+                code: {type: string}
+      responses:
+        '200':
+          description: Stepped up.
+          content:
+            application/json:
+              schema: {type: object, required: [expires_at], properties: {expires_at: {type: string, format: date-time}}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401':
+          description: Wrong password or code, a missing code (`mfa_required` lists the methods), or a bad token.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [error, methods]
+                    properties:
+                      error: {const: mfa_required}
+                      methods: {type: array, items: {type: string}}
+                  - allOf:
+                      - {$ref: '#/components/schemas/Error'}
+                      - {properties: {error: {enum: [invalid_credentials, invalid_code, unauthorized]}}}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/tokens:
+    get:
+      operationId: listTokens
+      tags: [auth]
+      summary: Admin tokens and panel sessions, by creation.
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/After'}
+      responses:
+        '200':
+          description: A page of tokens.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenPage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/tokens/{id}:
+    delete:
+      operationId: revokeToken
+      tags: [auth]
+      summary: Revoke a token or panel session (idempotent; the caller's own takes effect on the next call).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- status -------------------------------------------------------------
+  /admin/v1/status:
+    get:
+      operationId: getStatus
+      tags: [health]
+      summary: Server status, counts and the caller's credential.
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Status'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- users --------------------------------------------------------------
+  /admin/v1/users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: Users by username.
+      parameters:
+        - {$ref: '#/components/parameters/Search'}
+        - {name: state, in: query, schema: {enum: [active, disabled, locked]}}
+        - {name: server_admin, in: query, schema: {enum: ['true', 'false']}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/After'}
+      responses:
+        '200':
+          description: A page of users.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserPage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create a user (same rules as sign-up; no consent recorded on their behalf).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, description: '3 to 32 of [a-z0-9_-], lower case.'}
+                password: {type: string, description: '8 to 72 bytes; not only digits; letters only needs 10.'}
+                display_name: {type: string, maxLength: 80}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: One user, with the ids of the books they own.
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: LGPD erasure (same flow as DELETE /api/users/me).
+      parameters:
+        - {name: delete_owned_vaults, in: query, schema: {enum: ['true', 'false']}, description: Also delete the books the user owns.}
+      responses:
+        '204': {description: Erased.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The user owns books (`sole_admin_vaults`, nothing erased), is the last organization owner, or another conflict.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [error, vault_ids]
+                    properties:
+                      error: {const: sole_admin_vaults}
+                      vault_ids: {type: array, items: {type: string, format: uuid}}
+                  - allOf:
+                      - {$ref: '#/components/schemas/Error'}
+                      - {properties: {error: {enum: [last_org_owner, conflict]}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/password:
+    post:
+      operationId: setUserPassword
+      tags: [users]
+      summary: Set a password; clears failures and the lock and ends every session of the user.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [password], properties: {password: {type: string}}}
+      responses:
+        '204': {description: Changed.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/disable:
+    post:
+      operationId: disableUser
+      tags: [users]
+      summary: Disable a user and end their sessions (idempotent).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Disabled.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/enable:
+    post:
+      operationId: enableUser
+      tags: [users]
+      summary: Enable a user (idempotent).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Enabled.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/unlock:
+    post:
+      operationId: unlockUser
+      tags: [users]
+      summary: Clear `failed_logins` and `locked_until`.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Unlocked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/server-admin:
+    post:
+      operationId: setServerAdmin
+      tags: [users]
+      summary: Grant or clear the `server_admin` flag (idempotent).
+      description: Clearing the last active server admin answers `409 conflict` with `detail` `last_server_admin`. Clearing ends the user's lps_ sessions.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [enabled], properties: {enabled: {type: boolean}}}
+      responses:
+        '204': {description: Set.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/sessions:
+    delete:
+      operationId: endUserSessions
+      tags: [users]
+      summary: End every session of a user (audited even with zero).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: Sessions ended.
+          content:
+            application/json:
+              schema: {type: object, required: [revoked], properties: {revoked: {type: integer, minimum: 0}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/mfa/reset:
+    post:
+      operationId: resetUserMFA
+      tags: [users]
+      summary: Remove every factor and recovery code of a user (username re-typed).
+      description: Ends every session of the user (app, derived and panel) and leaves the `mfa_reset` notice. An lps_ session needs a fresh `POST /admin/v1/step-up`. `404` when MFA is not configured on the server. Audited `auth.mfa.reset`.
+      x-lumi-step-up: true
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [username], properties: {username: {type: string}}}
+      responses:
+        '200':
+          description: Factors removed.
+          content:
+            application/json:
+              schema: {type: object, required: [factors], properties: {factors: {type: integer, minimum: 0}}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/groups:
+    get:
+      operationId: listUserGroups
+      tags: [groups]
+      summary: Groups of an account, with the account's role in each.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: Groups.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/UserGroup'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/identities:
+    post:
+      operationId: prelinkIdentity
+      tags: [sso]
+      summary: Pre-link an identity (`provider_id`, `subject`) the user confirms later.
+      description: The body is parsed leniently (unknown fields ignored).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider_id, subject]
+              properties:
+                provider_id: {type: string, format: uuid}
+                subject: {type: string}
+      responses:
+        '201':
+          description: Pending pre-link.
+          content:
+            application/json:
+              schema: {type: object, required: [id, pending], properties: {id: {type: string, format: uuid}, pending: {const: true}}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/SSOInvalid'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/identities/{iid}:
+    delete:
+      operationId: unlinkIdentity
+      tags: [sso]
+      summary: Remove a linked identity of a user (audited).
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: iid, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- public sessions ----------------------------------------------------
+  /admin/v1/sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: Sessions of the public API, newest first.
+      parameters:
+        - {name: user, in: query, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/After'}
+      responses:
+        '200':
+          description: A page of sessions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SessionPage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      tags: [sessions]
+      summary: End one session of the public API.
+      parameters:
+        - {name: id, in: path, required: true, description: SHA-256 (hex) of the session token., schema: {type: string}}
+      responses:
+        '204': {description: Ended.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- vaults -------------------------------------------------------------
+  /admin/v1/vaults:
+    get:
+      operationId: listVaults
+      tags: [vaults]
+      summary: Books by slug.
+      parameters:
+        - {name: user, in: query, schema: {type: string, format: uuid}, description: Books the user owns or is a member of.}
+        - {$ref: '#/components/parameters/Search'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/After'}
+      responses:
+        '200':
+          description: A page of books.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VaultPage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getVault
+      tags: [vaults]
+      summary: One book (a personal book shows metadata only).
+      responses:
+        '200':
+          description: The book.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    patch:
+      operationId: patchVault
+      tags: [vaults]
+      summary: Change a book's kind, group or read-only flag (SPEC-ENTERPRISE §5.4; never to personal from here).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                kind: {enum: [standard, group, org, personal]}
+                group_id: {type: [string, 'null'], format: uuid}
+                read_only: {type: boolean}
+                grant_role: {type: string, description: Seed role of the group grant created with a change to a group book.}
+      responses:
+        '200':
+          description: The book.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vault'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: Refused by the organization, or the book is a read-only mirror.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [forbidden, mirror_read_only]}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Kind change refused.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [book_kind, federated, conflict]}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: No organization, or an unknown group or role.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [org_required, unknown_group, unknown_role]}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: deleteVault
+      tags: [vaults]
+      summary: Delete a book with its notes, roles, members, invites, federation links and directory.
+      responses:
+        '204': {description: Deleted.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/members:
+    get:
+      operationId: listVaultMembers
+      tags: [vaults]
+      summary: Local members (owner first) and roles by name.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: Members and roles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members, roles]
+                properties:
+                  members: {type: array, items: {$ref: '#/components/schemas/Member'}}
+                  roles: {type: array, items: {$ref: '#/components/schemas/Role'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/grants:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: listVaultGrants
+      tags: [grants]
+      summary: Grants of a book.
+      responses:
+        '200':
+          description: Grants.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Grant'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/BookKind'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    put:
+      operationId: putVaultGrant
+      tags: [grants]
+      summary: Create (201) or update (200) the grant of a subject on a book.
+      description: Needs an lps_ session (a person), so a grant to one's own group is seen and audited; an lpa_ token gets `403 session_required`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GrantInput'}
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Grant'}
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Grant'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: No admin user session, or refused by the organization.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [session_required, forbidden, mirror_read_only]}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Personal book or federated book.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [book_kind, federated]}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: No organization, or an unknown group or role.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [org_required, unknown_group, unknown_role]}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/grants/{grant}:
+    delete:
+      operationId: deleteVaultGrant
+      tags: [grants]
+      summary: Remove a grant.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: grant, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: The book is a read-only mirror.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: mirror_read_only}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/BookKind'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/self-add:
+    post:
+      operationId: selfAddVault
+      tags: [grants]
+      summary: Add the signed-in admin to a group or org book (audited `org.self_add`, the book's admins are told).
+      description: Only an lps_ session (`403 session_required` for a token). Exactly one of `role` (seed role name) or `role_id`.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                role: {type: string}
+                role_id: {type: [string, 'null'], format: uuid}
+      responses:
+        '204': {description: Added.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: No admin user session, or refused by the organization.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [session_required, forbidden, mirror_read_only]}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/BookKind'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: No organization or unknown role.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [org_required, unknown_role]}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/folders:
+    get:
+      operationId: listVaultFolders
+      tags: [folders]
+      summary: Restricted-folder rules of a book (prefixes, subjects, counts; never a note path below a prefix).
+      description: A personal book answers `404` (metadata only for admins).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: Rules.
+          content:
+            application/json:
+              schema: {type: object, required: [rules], properties: {rules: {type: array, items: {$ref: '#/components/schemas/AdminFolderRule'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- federations --------------------------------------------------------
+  /admin/v1/federations:
+    get:
+      operationId: listFederations
+      tags: [federations]
+      summary: Federation links by creation.
+      parameters:
+        - {name: vault, in: query, schema: {type: string, format: uuid}}
+        - {name: mode, in: query, schema: {enum: [replica, mirror]}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/After'}
+      responses:
+        '200':
+          description: A page of links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FederationPage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/federations/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getFederation
+      tags: [federations]
+      summary: One link (with backfill progress on the mirror side while connected).
+      responses:
+        '200': {$ref: '#/components/responses/FederationOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: revokeFederation
+      tags: [federations]
+      summary: Revoke a link (the row stays with `status` revoked; the local book stays).
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/federations/{id}/pause:
+    post:
+      operationId: pauseFederation
+      tags: [federations]
+      summary: Stop a link without revoking it.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {$ref: '#/components/responses/FederationOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/federations/{id}/resume:
+    post:
+      operationId: resumeFederation
+      tags: [federations]
+      summary: Undo a pause.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {$ref: '#/components/responses/FederationOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/federations/{id}/resync:
+    post:
+      operationId: resyncFederation
+      tags: [federations]
+      summary: Mirror side only - full pass, or rebuild one note with `note_id`.
+      description: The body is optional and parsed leniently; a malformed body answers `400 invalid_body`. Needs the running server and a connected link, else `409 conflict`.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, properties: {note_id: {type: string}}}
+      responses:
+        '200': {$ref: '#/components/responses/FederationOK'}
+        '400':
+          description: Malformed body.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [invalid_body, validation_failed]}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- invites ------------------------------------------------------------
+  /admin/v1/invites:
+    get:
+      operationId: listInvites
+      tags: [invites]
+      summary: Book invites, newest first (the token never leaves the API).
+      parameters:
+        - {name: vault, in: query, schema: {type: string, format: uuid}}
+        - {name: state, in: query, schema: {enum: [active, all], default: all}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/After'}
+      responses:
+        '200':
+          description: A page of invites.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitePage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/invites/{id}:
+    delete:
+      operationId: revokeInvite
+      tags: [invites]
+      summary: Revoke an invite (idempotent, audited).
+      parameters:
+        - {name: id, in: path, required: true, description: SHA-256 (hex) of the invite token., schema: {type: string}}
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- audit --------------------------------------------------------------
+  /admin/v1/audit:
+    get:
+      operationId: listAudit
+      tags: [audit]
+      summary: The whole audit log, newest first (note references stripped from payloads).
+      parameters:
+        - {name: before, in: query, schema: {type: integer, minimum: 1}, description: '`next` of the previous page.'}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+        - {$ref: '#/components/parameters/AuditScope'}
+        - {name: user, in: query, schema: {type: string, format: uuid}}
+        - {name: vault, in: query, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/AuditAction'}
+        - {name: since, in: query, schema: {type: string, format: date-time}}
+        - {name: until, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: Entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, more, next]
+                properties:
+                  entries: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}
+                  more: {type: boolean}
+                  next: {type: [string, 'null']}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/audit/export:
+    get:
+      operationId: exportAudit
+      tags: [retention, audit]
+      summary: Audit export as an attachment (CSV or NDJSON), at most 100 000 rows, newest first.
+      description: One export per token or session per minute (`429 rate_limited`). Audited `admin.audit.export` before the first byte. The IP becomes `ip_hash` (SHA-256 with a per-export salt).
+      parameters:
+        - {name: format, in: query, schema: {enum: [csv, ndjson], default: csv}}
+        - {name: before, in: query, schema: {type: integer, minimum: 1}}
+        - {$ref: '#/components/parameters/AuditScope'}
+        - {name: user, in: query, schema: {type: string, format: uuid}}
+        - {name: vault, in: query, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/AuditAction'}
+        - {name: since, in: query, schema: {type: string, format: date-time}}
+        - {name: until, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: 'The export (`Content-Disposition: attachment`). CSV columns `id,at,actor,vault,action,target,origin,ip_hash`; NDJSON lines are ExportLine.'
+          content:
+            text/csv:
+              schema: {type: string}
+            application/x-ndjson:
+              schema: {type: string, x-lumi-line: {$ref: '#/components/schemas/ExportLine'}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- policies -----------------------------------------------------------
+  /admin/v1/policies:
+    get:
+      operationId: getLoginPolicies
+      tags: [sso]
+      summary: Login policies.
+      responses:
+        '200': {$ref: '#/components/responses/PoliciesOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/policies/{key}:
+    put:
+      operationId: setLoginPolicy
+      tags: [sso]
+      summary: Set `password_login` (enabled|admin_only|disabled) or `sso_session_ttl` (1h..720h).
+      description: |
+        Moving `password_login` away from `enabled` needs an lps_ session that
+        signed in through an enabled provider and another admin or org owner
+        with a linked identity (`409 sso_admin_required`). Another key answers
+        `404`. The body is parsed leniently.
+      parameters:
+        - {name: key, in: path, required: true, schema: {enum: [password_login, sso_session_ttl]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [value], properties: {value: {type: string}}}
+      responses:
+        '200': {$ref: '#/components/responses/PoliciesOK'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/SSOInvalid'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/policies/audit_retention_days:
+    get:
+      operationId: getRetentionPolicy
+      tags: [retention]
+      summary: The audit retention policy.
+      responses:
+        '200': {$ref: '#/components/responses/RetentionPolicyOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    put:
+      operationId: setRetentionPolicy
+      tags: [retention]
+      summary: Set the organization's audit retention (30..3650 days; audited `policy.set`).
+      description: Without an organization `409 org_required` (`LUMI_AUDIT_RETENTION_DAYS` applies).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [value], properties: {value: {type: integer, minimum: 30, maximum: 3650}}}
+      responses:
+        '200': {$ref: '#/components/responses/RetentionPolicyOK'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: No organization.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: org_required}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- access -------------------------------------------------------------
+  /admin/v1/access/matrix:
+    get:
+      operationId: accessMatrix
+      tags: [grants]
+      summary: Effective access, filtered by exactly one of user, group or vault.
+      parameters:
+        - {name: user, in: query, schema: {type: string, format: uuid}}
+        - {name: group, in: query, schema: {type: string, format: uuid}}
+        - {name: vault, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Rows.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/MatrixRow'}}}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/access/history:
+    get:
+      operationId: accessHistory
+      tags: [retention]
+      summary: Who had access to a book at an instant or during a UTC day (audited `admin.access.history`).
+      parameters:
+        - {name: vault, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: at, in: query, schema: {type: string}, description: RFC 3339 instant or YYYY-MM-DD (the whole UTC day). Default now.}
+      responses:
+        '200':
+          description: Holders.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessHistory'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The book is or was personal in the window, or the window is before the history starts.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [error, history_starts_at]
+                    properties:
+                      error: {const: history_unavailable}
+                      detail: {type: string}
+                      history_starts_at: {type: [string, 'null'], format: date-time}
+                  - allOf:
+                      - {$ref: '#/components/schemas/Error'}
+                      - {properties: {error: {const: book_kind}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- organization -------------------------------------------------------
+  /admin/v1/org:
+    get:
+      operationId: getOrg
+      tags: [org]
+      summary: The organization (`404` when none exists).
+      responses:
+        '200': {$ref: '#/components/responses/OrgOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      operationId: createOrg
+      tags: [org]
+      summary: Create the organization; every account becomes a member, `owners` become owners.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, slug, audit_retention_days, owners]
+              properties:
+                name: {type: string}
+                slug: {type: string}
+                default_role: {enum: [member, guest]}
+                audit_retention_days: {type: integer, minimum: 30, maximum: 3650}
+                owners: {type: array, minItems: 1, items: {type: string}, description: User ids or usernames.}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Org'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: An organization exists.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [org_exists, conflict]}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    patch:
+      operationId: updateOrg
+      tags: [org]
+      summary: Rename the organization or change its default role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: string}
+                default_role: {enum: [member, guest]}
+      responses:
+        '200': {$ref: '#/components/responses/OrgOK'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: deleteOrg
+      tags: [org]
+      summary: Delete the organization (refused while groups, group/org books or org grants exist).
+      responses:
+        '204': {description: Deleted.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Still in use.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: org_in_use}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/org/members:
+    get:
+      operationId: listOrgMembers
+      tags: [org]
+      summary: Organization members by username, with their org role.
+      parameters:
+        - {$ref: '#/components/parameters/Search'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/After'}
+      responses:
+        '200':
+          description: A page of members.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgMemberPage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/org/members/{id}:
+    patch:
+      operationId: setOrgMemberRole
+      tags: [org]
+      summary: Change a member's org role.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [role], properties: {role: {enum: [owner, admin, member, guest]}}}
+      responses:
+        '204': {description: Changed.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Would demote the last owner.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: last_org_owner}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- groups -------------------------------------------------------------
+  /admin/v1/groups:
+    get:
+      operationId: listGroups
+      tags: [groups]
+      summary: Every group, flat (by depth, then slug).
+      responses:
+        '200':
+          description: Groups.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Group'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      operationId: createGroup
+      tags: [groups]
+      summary: Create a group (at most 5 levels deep).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GroupInput'}
+      responses:
+        '201': {$ref: '#/components/responses/GroupCreated'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '409':
+          description: Slug taken or too deep.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [group_exists, group_depth]}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: No organization or unknown parent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [org_required, unknown_group]}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/groups/tree:
+    get:
+      operationId: groupTree
+      tags: [groups]
+      summary: Every group as a tree.
+      responses:
+        '200':
+          description: Roots.
+          content:
+            application/json:
+              schema: {type: object, required: [roots], properties: {roots: {type: array, items: {$ref: '#/components/schemas/GroupNode'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/groups/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getGroup
+      tags: [groups]
+      summary: One group.
+      responses:
+        '200': {$ref: '#/components/responses/GroupOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    patch:
+      operationId: updateGroup
+      tags: [groups]
+      summary: Rename a group or change its description.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: [string, 'null']}
+                description: '{type: [string, ''null'']}'
+      responses:
+        '200': {$ref: '#/components/responses/GroupOK'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: deleteGroup
+      tags: [groups]
+      summary: Delete a group (refused with children or owned books).
+      responses:
+        '204': {description: Deleted.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Has sub-groups or owns books.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [group_has_children, group_owns_books]}}}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/groups/{id}/members:
+    get:
+      operationId: listGroupMembers
+      tags: [groups]
+      summary: Members of a group with `owner`, `maintainer` or `member`.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: Members.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/GroupMember'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/groups/{id}/members/{user}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: user, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: setGroupMember
+      tags: [groups]
+      summary: Add a member or change their role (lps_ session only).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [role], properties: {role: {enum: [owner, maintainer, member]}}}
+      responses:
+        '204': {description: Set.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: No admin user session, or refused by the organization.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [session_required, forbidden]}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The group owns books and would lose its last owner.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: last_group_owner}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: removeGroupMember
+      tags: [groups]
+      summary: Remove a member (lps_ session only); group books they owned pass to the group's oldest owner.
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: No admin user session, or refused by the organization.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [session_required, forbidden]}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The group owns books and would lose its last owner.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: last_group_owner}}}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/groups/{id}/parent:
+    post:
+      operationId: reparentGroup
+      tags: [groups]
+      summary: Move a group under another (`parent_id`) or to the root (`null`).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [parent_id], properties: {parent_id: {type: [string, 'null'], format: uuid}}}
+      responses:
+        '204': {description: Moved.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/OrgForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Cycle or too deep.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [group_cycle, group_depth]}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: No organization or unknown parent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [org_required, unknown_group]}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- single sign-on providers --------------------------------------------
+  /admin/v1/providers:
+    get:
+      operationId: listProviders
+      tags: [sso]
+      summary: Identity providers (secrets never returned).
+      responses:
+        '200':
+          description: Providers.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Provider'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      operationId: createProvider
+      tags: [sso]
+      summary: Add an OIDC or GitHub provider.
+      description: The body is parsed leniently (unknown fields ignored). Needs `LUMI_SECRET_KEY` (`409 secret_key_missing`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProviderInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Provider'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/SSOInvalid'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/providers/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getProvider
+      tags: [sso]
+      summary: One provider, with the number of accounts that can only sign in through it.
+      responses:
+        '200':
+          description: The provider.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Provider'}
+                  - {type: object, required: [only_sign_in_accounts], properties: {only_sign_in_accounts: {type: integer, minimum: 0}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    patch:
+      operationId: updateProvider
+      tags: [sso]
+      summary: Change a provider (`kind` cannot change). Lenient body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProviderInput'}
+      responses:
+        '200':
+          description: The provider.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Provider'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/SSOInvalid'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: deleteProvider
+      tags: [sso]
+      summary: Remove a provider (refused when accounts could no longer sign in, `409 last_provider`).
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/providers/{id}/mappings:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: listProviderMappings
+      tags: [sso]
+      summary: Claim-to-group mappings of a provider.
+      responses:
+        '200':
+          description: Mappings.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Mapping'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    put:
+      operationId: createProviderMapping
+      tags: [sso]
+      summary: Add an exact-value claim mapping to a group (member role only). Lenient body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value, group_id]
+              properties:
+                claim: {type: string, maxLength: 128, description: Default the provider's groups claim (`teams` for GitHub).}
+                value: {type: string, minLength: 1, maxLength: 512}
+                group_id: {type: string, format: uuid}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Mapping'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/SSOInvalid'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/providers/{id}/mappings/{m}:
+    delete:
+      operationId: deleteProviderMapping
+      tags: [sso]
+      summary: Remove a mapping.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: m, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # >>> BEGIN exchange-clients (SPEC-ENTERPRISE token-exchange draft §9.12.2) >>>
+  # Merge-time block: these routes exist in the main checkout, not yet in
+  # this tree. Every operation carries x-lumi-pending-merge, which lets the
+  # drift test accept them while unregistered. Drop the block (and the
+  # ExchangeClient/ExchangeClientInput schemas in the marked block under
+  # components) if the feature slips; drop the x-lumi-pending-merge lines
+  # once it merges.
+  /admin/v1/providers/{id}/exchange-clients:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: listExchangeClients
+      tags: [sso]
+      summary: Token-exchange clients of a provider (public keys only).
+      description: '`404` while `LUMI_TOKEN_EXCHANGE` is not on.'
+      x-lumi-pending-merge: exchange-clients
+      responses:
+        '200':
+          description: Clients.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/ExchangeClient'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      operationId: createExchangeClient
+      tags: [sso]
+      summary: Add a token-exchange client with an inline public JWK Set (audited).
+      description: '`404` while `LUMI_TOKEN_EXCHANGE` is not on. An lps_ session needs a fresh step-up; an lpa_ token counts as stepped up. The body is parsed leniently and never logged.'
+      x-lumi-step-up: true
+      x-lumi-pending-merge: exchange-clients
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExchangeClientInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExchangeClient'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: Input refused (`detail` names the field), or a private JWK member was sent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [invalid, jwk_private]}}}
+  /admin/v1/providers/{id}/exchange-clients/{cid}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: cid, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getExchangeClient
+      tags: [sso]
+      summary: One token-exchange client.
+      x-lumi-pending-merge: exchange-clients
+      responses:
+        '200':
+          description: The client.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExchangeClient'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    patch:
+      operationId: updateExchangeClient
+      tags: [sso]
+      summary: Change a token-exchange client (`slug` cannot change).
+      x-lumi-step-up: true
+      x-lumi-pending-merge: exchange-clients
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExchangeClientInput'}
+      responses:
+        '200':
+          description: The client.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExchangeClient'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: Input refused (`detail` names the field), or a private JWK member was sent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [invalid, jwk_private]}}}
+    delete:
+      operationId: deleteExchangeClient
+      tags: [sso]
+      summary: Remove a token-exchange client (audited).
+      x-lumi-step-up: true
+      x-lumi-pending-merge: exchange-clients
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/providers/{id}/exchange-clients/{cid}/keys:
+    post:
+      operationId: addExchangeClientKey
+      tags: [sso]
+      summary: Add one public JWK to a client's set (1 to 4 keys, unique kid, RSA >= 2048 or EC P-256).
+      x-lumi-step-up: true
+      x-lumi-pending-merge: exchange-clients
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: cid, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [kid, kty], description: A public JWK; private members answer 422 jwk_private.}
+      responses:
+        '200':
+          description: The client.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExchangeClient'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: Input refused (`detail` names the field), or a private JWK member was sent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [invalid, jwk_private]}}}
+  /admin/v1/providers/{id}/exchange-clients/{cid}/keys/{kid}:
+    delete:
+      operationId: removeExchangeClientKey
+      tags: [sso]
+      summary: Remove a key and end every session of the client (a client keeps at least one key).
+      x-lumi-step-up: true
+      x-lumi-pending-merge: exchange-clients
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: cid, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: kid, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The client.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExchangeClient'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422':
+          description: Input refused (`detail` names the field), or a private JWK member was sent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [invalid, jwk_private]}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  # <<< END exchange-clients <<<
+
+  # ---- public API (/api): organization, groups, grants, folders ----------
+  /api/auth/step-up:
+    post:
+      operationId: pubStepUp
+      tags: [org]
+      summary: Step up the current session
+      description: >-
+        Re-checks the caller's password (and second factor when the account
+        has one, §13.4) and marks the session as stepped up for 5 minutes
+        (sessions.step_up_at). Freshness-gated routes (x-lumi-step-up) answer
+        428 step_up_required without a fresh mark. 5 wrong attempts per user
+        in 15 minutes answer 429 rate_limited. Session only (lpk_ refused).
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {type: string, minLength: 1}
+                method: {type: string, enum: [totp, recovery], description: 'Second factor method, required with code when the account has a factor.'}
+                code: {type: string}
+      responses:
+        '200':
+          description: Session stepped up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expires_at]
+                properties:
+                  expires_at: {type: string, format: date-time}
+        '400':
+          description: Missing password or unreadable body.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [password_required]}}
+        '401':
+          description: >-
+            Wrong password, a missing second factor (mfa_required, with the
+            account's "methods"), a wrong code, or no valid session.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties:
+                      error: {enum: [invalid_credentials, mfa_required, invalid_code, unauthorized, token_expired]}
+                      methods: {type: array, items: {type: string}}
+        '403':
+          $ref: '#/components/responses/PubForbiddenSessionResponse'
+        '429':
+          description: Step-up attempt budget spent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [rate_limited]}}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/org:
+    get:
+      operationId: pubGetOrg
+      tags: [org]
+      summary: The organization as seen by the caller
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      responses:
+        '200':
+          description: The organization.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubOrg'}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenSessionResponse'}
+        '404':
+          description: The server has no organization, or the caller is not part of it.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [not_found]}}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/org/members:
+    get:
+      operationId: pubListOrgMembers
+      tags: [org]
+      summary: List org members (owner, admin, member callers)
+      description: >-
+        Paged by username. limit is clamped to 1..200 (default 50; a bad
+        value falls back to the default instead of answering 400).
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: q, in: query, schema: {type: string}, description: Username or display name fragment.}
+        - {name: after, in: query, schema: {type: string}, description: next_cursor of the previous page.}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page of members.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members: {type: array, items: {$ref: '#/components/schemas/PubOrgMember'}}
+                  next_cursor: {type: string, description: Present only when there is a next page.}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403':
+          description: A guest or non-member caller, or a non-session token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [forbidden, session_required, agent_forbidden, mfa_enrolment_required]}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/org/members/{user}:
+    patch:
+      operationId: pubSetOrgMemberRole
+      tags: [org]
+      summary: Change an account's org role
+      description: >-
+        Org admins switch member and guest; owners set any role. A change
+        that involves owner or admin (before or after) needs step-up.
+        Setting the current role is a no-op 204.
+      x-lumi-step-up: true
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: user, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: {type: string, enum: [owner, admin, member, guest]}
+      responses:
+        '204': {description: Role set.}
+        '400':
+          description: Malformed user id, unreadable body or invalid role.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_user, invalid_body, validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404':
+          description: No organization, or the user is not an org member.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [not_found]}}
+        '409':
+          description: Demoting the last owner.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [last_org_owner, conflict]}}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/org/books:
+    get:
+      operationId: pubListOrgBooks
+      tags: [org]
+      summary: Book metadata for org owners and admins (§7.1)
+      description: >-
+        Metadata only, never note content. Personal books omit members,
+        grants, federation_links and group. Paged by slug; limit clamped to
+        1..200 (default 50).
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: kind, in: query, schema: {type: string, enum: [standard, personal, group, org]}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: after, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page of books.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [books]
+                properties:
+                  books: {type: array, items: {$ref: '#/components/schemas/PubBookMeta'}}
+                  next_cursor: {type: string}
+        '400':
+          description: Unknown kind.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/org/books/{vault}/self-add:
+    post:
+      operationId: pubOrgSelfAdd
+      tags: [org]
+      summary: An org admin joins a group or org book (§7.3)
+      description: >-
+        Adds the caller as a direct member with the given role (by id or by
+        name). Always needs step-up. Audited (org.self_add) and notified to
+        every book Admin.
+      x-lumi-step-up: true
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: {type: string, description: Role name; used when role_id is absent.}
+                role_id: {type: [string, 'null'], format: uuid}
+      responses:
+        '204': {description: Added.}
+        '400':
+          description: Malformed vault id, unreadable body, or no role given.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_vault, invalid_body, validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403':
+          description: Not an org admin, a mirror book, or a non-session token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [forbidden, mirror_read_only, session_required, agent_forbidden, mfa_enrolment_required]}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The book is not a group or org book.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [book_kind, conflict]}}
+        '422':
+          description: No organization, or the role does not exist in the book.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [org_required, unknown_role]}}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/vaults/{vault}/grants:
+    get:
+      operationId: pubListGrants
+      tags: [org]
+      summary: List a book's grants (any member)
+      description: >-
+        A guest sees the slug and name only of groups they belong to; other
+        group grants come back with subject_id null and name "Outro grupo".
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants]
+                properties:
+                  grants: {type: array, items: {$ref: '#/components/schemas/PubGrant'}}
+        '400':
+          description: Malformed vault id.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_vault]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenSessionResponse'}
+        '404':
+          description: Unknown book or the caller is not a member.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [not_found]}}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+    put:
+      operationId: pubPutGrant
+      tags: [org]
+      summary: Create or change the grant of (book, subject) (§6.1)
+      description: >-
+        Upsert keyed by (subject_kind, subject_id): 201 when created, 200
+        when changed. A role that is sensitive (wildcard, members.*, roles.*,
+        vault.*, folder.manage, book.kind), either the new one or the one
+        being replaced, needs step-up.
+      x-lumi-step-up: true
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject_kind, role_id]
+              properties:
+                subject_kind: {type: string, enum: [group, org]}
+                subject_id: {type: [string, 'null'], format: uuid, description: 'Required for group, must be absent for org.'}
+                role_id: {type: string, format: uuid}
+                no_inherit: {type: boolean}
+      responses:
+        '200':
+          description: Grant changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubGrant'}
+        '201':
+          description: Grant created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubGrant'}
+        '400':
+          description: Malformed vault id, unreadable body, or a bad subject.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_vault, invalid_body, validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403':
+          description: Not allowed to grant this role here, a mirror book, or a non-session token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [forbidden, mirror_read_only, session_required, agent_forbidden, mfa_enrolment_required]}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: A personal book takes no grants.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [book_kind, conflict]}}
+        '422':
+          description: No organization, unknown group or unknown role.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [org_required, unknown_group, unknown_role]}}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/vaults/{vault}/grants/{id}:
+    delete:
+      operationId: pubDeleteGrant
+      tags: [org]
+      summary: Remove a grant
+      description: >-
+        The same checks as creating it; a sensitive role needs step-up. A
+        malformed grant id answers 404 after the book checks.
+      x-lumi-step-up: true
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Removed.}
+        '400':
+          description: Malformed vault id.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_vault]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403':
+          description: Not allowed, a mirror book, or a non-session token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [forbidden, mirror_read_only, session_required, agent_forbidden, mfa_enrolment_required]}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Book kind refusal.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [book_kind]}}
+        '422':
+          description: No organization, unknown group or unknown role.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [org_required, unknown_group, unknown_role]}}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/groups:
+    get:
+      operationId: pubListGroups
+      tags: [groups]
+      summary: List groups (a guest sees only their own)
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      responses:
+        '200':
+          description: The groups, flat.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                properties:
+                  groups: {type: array, items: {$ref: '#/components/schemas/PubGroup'}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+    post:
+      operationId: pubCreateGroup
+      tags: [groups]
+      summary: Create a group
+      description: >-
+        A root group by an org admin; a sub-group by an org admin or an owner
+        of the parent (who becomes its first owner). At most 5 levels.
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, name]
+              properties:
+                slug: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,62}$'}
+                name: {type: string, minLength: 1, maxLength: 200}
+                parent_id: {type: [string, 'null'], format: uuid}
+                description: '{type: string, maxLength: 2000}'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubGroup'}
+        '400':
+          description: Unreadable body or invalid slug, name or description.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_body, validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '409':
+          description: Slug taken, or the tree would be deeper than 5.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [group_exists, group_depth, group_cycle]}}
+        '422':
+          description: No organization, or unknown parent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [org_required, unknown_group]}}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/me/groups:
+    get:
+      operationId: pubMyGroups
+      tags: [groups]
+      summary: The caller's groups, with their role in each
+      description: Works with or without an organization (empty list without one).
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      responses:
+        '200':
+          description: The caller's groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                properties:
+                  groups: {type: array, items: {$ref: '#/components/schemas/PubUserGroup'}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenSessionResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/groups/{group}:
+    get:
+      operationId: pubGetGroup
+      tags: [groups]
+      summary: One group
+      description: A guest gets 404 for a group they are not in.
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The group.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubGroup'}
+        '400': {$ref: '#/components/responses/PubInvalidGroupResponse'}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+    patch:
+      operationId: pubUpdateGroup
+      tags: [groups]
+      summary: Rename a group or edit its description (group owner, org admin)
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                description: '{type: string, maxLength: 2000}'
+      responses:
+        '200':
+          description: The group.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubGroup'}
+        '400':
+          description: Malformed group id, unreadable body, invalid name or description.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_group, invalid_body, validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+    delete:
+      operationId: pubDeleteGroup
+      tags: [groups]
+      summary: Delete a group (org admin, step-up)
+      x-lumi-step-up: true
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/PubInvalidGroupResponse'}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The group has sub-groups or owns books.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [group_has_children, group_owns_books]}}
+        '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/groups/{group}/members:
+    get:
+      operationId: pubListGroupMembers
+      tags: [groups]
+      summary: A group's members
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members: {type: array, items: {$ref: '#/components/schemas/PubGroupMember'}}
+        '400': {$ref: '#/components/responses/PubInvalidGroupResponse'}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/groups/{group}/members/{user}:
+    put:
+      operationId: pubSetGroupMember
+      tags: [groups]
+      summary: Add a member or change their group role
+      description: >-
+        Group owners and org admins. A self-join that raises the caller's
+        own role (not already a group owner) needs step-up and notifies the
+        group owners and book Admins.
+      x-lumi-step-up: true
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: user, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: {type: string, enum: [owner, maintainer, member]}
+      responses:
+        '204': {description: Set.}
+        '400':
+          description: Malformed ids, unreadable body, invalid role, or the user is not an org member.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_group, invalid_user, invalid_body, validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The group owns books and would lose its last owner.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [last_group_owner]}}
+        '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+    delete:
+      operationId: pubRemoveGroupMember
+      tags: [groups]
+      summary: Remove a member
+      description: >-
+        Group books the person owned move to the group's oldest owner
+        (vault.owner_auto_transfer).
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: user, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '400':
+          description: Malformed ids.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_group, invalid_user]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The group owns books and would lose its last owner.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [last_group_owner]}}
+        '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/groups/{group}/parent:
+    post:
+      operationId: pubReparentGroup
+      tags: [groups]
+      summary: Move a group under another parent, or to the root (org admin, step-up)
+      x-lumi-step-up: true
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parent_id]
+              properties:
+                parent_id: {type: [string, 'null'], format: uuid}
+      responses:
+        '204': {description: Moved.}
+        '400':
+          description: Malformed group id or unreadable body.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_group, invalid_body, validation]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenOrgResponse'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: The move would form a cycle or exceed 5 levels.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [group_cycle, group_depth]}}
+        '422':
+          description: No organization, or unknown parent.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [org_required, unknown_group]}}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/vaults/{vault}/folders:
+    get:
+      operationId: pubListFolders
+      tags: [folders]
+      summary: Restricted folders the caller can see (§8.9)
+      description: >-
+        Any member. Rules whose folder the caller cannot see are left out;
+        acl rows only with folder.manage.
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The visible rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folders]
+                properties:
+                  folders: {type: array, items: {$ref: '#/components/schemas/PubFolderRule'}}
+        '400': {$ref: '#/components/responses/PubInvalidVaultIdResponse'}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403': {$ref: '#/components/responses/PubForbiddenCapabilityResponse'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+    put:
+      operationId: pubPutFolderRule
+      tags: [folders]
+      summary: Create a rule, or replace one by id (folder.manage)
+      description: >-
+        201 when created, 200 when replaced. Needs write level on the old and
+        new prefix. A rule that is new or moves over other notes re-keys
+        those notes to opaque ids (rekeyed counts them). 404 when the rule
+        routes are off (feature disabled) or the rule is missing or hidden.
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefix, acl]
+              properties:
+                id: {type: string, format: uuid, description: The rule to replace; absent creates.}
+                prefix: {type: string}
+                acl:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: {$ref: '#/components/schemas/PubFolderACL'}
+      responses:
+        '200':
+          description: Rule replaced.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubFolderRuleSaved'}
+        '201':
+          description: Rule created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubFolderRuleSaved'}
+        '400':
+          description: Malformed vault id or unreadable body.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_vault_id, invalid_body]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403':
+          description: Missing folder.manage, no write level on the folder, a mirror book, or an agent token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [capability_missing, folder_denied, mirror_read_only, agent_forbidden, mfa_enrolment_required]}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: A rule already covers the prefix, or nobody active could still write under it.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [rule_exists, rule_lockout]}}
+        '422':
+          description: Bad prefix or acl, unknown group, or an org subject without an organization.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_prefix, invalid_acl, group_not_found, org_required]}}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/vaults/{vault}/folders/{id}:
+    delete:
+      operationId: pubDeleteFolderRule
+      tags: [folders]
+      summary: Delete a rule (folder.manage, write level on it)
+      description: A rule the caller cannot see answers 404 like a missing one.
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/PubInvalidVaultIdResponse'}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403':
+          description: Missing folder.manage, no write level, a mirror book, or an agent token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [capability_missing, folder_denied, mirror_read_only, agent_forbidden, mfa_enrolment_required]}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+  /api/vaults/{vault}/folders/rename:
+    post:
+      operationId: pubRenameFolder
+      tags: [folders]
+      summary: Rename a folder with its notes and rules (§8.8)
+      description: >-
+        One transaction. Needs note.move; rules on or under from need
+        folder.manage and write level. Counts only what the caller may see.
+      security: [{sessionToken: []}, {sessionBearer: []}]
+      parameters:
+        - {name: vault, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties:
+                from: {type: string}
+                to: {type: string}
+      responses:
+        '200':
+          description: Renamed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notes, rules, rekeyed]
+                properties:
+                  notes: {type: integer, minimum: 0}
+                  rules: {type: integer, minimum: 0}
+                  rekeyed: {type: integer, minimum: 0}
+        '400':
+          description: Malformed vault id or unreadable body.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_vault_id, invalid_body]}}
+        '401': {$ref: '#/components/responses/PubUnauthorizedResponse'}
+        '403':
+          description: Missing note.move, a rule the caller cannot write, a move that would declassify notes, a mirror book, or an agent token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [capability_missing, folder_denied, folder_declassify, mirror_read_only, agent_forbidden, mfa_enrolment_required]}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Attachments under the folder, a rule at the target, or a path conflict.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [folder_has_files, rule_exists, conflict]}}
+        '422':
+          description: Invalid or escaping folder path.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - properties: {error: {enum: [invalid_folder]}}
+        '500': {$ref: '#/components/responses/Internal'}
+        '503': {$ref: '#/components/responses/PubTimeoutResponse'}
+
+components:
+  securitySchemes:
+    adminBearer:
+      type: http
+      scheme: bearer
+      description: |
+        `Authorization: Bearer lpa_…` (admin token, minted only by `lumi-server
+        token create`) or `Bearer lps_…` (panel session of a server admin, 12
+        h). Every bad token gets the same `401 unauthorized` with
+        `WWW-Authenticate: Bearer realm="lumi-admin"`; only failures spend the
+        per-IP budget (`429 rate_limited`).
+    sessionToken:
+      type: apiKey
+      in: header
+      name: X-Lumi-Token
+      description: Session token of the public API (`POST /api/auth/login`).
+    sessionBearer:
+      type: http
+      scheme: bearer
+      description: 'The same session token as `Authorization: Bearer`. `lpk_` agent tokens are refused on the routes here.'
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: A malformed id answers `404`, like an unknown one.
+      schema: {type: string, format: uuid}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 200, default: 200}
+    After:
+      name: after
+      in: query
+      description: Opaque cursor, the `next` of the previous page.
+      schema: {type: string}
+    Search:
+      name: q
+      in: query
+      description: 1 to 64 characters, no control characters; case-insensitive substring; `%` and `_` are literal.
+      schema: {type: string, maxLength: 64}
+    AuditScope:
+      name: scope
+      in: query
+      schema: {enum: [all, admin], default: all}
+    AuditAction:
+      name: action
+      in: query
+      description: An exact action (`auth.login`) or a prefix ending in `.*` (`auth.*`).
+      schema: {type: string, maxLength: 64, pattern: '^[a-z_]+(\.[a-z_]+)*(\.\*)?$'}
+
+  responses:
+    Unauthorized:
+      description: Missing, malformed, unknown, expired or revoked credential.
+      headers:
+        WWW-Authenticate: {schema: {type: string}}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: unauthorized}}}
+    RateLimited:
+      description: Over a rate limit. `Retry-After` carries the same seconds.
+      headers:
+        Retry-After: {schema: {type: integer}}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {const: rate_limited}
+              retry_after_s: {type: integer, minimum: 1}
+    PayloadTooLarge:
+      description: Body over the listener's limit.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {enum: [payload_too_large, body_too_large]}}}
+    Internal:
+      description: Unexpected failure (logged server-side).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: internal}}}
+    NotFound:
+      description: Unknown or malformed id, or a hidden resource.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: not_found}}}
+    LoginOff:
+      description: Panel password login is not wired on this server.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: not_found}}}
+    ValidationFailed:
+      description: Bad input; `field` names it when known.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: validation_failed}}}
+    Conflict:
+      description: Generic conflict; `detail` says why (e.g. `last_server_admin`, username taken, link not active, not an admin session).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: conflict}}}
+    StepUpRequired:
+      description: The session needs a fresh step-up.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: step_up_required}}}
+    OrgRequired:
+      description: The server has no organization.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: org_required}}}
+    OrgForbidden:
+      description: Refused by the organization's rules.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: forbidden}}}
+    BookKind:
+      description: Not allowed for this kind of book (e.g. personal).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: book_kind}}}
+    AccountLocked:
+      description: A locked server admin gave the right password.
+      headers:
+        Retry-After: {schema: {type: integer}}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, retry_after]
+            properties:
+              error: {const: account_locked}
+              retry_after: {type: integer, minimum: 0}
+    AdminSessionCreated:
+      description: Panel session created (audited `admin.session.create`). The token is shown once.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AdminSession'}
+    FederationOK:
+      description: The link.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Federation'}
+    OrgOK:
+      description: The organization.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Org'}
+    GroupOK:
+      description: The group.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Group'}
+    GroupCreated:
+      description: Created.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Group'}
+    PoliciesOK:
+      description: Login policies.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/LoginPolicies'}
+    RetentionPolicyOK:
+      description: The retention policy.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/RetentionPolicy'}
+    SSOConflict:
+      description: Single sign-on conflict.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {enum: [secret_key_missing, slug_taken, last_provider, mapping_exists, identity_in_use, sso_admin_required, conflict]}}}
+    SSOInvalid:
+      description: Single sign-on input refused; `detail` names the field.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: invalid}}}
+
+    PubUnauthorizedResponse:
+      description: No valid session.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [unauthorized, token_expired]}}
+    PubTimeoutResponse:
+      description: The session check timed out.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [timeout]}}
+    PubForbiddenSessionResponse:
+      description: Not a person's session (lpk_ agent token) or an enrolment-only session.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [session_required, agent_forbidden, mfa_enrolment_required]}}
+    PubForbiddenOrgResponse:
+      description: The caller's org or group role does not allow it, or not a person's session.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [forbidden, session_required, agent_forbidden, mfa_enrolment_required]}}
+    PubForbiddenCapabilityResponse:
+      description: Not a member of the book, or an agent token.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [capability_missing, agent_forbidden, mfa_enrolment_required]}}
+    PubOrgRequiredResponse:
+      description: The server has no organization.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [org_required]}}
+    PubInvalidGroupResponse:
+      description: Malformed group id.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [invalid_group]}}
+    PubInvalidVaultIdResponse:
+      description: Malformed vault id.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [invalid_vault_id]}}
+    PubStepUpResponse:
+      description: >-
+        The session has no step-up within the last 5 minutes. Call
+        POST /api/auth/step-up (password, plus the second factor when the
+        account has one), then retry.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Error'
+              - properties: {error: {enum: [step_up_required]}}
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, description: 'Stable machine code, never translated.'}
+        detail: {type: string}
+        field: {type: string}
+    MFARequired:
+      type: object
+      required: [error, mfa_token, methods, expires_at]
+      properties:
+        error: {const: mfa_required}
+        mfa_token: {type: string, description: '`lmf_…`, 5 minutes, single use.'}
+        methods: {type: array, items: {enum: [totp, recovery]}}
+        expires_at: {type: string, format: date-time}
+    Ref:
+      type: object
+      required: [id, username]
+      properties:
+        id: {type: string, format: uuid}
+        username: {type: string}
+    VaultRef:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+    RoleRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+    CredentialRef:
+      type: object
+      required: [id, name, expires_at, kind, user]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        expires_at: {type: string, format: date-time}
+        kind: {enum: [token, session]}
+        user:
+          oneOf:
+            - {type: 'null'}
+            - {$ref: '#/components/schemas/Ref'}
+    AdminSession:
+      allOf:
+        - {$ref: '#/components/schemas/CredentialRef'}
+        - type: object
+          required: [token]
+          properties:
+            token: {type: string, pattern: '^lps_', description: Shown once.}
+            kind: {const: session}
+    PageMeta:
+      type: object
+      required: [items, more, next]
+      properties:
+        items: {type: array}
+        more: {type: boolean}
+        next: {type: [string, 'null']}
+    Status:
+      type: object
+      required: [version, schema_version, schema_dirty, pending_migrations, users, sessions, vaults, notes, federations,
+        feed_connections, ws_connections, started_at, db_latency_ms, users_disabled, users_locked, crdt_bytes, logins_24h,
+        login_failures_24h, invites_active, go_version, token]
+      properties:
+        version: {type: string}
+        schema_version: {type: integer}
+        schema_dirty: {type: boolean}
+        pending_migrations: {type: integer}
+        users: {type: integer}
+        sessions: {type: integer}
+        vaults: {type: integer}
+        notes: {type: integer}
+        federations: {type: integer}
+        feed_connections: {type: integer}
+        ws_connections: {type: integer}
+        started_at: {type: string, format: date-time}
+        db_latency_ms: {type: number}
+        users_disabled: {type: integer}
+        users_locked: {type: integer}
+        crdt_bytes: {type: integer}
+        logins_24h: {type: integer}
+        login_failures_24h: {type: integer}
+        invites_active: {type: integer}
+        go_version: {type: string}
+        token: {$ref: '#/components/schemas/CredentialRef'}
+    User:
+      type: object
+      required: [id, username, display_name, state, disabled_at, failed_logins, locked_until, sessions, owned_vaults, vaults,
+        created_at, last_login_at, last_seen_at, server_admin]
+      properties:
+        id: {type: string, format: uuid}
+        username: {type: string}
+        display_name: {type: string}
+        state: {enum: [active, disabled, locked]}
+        disabled_at: {type: [string, 'null'], format: date-time}
+        failed_logins: {type: integer, minimum: 0}
+        locked_until: {type: [string, 'null'], format: date-time}
+        sessions: {type: integer, minimum: 0}
+        owned_vaults: {type: integer, minimum: 0}
+        vaults: {type: integer, minimum: 0}
+        created_at: {type: string, format: date-time}
+        last_login_at: {type: [string, 'null'], format: date-time}
+        last_seen_at: {type: [string, 'null'], format: date-time}
+        server_admin: {type: boolean}
+    UserDetail:
+      allOf:
+        - {$ref: '#/components/schemas/User'}
+        - type: object
+          required: [owned_vault_ids]
+          properties:
+            owned_vault_ids:
+              type: array
+              items: {type: string, format: uuid}
+              description: Ids of the books the user owns; [] when none.
+    UserPage:
+      allOf:
+        - {$ref: '#/components/schemas/PageMeta'}
+        - {properties: {items: {items: {$ref: '#/components/schemas/User'}}}}
+    Session:
+      type: object
+      required: [id, user_id, username, created_at, last_used_at, expires_at, client]
+      properties:
+        id: {type: string, description: 'SHA-256 (hex) of the token; identifies, never authenticates.'}
+        user_id: {type: string, format: uuid}
+        username: {type: string}
+        created_at: {type: string, format: date-time}
+        last_used_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        client: {type: string, description: 'web, tui, apple or cli (empty when unknown).'}
+    SessionPage:
+      allOf:
+        - {$ref: '#/components/schemas/PageMeta'}
+        - {properties: {items: {items: {$ref: '#/components/schemas/Session'}}}}
+    Vault:
+      type: object
+      required: [id, slug, name, owner, members, federated_members, notes, crdt_bytes, federation, head_seq, last_change_at,
+        invites_active, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        owner: {$ref: '#/components/schemas/Ref'}
+        members: {type: integer}
+        federated_members: {type: integer}
+        notes: {type: integer}
+        crdt_bytes: {type: integer}
+        federation:
+          oneOf:
+            - {type: 'null'}
+            - type: object
+              required: [role, active_links, mode, publish]
+              properties:
+                role: {enum: [home, follower, mirror]}
+                active_links: {type: integer}
+                mode: {enum: [replica, mirror]}
+                publish: {type: boolean}
+        head_seq: {type: integer}
+        last_change_at: {type: [string, 'null'], format: date-time}
+        invites_active: {type: integer}
+        created_at: {type: string, format: date-time}
+        kind: {enum: [standard, personal, group, org], description: Only once an organization exists.}
+        group:
+          description: Only once an organization exists; absent for a book without a group.
+          oneOf:
+            - {type: 'null'}
+            - {$ref: '#/components/schemas/VaultRef'}
+        read_only: {type: boolean, description: Only once an organization exists.}
+    VaultPage:
+      allOf:
+        - {$ref: '#/components/schemas/PageMeta'}
+        - {properties: {items: {items: {$ref: '#/components/schemas/Vault'}}}}
+    Member:
+      type: object
+      required: [user, display_name, role, owner, joined_at]
+      properties:
+        user: {$ref: '#/components/schemas/Ref'}
+        display_name: {type: string}
+        role: {$ref: '#/components/schemas/RoleRef'}
+        owner: {type: boolean}
+        joined_at: {type: string, format: date-time}
+    Role:
+      type: object
+      required: [id, name, seed, members]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        seed: {type: boolean}
+        members: {type: integer}
+    Invite:
+      type: object
+      required: [id, vault, inviter, role, email_hint, max_uses, use_count, state, expires_at, created_at, revoked_at]
+      properties:
+        id: {type: string, description: SHA-256 (hex) of the token.}
+        vault: {$ref: '#/components/schemas/VaultRef'}
+        inviter: {type: object, required: [id, username], properties: {id: {type: string, format: uuid}, username: {type: string, description: Empty once the account is erased.}}}
+        role: {$ref: '#/components/schemas/RoleRef'}
+        email_hint: {type: [string, 'null']}
+        max_uses: {type: integer}
+        use_count: {type: integer}
+        state: {enum: [revoked, expired, exhausted, active]}
+        expires_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        revoked_at: {type: [string, 'null'], format: date-time}
+    InvitePage:
+      allOf:
+        - {$ref: '#/components/schemas/PageMeta'}
+        - {properties: {items: {items: {$ref: '#/components/schemas/Invite'}}}}
+    Federation:
+      type: object
+      required: [id, vault, role, peer_url, jurisdiction, status, last_acked_seq, control_seq, created_at, revoked_at, mode,
+        sever_policy, head_seq, mirror_acked_seq, home_seq, lag_seq, pending_deletes, oldest_pending_delete_at,
+        last_contact_at, paused_at, promoted_at, violations_24h, backfill, last_integrity_at, divergent_24h, publish]
+      properties:
+        id: {type: string, format: uuid}
+        vault: {$ref: '#/components/schemas/VaultRef'}
+        role: {type: string, description: 'The role of this server on the link (home, follower, mirror).'}
+        peer_url: {type: string}
+        jurisdiction: {type: [string, 'null']}
+        status: {enum: [active, revoked, severed]}
+        last_acked_seq: {type: integer}
+        control_seq: {type: [integer, 'null'], description: Home side only.}
+        created_at: {type: string, format: date-time}
+        revoked_at: {type: [string, 'null'], format: date-time}
+        mode: {enum: [replica, mirror]}
+        sever_policy: {enum: [keep, purge]}
+        head_seq: {type: integer}
+        mirror_acked_seq: {type: integer}
+        home_seq: {type: integer}
+        lag_seq: {type: integer}
+        pending_deletes: {type: integer}
+        oldest_pending_delete_at: {type: [string, 'null'], format: date-time}
+        last_contact_at: {type: [string, 'null'], format: date-time}
+        paused_at: {type: [string, 'null'], format: date-time}
+        promoted_at: {type: [string, 'null'], format: date-time}
+        violations_24h: {type: integer}
+        backfill:
+          oneOf:
+            - {type: 'null'}
+            - type: object
+              required: [active, synced, total]
+              properties:
+                active: {type: boolean}
+                synced: {type: integer}
+                total: {type: integer}
+        last_integrity_at: {type: [string, 'null'], format: date-time}
+        divergent_24h: {type: integer}
+        publish:
+          description: The origin's publish consent on a publish mirror, else null.
+          oneOf:
+            - {type: 'null'}
+            - type: object
+              properties:
+                allowed: {type: boolean}
+                scope: {type: string}
+                index: {type: boolean}
+    FederationPage:
+      allOf:
+        - {$ref: '#/components/schemas/PageMeta'}
+        - {properties: {items: {items: {$ref: '#/components/schemas/Federation'}}}}
+    Token:
+      type: object
+      required: [id, name, state, created_at, last_used_at, expires_at, revoked_at, current, kind, user]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        state: {enum: [active, expired, revoked]}
+        created_at: {type: string, format: date-time}
+        last_used_at: {type: [string, 'null'], format: date-time}
+        expires_at: {type: string, format: date-time}
+        revoked_at: {type: [string, 'null'], format: date-time}
+        current: {type: boolean, description: The caller's own credential.}
+        kind: {enum: [token, session]}
+        user:
+          oneOf:
+            - {type: 'null'}
+            - {$ref: '#/components/schemas/Ref'}
+    TokenPage:
+      allOf:
+        - {$ref: '#/components/schemas/PageMeta'}
+        - {properties: {items: {items: {$ref: '#/components/schemas/Token'}}}}
+    AuditEntry:
+      type: object
+      required: [id, created_at, action, user_id, vault_id, ip, user_agent, payload]
+      properties:
+        id: {type: integer}
+        created_at: {type: string, format: date-time}
+        action: {type: string}
+        user_id: {type: [string, 'null'], format: uuid}
+        vault_id: {type: [string, 'null'], format: uuid}
+        ip: {type: [string, 'null']}
+        user_agent: {type: [string, 'null']}
+        payload: {description: Any JSON (or null); keys that can name a note are removed.}
+    ExportLine:
+      type: object
+      required: [id, created_at, action, user_id, vault_id, ip_hash, user_agent, payload]
+      properties:
+        id: {type: integer}
+        created_at: {type: string, format: date-time}
+        action: {type: string}
+        user_id: {type: [string, 'null'], format: uuid}
+        vault_id: {type: [string, 'null'], format: uuid}
+        ip_hash: {type: [string, 'null']}
+        user_agent: {type: [string, 'null']}
+        payload: {}
+    Org:
+      type: object
+      required: [id, name, slug, default_role, audit_retention_days, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        slug: {type: string}
+        default_role: {enum: [member, guest]}
+        audit_retention_days: {type: integer}
+        created_at: {type: string, format: date-time}
+    OrgMember:
+      type: object
+      required: [user_id, username, display_name, role]
+      properties:
+        user_id: {type: string, format: uuid}
+        username: {type: string}
+        display_name: {type: string}
+        role: {enum: [owner, admin, member, guest]}
+    OrgMemberPage:
+      allOf:
+        - {$ref: '#/components/schemas/PageMeta'}
+        - {properties: {items: {items: {$ref: '#/components/schemas/OrgMember'}}}}
+    Group:
+      type: object
+      required: [id, slug, name, parent_id, depth, description, members, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        parent_id: {type: [string, 'null'], format: uuid}
+        depth: {type: integer, minimum: 0}
+        description: '{type: string}'
+        members: {type: integer, minimum: 0}
+        created_at: {type: string, format: date-time}
+    GroupInput:
+      type: object
+      additionalProperties: false
+      required: [slug, name]
+      properties:
+        slug: {type: string}
+        name: {type: string}
+        parent_id: {type: [string, 'null'], format: uuid}
+        description: '{type: string}'
+    GroupNode:
+      type: object
+      required: [id, slug, name, depth, members, children]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        depth: {type: integer}
+        members: {type: integer}
+        children: {type: array, items: {$ref: '#/components/schemas/GroupNode'}}
+    GroupMember:
+      type: object
+      required: [user_id, username, display_name, role, manual, idp, added_at]
+      properties:
+        user_id: {type: string, format: uuid}
+        username: {type: string}
+        display_name: {type: string}
+        role: {enum: [owner, maintainer, member]}
+        manual: {type: boolean}
+        idp: {type: boolean, description: Membership comes from an identity-provider mapping.}
+        added_at: {type: string, format: date-time}
+    UserGroup:
+      allOf:
+        - {$ref: '#/components/schemas/Group'}
+        - type: object
+          required: [my_role]
+          properties:
+            my_role: {enum: [owner, maintainer, member]}
+    Grant:
+      type: object
+      required: [id, subject_kind, subject_id, role_id, role, no_inherit, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        subject_kind: {enum: [group, org]}
+        subject_id: {type: [string, 'null'], format: uuid}
+        role_id: {type: string, format: uuid}
+        role: {type: string}
+        no_inherit: {type: boolean}
+        created_at: {type: string, format: date-time}
+        group:
+          type: object
+          description: Present when subject_kind is group.
+          properties:
+            slug: {type: string}
+            name: {type: string}
+    GrantInput:
+      type: object
+      additionalProperties: false
+      required: [subject_kind, role_id]
+      properties:
+        subject_kind: {enum: [group, org]}
+        subject_id: {type: [string, 'null'], format: uuid, description: The group id; absent or null for org.}
+        role_id: {type: string, format: uuid}
+        no_inherit: {type: boolean}
+    MatrixRow:
+      type: object
+      required: [user, vault, level, via, ceilings]
+      properties:
+        user: {type: string, format: uuid}
+        vault: {type: string, format: uuid}
+        level: {type: string}
+        via: {type: array, items: {type: string}}
+        ceilings: {type: array, items: {type: string}}
+    AccessHistory:
+      type: object
+      required: [vault_id, from, to, history_starts_at, holders]
+      properties:
+        vault_id: {type: string, format: uuid}
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        history_starts_at: {type: string, format: date-time}
+        holders:
+          type: array
+          items:
+            type: object
+            required: [user_id, username, roles, via]
+            properties:
+              user_id: {type: string, format: uuid}
+              username: {type: [string, 'null'], description: Null once the account is erased.}
+              roles: {type: [array, 'null'], items: {type: string}}
+              via:
+                type: [array, 'null']
+                items:
+                  type: object
+                  required: [kind, role]
+                  properties:
+                    kind: {enum: [direct, group, org]}
+                    role: {type: string}
+                    group_id: {type: string, format: uuid}
+                    through_group_id: {type: string, format: uuid}
+    RetentionPolicy:
+      type: object
+      required: [key, value, source, editable, min, max]
+      properties:
+        key: {const: audit_retention_days}
+        value: {type: integer}
+        source: {enum: [org, env]}
+        editable: {type: boolean}
+        min: {const: 30}
+        max: {const: 3650}
+    LoginPolicies:
+      type: object
+      required: [password_login, sso_session_ttl]
+      properties:
+        password_login: {enum: [enabled, admin_only, disabled]}
+        sso_session_ttl: {type: string, description: 'Go duration, e.g. 12h0m0s.'}
+    ProviderConfig:
+      type: object
+      properties:
+        vendor: {type: string}
+        allowed_email_domains: {type: array, items: {type: string}}
+        email_linking: {type: boolean}
+        jit: {type: boolean}
+        jit_unrestricted: {type: boolean}
+        allow_admin_login: {type: boolean}
+        default_org_role: {type: string}
+        groups_claim: {type: string}
+        allowed_tenants: {type: array, items: {type: string}}
+        hosted_domain: {type: string}
+        allowed_orgs: {type: array, items: {type: string}}
+        trust_idp_mfa: {type: boolean}
+        username_claim: {type: string}
+    Provider:
+      type: object
+      required: [id, slug, display_name, kind, issuer, client_id, client_secret_set, scopes, config, enabled, status, callback_url,
+        created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        display_name: {type: string}
+        kind: {enum: [oidc, github]}
+        issuer: {type: string}
+        discovery_url: {type: string}
+        client_id: {type: string}
+        client_secret_set: {type: boolean}
+        scopes: {type: [array, 'null'], items: {type: string}}
+        config: {$ref: '#/components/schemas/ProviderConfig'}
+        enabled: {type: boolean}
+        status: {enum: [ok, secret_unavailable, disabled]}
+        callback_url: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ProviderInput:
+      type: object
+      properties:
+        slug: {type: string}
+        display_name: {type: string}
+        kind: {enum: [oidc, github]}
+        issuer: {type: string}
+        discovery_url: {type: string}
+        client_id: {type: string}
+        client_secret: {type: string, writeOnly: true}
+        scopes: {type: array, items: {type: string}}
+        config: {$ref: '#/components/schemas/ProviderConfig'}
+        enabled: {type: boolean}
+    Mapping:
+      type: object
+      required: [id, claim, value, group_id, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        claim: {type: string}
+        value: {type: string}
+        group_id: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+    # >>> BEGIN exchange-clients schemas >>>
+    ExchangeClientInput:
+      type: object
+      description: Create or patch; an absent field keeps its value.
+      properties:
+        slug: {type: string, pattern: '^[a-z0-9-]{2,32}$'}
+        display_name: {type: string}
+        allowed_azp: {type: array, minItems: 1, maxItems: 8, items: {type: string}}
+        required_scope: {type: string}
+        jwks: {type: object, required: [keys], description: 'Inline public JWK Set: 1 to 4 keys.'}
+        session_ttl_seconds: {type: integer}
+        max_token_age_seconds: {type: integer}
+        mfa_acr_values: {type: array, items: {type: string}}
+        rate_per_minute: {type: integer}
+        enabled: {type: boolean}
+    ExchangeClient:
+      type: object
+      required: [id, slug, provider_id, display_name, allowed_azp, required_scope, jwks, session_ttl_seconds,
+        max_token_age_seconds, mfa_acr_values, rate_per_minute, enabled, token_endpoint, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        provider_id: {type: string, format: uuid}
+        display_name: {type: string}
+        allowed_azp: {type: [array, 'null'], items: {type: string}}
+        required_scope: {type: string}
+        jwks: {description: The public JWK Set.}
+        session_ttl_seconds: {type: integer}
+        max_token_age_seconds: {type: integer}
+        mfa_acr_values: {type: [array, 'null'], items: {type: string}}
+        rate_per_minute: {type: integer}
+        enabled: {type: boolean}
+        token_endpoint: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    # <<< END exchange-clients schemas <<<
+    AdminFolderRule:
+      type: object
+      required: [id, prefix, notes, acl]
+      properties:
+        id: {type: string, format: uuid}
+        prefix: {type: string}
+        notes: {type: integer, minimum: 0, description: Notes under the prefix (never their paths).}
+        acl:
+          type: array
+          items:
+            type: object
+            required: [subject_kind, level]
+            properties:
+              subject_kind: {type: string}
+              subject_id: {type: string, format: uuid}
+              level: {type: string}
+    PubOrg:
+      type: object
+      required: [name, slug, my_role, mfa, password_login]
+      properties:
+        name: {type: string}
+        slug: {type: string}
+        my_role: {type: string, enum: [owner, admin, member, guest]}
+        mfa: {type: string, description: 'Placeholder until the E2/E4 policies surface here; always "off" today.'}
+        password_login: {type: boolean}
+    PubOrgMember:
+      type: object
+      required: [user_id, username, display_name, role]
+      properties:
+        user_id: {type: string, format: uuid}
+        username: {type: string}
+        display_name: {type: string}
+        role: {type: string, enum: [owner, admin, member, guest]}
+    PubBookMeta:
+      type: object
+      required: [id, slug, name, kind, owner, read_only, archived, created_at, bytes, notes, attachments, last_activity_at]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        kind: {type: string, enum: [standard, personal, group, org]}
+        owner:
+          type: object
+          required: [id, username]
+          properties:
+            id: {type: string, format: uuid}
+            username: {type: string}
+        read_only: {type: boolean}
+        archived: {type: boolean}
+        created_at: {type: string, format: date-time}
+        bytes: {type: integer, minimum: 0}
+        notes: {type: integer, minimum: 0}
+        attachments: {type: integer, minimum: 0}
+        last_activity_at: {type: [string, 'null'], format: date-time}
+        members: {type: integer, minimum: 0, description: Absent for personal books.}
+        grants: {type: integer, minimum: 0, description: Absent for personal books.}
+        federation_links: {type: integer, minimum: 0, description: Absent for personal books.}
+        group:
+          type: object
+          description: Group books only.
+          required: [id, slug, name]
+          properties:
+            id: {type: string, format: uuid}
+            slug: {type: string}
+            name: {type: string}
+    PubGrant:
+      type: object
+      required: [id, subject_kind, subject_id, role_id, role, no_inherit, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        subject_kind: {type: string, enum: [group, org]}
+        subject_id: {type: [string, 'null'], format: uuid}
+        role_id: {type: string, format: uuid}
+        role: {type: string}
+        no_inherit: {type: boolean}
+        created_at: {type: string, format: date-time}
+        group:
+          type: object
+          description: Group grants only; a guest outside the group sees slug "" and name "Outro grupo".
+          required: [slug, name]
+          properties:
+            slug: {type: string}
+            name: {type: string}
+    PubGroup:
+      type: object
+      required: [id, slug, name, parent_id, depth, description, members, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        parent_id: {type: [string, 'null'], format: uuid}
+        depth: {type: integer, minimum: 0}
+        description: '{type: string}'
+        members: {type: integer, minimum: 0}
+        created_at: {type: string, format: date-time}
+    PubUserGroup:
+      allOf:
+        - $ref: '#/components/schemas/PubGroup'
+        - type: object
+          required: [my_role]
+          properties:
+            my_role: {type: string, enum: [owner, maintainer, member]}
+    PubGroupMember:
+      type: object
+      required: [user_id, username, display_name, role, manual, idp, added_at]
+      properties:
+        user_id: {type: string, format: uuid}
+        username: {type: string}
+        display_name: {type: string}
+        role: {type: string, enum: [owner, maintainer, member]}
+        manual: {type: boolean}
+        idp: {type: boolean}
+        added_at: {type: string, format: date-time}
+    PubFolderACL:
+      type: object
+      required: [subject_kind, level]
+      properties:
+        subject_kind: {type: string, enum: [user, group, org]}
+        subject_id: {type: string, format: uuid, description: Required for user and group; absent for org.}
+        level: {type: string, enum: [read, write]}
+    PubFolderRule:
+      type: object
+      required: [id, prefix, level, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        prefix: {type: string}
+        level: {type: string, enum: [read, write], description: The caller's level on the folder.}
+        created_at: {type: string, format: date-time}
+        acl:
+          type: array
+          description: Only for callers with folder.manage.
+          items: {$ref: '#/components/schemas/PubFolderACL'}
+    PubFolderRuleSaved:
+      type: object
+      required: [id, prefix, rekeyed]
+      properties:
+        id: {type: string, format: uuid}
+        prefix: {type: string, description: The normalised prefix.}
+        rekeyed: {type: integer, minimum: 0}

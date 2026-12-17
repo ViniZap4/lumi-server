@@ -91,6 +91,10 @@ type Service struct {
 
 	linkMu sync.Mutex
 	links  map[string]pendingLink
+
+	// ex is the token exchange (exchange.go); nil while
+	// LUMI_TOKEN_EXCHANGE is not on.
+	ex *exchangeState
 }
 
 // NewService builds the service.
@@ -533,6 +537,7 @@ func (s *Service) identify(ctx context.Context, p ProviderRow, code, verifier, n
 		Issuer: str("iss"), Subject: str("sub"), Email: str("email"),
 		EmailVerified: claims["email_verified"], XmsEdov: claims["xms_edov"],
 		Name: str("name"), UsernameClaim: str(uc),
+		TID: str("tid"), OID: str("oid"),
 	}
 	id.AMR = amrClaim(claims["amr"])
 	gc := p.groupsClaim()
@@ -653,6 +658,9 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 	switch out.Outcome {
 	case "login":
 		uid := uuid.MustParse(out.User)
+		if e := s.checkStableSubject(ctx, p, existing, id); e != nil {
+			return refuse(e.Code, e.Reason)
+		}
 		_ = s.store.TouchIdentity(ctx, existing.ID)
 		if err := s.syncGroups(ctx, p, uid, id, mappings); err != nil {
 			return "", err
@@ -697,6 +705,11 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 				return refuse(e.Code, e.Code)
 			}
 			return "", err
+		}
+		if row, err := s.store.FindIdentity(ctx, id.Issuer, id.Subject); err == nil {
+			if e := s.checkStableSubject(ctx, p, row, id); e != nil {
+				return refuse(e.Code, e.Reason)
+			}
 		}
 		if err := s.syncGroups(ctx, p, uid, id, mappings); err != nil {
 			return "", err
@@ -960,8 +973,12 @@ func (s *Service) Unlink(ctx context.Context, user, id uuid.UUID, ip string) err
 	if !pw && n <= 1 {
 		return fail(http.StatusConflict, "last_sign_in_method")
 	}
+	prov := s.identityProvider(ctx, user, id)
 	if err := s.store.DeleteIdentity(ctx, user, id); err != nil {
 		return err
+	}
+	if prov != uuid.Nil {
+		s.endIdentityExchange(ctx, user, prov)
 	}
 	s.record(ctx, &user, ActionUnlink, map[string]any{"identity": id.String()}, ip)
 	return nil
@@ -998,4 +1015,19 @@ func (s *Service) CompleteLink(ctx context.Context, sess domain.Session, code, v
 	uid := l.UserID
 	s.record(ctx, &uid, ActionLink, map[string]any{"provider": p.Slug, "subject": last4(l.Subject)}, ip)
 	return nil
+}
+
+// identityProvider is the provider of one of user's identities (Nil when
+// unknown).
+func (s *Service) identityProvider(ctx context.Context, user, id uuid.UUID) uuid.UUID {
+	rows, err := s.store.IdentitiesOfUser(ctx, user)
+	if err != nil {
+		return uuid.Nil
+	}
+	for _, r := range rows {
+		if r.ID == id {
+			return r.ProviderID
+		}
+	}
+	return uuid.Nil
 }

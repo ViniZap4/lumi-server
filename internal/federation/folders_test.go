@@ -134,3 +134,51 @@ func TestPublish_RestrictedNeverPublished(t *testing.T) {
 		t.Fatal("restricted note crossed a publish link")
 	}
 }
+
+// §14.5 / T23: a mirror resuming from its home seq (§A7.2) gets the
+// change log, not the manifest. A restricted note changed while the
+// mirror was away must not reach it there either: no announce, no
+// frontmatter, no path or title; at most a delete of a copy it may hold.
+func TestFed_MirrorResumeNeverAnnouncesRestricted(t *testing.T) {
+	vaultID := uuid.New()
+	home, mirror := newRelaySide(t), newRelaySide(t)
+	hooks := &mirrorHooks{}
+	hooks.install(home, mirror)
+	withRules(home, "RH/")
+	log := newChangeLog(home.notes)
+	home.links.deps.Changes = log.changes
+	home.links.deps.Head = func(context.Context, uuid.UUID) (int64, error) { return log.headSeq(), nil }
+	home.seedEpoch(t, vaultID, "pub", "PUBLIC-BODY", "e-pub")
+	log.touch("pub")
+	stop, _, _ := mirrorLink(t, home, mirror, vaultID)
+	waitFor(t, "initial backfill", func() bool { acked, _, _, _ := hooks.snapshot(); return acked == 1 })
+	stop()
+
+	// While the mirror is away: a restricted note is created, and a
+	// public one is moved into the folder.
+	home.seedNote(t, vaultID, "nsec", "RH/Salarios.md", "Salarios", "SECRET-BODY")
+	log.touch("nsec")
+	n, _ := home.notes.Get(context.Background(), vaultID, "pub")
+	n.Path, n.Title = "RH/Demitidos.md", "Demitidos"
+	_ = home.notes.Upsert(context.Background(), n)
+	log.touch("pub")
+
+	_, spy, _, _ := resumeLink(t, home, mirror, vaultID, 1, nil)
+	waitFor(t, "resume delivered", func() bool { return spy.count(frameChangesEnd) >= 1 })
+	time.Sleep(150 * time.Millisecond)
+	for _, needle := range []string{"SECRET", "RH/", "Salarios", "Demitidos"} {
+		if spy.contains(needle) {
+			t.Fatalf("%q crossed the mirror link on resume", needle)
+		}
+	}
+	// Only a delete may name a restricted note's (opaque) id.
+	for _, f := range spy.decoded(t) {
+		if f.Type != frameNoteDelete && (f.NoteID == "nsec" || f.Note.ID == "nsec") {
+			t.Fatalf("restricted note in a %s frame", frameKind(f.Type))
+		}
+	}
+	if hasNote(mirror, vaultID, "nsec") {
+		t.Fatal("restricted note reached the mirror")
+	}
+	waitFor(t, "moved-in copy deleted on the mirror", func() bool { return !hasNote(mirror, vaultID, "pub") })
+}

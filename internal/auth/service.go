@@ -548,8 +548,8 @@ func (s *Service) validate(ctx context.Context, token string) (domain.Session, d
 		return domain.Session{}, domain.User{}, domain.ErrTokenExpired
 	}
 	newExpiry := capExpiry(now.Add(s.cfg.SessionTTL), sess.RootExpiresAt)
-	if sess.Restricted != "" {
-		newExpiry = sess.ExpiresAt // enrolment-only: never slides
+	if sess.Restricted != "" || sess.IsExchange() {
+		newExpiry = sess.ExpiresAt // enrolment-only and exchange: never slide
 	}
 	if err := s.sessions.TouchSession(ctx, token, now, newExpiry); err == nil {
 		sess.LastUsedAt = now
@@ -613,6 +613,21 @@ type Lineage struct {
 	// RootAuthenticatedAt is inherited by derived sessions (ParentRef
 	// set); a root session (password or SSO login) is stamped now.
 	RootAuthenticatedAt *time.Time
+	// ExchangeClientID marks a token-exchange session (§9.12.5): client
+	// must be domain.ClientExchange, RootExpiresAt is its fixed expiry,
+	// and root_authenticated_at stays NULL (never fresh).
+	ExchangeClientID *uuid.UUID
+	// ExchangeKid is the client key that authenticated the exchange: the
+	// insert re-checks it (with the client and provider enabled) under a
+	// row lock, so a revocation in flight never leaves a live session.
+	ExchangeKid string
+}
+
+// ExchangeSessionStore inserts an exchange session only while its
+// client is enabled, still holds kid, and its provider is enabled;
+// domain.ErrExchangeRevoked otherwise (*pg.SessionStore).
+type ExchangeSessionStore interface {
+	CreateExchangeSession(ctx context.Context, s domain.Session, kid string) error
 }
 
 // LineageFrom is the lineage a session derived from parent inherits:
@@ -637,7 +652,7 @@ const FreshAuthWindow = 5 * time.Minute
 // sessions) or stepped up within FreshAuthWindow. CreatedAt never
 // counts: redeeming a device link mints a new session, not a new proof.
 func FreshlyAuthenticated(sess domain.Session, now time.Time) bool {
-	if sess.Restricted != "" {
+	if sess.Restricted != "" || sess.IsExchange() {
 		return false
 	}
 	if t := sess.RootAuthenticatedAt; t != nil {
@@ -678,8 +693,21 @@ func (s *Service) IssueSessionWithLineage(ctx context.Context, userID uuid.UUID,
 		Restricted:     lin.Restricted,
 
 		RootAuthenticatedAt: lin.RootAuthenticatedAt,
+		ExchangeClientID:    lin.ExchangeClientID,
 	}
-	if lin.ParentRef == "" && lin.RootAuthenticatedAt == nil {
+	// A token-exchange session proves neither when the person
+	// authenticated nor that they are present (§9.12.5): it is never
+	// stamped, never derived, and lives until its fixed expiry.
+	if (lin.ExchangeClientID != nil) != (client == domain.ClientExchange) {
+		return domain.Session{}, fmt.Errorf("auth: exchange lineage: %w", domain.ErrValidation)
+	}
+	if lin.ExchangeClientID != nil {
+		if lin.RootExpiresAt == nil || lin.ParentRef != "" || lin.Restricted != "" {
+			return domain.Session{}, fmt.Errorf("auth: exchange lineage: %w", domain.ErrValidation)
+		}
+		sess.RootAuthenticatedAt = nil
+		sess.ExpiresAt = *lin.RootExpiresAt
+	} else if lin.ParentRef == "" && lin.RootAuthenticatedAt == nil {
 		t := now
 		sess.RootAuthenticatedAt = &t
 	}
@@ -694,6 +722,16 @@ func (s *Service) IssueSessionWithLineage(ctx context.Context, userID uuid.UUID,
 	}
 	if !sess.ExpiresAt.After(now) {
 		return domain.Session{}, fmt.Errorf("auth: parent session already expired: %w", domain.ErrTokenExpired)
+	}
+	if lin.ExchangeClientID != nil {
+		es, ok := s.sessions.(ExchangeSessionStore)
+		if !ok || lin.ExchangeKid == "" {
+			return domain.Session{}, fmt.Errorf("auth: exchange sessions need a guarded store: %w", domain.ErrExchangeRevoked)
+		}
+		if err := es.CreateExchangeSession(ctx, sess, lin.ExchangeKid); err != nil {
+			return domain.Session{}, fmt.Errorf("auth: persist exchange session: %w", err)
+		}
+		return sess, nil
 	}
 	if err := s.sessions.CreateSession(ctx, sess); err != nil {
 		return domain.Session{}, fmt.Errorf("auth: persist session: %w", err)

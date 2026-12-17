@@ -183,6 +183,7 @@ func (h *harness) do(t *testing.T, method, path, token, body string, hdr ...stri
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
+	recordSample(method, path, res.StatusCode, res.Header.Get("Content-Type"), b)
 	return resp{status: res.StatusCode, header: res.Header, body: string(b)}
 }
 

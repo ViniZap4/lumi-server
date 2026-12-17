@@ -149,11 +149,11 @@ RETURNING state_hash, provider_id, audience, nonce, pkce_verifier_enc, browser_b
 	return st, nil
 }
 
-const identityCols = `id, user_id, provider_id, issuer, subject, linked_at, confirmed_at, last_login_at`
+const identityCols = `id, user_id, provider_id, issuer, subject, linked_at, confirmed_at, last_login_at, COALESCE(stable_subject, '')`
 
 func scanIdentity(row pgx.Row) (sso.IdentityRow, error) {
 	var r sso.IdentityRow
-	err := row.Scan(&r.ID, &r.UserID, &r.ProviderID, &r.Issuer, &r.Subject, &r.LinkedAt, &r.ConfirmedAt, &r.LastLoginAt)
+	err := row.Scan(&r.ID, &r.UserID, &r.ProviderID, &r.Issuer, &r.Subject, &r.LinkedAt, &r.ConfirmedAt, &r.LastLoginAt, &r.StableSubject)
 	return r, errMap(err)
 }
 

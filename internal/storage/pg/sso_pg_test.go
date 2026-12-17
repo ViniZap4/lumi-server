@@ -28,15 +28,16 @@ import (
 // ssoEnv is one fake IdP, one provider and the services around it, on
 // the test database (docs/SPEC-ENTERPRISE.md §9.9).
 type ssoEnv struct {
-	ctx   context.Context
-	pool  *pgxpool.Pool
-	store *SSOStore
-	auth  *auth.Service
-	svc   *sso.Service
-	idp   *ssotest.FakeIdP
-	logs  *bytes.Buffer
-	prov  sso.ProviderView
-	users *UserStore
+	ctx     context.Context
+	pool    *pgxpool.Pool
+	store   *SSOStore
+	auth    *auth.Service
+	svc     *sso.Service
+	idp     *ssotest.FakeIdP
+	logs    *bytes.Buffer
+	prov    sso.ProviderView
+	users   *UserStore
+	secrets *sso.Secrets
 }
 
 func ssoPool(t *testing.T) *pgxpool.Pool {
@@ -101,7 +102,7 @@ func newSSOEnv(t *testing.T, kind string, cfg sso.Config) *ssoEnv {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM identity_providers WHERE id = $1`, p.ID)
 		_, _ = pool.Exec(context.Background(), `DELETE FROM server_settings`)
 	})
-	return &ssoEnv{ctx: ctx, pool: pool, store: store, auth: authSvc, svc: svc, idp: idp, logs: logs, prov: p, users: users}
+	return &ssoEnv{ctx: ctx, pool: pool, store: store, auth: authSvc, svc: svc, idp: idp, logs: logs, prov: p, users: users, secrets: secrets}
 }
 
 func ptr(s string) *string { return &s }

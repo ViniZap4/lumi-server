@@ -13,6 +13,15 @@ Contrato entre o `lumi-server` e um futuro painel de administração. Espelha os
 - Datas em RFC 3339 UTC (como o resto da API do lumi); `null` quando não há.
 - Corpo JSON estrito: `Content-Type: application/json`, campos desconhecidos e dados depois do objeto são recusados com `400`.
 
+## Estabilidade e contrato OpenAPI
+- Descrição legível por máquina: `docs/openapi/admin-v1.yaml` (OpenAPI 3.1). Cobre todas as rotas de `/admin/v1`, o `GET /admin/healthz` e as rotas públicas de organização, grupos, concessões e pastas restritas que um cliente de administração usa com sessão de usuário (`/api/org…`, `/api/groups…`, `/api/me/groups`, `/api/vaults/{vault}/grants…`, `/api/vaults/{vault}/folders…`, `/api/auth/step-up`). Para cada rota: autenticação, corpo, resposta, todos os códigos de erro (`{"error": "<código>"}`) e o step-up (`428 step_up_required`, marcado com `x-lumi-step-up`).
+- Dois testes mantêm o arquivo honesto: `internal/admin/openapi_drift_test.go` percorre a tabela de rotas do Fiber e reprova rota registrada que falta no arquivo ou rota documentada que não está registrada; `internal/admin/openapi_samples_test.go` valida contra o esquema toda resposta que os testes de handler do pacote recebem (status não documentado ou corpo fora do esquema reprova).
+- `/admin/v1` é estável dentro da v1. Dentro dela só entram mudanças aditivas: rotas novas, campos opcionais novos no corpo de entrada, campos novos nas respostas, códigos de erro novos num status já documentado. Clientes devem ignorar campos que não conhecem e tratar um código desconhecido pelo status.
+- Nunca dentro da v1: remover ou renomear rota, campo ou código de erro; mudar o tipo ou o significado de um campo; tornar obrigatório um campo opcional; trocar o status de uma resposta documentada.
+- Remoção ou mudança incompatível só numa `/admin/v2`, e a rota ou o campo antigo precisa levar o cabeçalho `Deprecation` (com `Sunset` quando houver data) por pelo menos uma release antes de sair, com aviso nas notas da release.
+- Toda mudança de contrato atualiza `docs/openapi/admin-v1.yaml` no mesmo commit. Uma correção que alinha o código ao contrato documentado não conta como quebra.
+- As rotas públicas documentadas no mesmo arquivo seguem a mesma regra.
+
 ## Tokens
 - `lpa_` + 32 bytes aleatórios em base64url (47 caracteres); o banco guarda só o SHA-256 (`admin_tokens.token_hash`).
 - Criados só no terminal: `lumi-server token create <nome> [--ttl 30d]` imprime o token uma única vez, sozinho no stdout (`TOKEN=$(lumi-server token create painel)`). `token list` e `token revoke <id>` completam. A API lista e revoga, mas nunca cria: um token vazado não se perpetua.
@@ -37,7 +46,7 @@ Todas sob `/admin/v1`.
 |---|---|---|
 | `GET /status` | — | `{"version", "schema_version", "schema_dirty", "pending_migrations", "users", "sessions", "vaults", "notes", "federations", "feed_connections", "ws_connections", "started_at", "db_latency_ms", "users_disabled", "users_locked", "crdt_bytes", "logins_24h", "login_failures_24h", "invites_active", "go_version", "token": {"id", "name", "expires_at"}}` |
 | `GET /users?q={texto}&state=active\|disabled\|locked&server_admin=true` | — | página de usuários por `username`; `q` filtra por trecho do nome de usuário ou de exibição, sem diferenciar maiúsculas; `server_admin=true` deixa só os administradores |
-| `GET /users/{id}` | — | um usuário, com `"owned_vault_ids": [...]` |
+| `GET /users/{id}` | — | um usuário, com `"owned_vault_ids": [...]` (sempre presente; `[]` quando não possui livro) |
 | `POST /users` | `{"username", "password", "display_name"?}` | `201` usuário |
 | `POST /users/{id}/password` | `{"password"}` | `204`; zera falhas e bloqueio e encerra todas as sessões do usuário |
 | `POST /users/{id}/disable` | — | `204`; encerra as sessões; idempotente |
@@ -90,11 +99,11 @@ Contrato: `docs/SPEC-ENTERPRISE.md` (§3–§7, §15.1, §16.1). Sem organizaç�
 | `DELETE /groups/{id}/members/{user}` | — | `204`; livros de grupo que a pessoa possuía passam ao dono mais antigo do grupo (`vault.owner_auto_transfer`) |
 | `GET /users/{id}/groups` | — | grupos da conta, com papel e origem |
 | `GET /vaults/{id}/grants` | — | concessões do livro (`subject_kind` `group` ou `org`, papel, `no_inherit`) |
-| `PUT /vaults/{id}/grants` | `{"subject_kind", "subject_id"?, "role_id", "no_inherit"?}` | `200`/`201` concessão; livro pessoal `409 book_kind`; livro federado `409 federated_book` |
+| `PUT /vaults/{id}/grants` | `{"subject_kind", "subject_id"?, "role_id", "no_inherit"?}` | `200`/`201` concessão; livro pessoal `409 book_kind`; livro federado `409 federated`; espelho `403 mirror_read_only` |
 | `DELETE /vaults/{id}/grants/{grant}` | — | `204` |
 | `POST /vaults/{id}/self-add` | `{"role"}` ou `{"role_id"}` | `204`; só com sessão `lps_` (é preciso uma pessoa); só livros de grupo ou da organização (`409 book_kind`); auditado (`org.self_add`) e avisado aos administradores do livro |
-| `PATCH /vaults/{id}` | `{"kind"?, "group_id"?, "read_only"?, "archived"?}` | o livro; troca de tipo segue §5.4 (para `personal` nunca daqui) |
-| `GET /access/matrix?user=\|group=\|vault=` | — | `{"items": [{"user_id", "vault_id", "level", "via", "ceilings"}]}`; exatamente um filtro |
+| `PATCH /vaults/{id}` | `{"kind"?, "group_id"?, "read_only"?, "grant_role"?}` | o livro; troca de tipo segue §5.4 (para `personal` nunca daqui); `grant_role` é o papel semente da concessão ao grupo criada com a troca para livro de grupo; arquivar não é feito por aqui |
+| `GET /access/matrix?user=\|group=\|vault=` | — | `{"items": [{"user", "vault", "level", "via", "ceilings"}]}` (`user` e `vault` são ids); exatamente um filtro |
 
 - Livro pessoal: `GET /vaults/{id}` mostra só metadados (tipo, dono, contagens zeradas de membros, concessões e federação) e `GET /vaults/{id}/members` lista só o dono. Notas, títulos e caminhos nunca aparecem.
 - Cofre (com organização): ganha `"kind"`, `"group": {"id", "slug", "name"} | null` e `"read_only"`.
@@ -145,7 +154,7 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §16.2 e §16.3, SPEC-ADMIN §2.6.
 - Usuário e senha seguem as regras do cadastro: nome com 3 a 32 de `[a-z0-9_-]`, em minúsculas, sem separador nas pontas; senha com 8 a 72 bytes, não só dígitos, e só letras exige 10. `display_name` até 80 caracteres. Nenhum consentimento é registrado em nome do usuário.
 - Bloqueio: depois de 10 senhas erradas seguidas numa conta existente, o login é recusado por 2^(n−10) s, até 15 min. Conta desativada recebe no login a mesma resposta de senha errada (`401 invalid_credentials`), e toda sessão de conta desativada deixa de valer. Conta bloqueada: com a senha certa, `POST /api/auth/login` responde `423 {"error":"account_locked","retry_after":N}` com `Retry-After` (sem sessão); com a senha errada, continua `401 invalid_credentials`, sem revelar o bloqueio nem contar a tentativa.
 - Apagamento (`DELETE /users/{id}`): o mesmo fluxo do `DELETE /api/users/me`. Quem é dono de cofres é recusado com `409 {"error":"sole_admin_vaults","vault_ids":[...]}`, sem nada apagado nem auditado, a menos que `delete_owned_vaults=true` (os cofres e diretórios vão junto). Cofres em que só é membro continuam sem ele; as linhas de auditoria dele são anonimizadas (`user_id`, `ip`, `user_agent` nulos; `username` vira `<redacted>`); as sessões e streams do feed são encerrados; os servidores seguidores recebem o novo estado de controle.
-- Erros no formato da API pública, `{"error": código, "detail"?}`: `400 validation_failed` (com `"field"` e `"detail"`), `401 unauthorized`, `404 not_found`, `409 conflict` (ex.: nome de usuário em uso, federação já revogada; `detail` diz o motivo), `409 sole_admin_vaults`, `413 payload_too_large`, `429 rate_limited`, `500 internal`.
+- Erros no formato da API pública, `{"error": código, "detail"?}`: `400 validation_failed` (com `"field"` e `"detail"`), `401 unauthorized`, `403 mirror_read_only` (escrita num livro espelho), `404 not_found`, `409 conflict` (ex.: nome de usuário em uso, federação já revogada; `detail` diz o motivo), `409 sole_admin_vaults`, `413 payload_too_large`, `429 rate_limited`, `500 internal`. Exceções mantidas por compatibilidade (o OpenAPI as documenta): `POST /federations/{id}/resync` responde `400 invalid_body` a um corpo malformado; as rotas de provedores SSO leem o corpo sem rigor e recusam entrada com `422 invalid`.
 
 ## Auditoria
 - Toda ação que muda algo grava uma linha em `audit_log` e uma entrada no log do servidor (`component=admin`) com o token usado (id e nome, nunca o valor), o alvo e o IP.

@@ -305,7 +305,12 @@ func (h *Handlers) put(c *fiber.Ctx) error {
 	if !v.CanWrite(prefix) {
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "folder_denied"})
 	}
-	acl, code := h.parseACL(ctx, vaultID, req.ACL)
+	acl, code, err := h.parseACL(ctx, vaultID, req.ACL)
+	if err != nil {
+		// A failed snapshot or user lookup is the server's fault, never
+		// a 422 (LUMI-346).
+		return h.internal(c, "folders.put.acl", err)
+	}
 	if code != "" {
 		status := http.StatusUnprocessableEntity
 		if code == "rule_lockout" {
@@ -348,33 +353,34 @@ func (h *Handlers) put(c *fiber.Ctx) error {
 	return c.Status(status).JSON(fiber.Map{"id": id.String(), "prefix": prefix, "rekeyed": rekeyed})
 }
 
-// parseACL validates the allow-list and the anti lock-out (§8.2).
-func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDTO) ([]ACL, string) {
+// parseACL validates the allow-list and the anti lock-out (§8.2). A
+// refusal is a wire code; err is an internal failure (500).
+func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDTO) ([]ACL, string, error) {
 	if len(rows) == 0 || len(rows) > MaxACLRows {
-		return nil, "invalid_acl"
+		return nil, "invalid_acl", nil
 	}
 	snap, err := h.svc.acc.Snapshot(ctx)
 	if err != nil {
-		return nil, "internal"
+		return nil, "", err
 	}
 	var out []ACL
 	writers := map[uuid.UUID]bool{}
 	for _, r := range rows {
 		l, ok := ParseLevel(r.Level)
 		if !ok {
-			return nil, "invalid_acl"
+			return nil, "invalid_acl", nil
 		}
 		a := ACL{SubjectKind: r.SubjectKind, Level: l}
 		switch r.SubjectKind {
 		case SubjectUser, SubjectGroup:
 			id, err := uuid.Parse(r.SubjectID)
 			if err != nil {
-				return nil, "invalid_acl"
+				return nil, "invalid_acl", nil
 			}
 			a.SubjectID = &id
 			if r.SubjectKind == SubjectGroup {
 				if snap == nil || !snap.Exists || snap.Groups[id] == nil {
-					return nil, "group_not_found"
+					return nil, "group_not_found", nil
 				}
 				if l == Write {
 					for u := range snap.UsersInSubtree(id) {
@@ -386,7 +392,7 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 			}
 		case SubjectOrg:
 			if snap == nil || !snap.Exists {
-				return nil, "org_required"
+				return nil, "org_required", nil
 			}
 			if l == Write {
 				for u := range snap.OrgRoles {
@@ -397,7 +403,7 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 			}
 		default:
 			// remote_user / remote_group are reserved for E6.
-			return nil, "invalid_acl"
+			return nil, "invalid_acl", nil
 		}
 		out = append(out, a)
 	}
@@ -407,12 +413,12 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 	}
 	active, err := h.store.ActiveUsers(ctx, ids)
 	if err != nil {
-		return nil, "internal"
+		return nil, "", err
 	}
 	if len(active) == 0 {
-		return nil, "rule_lockout"
+		return nil, "rule_lockout", nil
 	}
-	return out, ""
+	return out, "", nil
 }
 
 // delete — DELETE /api/vaults/:vault/folders/:id. A rule the caller

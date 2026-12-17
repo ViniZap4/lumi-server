@@ -149,8 +149,10 @@ func (h *HTTP) App() *fiber.App {
 	v1.Post("/step-up", h.stepUp)
 	v1.Post("/users/:id/mfa/reset", h.resetMFA)
 	h.registerEnterprise(v1)
-	h.registerProviders(v1)
+	// Retention first: its PUT /policies/audit_retention_days must win
+	// over the providers' PUT /policies/:key (Fiber matches in order).
 	h.registerRetention(v1)
+	h.registerProviders(v1)
 	h.registerFolders(v1)
 	// Unknown /admin/v1 paths answer 404 only after authentication, so
 	// the route table is not discoverable without a token.
@@ -318,6 +320,10 @@ func (h *HTTP) fail(c *fiber.Ctx, err error) error {
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "sole_admin_vaults", "vault_ids": sole.VaultIDs})
 	}
 	switch {
+	case errors.Is(err, domain.ErrMirrorReadOnly):
+		// Same answer as the public API (capguard): a mirror book takes no
+		// writes.
+		return errorJSON(c, fiber.StatusForbidden, "mirror_read_only", "")
 	case errors.Is(err, domain.ErrNotFound):
 		return errorJSON(c, fiber.StatusNotFound, "not_found", "")
 	case errors.Is(err, domain.ErrConflict):
@@ -505,21 +511,35 @@ func tsPtr(t *time.Time) *string {
 }
 
 type UserJSON struct {
-	ID            uuid.UUID   `json:"id"`
-	Username      string      `json:"username"`
-	DisplayName   string      `json:"display_name"`
-	State         string      `json:"state"`
-	DisabledAt    *string     `json:"disabled_at"`
-	FailedLogins  int         `json:"failed_logins"`
-	LockedUntil   *string     `json:"locked_until"`
-	Sessions      int         `json:"sessions"`
-	OwnedVaults   int         `json:"owned_vaults"`
-	Vaults        int         `json:"vaults"`
-	CreatedAt     string      `json:"created_at"`
-	LastLoginAt   *string     `json:"last_login_at"`
-	LastSeenAt    *string     `json:"last_seen_at"`
-	ServerAdmin   bool        `json:"server_admin"`
-	OwnedVaultIDs []uuid.UUID `json:"owned_vault_ids,omitempty"`
+	ID           uuid.UUID `json:"id"`
+	Username     string    `json:"username"`
+	DisplayName  string    `json:"display_name"`
+	State        string    `json:"state"`
+	DisabledAt   *string   `json:"disabled_at"`
+	FailedLogins int       `json:"failed_logins"`
+	LockedUntil  *string   `json:"locked_until"`
+	Sessions     int       `json:"sessions"`
+	OwnedVaults  int       `json:"owned_vaults"`
+	Vaults       int       `json:"vaults"`
+	CreatedAt    string    `json:"created_at"`
+	LastLoginAt  *string   `json:"last_login_at"`
+	LastSeenAt   *string   `json:"last_seen_at"`
+	ServerAdmin  bool      `json:"server_admin"`
+}
+
+// UserDetailJSON is one user (GET /users/{id}, `user show --json`):
+// owned_vault_ids is always present, [] when the user owns no book.
+type UserDetailJSON struct {
+	UserJSON
+	OwnedVaultIDs []uuid.UUID `json:"owned_vault_ids"`
+}
+
+// ToUserDetailJSON renders one user with the ids of the books they own.
+func ToUserDetailJSON(now time.Time, u User, owned []uuid.UUID) UserDetailJSON {
+	if owned == nil {
+		owned = []uuid.UUID{}
+	}
+	return UserDetailJSON{UserJSON: ToUserJSON(now)(u), OwnedVaultIDs: owned}
 }
 
 func ToUserJSON(now time.Time) func(User) UserJSON {
@@ -863,16 +883,11 @@ func (h *HTTP) getUser(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	out := ToUserJSON(time.Now())(u)
 	owned, err := h.Service.Store.OwnedVaultIDs(c.UserContext(), id)
 	if err != nil {
 		return h.fail(c, err)
 	}
-	out.OwnedVaultIDs = owned
-	if out.OwnedVaultIDs == nil {
-		out.OwnedVaultIDs = []uuid.UUID{}
-	}
-	return c.JSON(out)
+	return c.JSON(ToUserDetailJSON(time.Now(), u, owned))
 }
 
 type createUserReq struct {

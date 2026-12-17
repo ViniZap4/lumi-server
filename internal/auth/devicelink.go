@@ -154,6 +154,11 @@ func (s *Service) IssueDeviceLink(ctx context.Context, sess domain.Session, chal
 	if s.links == nil {
 		return "", time.Time{}, ErrDeviceLinksDisabled
 	}
+	// An exchange session never launders its lineage into a web/apple
+	// session (§9.12.5); the route allow-list refuses it first.
+	if sess.IsExchange() {
+		return "", time.Time{}, fmt.Errorf("auth: exchange session: %w", domain.ErrForbidden)
+	}
 	challenge = strings.TrimSpace(challenge)
 	if len(challenge) != challengeLen || !isBase64URL(challenge) {
 		return "", time.Time{}, fmt.Errorf("auth: challenge must be base64url SHA-256: %w", domain.ErrValidation)
