@@ -236,10 +236,11 @@ type memNoteRepo struct {
 	mu    sync.Mutex
 	rows  map[string]domain.Note
 	tombs map[string]string // key -> epoch of the latest tombstone
+	paths map[string]string // key -> path of the latest tombstone
 }
 
 func newMemNoteRepo() *memNoteRepo {
-	return &memNoteRepo{rows: map[string]domain.Note{}, tombs: map[string]string{}}
+	return &memNoteRepo{rows: map[string]domain.Note{}, tombs: map[string]string{}, paths: map[string]string{}}
 }
 
 func (m *memNoteRepo) lastTombstone(_ context.Context, vaultID uuid.UUID, id string) (string, bool, error) {
@@ -276,6 +277,7 @@ func (m *memNoteRepo) delete(vaultID uuid.UUID, id string) error {
 	}
 	delete(m.rows, k)
 	m.tombs[k] = n.CRDTEpoch
+	m.paths[k] = n.Path
 	return nil
 }
 
@@ -394,6 +396,12 @@ func newRelaySide(t *testing.T) *relaySide {
 			return side.caps
 		},
 		Tombstone: side.notes.lastTombstone,
+		TombstonePath: func(_ context.Context, v uuid.UUID, id string) (string, bool) {
+			side.notes.mu.Lock()
+			defer side.notes.mu.Unlock()
+			p, ok := side.notes.paths[snKey(v, id)]
+			return p, ok
+		},
 		Audit: func(_ context.Context, _ uuid.UUID, action string, payload map[string]any) {
 			side.capsMu.Lock()
 			defer side.capsMu.Unlock()

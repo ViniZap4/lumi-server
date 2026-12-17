@@ -115,6 +115,8 @@ type RelayDeps struct {
 	// of the history it ended (G2). nil disables tombstone-aware
 	// reconciliation.
 	Tombstone TombstoneFunc
+	// TombstonePath reports the path a deleted note had (deletedRestricted).
+	TombstonePath func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, bool)
 	// FolderRules reads a book's restricted folders
 	// (docs/SPEC-ENTERPRISE.md §8, §14.5). Until E6 a note under any rule
 	// crosses no link, and home drops follower frames touching one. nil =
@@ -385,6 +387,9 @@ func (l *Links) meta2Frame(vaultID uuid.UUID, m NoteMeta) []byte {
 // NoteDeleted is the notes.Service notifier for local deletions: propagate
 // to every link on the vault.
 func (l *Links) NoteDeleted(vaultID uuid.UUID, noteID string) {
+	if l.deletedRestricted(vaultID, noteID) {
+		return
+	}
 	l.fanDelete(vaultID, noteID, nil)
 }
 
@@ -431,6 +436,22 @@ func (l *Links) PushControl(vaultID uuid.UUID, state, sig []byte) {
 			s.send(frame)
 		}
 	}
+}
+
+// deletedRestricted reports whether a deleted note was under a restricted
+// folder: it never crossed a link, so its delete must not either
+// (§8.6/§8.7: its id is told to no peer). With rules and a path that
+// cannot be read, it answers true (a missed delete is reconciled on the
+// next opening, G2; a leaked id is not recoverable).
+func (l *Links) deletedRestricted(vaultID uuid.UUID, noteID string) bool {
+	if len(l.rules(vaultID)) == 0 {
+		return false
+	}
+	path, ok := "", false
+	if l.deps.TombstonePath != nil {
+		path, ok = l.deps.TombstonePath(l.rootCtx, vaultID, noteID)
+	}
+	return !ok || l.restrictedPath(vaultID, path)
 }
 
 func (l *Links) fanDelete(vaultID uuid.UUID, noteID string, except *Session) {
@@ -924,7 +945,9 @@ func (s *Session) handleFrame(f Frame) error {
 			return err
 		}
 		// Relay onward to the vault's other links, skipping the source.
-		s.links.fanDelete(s.vaultID, f.NoteID, s)
+		if !s.links.deletedRestricted(s.vaultID, f.NoteID) {
+			s.links.fanDelete(s.vaultID, f.NoteID, s)
+		}
 		return nil
 
 	case frameNoteMove:

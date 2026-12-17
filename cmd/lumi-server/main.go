@@ -782,7 +782,8 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		PeerCaps: federationSvc.PeerCapabilities,
 		Audit:    federationSvc.RecordRelayAudit,
 		// G2: tombstone-aware manifest reconciliation.
-		Tombstone: noteStore.LastTombstone,
+		Tombstone:     noteStore.LastTombstone,
+		TombstonePath: noteStore.LastTombstonePath,
 		// Until E6 restricted notes cross no link (§14.5).
 		FolderRules: folderSvc.Rules,
 		// G1: frontmatter (tags, created_at, …) over frameNoteMeta2.

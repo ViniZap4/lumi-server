@@ -182,3 +182,29 @@ func TestFed_MirrorResumeNeverAnnouncesRestricted(t *testing.T) {
 	}
 	waitFor(t, "moved-in copy deleted on the mirror", func() bool { return !hasNote(mirror, vaultID, "pub") })
 }
+
+// §8.6/§8.7: deleting a restricted note at home tells no peer its id
+// (none ever held it); a public note's delete still travels.
+func TestFed_E5RestrictedDeleteNeverOnAnyLink(t *testing.T) {
+	ctx := context.Background()
+	vaultID := uuid.New()
+	home, follower := newRelaySide(t), newRelaySide(t)
+	withRules(home, "RH/")
+	home.seedNote(t, vaultID, "pub", "pub.md", "Pub", "PUBLIC-BODY")
+	home.seedNote(t, vaultID, "nsec", "RH/Sec.md", "Sec", "SECRET-BODY")
+	spy, stop := liveLink(t, home, follower, vaultID)
+	defer stop()
+	waitFor(t, "public note on the follower", func() bool { return hasNote(follower, vaultID, "pub") })
+	if err := home.links.deps.Delete(ctx, vaultID, "nsec"); err != nil {
+		t.Fatal(err)
+	}
+	home.links.NoteDeleted(vaultID, "nsec")
+	if err := home.links.deps.Delete(ctx, vaultID, "pub"); err != nil {
+		t.Fatal(err)
+	}
+	home.links.NoteDeleted(vaultID, "pub")
+	waitFor(t, "public delete on the follower", func() bool { return !hasNote(follower, vaultID, "pub") })
+	if spy.contains("nsec") {
+		t.Fatal("a restricted note's id crossed the link in a delete")
+	}
+}

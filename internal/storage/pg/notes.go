@@ -190,6 +190,20 @@ func (s *NoteStore) SetCreatedAt(ctx context.Context, vaultID uuid.UUID, id stri
 	return nil
 }
 
+// LastTombstonePath is the path a note id had when its latest tombstone
+// was written; found is false when there is none (or no path).
+func (s *NoteStore) LastTombstonePath(ctx context.Context, vaultID uuid.UUID, id string) (string, bool) {
+	var path string
+	err := s.pool.QueryRow(ctx, `
+SELECT COALESCE(old_path, '') FROM note_tombstones
+ WHERE vault_id = $1 AND note_id = $2
+ ORDER BY seq DESC LIMIT 1`, vaultID, id).Scan(&path)
+	if err != nil || path == "" {
+		return "", false
+	}
+	return path, true
+}
+
 // LastTombstone reports the most recent tombstone of a note id: the epoch
 // of the CRDT history it ended ("" for tombstones older than migration
 // 0010) and whether one exists at all (pruned ones are gone).
