@@ -1273,7 +1273,7 @@ paths:
     post:
       operationId: pauseWebhook
       tags: [webhooks]
-      summary: Stop sending (fan-out continues; resuming sends what waited). Audited `webhook.admin.pause`.
+      summary: Stop sending and queueing; a resume catches up from the log within the retention. Audited `webhook.admin.pause`.
       x-lumi-step-up: true
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
@@ -1303,7 +1303,7 @@ paths:
     post:
       operationId: disableWebhook
       tags: [webhooks]
-      summary: Disable (reason `admin`); pending deliveries stay for the retention window. Audited `webhook.admin.disable`.
+      summary: Disable (reason `admin`); pending deliveries are dropped. Audited `webhook.admin.disable`.
       x-lumi-step-up: true
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:

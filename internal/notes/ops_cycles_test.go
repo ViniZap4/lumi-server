@@ -142,3 +142,38 @@ func TestCyclePlan_RefusesClosedCycle(t *testing.T) {
 		t.Fatalf("plan into closed: %d %s", r.status, r.raw)
 	}
 }
+
+// cycle.close over a cycle with an issue the caller sees but cannot write
+// (read level on a restricted folder) is refused whole before any write:
+// the cycle stays open and no issue is carried (no partial close).
+func TestCycleClose_ReadOnlyIssueRefusedWhole(t *testing.T) {
+	f, _ := cyclesFixture(t)
+	reader := uuid.New()
+	f.res.set(reader, domain.Role{Name: "Editor", Capabilities: domain.SeedRoles()["Editor"]})
+	f.put("RO/W-3.md", "# x\n", map[string]any{"lumi": "issue", "key": "W-3", "title": "W-3", "type": "task", "status": "todo",
+		"projects": []any{"Projetos/Web.md"}, "cycle": "C/S1.md", "est": 1}, "")
+	uid := reader
+	ro := &folders.Rule{ID: uuid.New(), VaultID: f.vault.ID, Prefix: "RO/", PrefixFold: folders.Fold("RO/"),
+		ACL: []folders.ACL{{SubjectKind: folders.SubjectUser, SubjectID: &uid, Level: folders.Read}}}
+	rh := &folders.Rule{ID: uuid.New(), VaultID: f.vault.ID, Prefix: "RH/", PrefixFold: folders.Fold("RH/"),
+		ACL: []folders.ACL{{SubjectKind: folders.SubjectUser, SubjectID: &uid, Level: folders.Write}}}
+	f.views[reader] = folders.Compile(f.vault.ID, folders.Subject{User: reader}, true, true, []*folders.Rule{ro, rh})
+
+	r := f.do("POST", "/api/vaults/"+f.vault.ID.String()+"/ops",
+		map[string]any{"ops": []any{op("cycle.close", "", map[string]any{"cycle": "C/S1.md", "carry": "backlog"})}},
+		map[string]string{"X-Test-User": reader.String()})
+	if len(r.body.Results) != 1 || r.body.Results[0].Error == nil || r.body.Results[0].Error.Code != "folder_denied" {
+		t.Fatalf("close over a read-only issue: %d %s", r.status, r.raw)
+	}
+	if d := r.body.Results[0].Error.Details; d["applied_steps"] != float64(0) {
+		t.Fatalf("applied steps %v, want 0", d["applied_steps"])
+	}
+	cycle, _ := f.disk(f.notePath("C/S1.md"))
+	if cycle["status"] != "active" {
+		t.Fatalf("the cycle was closed anyway: %v", cycle["status"])
+	}
+	w1, _ := f.disk(f.notePath("I/W-1.md"))
+	if w1["cycle"] != "C/S1.md" || w1["carried"] != nil {
+		t.Fatalf("an issue was carried anyway: %v %v", w1["cycle"], w1["carried"])
+	}
+}

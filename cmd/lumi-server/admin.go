@@ -87,6 +87,8 @@ type adminLive struct {
 	folderRules admin.FolderRuleAdmin
 	trust       admin.TrustAdmin
 	webhooks    admin.WebhooksAdmin
+	// ownerCheck re-checks webhook owners (nil: every book).
+	ownerCheck func(vaultID *uuid.UUID)
 }
 
 // trustAdmin is the admin API's org-trust surface: the federation
@@ -149,16 +151,21 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 	}
 	log := zlog // admin events carry component=admin themselves
 	svc := &admin.Service{
-		Store:         pg.NewAdminStore(pool),
-		Users:         live.users,
-		Vaults:        live.vaults,
-		Federations:   live.federation,
-		Hasher:        live.auth,
-		Login:         live.auth,
-		Passwords:     live.auth,
-		MFA:           live.mfa,
-		Live:          live.broker,
-		Log:           log,
+		Store:       pg.NewAdminStore(pool),
+		Users:       live.users,
+		Vaults:      live.vaults,
+		Federations: live.federation,
+		Hasher:      live.auth,
+		Login:       live.auth,
+		Passwords:   live.auth,
+		MFA:         live.mfa,
+		Live:        live.broker,
+		Log:         log,
+		OnUserDisabled: func(uuid.UUID) {
+			if live.ownerCheck != nil {
+				live.ownerCheck(nil)
+			}
+		},
 		Version:       Version,
 		MigrationsDir: migrationsDir(),
 		Mirrors:       live.federation,

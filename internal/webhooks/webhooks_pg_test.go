@@ -76,6 +76,9 @@ func (f *fakeNotify) Notice(_ uuid.UUID, _ []uuid.UUID, reason string, _ uuid.UU
 // receiver is an https endpoint that answers the challenge, records every
 // delivery and answers events with a chosen status.
 type receiver struct {
+	// hold, when set, makes every event delivery wait for it (a hanging
+	// receiver); pings answer at once
+	hold     chan struct{}
 	mu       sync.Mutex
 	srv      *httptest.Server
 	got      []delivered
@@ -108,6 +111,14 @@ func (r *receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	r.got = append(r.got, delivered{header: req.Header.Clone(), body: b, env: env})
+	if hold := r.hold; hold != nil {
+		r.mu.Unlock()
+		select {
+		case <-hold:
+		case <-req.Context().Done():
+		}
+		r.mu.Lock()
+	}
 	st := r.status
 	if st == 0 {
 		st = 204
@@ -142,6 +153,27 @@ type env struct {
 	vault  domain.Vault
 	box    *secretbox.Box
 	skew   time.Duration
+	hostMu sync.Mutex
+	hosts  map[string]string // host → receiver address
+}
+
+// route serves https://<host> (a *.example.com name) from h.
+func (e *env) route(host string, h http.Handler) *httptest.Server {
+	srv := httptest.NewTLSServer(h)
+	e.t.Cleanup(srv.Close)
+	e.hostMu.Lock()
+	e.hosts[host] = srv.Listener.Addr().String()
+	e.hostMu.Unlock()
+	return srv
+}
+
+// hostIP gives each routed host its own public-looking address.
+func hostIP(host string) netip.Addr {
+	var n byte
+	for _, c := range host {
+		n = n*31 + byte(c)
+	}
+	return netip.AddrFrom4([4]byte{93, 184, 216, 10 + n%200})
 }
 
 var sharedKey = func() []byte {
@@ -192,18 +224,31 @@ func newEnv(t *testing.T) *env {
 	e.svc = webhooks.NewService(e.store, box, e.access, e.rules, pg.NewAuditStore(pool),
 		webhooks.Config{Enabled: true, RefKey: box.Derive("webhook-file-ref")}, zerolog.Nop())
 	e.svc.SetNotifier(e.notify)
-	addr := e.recv.srv.Listener.Addr().String()
+	e.hosts = map[string]string{"example.com": e.recv.srv.Listener.Addr().String()}
 	e.svc.SetSender(&webhooks.Sender{
 		Resolve: func(_ context.Context, host string) ([]netip.Addr, error) {
-			if host != "example.com" {
+			e.hostMu.Lock()
+			_, ok := e.hosts[host]
+			e.hostMu.Unlock()
+			if !ok {
 				return nil, errors.New("no such host")
 			}
-			return []netip.Addr{netip.MustParseAddr("93.184.216.34")}, nil
+			return []netip.Addr{hostIP(host)}, nil
 		},
-		RootCAs:    e.recv.srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
-		DialTarget: func(netip.AddrPort) string { return addr },
+		RootCAs: e.recv.srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
+		DialTarget: func(ap netip.AddrPort) string {
+			e.hostMu.Lock()
+			defer e.hostMu.Unlock()
+			for h, addr := range e.hosts {
+				if hostIP(h) == ap.Addr() {
+					return addr
+				}
+			}
+			return "127.0.0.1:1"
+		},
 	})
 	e.svc.SetClock(func() time.Time { return time.Now().Add(e.skew) })
+	e.svc.SetShutdownGrace(300 * time.Millisecond)
 	return e
 }
 
@@ -237,9 +282,24 @@ func (e *env) round() {
 	if _, err := e.svc.FanOut(e.ctx); err != nil {
 		e.t.Fatal(err)
 	}
-	if _, err := e.svc.SendDue(e.ctx); err != nil {
-		e.t.Fatal(err)
+	e.send()
+}
+
+// send runs claims until nothing is due, waiting for each claim's sends
+// (the dispatcher's loop, made synchronous for the tests).
+func (e *env) send() {
+	e.t.Helper()
+	for i := 0; i < 1000; i++ {
+		n, err := e.svc.SendDue(e.ctx)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		e.svc.Drain()
+		if n == 0 {
+			return
+		}
 	}
+	e.t.Fatal("send never settled")
 }
 
 func (e *env) dueNow(subID uuid.UUID) {
@@ -516,9 +576,7 @@ VALUES ($1, $2, $3, $4, 'note.created', (SELECT COALESCE(MAX(sub_seq), 0) + 1 FR
 			t.Fatal(err)
 		}
 	}
-	if _, err := e.svc.SendDue(e.ctx); err != nil {
-		t.Fatal(err)
-	}
+	e.send()
 	if got := e.recv.deliveries(); len(got) != 0 {
 		t.Fatalf("another book's event was sent: %s", got[0].body)
 	}

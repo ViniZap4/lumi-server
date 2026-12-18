@@ -463,7 +463,7 @@ func (s *NoteStore) pruneNoteTombstones(ctx context.Context, before time.Time) (
 	const q = `
 WITH pruned AS (
   DELETE FROM note_tombstones WHERE deleted_at < $1
-  RETURNING vault_id, seq
+  RETURNING vault_id, seq, note_id, deleted_at
 ), floors AS (
   SELECT vault_id, max(seq) AS floor, count(*) AS n FROM pruned GROUP BY vault_id
 ), raised AS (
@@ -471,6 +471,9 @@ WITH pruned AS (
      SET tombstone_floor = GREATEST(h.tombstone_floor, f.floor)
     FROM floors f
    WHERE h.vault_id = f.vault_id
+), purged AS (
+  -- the note purge of docs/SPEC-EVENTS.md §10 (W4, LGPD)
+  ` + purgeEventsSQL + `
 )
 SELECT COALESCE(sum(n), 0)::BIGINT FROM floors`
 	var n int64
@@ -479,6 +482,34 @@ SELECT COALESCE(sum(n), 0)::BIGINT FROM floors`
 	}
 	return n, nil
 }
+
+// purgeEventsSQL is the note purge of the event log, run with the
+// tombstone purge (the `pruned` CTE: vault_id, note_id, deleted_at): the
+// purged note's own rows are deleted, and it is cut out of the changeset
+// rows that name it. Rows are deleted, never left with a NULL path: the
+// visibility filter cannot place a pathless note.deleted, and a path NULL
+// would let a restricted one through. Only rows up to the tombstone's
+// deletion go: a later note that reused the id keeps its events.
+const purgeEventsSQL = `
+  DELETE FROM book_events e USING pruned p
+   WHERE e.vault_id = p.vault_id AND e.created_at <= p.deleted_at AND e.note_id IS NOT NULL
+     AND (e.note_id = p.note_id OR e.new_note_id = p.note_id)
+  RETURNING e.vault_id
+), cut AS (
+  UPDATE book_events e SET note_ids = c.ids, note_paths = c.paths
+    FROM (
+      SELECT b.vault_id, b.seq,
+             COALESCE(array_agg(u.id ORDER BY u.o) FILTER (WHERE NOT EXISTS (
+               SELECT 1 FROM pruned p WHERE p.vault_id = b.vault_id AND p.note_id = u.id AND b.created_at <= p.deleted_at)), '{}') AS ids,
+             COALESCE(array_agg(u.path ORDER BY u.o) FILTER (WHERE NOT EXISTS (
+               SELECT 1 FROM pruned p WHERE p.vault_id = b.vault_id AND p.note_id = u.id AND b.created_at <= p.deleted_at)), '{}') AS paths
+        FROM book_events b
+        CROSS JOIN LATERAL unnest(b.note_ids, b.note_paths) WITH ORDINALITY AS u(id, path, o)
+       WHERE b.note_id IS NULL AND EXISTS (
+               SELECT 1 FROM pruned p WHERE p.vault_id = b.vault_id AND p.note_id = ANY (b.note_ids) AND b.created_at <= p.deleted_at)
+       GROUP BY b.vault_id, b.seq) c
+   WHERE e.vault_id = c.vault_id AND e.seq = c.seq
+  RETURNING e.vault_id`
 
 func collectNotes(rows pgx.Rows) ([]domain.Note, error) {
 	defer rows.Close()

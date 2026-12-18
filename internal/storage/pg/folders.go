@@ -86,6 +86,12 @@ func (s *FolderStore) SaveRule(ctx context.Context, w folders.RuleWrite) (uuid.U
 		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, actorSetting(w.Actor)); err != nil {
 			return err
 		}
+		// the rules as they were before this write: the event log decides
+		// with them whether an id was visible (SPEC-EVENTS §9)
+		before, err := rulesSnapshotTx(ctx, tx, w.VaultID)
+		if err != nil {
+			return err
+		}
 		fold := folders.Fold(w.Prefix)
 		if id == uuid.Nil {
 			err := tx.QueryRow(ctx, `
@@ -137,7 +143,7 @@ ON CONFLICT DO NOTHING`, id, a.SubjectKind, a.SubjectID, ref, a.Level.String());
 		}
 		if w.Rekey {
 			var err error
-			if rekeyed, err = rekeyUnderTx(ctx, tx, w.VaultID, w.Prefix); err != nil {
+			if rekeyed, err = rekeyUnderTx(ctx, tx, w.VaultID, w.Prefix, before); err != nil {
 				return err
 			}
 		}
@@ -252,8 +258,11 @@ func (s *FolderStore) ActiveUsers(ctx context.Context, ids []uuid.UUID) (map[uui
 func (s *FolderStore) RekeyNote(ctx context.Context, vaultID uuid.UUID, oldID, newID, reason, oldPath string) (int64, error) {
 	var seq int64
 	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var err error
-		seq, err = rekeyTx(ctx, tx, vaultID, oldID, newID, reason, oldPath)
+		before, err := rulesSnapshotTx(ctx, tx, vaultID)
+		if err != nil {
+			return err
+		}
+		seq, err = rekeyTx(ctx, tx, vaultID, oldID, newID, reason, oldPath, before)
 		return err
 	})
 	if err != nil {
@@ -266,7 +275,14 @@ func (s *FolderStore) RekeyNote(ctx context.Context, vaultID uuid.UUID, oldID, n
 }
 
 // rekeyTx is RekeyNote inside a caller's transaction.
-func rekeyTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, oldID, newID, reason, oldPath string) (int64, error) {
+//
+// before are the book's rules as they were when the transaction started:
+// the logged event says whether the old id was visible then. A note whose
+// old path was under a rule already (a move into a nested rule) had an
+// opaque id no outsider ever saw: its event is reason rekeyed_hidden and
+// is never delivered (§14 Q1); otherwise the end of the visible id is
+// sent as rekeyed, opaque or not (a note that left a rule kept its id).
+func rekeyTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, oldID, newID, reason, oldPath string, before []*folders.Rule) (int64, error) {
 	seq, err := bumpHead(ctx, tx, vaultID)
 	if err != nil {
 		return 0, err
@@ -314,13 +330,36 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)`, vaultID, oldID, seq, epoch, reason, cmp.Or
 		// The event log: the old id leaves (SPEC-EVENTS §9, a re-key is
 		// never followed by its opaque new id). path_at is where the note
 		// was visible; the new id is kept for the pull API's insiders.
+		evReason := reason
+		if folders.UnderAny(before, cmp.Or(oldPath, path)) {
+			evReason = domain.ReasonRekeyedHidden
+		}
 		if err := logEventTx(ctx, tx, domain.BookEvent{VaultID: vaultID, Type: domain.EventNoteDeleted, NoteID: oldID,
-			NewNoteID: newID, PathAt: path, OldPathAt: cmp.Or(oldPath, path), Reason: reason}); err != nil {
+			NewNoteID: newID, PathAt: path, OldPathAt: cmp.Or(oldPath, path), Reason: evReason}); err != nil {
 			return err
 		}
 		return eraseNoteOpsTx(ctx, tx, vaultID, oldID)
 	}()
 	return seq, err
+}
+
+// rulesSnapshotTx reads the book's rules inside tx (prefixes only: the
+// event log's visibility decisions need no ACL).
+func rulesSnapshotTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID) ([]*folders.Rule, error) {
+	rows, err := tx.Query(ctx, `SELECT id, prefix, prefix_fold FROM folder_rules WHERE vault_id = $1`, vaultID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*folders.Rule
+	for rows.Next() {
+		r := &folders.Rule{VaultID: vaultID}
+		if err := rows.Scan(&r.ID, &r.Prefix, &r.PrefixFold); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // rekeyFault, when set (tests), fails the i-th re-key of a rule write:
@@ -329,27 +368,45 @@ var rekeyFault func(i int) error
 
 // rekeyUnderTx re-keys, inside tx, every note under prefix whose id is
 // still title-derived (§8.7). Canvases keep their path ids.
-func rekeyUnderTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, prefix string) ([]folders.Rekeyed, error) {
+//
+// A note under the new rule that keeps its id (already opaque, or a
+// canvas) leaves the outsiders' view without a re-key: when it was
+// visible before (outside every earlier rule) its end is logged as
+// note.deleted {hidden}, so receivers drop it too.
+func rekeyUnderTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, prefix string, before []*folders.Rule) ([]folders.Rekeyed, error) {
 	rule := &folders.Rule{PrefixFold: folders.Fold(prefix)}
 	rows, err := tx.Query(ctx, `SELECT id, path FROM notes WHERE vault_id = $1 ORDER BY path FOR UPDATE`, vaultID)
 	if err != nil {
 		return nil, err
 	}
 	type cand struct{ id, path string }
-	var todo []cand
+	var todo, kept []cand
 	for rows.Next() {
 		var c cand
 		if err := rows.Scan(&c.id, &c.path); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		if rule.Matches(c.path) && !domain.IsCanvasPath(c.path) && !folders.IsOpaqueID(c.id) {
+		if !rule.Matches(c.path) {
+			continue
+		}
+		if !domain.IsCanvasPath(c.path) && !folders.IsOpaqueID(c.id) {
 			todo = append(todo, c)
+			continue
+		}
+		if !folders.UnderAny(before, c.path) {
+			kept = append(kept, c)
 		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	for _, c := range kept {
+		if err := logEventTx(ctx, tx, domain.BookEvent{VaultID: vaultID, Type: domain.EventNoteDeleted, NoteID: c.id,
+			PathAt: c.path, Reason: domain.ReasonHidden}); err != nil {
+			return nil, err
+		}
 	}
 	out := make([]folders.Rekeyed, 0, len(todo))
 	for i, c := range todo {
@@ -359,7 +416,7 @@ func rekeyUnderTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, prefix stri
 			}
 		}
 		nid := folders.OpaqueID()
-		seq, err := rekeyTx(ctx, tx, vaultID, c.id, nid, "rekeyed", "")
+		seq, err := rekeyTx(ctx, tx, vaultID, c.id, nid, "rekeyed", "", before)
 		if err != nil {
 			return nil, err
 		}
@@ -405,6 +462,10 @@ func (s *FolderStore) MoveFolder(ctx context.Context, vaultID, actor uuid.UUID, 
 		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, actor.String()); err != nil {
 			return err
 		}
+		before, err := rulesSnapshotTx(ctx, tx, vaultID)
+		if err != nil {
+			return err
+		}
 		for _, r := range rules {
 			tag, err := tx.Exec(ctx, `UPDATE folder_rules SET prefix = $3, prefix_fold = $4 WHERE id = $1 AND vault_id = $2`,
 				r.ID, vaultID, r.Prefix, folders.Fold(r.Prefix))
@@ -448,7 +509,7 @@ func (s *FolderStore) MoveFolder(ctx context.Context, vaultID, actor uuid.UUID, 
 			}
 			head = seq
 			if n.NewID != "" {
-				if head, err = rekeyTx(ctx, tx, vaultID, n.ID, n.NewID, "rekeyed", n.From); err != nil {
+				if head, err = rekeyTx(ctx, tx, vaultID, n.ID, n.NewID, "rekeyed", n.From, before); err != nil {
 					return err
 				}
 			}

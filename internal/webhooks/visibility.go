@@ -48,7 +48,8 @@ func Decide(ev domain.BookEvent, v View) (domain.BookEvent, bool) {
 			// it leaves the deliverable set, exactly as /changes treats an
 			// outsider (§9)
 			return domain.BookEvent{VaultID: ev.VaultID, Seq: ev.Seq, ID: ev.ID, Type: domain.EventNoteDeleted,
-				NoteID: ev.NoteID, Reason: "hidden", ActorID: ev.ActorID, Origin: ev.Origin, CreatedAt: ev.CreatedAt}, true
+				NoteID: ev.NoteID, Reason: "hidden", OldPathAt: ev.OldPathAt, ActorID: ev.ActorID, Origin: ev.Origin,
+				CreatedAt: ev.CreatedAt}, true
 		case oldR && !newR:
 			kind := ""
 			if v.KindOf != nil {
@@ -60,11 +61,27 @@ func Decide(ev domain.BookEvent, v View) (domain.BookEvent, bool) {
 		}
 		return ev, false
 	case domain.EventNoteDeleted:
-		if ev.Reason == "rekeyed" {
-			// The old id was title-derived, so it was visible outside every
-			// rule; the new one is opaque and inside the rule: never sent.
-			ev.NewNoteID = ""
+		switch ev.Reason {
+		case domain.ReasonRekeyedHidden:
+			// the old id was opaque inside an earlier rule (a move into a
+			// nested rule): no outsider ever saw it, nothing is sent (§14 Q1)
+			return ev, false
+		case domain.ReasonRekeyed:
+			// the old id was visible when the event was logged (its path was
+			// outside every rule then), so its end is sent; the new one is
+			// opaque and inside the rule: never sent
+			// path_at is where the note went (restricted): dropped, so no
+			// filter can probe it; old_path_at was visible then and stays
+			// for the prefix filter
+			ev.NewNoteID, ev.PathAt = "", ""
 			return ev, true
+		case domain.ReasonHidden:
+			// a visible note went under a new rule keeping its id: the end
+			// is sent; the path it had (visible until now) is kept for the
+			// prefix filter only
+			return domain.BookEvent{VaultID: ev.VaultID, Seq: ev.Seq, ID: ev.ID, Type: domain.EventNoteDeleted,
+				NoteID: ev.NoteID, Reason: ev.Reason, OldPathAt: cmpOr(ev.OldPathAt, ev.PathAt), ActorID: ev.ActorID,
+				Origin: ev.Origin, CreatedAt: ev.CreatedAt}, true
 		}
 		if v.under(ev.PathAt) || v.under(ev.OldPathAt) {
 			return ev, false
@@ -106,7 +123,20 @@ func Decide(ev domain.BookEvent, v View) (domain.BookEvent, bool) {
 	return ev, true
 }
 
-// FilterMatches applies a subscription's prefix and kinds filters (§3).
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// FilterMatches applies a subscription's prefix and kinds filters (§3)
+// to Decide's result, never to the raw log row: every path left in a
+// decided event was visible to outsiders (a restricted destination is
+// dropped there), so a filter can never probe a restricted folder. A
+// note.deleted matches any kinds filter without a lookup (the old id is
+// gone or now restricted; its current kind is not the outsiders' to
+// test).
 // Events with no path (vault.*, actor.erased) pass a prefix filter only
 // when they are book-wide by nature.
 func FilterMatches(f Filter, ev domain.BookEvent, v View) bool {
@@ -130,7 +160,7 @@ func FilterMatches(f Filter, ev domain.BookEvent, v View) bool {
 			}
 		}
 	}
-	if len(f.Kinds) > 0 && ev.NoteID != "" {
+	if len(f.Kinds) > 0 && ev.NoteID != "" && ev.Type != domain.EventNoteDeleted {
 		k := ev.Kind
 		if k == "" && v.KindOf != nil {
 			k = v.KindOf(ev.NoteID)

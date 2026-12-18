@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -92,9 +93,16 @@ type Store interface {
 
 	FanOutCandidates(ctx context.Context, limit int) ([]Subscription, error)
 	CommitFanOut(ctx context.Context, subID uuid.UUID, expect, watermark int64, planned []PlannedDelivery) error
-	ClaimDue(ctx context.Context, now time.Time, lease time.Duration, limit int) ([]Delivery, error)
+	// ClaimDue, FinishDelivery and Postpone read and stamp next_attempt_at
+	// on the database clock only (NOW()), never the app's: a skew between
+	// replicas never sends early or twice.
+	// ClaimDue takes at most caps.PerHost rows of any host and
+	// caps.PerBook of any book, and none of the busy hosts or books.
+	ClaimDue(ctx context.Context, lease time.Duration, limit int, caps ClaimCaps) ([]Delivery, error)
 	FinishDelivery(ctx context.Context, d Delivery) error
-	Postpone(ctx context.Context, id int64, at time.Time) error
+	Postpone(ctx context.Context, id int64, wait time.Duration) error
+	// OwnerActive reports that the account exists and is not disabled.
+	OwnerActive(ctx context.Context, userID uuid.UUID) (bool, error)
 	ListDeliveries(ctx context.Context, subID uuid.UUID, limit int) ([]Delivery, error)
 	Redeliver(ctx context.Context, subID uuid.UUID, deliveryID int64) error
 	Redrive(ctx context.Context, subID uuid.UUID, from, to *int64) (int64, error)
@@ -130,7 +138,8 @@ type Config struct {
 	// Enabled is LUMI_WEBHOOKS_ENABLED (default false): off, the routes
 	// answer 404 and nothing is sent (pending rows stay).
 	Enabled bool
-	// Workers is LUMI_WEBHOOK_WORKERS (default 4).
+	// Workers is LUMI_WEBHOOK_WORKERS (default 8: a book or an owner gets
+	// a quarter, 2 sends in flight).
 	Workers int
 	// Retention is LUMI_EVENTS_RETENTION (7–90 d, default 30 d).
 	Retention time.Duration
@@ -156,12 +165,54 @@ type Service struct {
 	rand   func() float64
 	wake   chan struct{}
 	limits *limiter
+	owners ownerQueue
+	tests  testGate
+	// workers is the send pool (LUMI_WEBHOOK_WORKERS slots); inflight
+	// counts the sends started.
+	workers  chan struct{}
+	inflight sync.WaitGroup
+	// sendCtx outlives the dispatcher's context: a shutdown lets sends
+	// finish for ShutdownGrace, then stopSends cuts the rest.
+	sendCtx   context.Context
+	stopSends context.CancelFunc
+	grace     time.Duration
+}
+
+// testGate spaces the manual pings of one subscription (§3 "test"): one
+// per TestEvery, so a test button is not a way to hammer a receiver.
+type testGate struct {
+	mu   sync.Mutex
+	last map[uuid.UUID]time.Time
+}
+
+// TestEvery is the least time between two tests of one subscription.
+const TestEvery = 10 * time.Second
+
+// ErrTestRateLimited refuses a test inside TestEvery of the last one.
+var ErrTestRateLimited = &domain.CodedError{Status: 429, Code: "rate_limited", Base: domain.ErrRateLimited}
+
+func (g *testGate) allow(id uuid.UUID, now time.Time) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.last == nil {
+		g.last = map[uuid.UUID]time.Time{}
+	}
+	if t, ok := g.last[id]; ok && now.Sub(t) < TestEvery {
+		return false
+	}
+	for k, t := range g.last {
+		if now.Sub(t) >= TestEvery {
+			delete(g.last, k)
+		}
+	}
+	g.last[id] = now
+	return true
 }
 
 // NewService builds the service.
 func NewService(store Store, box *secretbox.Box, access Access, rules Rules, audit Auditor, cfg Config, log zerolog.Logger) *Service {
 	if cfg.Workers <= 0 {
-		cfg.Workers = 4
+		cfg.Workers = DefaultWorkers
 	}
 	if cfg.Retention <= 0 {
 		cfg.Retention = 30 * 24 * time.Hour
@@ -169,9 +220,13 @@ func NewService(store Store, box *secretbox.Box, access Access, rules Rules, aud
 	if cfg.DeliveryRetention <= 0 {
 		cfg.DeliveryRetention = 14 * 24 * time.Hour
 	}
+	sendCtx, stopSends := context.WithCancel(context.Background())
 	return &Service{
+		sendCtx: sendCtx, stopSends: stopSends, grace: shutdownGrace,
 		store: store, box: box, sender: NewSender(cfg.Policy), access: access, rules: rules, audit: audit,
 		cfg: cfg, log: log, now: time.Now, rand: randFloat, wake: make(chan struct{}, 1), limits: newLimiter(),
+		owners:  ownerQueue{books: map[uuid.UUID]bool{}, wake: make(chan struct{}, 1)},
+		workers: make(chan struct{}, cfg.Workers),
 	}
 }
 
@@ -180,6 +235,15 @@ func (s *Service) SetNotifier(n Notifier) { s.notify = n }
 
 // SetSender replaces the sender (tests).
 func (s *Service) SetSender(x *Sender) { s.sender = x }
+
+// DefaultWorkers is the send pool without LUMI_WEBHOOK_WORKERS.
+const DefaultWorkers = 8
+
+// shutdownGrace is how long a shutdown waits for sends in flight.
+const shutdownGrace = 5 * time.Second
+
+// SetShutdownGrace replaces the shutdown grace (tests).
+func (s *Service) SetShutdownGrace(d time.Duration) { s.grace = d }
 
 // SetClock replaces the clock (tests).
 func (s *Service) SetClock(now func() time.Time) { s.now = now }
@@ -681,6 +745,15 @@ func (s *Service) Test(ctx context.Context, a Actor, vaultID, id uuid.UUID) (Tes
 	if err != nil {
 		return TestResult{}, err
 	}
+	if !s.tests.allow(sub.ID, s.now()) {
+		return TestResult{}, ErrTestRateLimited
+	}
+	// the test shares the per-host cap with deliveries, without waiting
+	release := s.limits.tryHost(sub.URLHost)
+	if release == nil {
+		return TestResult{}, ErrTestRateLimited
+	}
+	defer release()
 	raw, err := s.open(sub.ID, "url_enc", sub.URLEnc)
 	if err != nil {
 		return TestResult{}, err
@@ -925,7 +998,9 @@ func (s *Service) AdminAction(ctx context.Context, actorUser *uuid.UUID, tokenID
 	case "resume":
 		err, audit = s.resume(ctx, sub), ActionAdminResume
 	case "disable":
-		err, audit = s.store.SetStatus(ctx, id, StatusDisabled, ReasonAdmin, false, false), ActionAdminDisable
+		// a disabled subscription resumes from the head: its pending rows
+		// would never be sent, so they are dropped now
+		err, audit = s.store.SetStatus(ctx, id, StatusDisabled, ReasonAdmin, false, true), ActionAdminDisable
 	default:
 		return fmt.Errorf("%w: unknown action", domain.ErrValidation)
 	}

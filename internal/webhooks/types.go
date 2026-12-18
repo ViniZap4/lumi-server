@@ -113,11 +113,32 @@ type Delivery struct {
 	State          string
 	Attempts       int
 	NextAttemptAt  time.Time
-	LastStatus     *int
-	LastError      string
-	LatencyMS      *int
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// Retry is the wait before the next attempt of a pending row that
+	// failed (FinishDelivery stamps NOW() + Retry on the database clock).
+	Retry      time.Duration
+	LastStatus *int
+	LastError  string
+	LatencyMS  *int
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	// Host and Owner are the subscription's destination host and owner
+	// (ClaimDue fills them, so the slots are tried before a worker is
+	// taken).
+	Host  string
+	Owner uuid.UUID
+}
+
+// ClaimCaps bound one claim (§7.4): no host or book past its share of
+// the pool, and none already at its cap here.
+type ClaimCaps struct {
+	PerHost   int
+	BusyHosts []string
+	PerBook   int
+	BusyBooks []uuid.UUID
+	// PerOwner caps the subscription owner (the accountable principal):
+	// many books of one person never take the pool either.
+	PerOwner   int
+	BusyOwners []uuid.UUID
 }
 
 // PlannedDelivery is a fan-out decision: the event gets the next sub_seq.

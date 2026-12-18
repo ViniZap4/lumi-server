@@ -22,11 +22,11 @@ import (
 
 // webhookConfig is the env of docs/SPEC-EVENTS.md (server/docs/ADMIN.md
 // "Webhooks"): LUMI_WEBHOOKS_ENABLED (default false), LUMI_WEBHOOK_WORKERS
-// (4), LUMI_WEBHOOK_ALLOW (operator allow-list, env only),
+// (8), LUMI_WEBHOOK_ALLOW (operator allow-list, env only),
 // LUMI_EVENTS_RETENTION (30d, 7–90 d) and LUMI_EVENTS_CONTENT_COALESCE
 // (30s, 10 s – 5 min).
 func webhookConfig(getenv func(string) string) (webhooks.Config, time.Duration, error) {
-	cfg := webhooks.Config{Enabled: strings.EqualFold(strings.TrimSpace(getenv("LUMI_WEBHOOKS_ENABLED")), "true"), Workers: 4,
+	cfg := webhooks.Config{Enabled: strings.EqualFold(strings.TrimSpace(getenv("LUMI_WEBHOOKS_ENABLED")), "true"), Workers: webhooks.DefaultWorkers,
 		Retention: 30 * 24 * time.Hour}
 	if v := strings.TrimSpace(getenv("LUMI_WEBHOOK_WORKERS")); v != "" {
 		var n int
@@ -108,14 +108,10 @@ func wireWebhooks(ctx context.Context, zlog zerolog.Logger, pool *pgxpool.Pool, 
 	}
 	svc := webhooks.NewService(pg.NewWebhookStore(pool), box, resolver, folderSvc, auditStore, cfg, zlog)
 	svc.SetNotifier(webhookNotifier{broker: broker, bookAdmins: bookAdmins})
-	// An access change re-checks every subscription owner at once (§9).
-	accessResolver.OnInvalidate(func(vaultID *uuid.UUID) {
-		go func() {
-			if err := svc.CheckOwners(ctx, vaultID); err != nil && ctx.Err() == nil {
-				zlog.Warn().Err(err).Msg("webhooks: owner check")
-			}
-		}()
-	})
+	// An access change re-checks every subscription owner at once (§9),
+	// coalesced on one worker (never a goroutine per invalidation).
+	accessResolver.OnInvalidate(svc.RequestOwnerCheck)
+	go svc.RunOwnerChecks(ctx)
 	if cfg.Enabled {
 		if err := svc.RecheckPolicy(ctx); err != nil {
 			zlog.Warn().Err(err).Msg("webhooks: destination policy re-check")

@@ -1129,6 +1129,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		folderRules: folderW.handlers,
 		trust:       trustAdmin{Service: federationSvc, orgs: orgsSvc},
 		webhooks:    webhooksSvc,
+		ownerCheck:  webhooksSvc.RequestOwnerCheck,
 	}
 	if testAdminLive != nil {
 		testAdminLive(live)

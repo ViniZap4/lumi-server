@@ -530,3 +530,96 @@ func TestWebhooks_PrefixAndTypes(t *testing.T) {
 		t.Error("prefix filter")
 	}
 }
+
+// W4, §14 Q1: the visibility of a re-keyed id is decided when the event
+// is logged (pg rekeyTx, tested there end to end): rekeyed_hidden (an id
+// minted inside an earlier rule, a move into a nested rule) is never
+// delivered; rekeyed (the id was visible, opaque or not) sends its end
+// without the new id; hidden (a visible note under a new rule, no re-key)
+// sends its end without a path.
+func TestWebhooks_NestedRuleRekeyNeverLeaksID(t *testing.T) {
+	inner, next := "n0123456789abcdefghjkmnpqrs", "nzyxwvtsrqpnmkjhgfedcba9876"
+	v := viewOf([]*folders.Rule{rule("A/"), rule("A/B/")}, map[string]string{next: "A/B/x.md"})
+	hidden := domain.BookEvent{Type: domain.EventNoteDeleted, Reason: domain.ReasonRekeyedHidden, NoteID: inner,
+		NewNoteID: next, PathAt: "A/B/x.md", OldPathAt: "A/x.md"}
+	if got, ok := Decide(hidden, v); ok {
+		t.Fatalf("nested re-key delivered: %+v", got)
+	}
+	visible := domain.BookEvent{Type: domain.EventNoteDeleted, Reason: domain.ReasonRekeyed, NoteID: inner,
+		NewNoteID: next, PathAt: "A/B/x.md", OldPathAt: "Pub/x.md"}
+	if got, ok := Decide(visible, v); !ok || got.NoteID != inner || got.NewNoteID != "" {
+		t.Fatalf("visible opaque id's end: %+v %v", got, ok)
+	}
+	gone := domain.BookEvent{Type: domain.EventNoteDeleted, Reason: domain.ReasonHidden, NoteID: inner, PathAt: "A/B/x.md"}
+	if got, ok := Decide(gone, v); !ok || got.PathAt != "" || got.NoteID != inner {
+		t.Fatalf("hidden end: %+v %v", got, ok)
+	}
+}
+
+// L1: a short or token-shaped first path segment is masked too; only a
+// plain lowercase word stays readable.
+func TestWebhooks_MaskURLHidesShortTokens(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://h.example.com/abc123":                "https://h.example.com/…",
+		"https://h.example.com/T0K":                   "https://h.example.com/…",
+		"https://h.example.com/deadbeef/x":            "https://h.example.com/…/…",
+		"https://h.example.com/Secret":                "https://h.example.com/…",
+		"https://h.example.com/hooks/T0K3N?k=v":       "https://h.example.com/hooks/…?…",
+		"https://h.example.com/services/x":            "https://h.example.com/services/…",
+		"https://h.example.com/averyveryverylongword": "https://h.example.com/…",
+	} {
+		u, _ := url.Parse(raw)
+		if got := MaskURL(u); got != want {
+			t.Errorf("%s → %s, want %s", raw, got, want)
+		}
+	}
+}
+
+// L2: the operator allow-list opens a private network, never loopback,
+// link-local, multicast or a cloud metadata endpoint (also through NAT64).
+func TestWebhooks_AllowListNeverLiftsLoopbackOrMetadata(t *testing.T) {
+	suf, cidrs, err := ParseAllow("hooks.interno.example, 0.0.0.0/0, ::/0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Policy{AllowSuffixes: suf, AllowCIDRs: cidrs}
+	listed, err := p.CheckURL("https://a.hooks.interno.example/x")
+	if err != nil || !listed.Listed {
+		t.Fatalf("listed host: %v", err)
+	}
+	other, _ := p.CheckURL("https://other.example.com/x")
+	for _, a := range []string{"127.0.0.1", "::1", "169.254.169.254", "fe80::1", "fd00:ec2::254", "100.100.100.200",
+		"168.63.129.16", "0.0.0.0", "::", "224.0.0.1", "64:ff9b::a9fe:a9fe", "64:ff9b::7f00:1", "::ffff:169.254.169.254"} {
+		ip := netip.MustParseAddr(a)
+		if p.addrAllowed(listed, ip) || p.addrAllowed(other, ip) {
+			t.Errorf("%s lifted by the allow-list", a)
+		}
+	}
+	if !p.addrAllowed(listed, netip.MustParseAddr("10.9.9.9")) || !p.addrAllowed(other, netip.MustParseAddr("10.20.1.1")) {
+		t.Error("a private address on the list was refused")
+	}
+}
+
+// L3: access invalidations are coalesced: a burst of requests is one
+// queued pass per book (or one full pass), never a goroutine each.
+func TestWebhooks_OwnerChecksCoalesced(t *testing.T) {
+	s := NewService(nil, nil, nil, nil, nil, Config{}, zerolog.Nop())
+	a, b := uuid.New(), uuid.New()
+	for i := 0; i < 1000; i++ {
+		s.RequestOwnerCheck(&a)
+		s.RequestOwnerCheck(&b)
+	}
+	if len(s.owners.wake) != 1 {
+		t.Fatalf("%d wake-ups queued", len(s.owners.wake))
+	}
+	all, books := s.owners.take()
+	if all || len(books) != 2 {
+		t.Fatalf("take: all %v books %v", all, books)
+	}
+	s.RequestOwnerCheck(&a)
+	s.RequestOwnerCheck(nil)
+	s.RequestOwnerCheck(&b)
+	if all, books := s.owners.take(); !all || len(books) != 0 {
+		t.Fatalf("a full pass absorbs the books: %v %v", all, books)
+	}
+}

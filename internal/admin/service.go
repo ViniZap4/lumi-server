@@ -442,6 +442,9 @@ type Service struct {
 	Login       PasswordLogin // nil: POST /admin/v1/session is refused
 	Live        Live
 	Log         zerolog.Logger
+	// OnUserDisabled runs after an account is disabled (the webhook owner
+	// re-check, docs/SPEC-EVENTS.md §9); nil: nothing.
+	OnUserDisabled func(userID uuid.UUID)
 
 	// One-way mirrors (mirror.go); nil refuses the operations.
 	Mirrors MirrorOps
@@ -875,6 +878,9 @@ func (s *Service) setDisabled(ctx context.Context, a Actor, id uuid.UUID, disabl
 	}
 	if disabled {
 		s.endUserSessions(id)
+		if s.OnUserDisabled != nil {
+			s.OnUserDisabled(id)
+		}
 	}
 	s.logAction(a, action).Str("user_id", id.String()).Msg("admin action")
 	return nil

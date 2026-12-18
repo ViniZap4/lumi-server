@@ -83,3 +83,14 @@ func EventActorFrom(ctx context.Context) (*uuid.UUID, string) {
 	}
 	return &u, origin
 }
+
+// Event-log reasons of note.deleted that the visibility filter acts on
+// (docs/SPEC-EVENTS.md §9). ReasonRekeyedHidden marks a re-key of an id
+// no outsider ever saw: it stays in the log for the record and is never
+// delivered. ReasonHidden is a visible note that went under a new rule
+// without a re-key.
+const (
+	ReasonRekeyed       = "rekeyed"
+	ReasonRekeyedHidden = "rekeyed_hidden"
+	ReasonHidden        = "hidden"
+)

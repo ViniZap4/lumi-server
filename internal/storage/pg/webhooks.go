@@ -351,10 +351,14 @@ func (s *WebhookStore) OrgHosts(ctx context.Context) ([]string, error) {
 
 // FanOutCandidates are the live book subscriptions behind their book's
 // event head (paused ones keep fanning out: resuming sends what waited).
+// FanOutCandidates are the active subscriptions behind their book's head.
+// A paused subscription is not fanned out: its watermark waits, and a
+// resume catches up from the log (within the retention), so no pending
+// rows pile up while it is paused.
 func (s *WebhookStore) FanOutCandidates(ctx context.Context, limit int) ([]webhooks.Subscription, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+prefixed("s.", subCols)+` FROM webhook_subscriptions s
   JOIN vault_heads h ON h.vault_id = s.vault_id
- WHERE s.level = 'book' AND s.status <> 'disabled' AND s.last_event_seq < h.event_seq
+ WHERE s.level = 'book' AND s.status = 'active' AND s.last_event_seq < h.event_seq
  ORDER BY s.last_event_seq LIMIT $1`, limit)
 	if err != nil {
 		return nil, errMap(err)
@@ -412,51 +416,99 @@ func collectDeliveries(rows pgx.Rows) ([]webhooks.Delivery, error) {
 	return out, rows.Err()
 }
 
-// ClaimDue leases due pending deliveries of active subscriptions (FOR
-// UPDATE SKIP LOCKED): the lease moves next_attempt_at so no other worker
-// takes them. An ordered subscription only gives its lowest pending
-// sub_seq (one in flight, §7.4); a failing delivery never blocks later
-// ones of an unordered subscription. A row is due by the app's clock or
-// the database's (fan-out and redrive stamp NOW()), so a small skew
-// between the two never holds a delivery back.
-func (s *WebhookStore) ClaimDue(ctx context.Context, now time.Time, lease time.Duration, limit int) ([]webhooks.Delivery, error) {
+// ClaimDue leases due pending deliveries of active subscriptions: the
+// lease moves next_attempt_at so no other worker or replica takes them.
+// At most caps.PerHost rows of any host, caps.PerBook of any book and
+// caps.PerOwner of any subscription owner are taken, and none of the busy
+// ones, so no host's, book's or person's backlog fills a claim or the
+// pool. Two replicas never
+// claim a row twice: the UPDATE re-checks state and due on the locked
+// row (READ COMMITTED re-evaluation), and a row leased by the other
+// commit is no longer due. An ordered subscription only gives its lowest
+// pending sub_seq (one in flight, §7.4); a failing delivery never blocks
+// later ones of an unordered subscription. Due and the lease are on the
+// database clock only, as every other next_attempt_at stamp.
+func (s *WebhookStore) ClaimDue(ctx context.Context, lease time.Duration, limit int, caps webhooks.ClaimCaps) ([]webhooks.Delivery, error) {
+	busyHosts, busyBooks := caps.BusyHosts, caps.BusyBooks
+	if busyHosts == nil {
+		busyHosts = []string{}
+	}
+	if busyBooks == nil {
+		busyBooks = []uuid.UUID{}
+	}
+	busyOwners := caps.BusyOwners
+	if busyOwners == nil {
+		busyOwners = []uuid.UUID{}
+	}
 	rows, err := s.pool.Query(ctx, `
-UPDATE webhook_deliveries SET next_attempt_at = $2::timestamptz + $3::interval, updated_at = NOW()
- WHERE id IN (
-   SELECT d.id FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id
-    WHERE d.state = 'pending' AND d.next_attempt_at <= GREATEST($2::timestamptz, NOW()) AND s.status = 'active'
-      AND (NOT s.ordered OR NOT EXISTS (
-            SELECT 1 FROM webhook_deliveries e
-             WHERE e.subscription_id = d.subscription_id AND e.state = 'pending' AND e.sub_seq < d.sub_seq))
-    ORDER BY d.next_attempt_at, d.id
-    LIMIT $1
-    FOR UPDATE OF d SKIP LOCKED)
-RETURNING `+deliveryCols, limit, now, fmt.Sprintf("%d seconds", int(lease/time.Second)))
+UPDATE webhook_deliveries d SET next_attempt_at = NOW() + $2::interval, updated_at = NOW()
+  FROM webhook_subscriptions s
+ WHERE s.id = d.subscription_id AND d.id IN (
+   SELECT id FROM (
+     SELECT d.id, d.next_attempt_at,
+            row_number() OVER (PARTITION BY s.url_host ORDER BY d.next_attempt_at, d.id) AS host_rank,
+            row_number() OVER (PARTITION BY d.vault_id ORDER BY d.next_attempt_at, d.id) AS book_rank,
+            row_number() OVER (PARTITION BY s.owner_user_id ORDER BY d.next_attempt_at, d.id) AS owner_rank
+       FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id
+      WHERE d.state = 'pending' AND d.next_attempt_at <= NOW() AND s.status = 'active'
+        AND s.url_host <> ALL ($4::text[]) AND d.vault_id <> ALL ($6::uuid[]) AND s.owner_user_id <> ALL ($8::uuid[])
+        AND (NOT s.ordered OR NOT EXISTS (
+              SELECT 1 FROM webhook_deliveries e
+               WHERE e.subscription_id = d.subscription_id AND e.state = 'pending' AND e.sub_seq < d.sub_seq))
+   ) due
+   WHERE host_rank <= $3 AND book_rank <= $5 AND owner_rank <= $7
+   ORDER BY next_attempt_at, id
+   LIMIT $1)
+   AND d.state = 'pending' AND d.next_attempt_at <= NOW()
+RETURNING `+prefixed("d.", deliveryCols)+`, s.url_host, s.owner_user_id`, limit, fmt.Sprintf("%d seconds", int(lease/time.Second)), caps.PerHost, busyHosts, caps.PerBook, busyBooks, caps.PerOwner, busyOwners)
 	if err != nil {
 		return nil, errMap(err)
 	}
-	return collectDeliveries(rows)
+	defer rows.Close()
+	var out []webhooks.Delivery
+	for rows.Next() {
+		var d webhooks.Delivery
+		if err := rows.Scan(&d.ID, &d.SubscriptionID, &d.VaultID, &d.EventSeq, &d.EventID, &d.EventType, &d.SubSeq, &d.State,
+			&d.Attempts, &d.NextAttemptAt, &d.LastStatus, &d.LastError, &d.LatencyMS, &d.CreatedAt, &d.UpdatedAt, &d.Host, &d.Owner); err != nil {
+			return nil, errMap(err)
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
+// FinishDelivery records an attempt; a pending row waits d.Retry from
+// NOW() (the database clock).
 func (s *WebhookStore) FinishDelivery(ctx context.Context, d webhooks.Delivery) error {
 	var errCode any
 	if d.LastError != "" {
 		errCode = d.LastError
 	}
-	next := d.NextAttemptAt
-	if next.IsZero() {
-		next = time.Now()
-	}
 	_, err := s.pool.Exec(ctx, `
-UPDATE webhook_deliveries SET state = $2, attempts = $3, next_attempt_at = $4, last_status = $5, last_error = $6,
+UPDATE webhook_deliveries SET state = $2, attempts = $3, next_attempt_at = NOW() + $4::interval, last_status = $5, last_error = $6,
        latency_ms = $7, updated_at = NOW() WHERE id = $1`,
-		d.ID, d.State, d.Attempts, next, d.LastStatus, errCode, d.LatencyMS)
+		d.ID, d.State, d.Attempts, interval(d.Retry), d.LastStatus, errCode, d.LatencyMS)
 	return errMap(err)
 }
 
-func (s *WebhookStore) Postpone(ctx context.Context, id int64, at time.Time) error {
-	_, err := s.pool.Exec(ctx, `UPDATE webhook_deliveries SET next_attempt_at = $2, updated_at = NOW() WHERE id = $1 AND state = 'pending'`, id, at)
+// Postpone moves a pending row wait from NOW().
+func (s *WebhookStore) Postpone(ctx context.Context, id int64, wait time.Duration) error {
+	_, err := s.pool.Exec(ctx, `UPDATE webhook_deliveries SET next_attempt_at = NOW() + $2::interval, updated_at = NOW() WHERE id = $1 AND state = 'pending'`, id, interval(wait))
 	return errMap(err)
+}
+
+// OwnerActive: the account exists and is not disabled.
+func (s *WebhookStore) OwnerActive(ctx context.Context, userID uuid.UUID) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND disabled_at IS NULL)`, userID).Scan(&ok)
+	return ok, errMap(err)
+}
+
+func interval(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	return fmt.Sprintf("%d milliseconds", d.Milliseconds())
 }
 
 func (s *WebhookStore) ListDeliveries(ctx context.Context, subID uuid.UUID, limit int) ([]webhooks.Delivery, error) {
@@ -527,6 +579,12 @@ SELECT COALESCE(SUM(n), 0)::bigint FROM floors`, eventsBefore).Scan(&evs)
 	})
 	if err != nil {
 		return 0, 0, errMap(err)
+	}
+	// a pending row older than the log it points at can never be sent
+	// (its event is gone): dropped, then pruned with the finished rows
+	if _, err := s.pool.Exec(ctx, `UPDATE webhook_deliveries SET state = 'dropped', updated_at = NOW()
+ WHERE state = 'pending' AND created_at < $1`, eventsBefore); err != nil {
+		return evs, 0, errMap(err)
 	}
 	tag, err := s.pool.Exec(ctx, `DELETE FROM webhook_deliveries WHERE state IN ('ok', 'dead', 'dropped') AND updated_at < $1`, deliveriesBefore)
 	if err != nil {

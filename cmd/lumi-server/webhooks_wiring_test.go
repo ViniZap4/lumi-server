@@ -11,12 +11,12 @@ import (
 func TestWebhookConfig_Env(t *testing.T) {
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	cfg, co, err := webhookConfig(env(nil))
-	if err != nil || cfg.Enabled || cfg.Workers != 4 || cfg.Retention != 30*24*time.Hour || co != 30*time.Second {
+	if err != nil || cfg.Enabled || cfg.Workers != 8 || cfg.Retention != 30*24*time.Hour || co != 30*time.Second {
 		t.Fatalf("defaults: %+v %v %v", cfg, co, err)
 	}
-	cfg, co, err = webhookConfig(env(map[string]string{"LUMI_WEBHOOKS_ENABLED": "true", "LUMI_WEBHOOK_WORKERS": "8",
+	cfg, co, err = webhookConfig(env(map[string]string{"LUMI_WEBHOOKS_ENABLED": "true", "LUMI_WEBHOOK_WORKERS": "12",
 		"LUMI_WEBHOOK_ALLOW": "hooks.interno.example, 10.20.0.0/16", "LUMI_EVENTS_RETENTION": "14d", "LUMI_EVENTS_CONTENT_COALESCE": "1m"}))
-	if err != nil || !cfg.Enabled || cfg.Workers != 8 || cfg.Retention != 14*24*time.Hour || co != time.Minute ||
+	if err != nil || !cfg.Enabled || cfg.Workers != 12 || cfg.Retention != 14*24*time.Hour || co != time.Minute ||
 		len(cfg.Policy.AllowSuffixes) != 1 || len(cfg.Policy.AllowCIDRs) != 1 {
 		t.Fatalf("set: %+v %v %v", cfg, co, err)
 	}

@@ -107,3 +107,21 @@ func TestAdminWebhooks_Routes(t *testing.T) {
 		t.Fatalf("actions %v", fw.actions)
 	}
 }
+
+// M3 (docs/SPEC-EVENTS.md §9): disabling an account runs the webhook owner
+// re-check hook, so its subscriptions stop at once; enabling does not.
+func TestAdmin_DisableRunsOwnerCheck(t *testing.T) {
+	h := newHarness(t)
+	u := h.addUser("ana")
+	var got []uuid.UUID
+	h.svc.OnUserDisabled = func(id uuid.UUID) { got = append(got, id) }
+	if r := h.do(t, http.MethodPost, "/admin/v1/users/"+u.ID.String()+"/disable", h.token, ""); r.status >= 300 {
+		t.Fatalf("disable: %d %s", r.status, r.body)
+	}
+	if r := h.do(t, http.MethodPost, "/admin/v1/users/"+u.ID.String()+"/enable", h.token, ""); r.status >= 300 {
+		t.Fatalf("enable: %d %s", r.status, r.body)
+	}
+	if len(got) != 1 || got[0] != u.ID {
+		t.Fatalf("hook calls %v", got)
+	}
+}

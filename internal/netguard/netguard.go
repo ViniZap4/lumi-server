@@ -109,6 +109,35 @@ func IsPublicAddr(ip netip.Addr) bool {
 // Resolver looks up a host's addresses (DefaultResolve in production).
 type Resolver func(ctx context.Context, host string) ([]netip.Addr, error)
 
+// metadataAddrs are cloud metadata and host-agent endpoints outside the
+// link-local ranges.
+var metadataAddrs = []netip.Addr{
+	netip.MustParseAddr("fd00:ec2::254"),   // EC2 IMDS over IPv6
+	netip.MustParseAddr("100.100.100.200"), // a cloud metadata service in CGNAT space
+	netip.MustParseAddr("168.63.129.16"),   // a cloud host agent (wire server)
+}
+
+// NeverAllowed are the addresses no operator allow-list lifts: loopback,
+// link-local (where cloud metadata lives), unspecified, multicast, the
+// known metadata endpoints, and the same embedded in NAT64.
+func NeverAllowed(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if nat64Prefix.Contains(ip) {
+		b := ip.As16()
+		return NeverAllowed(netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]}))
+	}
+	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast() {
+		return true
+	}
+	for _, m := range metadataAddrs {
+		if ip == m {
+			return true
+		}
+	}
+	return false
+}
+
 // DefaultResolve is the system resolver.
 func DefaultResolve(ctx context.Context, host string) ([]netip.Addr, error) {
 	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)

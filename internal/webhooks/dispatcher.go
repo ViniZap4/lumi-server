@@ -16,9 +16,17 @@ import (
 
 // Dispatcher cadence (§7.1, §7.4).
 const (
-	fanOutBatch   = 500
-	claimBatch    = 32
-	claimLease    = 2 * time.Minute
+	fanOutBatch = 500
+	claimBatch  = 32
+	// claimLease outlasts any send: a claimed row is started at once on a
+	// free worker and its whole budget is sendBudget, so a row is never
+	// leased twice (by this or another replica) while its send runs.
+	claimLease = 2 * time.Minute
+	// sendBudget bounds one delivery: the re-checks plus the send (10 s).
+	sendBudget = 25 * time.Second
+	// hostBusyWait postpones a row whose host lost its free slot between
+	// the claim and the send (rare: the claim leaves busy hosts out).
+	hostBusyWait  = 2 * time.Second
 	backstopEvery = 5 * time.Second
 	pruneEvery    = time.Hour
 	// Per-subscription rate (§7.4): 20 events/s, burst 100; excess waits.
@@ -60,6 +68,10 @@ func (s *Service) OwnerCheck(ctx context.Context, sub Subscription) (bool, error
 	if !role.Capabilities.Has(domain.CapNoteRead) || !role.Capabilities.Has(domain.CapWebhookManage) {
 		return false, nil
 	}
+	// a disabled account keeps its memberships but receives nothing (§9)
+	if active, err := s.store.OwnerActive(ctx, sub.OwnerID); err != nil || !active {
+		return false, err
+	}
 	kind, owner, err := s.store.VaultInfo(ctx, *sub.VaultID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return false, nil
@@ -71,10 +83,11 @@ func (s *Service) OwnerCheck(ctx context.Context, sub Subscription) (bool, error
 }
 
 // disable turns a subscription off for a server reason, drops its pending
-// deliveries when the owner lost access, audits and tells the owner and
-// the book Admins (§7.3, §9).
+// deliveries (whatever the reason: a resume starts from the head, so they
+// would never be sent), audits and tells the owner and the book Admins
+// (§7.3, §9).
 func (s *Service) disable(ctx context.Context, sub Subscription, reason string) error {
-	if err := s.store.SetStatus(ctx, sub.ID, StatusDisabled, reason, false, reason == ReasonOwnerLostAccess); err != nil {
+	if err := s.store.SetStatus(ctx, sub.ID, StatusDisabled, reason, false, true); err != nil {
 		return err
 	}
 	s.record(ctx, nil, sub.VaultID, ActionDisable, map[string]any{"webhook_id": sub.ID, "reason": reason})
@@ -155,7 +168,7 @@ func (s *Service) fanOutOne(ctx context.Context, sub Subscription) (int, error) 
 			continue
 		}
 		dec, ok := Decide(ev, view)
-		if !ok || !TypeMatches(sub.Types, dec.Type) || !FilterMatches(sub.Filter, ev, view) {
+		if !ok || !TypeMatches(sub.Types, dec.Type) || !FilterMatches(sub.Filter, dec, view) {
 			continue
 		}
 		planned = append(planned, PlannedDelivery{EventSeq: ev.Seq, EventID: ev.ID, EventType: dec.Type})
@@ -166,28 +179,97 @@ func (s *Service) fanOutOne(ctx context.Context, sub Subscription) (int, error) 
 	return len(planned), nil
 }
 
-// SendDue claims due deliveries and sends them (one round).
+// SendDue claims due deliveries and starts their sends; it never waits
+// for a send to end (a hanging receiver never holds a round). The claim
+// leaves out hosts with no free slot here and takes at most perHost rows
+// of any host, so a host's backlog never fills the batch and every other
+// book keeps getting claim slots (§7.4). Workers form one pool for the
+// whole service: a claim never takes more rows than there are free
+// workers, and a finished send wakes the dispatcher for the next claim.
 func (s *Service) SendDue(ctx context.Context) (int, error) {
-	ds, err := s.store.ClaimDue(ctx, s.now(), claimLease, claimBatch)
+	free := cap(s.workers) - len(s.workers)
+	if free <= 0 {
+		return 0, nil
+	}
+	bookCap := s.bookCap()
+	ds, err := s.store.ClaimDue(ctx, claimLease, min(free, claimBatch), ClaimCaps{
+		PerHost: perHost, BusyHosts: s.limits.busyHosts(), PerBook: bookCap, BusyBooks: s.limits.busy(s.limits.books, bookCap),
+		PerOwner: bookCap, BusyOwners: s.limits.busy(s.limits.owners, bookCap)})
 	if err != nil || len(ds) == 0 {
 		return 0, err
 	}
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, s.cfg.Workers)
-	for _, d := range ds {
-		wg.Add(1)
-		sem <- struct{}{}
+	for i, d := range ds {
+		release := s.limits.trySlots(d.Host, d.VaultID, d.Owner, bookCap)
+		if release == nil {
+			// a slot was taken between the busy list and now
+			if err := s.store.Postpone(ctx, d.ID, hostBusyWait); err != nil {
+				s.log.Warn().Err(err).Int64("delivery", d.ID).Msg("webhooks: postpone")
+			}
+			continue
+		}
+		select {
+		case s.workers <- struct{}{}:
+		case <-ctx.Done():
+			release()
+			// claimed but never started: the leases go back now
+			for _, rest := range ds[i:] {
+				s.releaseLease(rest.ID)
+			}
+			return len(ds), ctx.Err()
+		}
+		s.inflight.Add(1)
 		go func(d Delivery) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			if err := s.deliver(ctx, d); err != nil {
+			defer s.inflight.Done()
+			defer s.Wake()
+			defer func() { <-s.workers }()
+			defer release()
+			// a send runs on the service's send context, not the
+			// dispatcher's: a shutdown gives it ShutdownGrace to finish
+			dctx, cancel := context.WithTimeout(s.sendCtx, sendBudget)
+			defer cancel()
+			if err := s.deliver(dctx, d); err != nil && s.sendCtx.Err() == nil {
 				s.log.Warn().Err(err).Int64("delivery", d.ID).Msg("webhooks: deliver")
+			}
+			if s.sendCtx.Err() != nil {
+				// cut by the shutdown: give the row back now instead of
+				// holding it for the whole lease
+				s.releaseLease(d.ID)
 			}
 		}(d)
 	}
-	wg.Wait()
 	return len(ds), nil
 }
+
+// releaseLease makes a claimed, still pending row due again at once.
+func (s *Service) releaseLease(id int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := s.store.Postpone(ctx, id, 0); err != nil {
+		s.log.Warn().Err(err).Int64("delivery", id).Msg("webhooks: release lease")
+	}
+}
+
+// shutdown waits for the sends in flight up to the grace, then cuts the
+// rest (their leases are released as they return).
+func (s *Service) shutdown() {
+	done := make(chan struct{})
+	go func() { s.inflight.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(s.grace):
+		s.stopSends()
+		<-done
+	}
+}
+
+// bookCap is how many sends one book, and one subscription owner, may
+// have in flight: a quarter of the pool, at least one, so a book with
+// several hanging hosts, or a person with several books, never takes
+// every worker (§7.4).
+func (s *Service) bookCap() int { return max(1, cap(s.workers)/4) }
+
+// Drain waits for every started send to end (tests, shutdown).
+func (s *Service) Drain() { s.inflight.Wait() }
 
 // drop finishes a delivery without sending (no reason is ever sent).
 func (s *Service) drop(ctx context.Context, d Delivery) error {
@@ -210,7 +292,7 @@ func (s *Service) deliver(ctx context.Context, d Delivery) error {
 	}
 	if sub.Status != StatusActive {
 		// paused or disabled: back to the queue untouched
-		return s.store.Postpone(ctx, d.ID, s.now().Add(time.Minute))
+		return s.store.Postpone(ctx, d.ID, time.Minute)
 	}
 	if sub.VaultID == nil || d.VaultID == nil || *d.VaultID != *sub.VaultID {
 		return s.drop(ctx, d)
@@ -241,13 +323,8 @@ func (s *Service) deliver(ctx context.Context, d Delivery) error {
 		return s.drop(ctx, d)
 	}
 	if !s.limits.take(sub.ID, s.now()) {
-		return s.store.Postpone(ctx, d.ID, s.now().Add(time.Second))
+		return s.store.Postpone(ctx, d.ID, time.Second)
 	}
-	release := s.limits.host(ctx, sub.URLHost)
-	if release == nil {
-		return ctx.Err()
-	}
-	defer release()
 	raw, err := s.open(sub.ID, "url_enc", sub.URLEnc)
 	if err != nil {
 		return err
@@ -297,7 +374,7 @@ func (s *Service) finish(ctx context.Context, sub Subscription, d Delivery, r Re
 			wait = r.RetryAfter
 		}
 		d.State = StatePending
-		d.NextAttemptAt = now.Add(wait)
+		d.Retry = wait
 	} else {
 		d.State = StateDead
 	}
@@ -359,13 +436,14 @@ func (s *Service) Run(ctx context.Context, flush func(context.Context) error) {
 				if err != nil && ctx.Err() == nil {
 					s.log.Warn().Err(err).Msg("webhooks: send")
 				}
-				if n < claimBatch || err != nil {
+				if n == 0 || err != nil || cap(s.workers) == len(s.workers) {
 					break
 				}
 			}
 		}
 		select {
 		case <-ctx.Done():
+			s.shutdown()
 			return
 		case <-tick.C:
 		case <-s.wake:
@@ -379,10 +457,13 @@ type limiter struct {
 	tokens map[uuid.UUID]float64
 	at     map[uuid.UUID]time.Time
 	hosts  map[string]chan struct{}
+	books  map[uuid.UUID]int // sends in flight per book
+	owners map[uuid.UUID]int // sends in flight per subscription owner
 }
 
 func newLimiter() *limiter {
-	return &limiter{tokens: map[uuid.UUID]float64{}, at: map[uuid.UUID]time.Time{}, hosts: map[string]chan struct{}{}}
+	return &limiter{tokens: map[uuid.UUID]float64{}, at: map[uuid.UUID]time.Time{}, hosts: map[string]chan struct{}{},
+		books: map[uuid.UUID]int{}, owners: map[uuid.UUID]int{}}
 }
 
 func (l *limiter) take(id uuid.UUID, now time.Time) bool {
@@ -403,8 +484,71 @@ func (l *limiter) take(id uuid.UUID, now time.Time) bool {
 	return true
 }
 
-// host waits for one of the host's slots; nil when ctx ended.
-func (l *limiter) host(ctx context.Context, h string) func() {
+// busyHosts are the hosts whose every slot is in use here.
+func (l *limiter) busyHosts() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []string
+	for h, ch := range l.hosts {
+		if len(ch) >= cap(ch) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// busy lists the keys of counts (books or owners) at their cap here.
+func (l *limiter) busy(counts map[uuid.UUID]int, limit int) []uuid.UUID {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []uuid.UUID
+	for id, n := range counts {
+		if n >= limit {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// trySlots takes a host slot, a book slot and an owner slot together,
+// without waiting; nil when any is full. The release frees all three.
+func (l *limiter) trySlots(host string, book *uuid.UUID, owner uuid.UUID, limit int) func() {
+	releaseHost := l.tryHost(host)
+	if releaseHost == nil {
+		return nil
+	}
+	l.mu.Lock()
+	if (book != nil && l.books[*book] >= limit) || l.owners[owner] >= limit {
+		l.mu.Unlock()
+		releaseHost()
+		return nil
+	}
+	var bookID *uuid.UUID
+	if book != nil {
+		id := *book
+		bookID = &id
+		l.books[id]++
+	}
+	l.owners[owner]++
+	l.mu.Unlock()
+	return func() {
+		l.mu.Lock()
+		if bookID != nil {
+			if l.books[*bookID]--; l.books[*bookID] <= 0 {
+				delete(l.books, *bookID)
+			}
+		}
+		if l.owners[owner]--; l.owners[owner] <= 0 {
+			delete(l.owners, owner)
+		}
+		l.mu.Unlock()
+		releaseHost()
+	}
+}
+
+// tryHost takes one of the host's slots without waiting; nil when every
+// slot is in use.
+func (l *limiter) tryHost(h string) func() {
 	l.mu.Lock()
 	ch, ok := l.hosts[h]
 	if !ok {
@@ -415,7 +559,7 @@ func (l *limiter) host(ctx context.Context, h string) func() {
 	select {
 	case ch <- struct{}{}:
 		return func() { <-ch }
-	case <-ctx.Done():
+	default:
 		return nil
 	}
 }

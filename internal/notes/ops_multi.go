@@ -377,6 +377,28 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		return false
 	}
 
+	// Folder write access is checked for every step before the first one
+	// is applied: a plan that names a note the caller sees but cannot
+	// write (a read-level restricted folder) is refused whole, never half
+	// applied (cycle.close over such an issue closes nothing).
+	for _, st := range out.Steps {
+		target := st.Note
+		if !st.Create {
+			n, ok := byPath[st.Note]
+			if !ok {
+				continue // the step itself answers not_found
+			}
+			target = n.Path
+		}
+		denied := requireWrite(ctx, rs.vaultID, target) != nil
+		if !denied && st.MoveTo != "" {
+			denied = requireWrite(ctx, rs.vaultID, st.MoveTo) != nil
+		}
+		if denied {
+			rs.fail(c.idx, c.call, newOpError(codeFolderDenied, map[string]any{"applied_steps": 0, "failed_note": st.Note}))
+			return false
+		}
+	}
 	if flow != flowLegacy {
 		// the key counter moves before anything is written: a key lost to a
 		// failed apply is skipped, never handed out twice

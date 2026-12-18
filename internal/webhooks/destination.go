@@ -139,10 +139,16 @@ func (p Policy) CheckURL(raw string) (Dest, error) {
 // addrAllowed is the address rule: public, or the host is allow-listed,
 // or the address is inside an allow-listed CIDR.
 func (p Policy) addrAllowed(d Dest, ip netip.Addr) bool {
+	ip = ip.Unmap()
+	// loopback, link-local and metadata stay closed whatever the
+	// operator listed (an allow-list opens a private network, never the
+	// host itself or its cloud metadata)
+	if netguard.NeverAllowed(ip) {
+		return false
+	}
 	if d.Listed {
 		return true
 	}
-	ip = ip.Unmap()
 	for _, c := range p.AllowCIDRs {
 		if c.Contains(ip) {
 			return true
@@ -296,8 +302,8 @@ func MaskURL(u *url.URL) string {
 	p := strings.Trim(u.EscapedPath(), "/")
 	if p != "" {
 		first, rest, _ := strings.Cut(p, "/")
-		if len(first) > 12 {
-			first = first[:4] + "…"
+		if !plainWord(first) {
+			first = "…"
 		}
 		out += "/" + first
 		if rest != "" {
@@ -308,6 +314,30 @@ func MaskURL(u *url.URL) string {
 		out += "?…"
 	}
 	return out
+}
+
+// plainWord reports a path segment that cannot be a token: a short word
+// of lowercase letters and hyphens (`hooks`, `services`, `api`), not a
+// run of hex letters. Anything else (digits, capitals, long, hex-like)
+// is masked whole.
+func plainWord(s string) bool {
+	if s == "" || len(s) > 16 {
+		return false
+	}
+	hex := true
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z':
+			if r > 'f' {
+				hex = false
+			}
+		case r == '-':
+			hex = false
+		default:
+			return false
+		}
+	}
+	return !(hex && len(s) >= 6)
 }
 
 // errBlockedCoded is the API refusal (no detail, ever).
