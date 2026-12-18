@@ -175,6 +175,9 @@ func (s *Session) mirrorFrame(f Frame) (bool, error) {
 		resumed, ids := s.bf.resuming, s.bf.resumeIDs
 		s.bf.resuming, s.bf.resumeIDs = false, nil
 		s.bf.mu.Unlock()
+		if !s.opened.Load() && s.resumeHeld() {
+			return true, nil
+		}
 		if resumed {
 			// End of an incremental resume: fetch the changed notes
 			// under the same window as a full backfill; the head is
@@ -187,6 +190,7 @@ func (s *Session) mirrorFrame(f Frame) (bool, error) {
 		if err := s.mirrorEnsure(f.Note); err != nil {
 			return true, err
 		}
+		s.markHomeHeld(f.Note.ID)
 		s.bf.mu.Lock()
 		if s.bf.resuming {
 			s.bf.resumeIDs = append(s.bf.resumeIDs, f.Note.ID)
@@ -243,12 +247,15 @@ func (s *Session) mirrorManifest(f Frame) error {
 	ids := make([]string, 0, len(f.Manifest))
 	for _, m := range f.Manifest {
 		known[m.ID] = true
+		s.markHomeHeld(m.ID)
 		if err := s.mirrorEnsure(m); err != nil {
 			s.deps.Log.Warn().Err(err).Str("note", m.ID).Msg("federation: mirror manifest ensure")
 			continue
 		}
 		ids = append(ids, m.ID)
 	}
+	s.opened.Store(true)
+	s.flushHeld()
 	// Notes home no longer lists were deleted there (possibly while the
 	// link was down): delete them here too. This is how erasure reaches
 	// a mirror that was offline (§A8).
@@ -420,4 +427,21 @@ func (l *Links) MirrorProgress(vaultID uuid.UUID) (BackfillProgress, bool) {
 		}
 	}
 	return BackfillProgress{}, false
+}
+
+// resumeHeld (mirror, end of an incremental resume): a resume names only
+// the notes that changed, so it cannot settle a held folder. When one is
+// held the mirror forgets its resume point and reopens for a full
+// listing (the folder stays enforced meanwhile); otherwise the link is
+// open.
+func (s *Session) resumeHeld() bool {
+	if s.deps.HeldFolders != nil && len(s.deps.HeldFolders(s.links.rootCtx, s.vaultID)) > 0 {
+		if s.deps.HomeSeqApplied != nil {
+			s.deps.HomeSeqApplied(s.vaultID, s.peerURL, 0)
+		}
+		s.close()
+		return true
+	}
+	s.opened.Store(true)
+	return false
 }

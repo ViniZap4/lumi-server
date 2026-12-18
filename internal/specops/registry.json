@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -4356,6 +4356,87 @@
         "additionalProperties": false
       },
       "notes": "Needs vault.manage: never reachable by an lpk_ token (SPEC-PROJECTS-V2 §7.1). Result {moves: [{from, to, source}], skipped, conflicts, rewritten, dry_run, next?}."
+    },
+    {
+      "name": "issue.link.add",
+      "version": 1,
+      "summary": "Attach an external link (a commit, a pull or merge request, a repository or any https URL) to an issue: appended to the issue's `links` frontmatter list, written as the canonical URL or `[title](url)`. Idempotent by the canonical URL: a link already there keeps its place; `title` replaces its title (\"\" clears it). The kind, repository and short ref are derived from the URL, never stored and never fetched.",
+      "summary_pt": "Vincular link externo",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_link_add",
+        "cli": "issue link add",
+        "ex": "issue link add"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "an https URL: no userinfo, no credential parameter (token, access_token, private_token, password, secret, api_key, signature, …) in the query or the fragment, no lumi token; the planner canonicalises it (SPEC-PROJECTS §3.4)"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "shown instead of the derived label; trimmed, no control characters, at most 120 UTF-16 units; \"\" clears an existing title"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ]
+      },
+      "notes": "1.12.0 (SPEC-PROJECTS §3.4, LUMI-345). The note must be an issue (`lumi: issue`). Refusals are invalid_args with details.reason url_scheme, url_credentials, url_malformed, url_too_long, title_invalid, too_many (32 links), too_large (the rendered key over 4 KB), not_issue or links_unreadable (`links` is a map). Result {link: {url, kind, host, repo?, ref?, title?, label}, index, outcome: added | unchanged | retitled, count}."
+    },
+    {
+      "name": "issue.link.remove",
+      "version": 1,
+      "summary": "Remove an external link from an issue: every item of its `links` list whose URL is the argument's canonical form, or whose URL is the argument exactly (so an item that breaks the rules can still be removed). A missing link is a no-op; removing the last one unsets `links`.",
+      "summary_pt": "Remover link externo",
+      "caps": [
+        "note.edit"
+      ],
+      "read": false,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [
+        "markdown"
+      ],
+      "scope": "note",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_issue_link_remove",
+        "cli": "issue link remove",
+        "ex": "issue link remove"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "the link's URL, as stored or in any form that canonicalises to it"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ]
+      },
+      "notes": "1.12.0 (SPEC-PROJECTS §3.4, LUMI-345). The note must be an issue (`lumi: issue`). Result {removed, count}. Not destructive: the inverse restores the list (meta_inverse / inverse edits)."
     },
     {
       "name": "project.set",

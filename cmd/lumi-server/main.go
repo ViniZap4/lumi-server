@@ -765,14 +765,24 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// F2 content relay: live sessions registry + follower dial loops. The
 	// registry persist hook is the fan-out point for every write path;
 	// note creations get their own nudge (InitFromText bypasses the hook).
+	parkedStore := pg.NewParkedNoteStore(pool)
+	federationSvc.SetParkStore(parkedStore)
 	relayLinks := federation.NewLinks(ctx, federation.RelayDeps{
 		Registry: crdtRegistry,
 		Rooms:    wsHub,
 		Notes:    relayNoteAdapter{noteStore, notesSvc},
 		Mirror:   notesSvc.WriteBodyFromCRDT,
 		Delete:   notesSvc.DeleteFromFederation,
+		Hide:     notesSvc.HideFromFederation,
 		Move:     notesSvc.MoveFromFederation,
 		Log:      zlog,
+		// E6 §14.5: folders that left home's document stay enforced
+		// until the link settles them; hidden notes keep their history.
+		HeldFolders: federationSvc.HeldFolders,
+		ReleaseHeld: federationSvc.ReleaseHeld,
+		Park:        parkedStore.Park,
+		Unpark:      parkedStore.Unpark,
+		DropParked:  parkedStore.DropParked,
 
 		ControlCurrent: federationSvc.CurrentControlState,
 		ControlApply:   federationSvc.ApplyControlState,
@@ -782,8 +792,9 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		PeerCaps: federationSvc.PeerCapabilities,
 		Audit:    federationSvc.RecordRelayAudit,
 		// G2: tombstone-aware manifest reconciliation.
-		Tombstone:     noteStore.LastTombstone,
-		TombstonePath: noteStore.LastTombstonePath,
+		Tombstone:       noteStore.LastTombstone,
+		TombstoneReason: noteStore.LastTombstoneReason,
+		TombstonePath:   noteStore.LastTombstonePath,
 		// Until E6 restricted notes cross no link (§14.5).
 		FolderRules: folderSvc.Rules,
 		// G1: frontmatter (tags, created_at, …) over frameNoteMeta2.
@@ -812,6 +823,11 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		d.IntegrityDone = federationSvc.RecordIntegrity
 		// M3: a publish mirror gets a minimised, re-signed control state.
 		d.ControlFor = federationSvc.ControlStateFor
+		// E6: replica and mirror links get their peer's groups and
+		// folders only (§14.3, §14.5).
+		d.ControlLink = func(ctx context.Context, vaultID uuid.UUID, peerURL string, proto int) ([]byte, []byte, bool) {
+			return federationSvc.ControlStateForPeer(ctx, vaultID, peerURL, false, proto)
+		}
 	})
 	federationSvc.SetLinks(relayLinks)
 	crdtRegistry.SetOnPersist(relayLinks.OnPersist)
@@ -838,7 +854,57 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		Roles:      roleStore,
 		Acks:       fedStore,
 		Pusher:     relayLinks,
+		RemoteGrants: func(ctx context.Context, vaultID uuid.UUID) ([]federation.RemoteGrant, error) {
+			rows, err := entStore.RemoteGrants(ctx, vaultID)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]federation.RemoteGrant, 0, len(rows))
+			for _, g := range rows {
+				out = append(out, federation.RemoteGrant{Ref: g.SubjectRef, RoleName: g.RoleName, NoInherit: g.NoInherit})
+			}
+			return out, nil
+		},
+		Folders: folderStore.LoadRules,
 	})
+	// E6 federation v2 (docs/SPEC-ENTERPRISE.md §14): org trust in peer
+	// servers, remote group grants, folders across links.
+	federationSvc.SetTrust(pg.NewTrustStore(pool), fedStore)
+	federationSvc.SetTrustJoiner(func(ctx context.Context, userID uuid.UUID) (bool, error) {
+		snap, err := accessResolver.Snapshot(ctx)
+		if err != nil {
+			return false, err
+		}
+		switch snap.OrgRole(userID) {
+		case access.OrgOwner, access.OrgAdmin, access.OrgMember:
+			return true, nil
+		}
+		return false, nil
+	})
+	federationSvc.SetUsers(userStore)
+	federationSvc.SetFolderChanged(func(vaultID uuid.UUID) { folderSvc.Invalidate(&vaultID) })
+	folderSvc.SetFederated(federationSvc)
+	fedResolver.SetGroupReach(func(ctx context.Context, userID uuid.UUID) (federation.GroupReach, error) {
+		snap, err := accessResolver.Snapshot(ctx)
+		if err != nil {
+			return federation.GroupReach{}, err
+		}
+		reach := snap.ReachOf(userID)
+		out := federation.GroupReach{Direct: map[string]bool{}, Inherited: map[string]bool{}}
+		for g := range reach.Direct {
+			if gr := snap.Groups[g]; gr != nil {
+				out.Direct[gr.Slug] = true
+			}
+		}
+		for g := range reach.Inherited {
+			if gr := snap.Groups[g]; gr != nil {
+				out.Inherited[gr.Slug] = true
+			}
+		}
+		return out, nil
+	})
+	orgsSvc.SetRemoteSubjects(federationSvc.CheckRemoteSubject, federationSvc.ControlChanged)
+	go federationSvc.RunTrustMonitor(ctx, time.Minute)
 	federationSvc.SetVaultRenamer(vaultsSvc)
 	federationSvc.SetFeed(broker)
 	fedResolver.Bind(federationSvc)
@@ -981,7 +1047,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		return n.CRDTEpoch, err
 	})
 
-	folderW := wireFolders(folderSvc, folderStore, accessResolver, fedResolver, notesSvc, wsHandler, broker, zlog, filesSvc)
+	folderW := wireFolders(folderSvc, folderStore, accessResolver, fedResolver, notesSvc, wsHandler, broker, zlog, filesSvc, federationSvc)
 	agentSvc.SetNoteFilter(folderW.noteFilter)
 
 	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps, secretBox,
@@ -1046,6 +1112,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		providers:  ssoW.svc,
 		mfa:        mfaSvc,
 		folders:    folderStore,
+		trust:      trustAdmin{Service: federationSvc, orgs: orgsSvc},
 	})
 	if err != nil {
 		return nil, nil, nil, err

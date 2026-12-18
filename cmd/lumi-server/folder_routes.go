@@ -10,6 +10,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/feed"
 	"github.com/ViniZap4/lumi-server/internal/files"
 	"github.com/ViniZap4/lumi-server/internal/folders"
@@ -65,6 +66,7 @@ func (w *folderWiring) noteFilter(ctx context.Context, userID, vaultID uuid.UUID
 // serving.
 func wireFolders(svc *folders.Service, store *pg.FolderStore, accessResolver *access.Resolver, resolver capguard.Resolver,
 	notesSvc *notes.Service, wsHandler *wsync.Handler, broker *feed.Broker, zlog zerolog.Logger, filesSvc *files.Service,
+	fed *federation.Service,
 ) *folderWiring {
 	accessResolver.OnInvalidate(svc.Invalidate)
 
@@ -123,7 +125,16 @@ func wireFolders(svc *folders.Service, store *pg.FolderStore, accessResolver *ac
 		return v.Visible(n.Path), v.CanWrite(n.Path), nil
 	})
 
-	h := folders.NewHandlers(svc, store, resolver, notesSvc, broker)
+	var notify folders.Notifier = broker
+	if fed != nil {
+		// A rule change re-signs the book's federation control state:
+		// links gain or lose notes and folders (§14.5).
+		notify = folderFedNotifier{broker: broker, fed: fed}
+	}
+	h := folders.NewHandlers(svc, store, resolver, notesSvc, notify)
+	if fed != nil && fed.TrustEnabled() {
+		h.RemoteCheck = fed.CheckRemoteSubject
+	}
 	h.Log = func(where string, err error) { zlog.Error().Err(err).Str("op", where).Msg("folders: rule route") }
 	return &folderWiring{svc: svc, store: store, handlers: h, notes: notesSvc, resolver: resolver}
 }
@@ -134,4 +145,16 @@ func (w *folderWiring) auditHandlers(store audit.Lister, resolver capguard.Resol
 	h := audit.NewHandlers(store, resolver)
 	h.SetNotePaths(w.store.NotePaths)
 	return h
+}
+
+// folderFedNotifier tells the feed and the federation control plane about
+// a book's folder rule change.
+type folderFedNotifier struct {
+	broker *feed.Broker
+	fed    *federation.Service
+}
+
+func (n folderFedNotifier) VaultUpdated(vaultID uuid.UUID, fields ...string) {
+	n.broker.VaultUpdated(vaultID, fields...)
+	n.fed.ControlChanged(vaultID)
 }

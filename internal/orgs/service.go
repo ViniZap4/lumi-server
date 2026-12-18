@@ -74,6 +74,9 @@ type Service struct {
 
 	roleResolver capguard.Resolver
 	mirror       func(ctx context.Context, vaultID uuid.UUID) bool
+
+	remoteCheck   func(ctx context.Context, kind, ref string) (string, error)
+	remoteChanged func(vaultID uuid.UUID)
 }
 
 func NewService(store Store, vaults VaultLister, resolver *access.Resolver, steps *StepUps) *Service {

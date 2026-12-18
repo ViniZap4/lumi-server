@@ -29,7 +29,7 @@ var exchangePublic = map[string]bool{
 	"POST /api/auth/sso/link/confirm": true, "POST /api/auth/sso/mfa": true,
 	"GET /api/invites/:token": true, "POST /api/invites/:token/accept": true,
 	"POST /api/federation/accept": true, "GET /api/federation/identity": true, "POST /api/federation/join": true,
-	"POST /api/federation/revoked": true, "POST /api/federation/sync-challenge": true, "GET /api/federation/vaults/:vault/sync": true,
+	"POST /api/federation/revoked": true, "POST /api/federation/rotate": true, "POST /api/federation/sync-challenge": true, "GET /api/federation/vaults/:vault/sync": true,
 	"GET /api/public/books/:slug": true, "GET /api/public/books/:slug/notes/:id": true,
 	"GET /api/calendars/:file": true, "GET /api/vaults/:vault/notes/:id/sync": true,
 	"POST /api/auth/exchange": true,

@@ -1,7 +1,10 @@
 package federation
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"sync"
 	"testing"
 	"time"
 
@@ -133,6 +136,182 @@ func TestPublish_RestrictedNeverPublished(t *testing.T) {
 	if spy.contains("SECRET") || spy.contains("nsec") || spy.contains("blog/rh") || hasNote(mirror, vaultID, "nsec") {
 		t.Fatal("restricted note crossed a publish link")
 	}
+}
+
+// ---- E6: restricted folders on trusted links (§14.5) -----------------------------
+
+const (
+	peerA = "https://a.example"
+	peerB = "https://b.example"
+)
+
+func liveLinkTo(t *testing.T, home, follower *relaySide, vaultID uuid.UUID, peer string) (*spyConn, func()) {
+	t.Helper()
+	homeConn, followerConn := newPipePair()
+	spy := &spyConn{pipeConn: homeConn}
+	ctx, cancel := context.WithCancel(context.Background())
+	// As the relay manager dials: the follower advertises its protocol.
+	hs := home.links.NewSessionWith(ctx, spy, vaultID, peer, "home", SessionOptions{PeerProto: RelayProtoVersion})
+	fs := follower.links.NewSessionWith(ctx, followerConn, vaultID, "https://home.example", "follower", SessionOptions{PeerProto: RelayProtoVersion})
+	go func() { _ = hs.Run() }()
+	go func() { _ = fs.Run() }()
+	return spy, cancel
+}
+
+// e6Home gives home a rule on prefix whose ACL is acl (mutable) and the
+// per-link control documents the service would build from it.
+type e6Home struct {
+	mu  sync.Mutex
+	acl []folders.ACL
+}
+
+func (e *e6Home) install(home *relaySide, prefix string) {
+	rule := func() []*folders.Rule {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return []*folders.Rule{{Prefix: prefix, PrefixFold: folders.Fold(prefix), ACL: append([]folders.ACL(nil), e.acl...)}}
+	}
+	home.links.deps.FolderRules = func(context.Context, uuid.UUID) ([]*folders.Rule, error) { return rule(), nil }
+	doc := func() ControlState {
+		d := ControlState{Seq: 1}
+		var acl []ControlACL
+		for _, a := range rule()[0].ACL {
+			if a.SubjectKind == folders.SubjectRemoteGroup {
+				acl = append(acl, ControlACL{Kind: "group", Ref: a.SubjectRef, Level: a.Level.String()})
+			}
+		}
+		if len(acl) > 0 {
+			d.Folders = []ControlFolder{{Prefix: prefix, ACL: acl}}
+		}
+		return d
+	}
+	home.links.deps.ControlCurrent = func(context.Context, uuid.UUID) ([]byte, []byte, bool) {
+		b, _ := json.Marshal(doc())
+		return b, make([]byte, 64), true
+	}
+	home.links.deps.ControlLink = func(_ context.Context, _ uuid.UUID, peer string, proto int) ([]byte, []byte, bool) {
+		d := doc()
+		d.ForPeer(peer)
+		if proto < 3 {
+			d.Groups, d.Folders = nil, nil
+		}
+		b, _ := json.Marshal(d)
+		return b, make([]byte, 64), true
+	}
+}
+
+func (e *e6Home) set(acl ...folders.ACL) {
+	e.mu.Lock()
+	e.acl = acl
+	e.mu.Unlock()
+}
+
+// T23/§14.5: a restricted note reaches only the peer whose subject is on
+// the folder's ACL, read-only when the row says read; another trusted
+// peer never sees a byte of it; losing the row hides it (hide frame, not
+// an erasure that could travel back).
+func TestFed_RestrictedNeverSentToUnentitledPeer(t *testing.T) {
+	vaultID := uuid.New()
+	home, a, b := newRelaySide(t), newRelaySide(t), newRelaySide(t)
+	e6 := &e6Home{}
+	e6.set(folders.ACL{SubjectKind: folders.SubjectRemoteGroup, SubjectRef: "eng@" + peerA, Level: folders.Read})
+	e6.install(home, "RH/")
+	var hidden sync.Map
+	a.links.deps.Hide = func(ctx context.Context, v uuid.UUID, id string) error {
+		hidden.Store(id, true)
+		return a.links.deps.Delete(ctx, v, id)
+	}
+	home.seedNote(t, vaultID, "pub", "pub.md", "Pub", "PUBLIC-BODY")
+	home.seedNote(t, vaultID, "nsec", "RH/Sec.md", "Sec", "SECRET-BODY")
+	spyA, stopA := liveLinkTo(t, home, a, vaultID, peerA)
+	defer stopA()
+	spyB, stopB := liveLinkTo(t, home, b, vaultID, peerB)
+	defer stopB()
+
+	waitFor(t, "restricted note on the entitled peer", func() bool {
+		text, ok := a.mirror.get(vaultID, "nsec")
+		return ok && text == "SECRET-BODY"
+	})
+	waitFor(t, "public note on the other peer", func() bool { return hasNote(b, vaultID, "pub") })
+	home.localEdit(t, vaultID, "nsec", "SECRET-BODY edited")
+	home.links.NoteMetaChanged(vaultID, "nsec")
+	waitFor(t, "edit reaches the entitled peer", func() bool {
+		text, _ := a.mirror.get(vaultID, "nsec")
+		return text == "SECRET-BODY edited"
+	})
+	// The opening sent A its folder before the note.
+	if i, j := spyA.firstIndex(frameControlState), spyA.firstIndexContaining("nsec"); i < 0 || j < 0 || i > j {
+		t.Fatalf("control document (%d) not before the first restricted frame (%d)", i, j)
+	}
+	// Read-only: A's write is dropped.
+	a.localEdit(t, vaultID, "nsec", "A WROTE THIS")
+	time.Sleep(200 * time.Millisecond)
+	if got := home.text(t, vaultID, "nsec"); got != "SECRET-BODY edited" {
+		t.Fatalf("read-only peer wrote the restricted note: %q", got)
+	}
+	// §14.6: the refusal is counted on A's link, under "folder".
+	waitFor(t, "folder denial counted", func() bool {
+		for _, h := range home.links.Health() {
+			if h.PeerURL == peerA && h.Denied[DenyFolder] > 0 && h.FramesIn > 0 && h.FramesOut > 0 && h.Connected {
+				return true
+			}
+		}
+		return false
+	})
+	for _, needle := range []string{"nsec", "SECRET", "RH/", "eng@"} {
+		if spyB.contains(needle) {
+			t.Fatalf("%q crossed the link of the unentitled peer", needle)
+		}
+	}
+	if hasNote(b, vaultID, "nsec") {
+		t.Fatal("restricted note reached the unentitled peer")
+	}
+
+	// The row goes: A loses the note through a hide frame.
+	e6.set()
+	home.links.PushControl(vaultID, nil, nil)
+	waitFor(t, "restricted note hidden on A", func() bool { return !hasNote(a, vaultID, "nsec") })
+	if _, ok := hidden.Load("nsec"); !ok {
+		t.Fatal("A dropped the note by a delete, not a hide")
+	}
+	// The hide precedes the document that no longer names A's group.
+	hideAt, lastDoc := -1, -1
+	for i, f := range spyA.decoded(t) {
+		switch f.Type {
+		case frameNoteHide:
+			hideAt = i
+		case frameControlState:
+			lastDoc = i
+		}
+	}
+	if hideAt < 0 || lastDoc < hideAt {
+		t.Fatalf("hide at %d, new document at %d: the hide must come first", hideAt, lastDoc)
+	}
+	if spyB.contains("nsec") {
+		t.Fatal("B saw the hide of a note it never had")
+	}
+}
+
+func (s *spyConn) firstIndex(typ uint64) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, b := range s.frames {
+		if f, err := DecodeFrame(b); err == nil && f.Type == typ {
+			return i
+		}
+	}
+	return -1
+}
+
+func (s *spyConn) firstIndexContaining(needle string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, b := range s.frames {
+		if bytes.Contains(b, []byte(needle)) {
+			return i
+		}
+	}
+	return -1
 }
 
 // §14.5 / T23: a mirror resuming from its home seq (§A7.2) gets the

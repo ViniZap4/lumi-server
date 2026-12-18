@@ -482,6 +482,9 @@ func AuthorizeGrant(s *Snapshot, b *Book, actor uuid.UUID, actorEff domain.Capab
 		if s == nil || s.Groups[subjectID] == nil {
 			return GrantUnknownGroup
 		}
+	case "remote_group":
+		// The subject (slug@peer) is vetted against the org trust by the
+		// caller (docs/SPEC-ENTERPRISE.md §14.3); the rest is the same.
 	default:
 		return GrantUnknownGroup
 	}

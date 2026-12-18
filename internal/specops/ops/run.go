@@ -67,6 +67,9 @@ var planners = map[string]planner{
 	"comment.reopen":      planCommentReopen,
 	"comment.edit":        planCommentEdit,
 	"comment.delete":      planCommentDelete,
+	// SPEC-PROJECTS §3.4 (issue links, 1.12.0)
+	"issue.link.add":    planIssueLinkAdd,
+	"issue.link.remove": planIssueLinkRemove,
 }
 
 // multi-note planners, by registry name.

@@ -104,8 +104,8 @@ func (s *Service) notifyRevokedAsync(n RevokeNotice) {
 
 // statusProofValid reports whether (ts, sigHex) is a fresh signature by
 // pub over StatusProofMessage.
-func (s *Service) statusProofValid(pub []byte, vaultID uuid.UUID, followerURL string, ts int64, sigHex string) bool {
-	if ts == 0 || sigHex == "" || len(pub) != ed25519.PublicKeySize {
+func (s *Service) statusProofValid(ctx context.Context, pub []byte, vaultID uuid.UUID, followerURL string, ts int64, sigHex string) bool {
+	if ts == 0 || sigHex == "" {
 		return false
 	}
 	if d := s.now().Sub(time.Unix(ts, 0)); d > statusProofWindow || d < -statusProofWindow {
@@ -115,7 +115,7 @@ func (s *Service) statusProofValid(pub []byte, vaultID uuid.UUID, followerURL st
 	if err != nil || len(sig) != ed25519.SignatureSize {
 		return false
 	}
-	return ed25519.Verify(ed25519.PublicKey(pub), StatusProofMessage(vaultID, followerURL, ts), sig)
+	return s.verifyPeer(ctx, followerURL, pub, StatusProofMessage(vaultID, followerURL, ts), sig)
 }
 
 // revokedNoticeFor (home side, pull path) returns the notice for a revoked
@@ -139,7 +139,7 @@ func (s *Service) revokedNoticeFor(ctx context.Context, vaultID uuid.UUID, follo
 			latest = r
 		}
 	}
-	if latest == nil || !s.statusProofValid(latest.PeerPubKey, vaultID, followerURL, ts, sigHex) {
+	if latest == nil || !s.statusProofValid(ctx, latest.PeerPubKey, vaultID, followerURL, ts, sigHex) {
 		return RevokeNotice{}, false
 	}
 	return s.signRevokeNotice(vaultID, followerURL, *latest.RevokedAt), true
@@ -175,7 +175,7 @@ func (s *Service) ApplyRevokeNotice(ctx context.Context, n RevokeNotice) error {
 		if r.Role != "follower" || r.PeerURL != homeURL {
 			continue
 		}
-		if len(r.PeerPubKey) != ed25519.PublicKeySize || !ed25519.Verify(ed25519.PublicKey(r.PeerPubKey), msg, sig) {
+		if !s.verifyPeer(ctx, homeURL, r.PeerPubKey, msg, sig) {
 			continue
 		}
 		// Only links that existed when home revoked: an old notice
@@ -202,15 +202,17 @@ func (s *Service) ApplyRevokeNotice(ctx context.Context, n RevokeNotice) error {
 	if s.relay != nil {
 		s.relay.StopLink(n.VaultID, homeURL)
 	}
+	hidden := s.severHide(ctx, n.VaultID)
 	s.invalidateVault(n.VaultID)
 	s.feedFederationChanged(n.VaultID)
 	if s.feed != nil {
 		s.feed.VaultAccessChanged(n.VaultID)
 	}
 	s.recordAudit(ctx, nil, n.VaultID, domain.ActionFederationRevoke, "", "", map[string]any{
-		"kind":       "severed_by_home",
-		"peer_url":   homeURL,
-		"revoked_at": n.RevokedAt,
+		"kind":              "severed_by_home",
+		"peer_url":          homeURL,
+		"revoked_at":        n.RevokedAt,
+		"restricted_hidden": hidden,
 	})
 	// A mirror keeps a frozen read-only copy or deletes it, as agreed at
 	// invite time (§A11).

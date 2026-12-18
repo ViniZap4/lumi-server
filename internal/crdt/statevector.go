@@ -92,3 +92,30 @@ func readVarUint(buf []byte) (uint64, int, error) {
 	}
 	return 0, 0, errors.New("crdt: truncated varint")
 }
+
+// Merge raises sv to cover other (per client, the higher clock).
+func (sv StateVector) Merge(other StateVector) {
+	for c, clk := range other {
+		if clk > sv[c] {
+			sv[c] = clk
+		}
+	}
+}
+
+// Encode renders sv as a lib0-v1 state vector (DecodeStateVector's input).
+func (sv StateVector) Encode() []byte {
+	out := appendVarUint(nil, uint64(len(sv)))
+	for c, clk := range sv {
+		out = appendVarUint(out, c)
+		out = appendVarUint(out, clk)
+	}
+	return out
+}
+
+func appendVarUint(out []byte, v uint64) []byte {
+	for v >= 0x80 {
+		out = append(out, byte(v)|0x80)
+		v >>= 7
+	}
+	return append(out, byte(v))
+}

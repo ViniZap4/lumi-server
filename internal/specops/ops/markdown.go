@@ -948,6 +948,9 @@ func planNoteMetaSet(text string, raw json.RawMessage, ctx *Ctx) (*Plan, *OpErro
 	if err := checkIssueType(text, ctx, &a); err != nil {
 		return nil, err
 	}
+	if err := checkIssueLinks(text, ctx, &a); err != nil {
+		return nil, err
+	}
 	plan := &Plan{Result: map[string]any{"keys": len(a.Set) + len(a.Unset)}}
 	withMeta(text, ctx, plan, a)
 	return plan, nil
@@ -984,4 +987,22 @@ func checkIssueType(text string, ctx *Ctx, a *MetaPatch) *OpError {
 	}
 	a.Set["type"] = t.ID
 	return nil
+}
+
+// checkIssueLinks (1.12.0, SPEC-PROJECTS §3.4): on an issue, `links` is
+// written only by issue.link.add / issue.link.remove, which validate each
+// URL; note.meta.set may unset it but not set it (invalid_args, reason
+// issue_links_op). On any other note `links` stays a user property.
+func checkIssueLinks(text string, ctx *Ctx, a *MetaPatch) *OpError {
+	if _, ok := a.Set[IssueLinksKey]; !ok {
+		return nil
+	}
+	lumi, _ := currentMeta(text, ctx)["lumi"].(string)
+	if l, set := a.Set["lumi"].(string); set {
+		lumi = l
+	}
+	if lumi != "issue" {
+		return nil
+	}
+	return linkErr("issue_links_op", "an issue's links are written by issue.link.add / issue.link.remove")
 }

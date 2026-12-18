@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -104,6 +105,11 @@ type Handlers struct {
 	Enabled bool
 	// Log receives internal errors (never request bodies).
 	Log func(where string, err error)
+	// RemoteCheck vets a remote_user / remote_group row (E6, §14.3):
+	// kind "user" or "group", ref "<name>@<peer url>". nil refuses
+	// remote rows (no org trust wired).
+	// It returns the canonical ref to store.
+	RemoteCheck func(ctx context.Context, kind, ref string) (string, error)
 }
 
 func (h *Handlers) internal(c *fiber.Ctx, where string, err error) error {
@@ -184,6 +190,7 @@ func (h *Handlers) rename(c *fiber.Ctx) error {
 type aclDTO struct {
 	SubjectKind string `json:"subject_kind"`
 	SubjectID   string `json:"subject_id,omitempty"`
+	SubjectRef  string `json:"subject_ref,omitempty"`
 	Level       string `json:"level"`
 }
 
@@ -226,7 +233,7 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 		if manage {
 			d.ACL = make([]aclDTO, 0, len(r.ACL))
 			for _, a := range r.ACL {
-				row := aclDTO{SubjectKind: a.SubjectKind, Level: a.Level.String()}
+				row := aclDTO{SubjectKind: a.SubjectKind, SubjectRef: a.SubjectRef, Level: a.Level.String()}
 				if a.SubjectID != nil {
 					row.SubjectID = a.SubjectID.String()
 				}
@@ -401,8 +408,27 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 					}
 				}
 			}
+		case SubjectRemoteUser, SubjectRemoteGroup:
+			// A remote subject needs a live org trust in its server
+			// (link_groups for groups) and its allowed_subjects (§14.3).
+			// It never counts against the lock-out: it is not a local user.
+			if h.RemoteCheck == nil || r.SubjectID != "" {
+				return nil, "invalid_acl", nil
+			}
+			kind := "user"
+			if r.SubjectKind == SubjectRemoteGroup {
+				kind = "group"
+			}
+			ref, err := h.RemoteCheck(ctx, kind, strings.TrimSpace(r.SubjectRef))
+			if err != nil {
+				var coded *domain.CodedError
+				if errors.As(err, &coded) {
+					return nil, coded.Code, nil
+				}
+				return nil, "invalid_acl", nil
+			}
+			a.SubjectRef = ref
 		default:
-			// remote_user / remote_group are reserved for E6.
 			return nil, "invalid_acl", nil
 		}
 		out = append(out, a)

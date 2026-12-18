@@ -94,3 +94,28 @@ func TestForeignViewDeniesAll(t *testing.T) {
 		t.Fatal("a view of another book must deny everything")
 	}
 }
+
+// E6 (§14.5): on a server that follows the book, a remote row matches
+// only the subject it names, of this server; nothing else widens.
+func TestFolders_RemoteRowsMatchOnlyTheirSubject(t *testing.T) {
+	r := &Rule{Prefix: "RH/", PrefixFold: "rh/", ACL: []ACL{
+		{SubjectKind: SubjectRemoteGroup, SubjectRef: "eng@https://b.example", Level: Read},
+		{SubjectKind: SubjectRemoteUser, SubjectRef: "ana@https://b.example", Level: Write},
+	}}
+	cases := []struct {
+		name   string
+		remote map[string]bool
+		want   Level
+	}{
+		{"no remote subject", nil, None},
+		{"in the group", map[string]bool{"remote_group|eng@https://b.example": true}, Read},
+		{"the user", map[string]bool{"remote_user|ana@https://b.example": true}, Write},
+		{"same name, other server", map[string]bool{"remote_group|eng@https://c.example": true}, None},
+		{"group name as a user", map[string]bool{"remote_user|eng@https://b.example": true}, None},
+	}
+	for _, c := range cases {
+		if got := r.LevelOf(Subject{User: uuid.New(), Remote: c.remote}); got != c.want {
+			t.Errorf("%s: level %v, want %v", c.name, got, c.want)
+		}
+	}
+}

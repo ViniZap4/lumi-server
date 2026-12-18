@@ -19,6 +19,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/members"
 )
 
@@ -56,6 +57,13 @@ type ControlState struct {
 	Name    string          `json:"name"`
 	Roles   []ControlRole   `json:"roles"`
 	Members []ControlMember `json:"members"`
+	// Groups are home's remote_group grants (§14.3): "<slug>@<peer>"
+	// subjects the peer resolves against its own groups. Folders are the
+	// restricted folders whose allow-lists name remote subjects (§14.5).
+	// Both are omitted when empty, so a book without them signs the same
+	// bytes as before E6; each link receives only its own peer's part.
+	Groups  []ControlGroup  `json:"groups,omitempty"`
+	Folders []ControlFolder `json:"folders,omitempty"`
 }
 
 // ---- storage + collaborator boundaries -----------------------------------------------
@@ -115,6 +123,9 @@ type ControlPlaneDeps struct {
 	Roles      RoleLister
 	Acks       AckRecorder
 	Pusher     ControlPusher
+	// E6 (nil-safe): home's remote_group grants and restricted folders.
+	RemoteGrants func(ctx context.Context, vaultID uuid.UUID) ([]RemoteGrant, error)
+	Folders      func(ctx context.Context, vaultID uuid.UUID) ([]*folders.Rule, error)
 }
 
 // SetControlPlane enables F3. Without it, F1/F2 behavior is unchanged.
@@ -194,7 +205,14 @@ func (s *Service) RebuildControlState(ctx context.Context, vaultID uuid.UUID) (s
 		doc.Members = append(doc.Members, ControlMember{Key: s.MemberKey(m.User.Username), Role: m.Role.Name})
 	}
 	for _, m := range fed {
+		// A trust's allowed_subjects narrow which user@peer keys count.
+		if !s.memberKeyAllowed(ctx, m.MemberKey) {
+			continue
+		}
 		doc.Members = append(doc.Members, ControlMember{Key: m.MemberKey, Role: m.RoleName})
+	}
+	if err := s.addRemoteParts(ctx, vaultID, &doc); err != nil {
+		return nil, nil, 0, err
 	}
 
 	stateJSON, err := json.Marshal(doc)
@@ -235,17 +253,34 @@ func (s *Service) ControlChanged(vaultID uuid.UUID) {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		state, sig, _, err := s.RebuildControlState(ctx, vaultID)
-		if err != nil || state == nil {
-			return
-		}
-		if s.control.Pusher != nil {
-			s.control.Pusher.PushControl(vaultID, state, sig)
+		// A failed rebuild is retried with backoff: until it lands, links
+		// keep the old document, and a removal is already enforced by
+		// home against the current rules (relay levelWith).
+		delay := controlRetryBase
+		for attempt := 0; ; attempt++ {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			state, sig, _, err := s.RebuildControlState(ctx, vaultID)
+			cancel()
+			if err == nil {
+				if state != nil && s.control.Pusher != nil {
+					s.control.Pusher.PushControl(vaultID, state, sig)
+				}
+				return
+			}
+			if attempt+1 >= controlRetries {
+				return
+			}
+			time.Sleep(delay)
+			delay *= 2
 		}
 	}()
 }
+
+// Control rebuild retries (vars for tests).
+var (
+	controlRetries   = 6
+	controlRetryBase = time.Second
+)
 
 // CurrentControlState returns the persisted signed document, lazily
 // building it the first time a link comes up. A stored document whose
@@ -298,7 +333,7 @@ func (s *Service) ApplyControlState(ctx context.Context, vaultID uuid.UUID, peer
 	}
 	// Verify BEFORE parsing: nothing from the payload is interpreted until
 	// home's signature over the raw bytes checks out.
-	if !ed25519.Verify(ed25519.PublicKey(fed.PeerPubKey), controlSigMessage(vaultID, stateJSON), sig) {
+	if !s.verifyPeer(ctx, peerURL, fed.PeerPubKey, controlSigMessage(vaultID, stateJSON), sig) {
 		return 0, fmt.Errorf("%w: control state signature invalid", domain.ErrForbidden)
 	}
 	var doc ControlState
@@ -309,12 +344,19 @@ func (s *Service) ApplyControlState(ctx context.Context, vaultID uuid.UUID, peer
 		return 0, fmt.Errorf("%w: control state vault mismatch", domain.ErrValidation)
 	}
 
-	cur, _, err := s.control.Replicated.Get(ctx, vaultID)
+	cur, prevJSON, err := s.control.Replicated.Get(ctx, vaultID)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return 0, err
 	}
 	if doc.Seq <= cur {
 		return cur, nil // stale replay — ack our real cursor
+	}
+	var prev ControlState
+	_ = json.Unmarshal(prevJSON, &prev)
+	// Folders the new document drops stay enforced until a link settles
+	// them (held.go); recorded before the document itself.
+	if err := s.holdVanished(ctx, vaultID, &prev, &doc); err != nil {
+		return 0, err
 	}
 	if err := s.control.Replicated.Upsert(ctx, vaultID, doc.Seq, stateJSON); err != nil {
 		return 0, err
@@ -325,6 +367,14 @@ func (s *Service) ApplyControlState(ctx context.Context, vaultID uuid.UUID, peer
 	}
 	if s.resolverCache != nil {
 		s.resolverCache.invalidate(vaultID)
+	}
+	// Restricted folders home signed for us (§14.5): the follower's
+	// visibility filter reads them; clients resync when they change.
+	if s.folderChanged != nil {
+		s.folderChanged(vaultID)
+	}
+	if s.feed != nil && !sameFolders(prev.Folders, doc.Folders) {
+		s.feed.VaultUpdated(vaultID, "folders")
 	}
 	// Members/roles may have changed for local users: the feed diffs each
 	// connected user's access and emits vault.access / vault.revoked.
@@ -436,7 +486,15 @@ type resolverCacheEntry struct {
 	isMirror bool
 	seq      int64
 	doc      *ControlState
-	expires  time.Time
+	// homeURL is the active follower link's home; rules are the
+	// restricted folders home signed for this server (E6).
+	homeURL string
+	rules   []*folders.Rule
+	// kept: the follower link ended (unlinked, revoked by home, trust
+	// revoked) and the replica was kept. The last folders home signed
+	// stay enforced, with no owner bypass (§14.5); roles are local.
+	kept    bool
+	expires time.Time
 }
 
 type resolverCache struct {
@@ -489,6 +547,16 @@ type ControlResolver struct {
 	mu      sync.RWMutex
 	svc     *Service
 	baseURL string
+	// groups answers a local user's group slugs for home's remote group
+	// grants (§14.3); nil = no group grant applies.
+	groups func(ctx context.Context, userID uuid.UUID) (GroupReach, error)
+}
+
+// SetGroupReach wires the local group lookup (E6 remote group grants).
+func (r *ControlResolver) SetGroupReach(fn func(ctx context.Context, userID uuid.UUID) (GroupReach, error)) {
+	r.mu.Lock()
+	r.groups = fn
+	r.mu.Unlock()
 }
 
 func NewControlResolver(base capguard.Resolver, users UserGetter) *ControlResolver {
@@ -529,6 +597,17 @@ func (r *ControlResolver) RoleForUser(ctx context.Context, vaultID, userID uuid.
 	if err != nil {
 		return domain.Role{}, err
 	}
+	// The org trust in home clamps what home's document grants here too
+	// (§14.2: every link with the peer); never widens.
+	if entry.isFollower && entry.doc != nil && entry.homeURL != "" {
+		t, err := svc.trustFor(ctx, entry.homeURL)
+		if err != nil {
+			return domain.Role{}, err
+		}
+		if t != nil && t.Ceiling != nil {
+			role.Capabilities = intersectCaps(role.Capabilities, t.Ceiling)
+		}
+	}
 	// The single choke point of the mirror read-only rule: whatever the
 	// role says (home's grant, or the joining operator's local Admin),
 	// a mirror only reads.
@@ -549,26 +628,66 @@ func (r *ControlResolver) resolve(ctx context.Context, entry resolverCacheEntry,
 		return domain.Role{}, err
 	}
 	key := u.Username + "@" + baseURL
+	var names []string
 	for _, m := range entry.doc.Members {
-		if m.Key != key {
-			continue
+		if m.Key == key {
+			names = append(names, m.Role)
+			break
 		}
-		for _, role := range entry.doc.Roles {
-			if role.Name != m.Role {
-				continue
+	}
+	// Remote group grants (§14.3): resolved against this server's own
+	// groups, only for grants naming this server.
+	if len(entry.doc.Groups) > 0 {
+		r.mu.RLock()
+		groups := r.groups
+		r.mu.RUnlock()
+		if groups != nil {
+			reach, err := groups(ctx, userID)
+			if err != nil {
+				return domain.Role{}, err
 			}
-			caps := make(domain.CapabilitySet, len(role.Capabilities))
-			for i, c := range role.Capabilities {
+			names = append(names, localGroupRoles(entry.doc, baseURL, reach)...)
+		}
+	}
+	if len(names) == 0 {
+		return domain.Role{}, domain.ErrNotFound
+	}
+	var out *domain.Role
+	for _, name := range names {
+		var found *ControlRole
+		for i := range entry.doc.Roles {
+			if entry.doc.Roles[i].Name == name {
+				found = &entry.doc.Roles[i]
+				break
+			}
+		}
+		if found == nil {
+			return domain.Role{}, fmt.Errorf("federation: member role %q missing from control state: %w", name, domain.ErrNotFound)
+		}
+		if out == nil {
+			caps := make(domain.CapabilitySet, len(found.Capabilities))
+			for i, c := range found.Capabilities {
 				caps[i] = domain.Capability(c)
 			}
-			return domain.Role{VaultID: vaultID, Name: role.Name, Capabilities: caps, IsSeed: role.IsSeed}, nil
+			out = &domain.Role{VaultID: vaultID, Name: found.Name, Capabilities: caps, IsSeed: found.IsSeed}
+			continue
 		}
-		return domain.Role{}, fmt.Errorf("federation: member role %q missing from control state: %w", m.Role, domain.ErrNotFound)
+		// Union of every applicable role (§6.3).
+		for _, c := range found.Capabilities {
+			if !out.Capabilities.Has(domain.Capability(c)) {
+				out.Capabilities = append(out.Capabilities, domain.Capability(c))
+			}
+		}
 	}
-	return domain.Role{}, domain.ErrNotFound
+	return *out, nil
 }
 
 func (r *ControlResolver) load(ctx context.Context, svc *Service, vaultID uuid.UUID) resolverCacheEntry {
+	return svc.loadEntry(ctx, vaultID)
+}
+
+// loadEntry reads a vault's federation status and replicated document.
+func (svc *Service) loadEntry(ctx context.Context, vaultID uuid.UUID) resolverCacheEntry {
 	entry := resolverCacheEntry{}
 	rows, err := svc.federations.ListForVault(ctx, vaultID)
 	if err != nil {
@@ -580,9 +699,13 @@ func (r *ControlResolver) load(ctx context.Context, svc *Service, vaultID uuid.U
 		}
 		if row.Role == "follower" && row.Status == "active" {
 			entry.isFollower = true
+			entry.homeURL = row.PeerURL
+		}
+		if row.Role == "follower" && row.Status != "active" {
+			entry.kept = true
 		}
 	}
-	if !entry.isFollower || svc.control == nil {
+	if (!entry.isFollower && !entry.kept) || svc.control == nil {
 		return entry
 	}
 	seq, stateJSON, err := svc.control.Replicated.Get(ctx, vaultID)
@@ -591,8 +714,11 @@ func (r *ControlResolver) load(ctx context.Context, svc *Service, vaultID uuid.U
 	}
 	var doc ControlState
 	if json.Unmarshal(stateJSON, &doc) == nil {
-		entry.seq = seq
-		entry.doc = &doc
+		entry.rules = append(compileFolders(vaultID, &doc), svc.heldRules(ctx, vaultID, &doc)...)
+		if entry.isFollower {
+			entry.seq = seq
+			entry.doc = &doc
+		}
 	}
 	return entry
 }
@@ -631,6 +757,16 @@ func (doc *ControlState) peerCeiling(peerURL string) domain.CapabilitySet {
 			out = append(out, domain.Capability(c))
 		}
 	}
+	// group@peer grants reach that peer's users too (§14.3); a grant
+	// naming another peer never counts here (T15).
+	for _, g := range doc.Groups {
+		if refPeer(g.Ref) != canonPeer(peer) {
+			continue
+		}
+		for _, c := range roles[g.Role] {
+			out = append(out, domain.Capability(c))
+		}
+	}
 	return out
 }
 
@@ -642,5 +778,7 @@ func (s *Service) PeerCapabilities(ctx context.Context, vaultID uuid.UUID, peerU
 	if !ok {
 		return nil
 	}
-	return PeerCeiling(state, peerURL)
+	// The org trust's ceiling clamps every link with the peer on top of
+	// the per-link one (§14.2).
+	return s.clampTrust(ctx, peerURL, PeerCeiling(state, peerURL))
 }

@@ -54,7 +54,7 @@ func NewFederationStore(pool *pgxpool.Pool) *FederationStore {
 
 const federationCols = `id, vault_id, role, peer_url, peer_pubkey, jurisdiction, status, last_acked_seq, created_at, revoked_at,
   mode, sever_policy, mirror_acked_seq, home_seq, last_contact_at, paused_at, resync_requested_at, promoted_at,
-  last_integrity_at, publish`
+  last_integrity_at, publish, sever_hidden_at`
 
 func (s *FederationStore) Insert(ctx context.Context, f domain.Federation) (domain.Federation, error) {
 	const q = `
@@ -153,7 +153,7 @@ func scanFederation(scan func(dest ...any) error) (domain.Federation, error) {
 	var f domain.Federation
 	if err := scan(&f.ID, &f.VaultID, &f.Role, &f.PeerURL, &f.PeerPubKey, &f.Jurisdiction, &f.Status, &f.LastAckedSeq, &f.CreatedAt, &f.RevokedAt,
 		&f.Mode, &f.SeverPolicy, &f.MirrorAckedSeq, &f.HomeSeq, &f.LastContactAt, &f.PausedAt, &f.ResyncRequestedAt, &f.PromotedAt,
-		&f.LastIntegrityAt, &f.Publish); err != nil {
+		&f.LastIntegrityAt, &f.Publish, &f.SeverHiddenAt); err != nil {
 		return domain.Federation{}, err
 	}
 	return f, nil
@@ -267,6 +267,23 @@ UPDATE vault_federations
 // ListAll lists every link (the manager's reconcile sweep).
 func (s *FederationStore) ListAll(ctx context.Context) ([]domain.Federation, error) {
 	return s.list(ctx, `SELECT `+federationCols+` FROM vault_federations ORDER BY created_at ASC`)
+}
+
+// MarkSeverHidden records that a severed follower row's replica dropped
+// home's restricted notes (federation sweep, E6).
+func (s *FederationStore) MarkSeverHidden(ctx context.Context, id uuid.UUID, at time.Time) error {
+	if _, err := s.pool.Exec(ctx, `UPDATE vault_federations SET sever_hidden_at = $2 WHERE id = $1 AND sever_hidden_at IS NULL`, id, at); err != nil {
+		return fmt.Errorf("federation store: mark sever hidden: %w", errMap(err))
+	}
+	return nil
+}
+
+// ListByPeer returns the links with one peer server (any role or
+// status), compared case-insensitively without a trailing slash; the
+// caller applies its exact canonical comparison.
+func (s *FederationStore) ListByPeer(ctx context.Context, peerURL string) ([]domain.Federation, error) {
+	return s.list(ctx, `SELECT `+federationCols+` FROM vault_federations
+ WHERE lower(rtrim(peer_url, '/')) = lower(rtrim($1, '/')) ORDER BY created_at ASC`, peerURL)
 }
 
 // FederationInviteStore persists federation_invites rows.

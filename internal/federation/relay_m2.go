@@ -79,10 +79,9 @@ func (s *Session) sendResumeChanges(seq int64) (bool, error) {
 				i++
 				m := NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
 				after = max(after, n.ChangeSeq)
-				if s.links.restrictedPath(s.vaultID, n.Path) {
-					// Restricted folders cross no link (docs/SPEC-ENTERPRISE.md
-					// §14.5): never their metadata; a copy the mirror may hold
-					// from before the move is deleted.
+				if !s.carries(n.Path) {
+					// Restricted and out of the mirror's reach (§14.5):
+					// it may hold an older copy; never its metadata.
 					s.sendWait(EncodeNoteDelete(n.ID))
 					continue
 				}
@@ -331,6 +330,9 @@ func (s *Session) controlFor() (state, sig []byte, ok bool) {
 			return nil, nil, false // never hand a publish mirror the full member list
 		}
 		return s.deps.ControlFor(s.ctx, s.vaultID, s.peerURL)
+	}
+	if s.role == "home" && s.deps.ControlLink != nil {
+		return s.deps.ControlLink(s.ctx, s.vaultID, s.peerURL, int(s.peerProto.Load()))
 	}
 	return s.deps.ControlCurrent(s.ctx, s.vaultID)
 }

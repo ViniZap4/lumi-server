@@ -155,8 +155,12 @@ func taskView(t *domain.IssueTasks, today string, withDue bool) map[string]any {
 	return v
 }
 
-// addTaskCounts adds `tasks` to every issue row of an issue.list result
-// (the view is still read-locked).
+// addTaskCounts adds `tasks` to every issue row of an issue.list result,
+// and `links` (SPEC-PROJECTS §3.4): the issue's stored items as written,
+// so the Issues table shows a links column without reading every note.
+// Items are passed through, never canonicalised or fetched; clients run
+// IssueLinkOf on each and show an invalid one as inert text (the view
+// is still read-locked).
 func (rs *runState) addTaskCounts(result any, v *issueView) {
 	res, ok := result.(map[string]any)
 	if !ok {
@@ -169,8 +173,39 @@ func (rs *runState) addTaskCounts(result any, v *issueView) {
 		if !ok {
 			continue
 		}
-		if e := v.b.byID[n.ID]; e != nil && e.tasks != nil {
+		e := v.b.byID[n.ID]
+		if e == nil {
+			continue
+		}
+		if e.tasks != nil {
 			row["tasks"] = taskView(e.tasks, rs.today, false)
 		}
+		if ls := issueLinkItems(e.meta); len(ls) > 0 {
+			row["links"] = ls
+		}
 	}
+}
+
+// issueLinkItems is an issue's `links` frontmatter as a list of strings
+// (SPEC-PROJECTS §3.4): a lone string reads as one item; non-string items
+// and a map (unreadable) give nothing.
+func issueLinkItems(meta map[string]any) []string {
+	switch x := meta[ops.IssueLinksKey].(type) {
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return nil
+		}
+		return []string{x}
+	case []any:
+		out := make([]string, 0, len(x))
+		for _, it := range x {
+			if s, ok := it.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	case []string:
+		return append([]string(nil), x...)
+	}
+	return nil
 }

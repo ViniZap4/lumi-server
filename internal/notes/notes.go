@@ -913,6 +913,40 @@ func (s *Service) DeleteFromFederation(ctx context.Context, vaultID uuid.UUID, i
 	return s.deleteInternal(ctx, vaultID, id, uuid.Nil, "", "", false)
 }
 
+// hiddenDeleter is the note store's "hidden" delete (pg.NoteStore).
+type hiddenDeleter interface {
+	DeleteHidden(ctx context.Context, vaultID uuid.UUID, id string) (int64, error)
+}
+
+// HideFromFederation drops a note home says this follower's link lost
+// (docs/SPEC-ENTERPRISE.md §14.5): like a federation delete, with a
+// "hidden" tombstone. Stores without one fall back to a plain delete.
+func (s *Service) HideFromFederation(ctx context.Context, vaultID uuid.UUID, id string) error {
+	hd, ok := s.notes.(hiddenDeleter)
+	if !ok {
+		return s.DeleteFromFederation(ctx, vaultID, id)
+	}
+	n, err := s.notes.Get(ctx, vaultID, id)
+	if err != nil {
+		return err
+	}
+	v, err := s.vaults.GetByID(ctx, vaultID)
+	if err != nil {
+		return err
+	}
+	seq, err := hd.DeleteHidden(ctx, vaultID, id)
+	if err != nil {
+		return err
+	}
+	s.publishHead(vaultID, seq)
+	s.dropLiveDoc(vaultID, id)
+	s.suppressFSEvent(v.Slug, n.Path)
+	if err := s.fs.DeleteNote(v.Slug, n.Path); err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return err
+	}
+	return nil
+}
+
 func (s *Service) deleteInternal(ctx context.Context, vaultID uuid.UUID, id string, actor uuid.UUID, ip, ua string, notify bool) error {
 	n, err := s.notes.Get(ctx, vaultID, id)
 	if err != nil {

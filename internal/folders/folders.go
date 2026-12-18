@@ -114,6 +114,10 @@ type Subject struct {
 	// Owner is set when the user owns a standard or personal book: they
 	// are on every allow-list there (§8.3).
 	Owner bool
+	// Remote are the remote subjects this user is, keyed
+	// "<subject kind>|<name>@<this server>" (E6, §14.5): only on a server
+	// that follows the book, for the allow-lists home signed.
+	Remote map[string]bool
 }
 
 // LevelOf is L(rule, u) of §8.3.
@@ -137,6 +141,10 @@ func (r *Rule) LevelOf(s Subject) Level {
 			}
 		case SubjectOrg:
 			if s.OrgMember {
+				best = a.Level
+			}
+		case SubjectRemoteUser, SubjectRemoteGroup:
+			if s.Remote[a.SubjectKind+"|"+a.SubjectRef] {
 				best = a.Level
 			}
 		}

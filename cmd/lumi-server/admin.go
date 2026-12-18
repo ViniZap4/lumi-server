@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -83,6 +84,24 @@ type adminLive struct {
 	providers  *sso.Service
 	mfa        *mfa.Service
 	folders    admin.AdminFolders
+	trust      admin.TrustAdmin
+}
+
+// trustAdmin is the admin API's org-trust surface: the federation
+// service plus the organization check (org trust needs one, §0.1).
+type trustAdmin struct {
+	*federation.Service
+	orgs interface {
+		GetOrg(ctx context.Context) (access.Org, error)
+	}
+}
+
+func (t trustAdmin) OrgExists(ctx context.Context) (bool, error) {
+	_, err := t.orgs.GetOrg(ctx)
+	if errors.Is(err, domain.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // mirrorPlanner adapts federation.PlanPromotion to the admin service.
@@ -157,6 +176,7 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		Providers:      live.providers,
 		Retention:      retentionAdmin(cfg, pool),
 		Folders:        live.folders,
+		Trust:          live.trust,
 	}
 	app := api.App()
 

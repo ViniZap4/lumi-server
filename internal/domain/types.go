@@ -445,7 +445,19 @@ const (
 	ActionFederationMirrorDivergent = "federation.mirror_divergent" // home: a mirror's copy is not dominated by home's
 	ActionFederationErasureLagging  = "federation.erasure_lagging"  // home: a mirror has not applied deletes within the SLA
 	ActionFederationUnlinked        = "federation.unlinked"         // home: the mirror's operator unlinked
-	ActionMirrorIntegrity           = "mirror.integrity"            // mirror: an integrity pass rewrote files
+	// Federation v2 trust (docs/SPEC-ENTERPRISE.md §14, §16.1).
+	ActionFederationTrustApprove = "federation.trust.approve"
+	ActionFederationTrustUpdate  = "federation.trust.update"
+	ActionFederationTrustRevoke  = "federation.trust.revoke"
+	ActionFederationTrustRepin   = "federation.trust.repin"
+	ActionFederationTrustExpire  = "federation.trust.expire"
+	// ActionFederationTrustRotate: a pinned peer rotated its key with a
+	// notice signed by the pinned key (overlap starts).
+	ActionFederationTrustRotate = "federation.trust.rotate"
+	// ActionFederationTrustKeyRefused: a peer presented a key not signed
+	// by the pinned one (kept as pending_key for a manual re-pin).
+	ActionFederationTrustKeyRefused = "federation.trust.key_refused"
+	ActionMirrorIntegrity           = "mirror.integrity" // mirror: an integrity pass rewrote files
 	ActionPublishEnable             = "publish.enable"
 	ActionPublishDisable            = "publish.disable"
 
@@ -504,6 +516,9 @@ type Federation struct {
 	// Publish is the publish policy JSON of a publish mirror link (nil
 	// for every other link); see federation.PublishPolicy.
 	Publish []byte
+	// SeverHiddenAt (follower side, E6): when the kept replica dropped
+	// home's restricted notes after this link ended.
+	SeverHiddenAt *time.Time
 }
 
 // IsMirrorFollower reports whether this row makes the local vault a
@@ -511,6 +526,47 @@ type Federation struct {
 // status (a revoked mirror stays a frozen read-only copy).
 func (f Federation) IsMirrorFollower() bool {
 	return f.Role == "follower" && f.Mode == "mirror" && f.PromotedAt == nil
+}
+
+// TrustedServer is an org trust in a peer server
+// (docs/SPEC-ENTERPRISE.md §14.2): pinned to (URL, PublicKey).
+type TrustedServer struct {
+	ID         uuid.UUID
+	URL        string
+	PublicKey  []byte
+	OrgName    string
+	TrustLevel string // "link" | "link_groups"
+	// Ceiling clamps every link with the peer (nil: no extra clamp).
+	Ceiling CapabilitySet
+	// AllowedSubjects are user@peer / group@peer patterns ('*' wildcard
+	// on the local part) grants may name (nil: all).
+	AllowedSubjects  []string
+	ExpiresAt        *time.Time
+	ExpiredAt        *time.Time // set once the expiry was applied (links paused, audited)
+	ApprovedBy       *uuid.UUID
+	ApprovedAt       time.Time
+	PreviousKey      []byte
+	PreviousKeyUntil *time.Time
+	// PendingKey is an unverified key a notice not signed by the pinned
+	// key named: shown for information only, never pinned from here.
+	PendingKey   []byte
+	PendingKeyAt *time.Time
+	// RetiredKeys are keys rotated or re-pinned away from: never again.
+	RetiredKeys [][]byte
+	RotatedAt   *time.Time
+	RevokedAt   *time.Time
+	UpdatedAt   time.Time
+}
+
+// Trust levels (§14.2).
+const (
+	TrustLink       = "link"
+	TrustLinkGroups = "link_groups"
+)
+
+// Live reports a trust that is neither revoked nor past its expiry.
+func (t TrustedServer) Live(now time.Time) bool {
+	return t.RevokedAt == nil && (t.ExpiresAt == nil || now.Before(*t.ExpiresAt))
 }
 
 // FederationInvite is a single-use token a vault admin hands to another

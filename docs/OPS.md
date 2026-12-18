@@ -102,6 +102,14 @@ Um livro está no modelo 1 (v1, padrão) ou 2 (`projects.model`). Os planejadore
 - `issue.list` acrescenta `tasks: {done, doing, todo, canceled, late}` em cada linha (`late` calculado na hora a partir de `due_open` e `ctx.today`); `issue.list {since}` acrescenta também `due_open`.
 - `task.progress {}` (leitura de nota) → `{done, doing, todo, canceled, total, late, next?, due_open}`.
 
+## Links externos em issues (`docs/SPEC-PROJECTS.md` §3.4, registro 1.12.0)
+- `issue.link.add {url, title?}` e `issue.link.remove {url}` são planejadores de nota única (`note.edit`, não destrutivos, idempotentes pela URL canônica): um patch de meta por chave em `links`, com `meta_inverse`, então changeset e "Desfazer" funcionam como em `note.meta.set`. A nota precisa ser `lumi: issue` (`invalid_args`, `reason: not_issue`).
+- As regras da URL (só https, sem userinfo, sem parâmetro de credencial nem token lumi, 1024 bytes, título até 120 unidades, 32 links, 4 KB na chave) ficam no planejador; a recusa é `422 invalid_args` com `details.reason` (`url_scheme`, `url_credentials`, `url_malformed`, `url_too_long`, `title_invalid`, `too_many`, `too_large`, `links_unreadable`). O servidor **nunca** busca um link.
+- `note.meta.set` recusa **gravar** `links` numa issue (`reason: issue_links_op`); remover (`unset`) é permitido; em outras notas `links` segue como propriedade comum.
+- `issue.list` acrescenta `links` (os itens gravados, como strings, sem canonicalizar) em cada linha que tem links; `issue.list {since}` já os traz em `meta`. Os clientes revalidam cada item (`IssueLinkOf`) e mostram um inválido como texto inerte.
+- Changesets e auditoria guardam o op e a issue, nunca a URL nem o título (`url`/`title` não são chaves de endereço).
+- Agentes (`lpk_`): alcançam os dois ops com o escopo `write` (papel ∩ escopo ∩ `ai_policy`); um run marcado (tainted) espera confirmação, com `adds_remote_urls: true`.
+
 ## Links (`note.move`, `links.convert`)
 - Ops de livro inteiro (`internal/notes/ops_links.go`): o planejador recebe todos os caminhos do livro (notas e anexos, estes pelo `SetAttachmentLister` = `files.Service.List`), o título de cada nota markdown (do banco) e o texto CRDT só das notas candidatas: a própria nota (`scope: note` / a nota movida) e as notas cujo arquivo em disco contém `[[` (para markdown), `](` (para wiki) ou o nome do arquivo de origem ou de destino (`note.move`, comparação sem acento/maiúsculas e com `%XX` decodificado). No máximo 5000 notas candidatas. Uma edição ao vivo ainda não espelhada em disco pode escapar do filtro (o espelho é imediato para escritas por op e com debounce para o WS).
 - `args.note` / `args.path` sem `.md` são completados com `.md` quando a nota existe.

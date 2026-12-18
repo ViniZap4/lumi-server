@@ -8,6 +8,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
+	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 )
@@ -15,10 +16,22 @@ import (
 type Handlers struct {
 	svc      *Service
 	resolver capguard.Resolver
+	// rotateByIP / rotateByURL bound the anonymous rotation endpoint:
+	// a peer rotates rarely; a flood only costs signature checks and
+	// audit rows.
+	rotateByIP  *auth.RateLimiter
+	rotateByURL *auth.RateLimiter
+	// rotatePre is charged on every rotation request before any work
+	// (no parsing, no lookup). Generous: behind a proxy every caller is
+	// one address, and the announcer retries a 429.
+	rotatePre *auth.RateLimiter
 }
 
 func NewHandlers(svc *Service, resolver capguard.Resolver) *Handlers {
-	return &Handlers{svc: svc, resolver: resolver}
+	return &Handlers{svc: svc, resolver: resolver,
+		rotateByIP:  auth.NewRateLimiter(10, time.Minute, 10*time.Minute),
+		rotateByURL: auth.NewRateLimiter(20, time.Hour, 2*time.Hour),
+		rotatePre:   auth.NewRateLimiter(60, time.Minute, 10*time.Minute)}
 }
 
 // RegisterPublic wires the unauthenticated server-to-server routes. It MUST
@@ -29,6 +42,7 @@ func (h *Handlers) RegisterPublic(r fiber.Router) {
 	r.Get("/api/federation/identity", h.identity)
 	r.Post("/api/federation/accept", h.accept)
 	r.Post("/api/federation/revoked", h.revoked)
+	r.Post("/api/federation/rotate", h.rotate)
 }
 
 // RegisterAuthed wires the operator/admin routes on the authed group.
@@ -85,6 +99,34 @@ func (h *Handlers) revoked(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
 	}
 	if err := h.svc.ApplyRevokeNotice(c.UserContext(), n); err != nil {
+		return mapErr(c, err)
+	}
+	return c.SendStatus(http.StatusNoContent)
+}
+
+// maxRotateBody caps a rotation notice (the global limit is 4 MiB).
+const maxRotateBody = 4 << 10
+
+// rotate — POST /api/federation/rotate: a peer announces its new key,
+// signed by the key this server pinned (docs/SPEC-ENTERPRISE.md §14.4).
+func (h *Handlers) rotate(c *fiber.Ctx) error {
+	if !h.rotatePre.Allow(c.IP()) {
+		return c.Status(http.StatusTooManyRequests).JSON(fiber.Map{"error": "rate_limited"})
+	}
+	// A notice is a URL, two keys and two signatures: a few hundred bytes.
+	if c.Request().Header.ContentLength() > maxRotateBody || len(c.Body()) > maxRotateBody {
+		return c.Status(http.StatusRequestEntityTooLarge).JSON(fiber.Map{"error": "body_too_large"})
+	}
+	var n RotationNotice
+	if err := c.BodyParser(&n); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
+	}
+	// The signature is checked first; only notices that do not verify
+	// spend the per-caller and per-peer budgets (behind a proxy every
+	// caller is one address): junk cannot keep a real rotation out.
+	ip := c.IP()
+	allow := func(url string) bool { return h.rotateByIP.Allow(ip) && h.rotateByURL.Allow(url) }
+	if err := h.svc.ApplyRotationLimited(c.UserContext(), n, allow); err != nil {
 		return mapErr(c, err)
 	}
 	return c.SendStatus(http.StatusNoContent)
@@ -402,6 +444,10 @@ func toFederationDTO(f domain.Federation, st LinkStats) fiber.Map {
 }
 
 func mapErr(c *fiber.Ctx, err error) error {
+	var coded *domain.CodedError
+	if errors.As(err, &coded) {
+		return c.Status(coded.Status).JSON(fiber.Map{"error": coded.Code})
+	}
 	switch {
 	case errors.Is(err, domain.ErrMirrorUnsupported):
 		return c.Status(http.StatusConflict).JSON(fiber.Map{"error": "mirror_unsupported"})

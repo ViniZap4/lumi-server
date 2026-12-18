@@ -78,7 +78,14 @@ func TestNoteStore_SQLContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, fn := range []string{"Upsert", "TouchContent", "Delete", "RecordFile"} {
+	// Delete and DeleteHidden (E6) share deleteWithReason: the contract
+	// is pinned there, and both must go through it.
+	for _, fn := range []string{"Delete", "DeleteHidden"} {
+		if !strings.Contains(funcBody(t, code, "func (s *NoteStore) "+fn+"("), "s.deleteWithReason(ctx,") {
+			t.Errorf("%s must delete through deleteWithReason", fn)
+		}
+	}
+	for _, fn := range []string{"Upsert", "TouchContent", "deleteWithReason", "RecordFile"} {
 		body := funcBody(t, code+string(fsrc), "func (s *NoteStore) "+fn+"(")
 		b := strings.Index(body, "bumpHead(ctx, tx,")
 		w := regexp.MustCompile(`tx\.Exec\(`).FindStringIndex(body)

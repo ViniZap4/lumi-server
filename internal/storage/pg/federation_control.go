@@ -166,3 +166,29 @@ UPDATE vault_federations SET last_acked_seq = GREATEST(last_acked_seq, $3)
 	}
 	return nil
 }
+
+// Held returns the folders held for a followed book (JSON, E6 §14.5).
+func (s *ReplicatedControlStore) Held(ctx context.Context, vaultID uuid.UUID) ([]byte, error) {
+	var held []byte
+	err := s.pool.QueryRow(ctx, `SELECT held_folders FROM replicated_control_state WHERE vault_id = $1`, vaultID).Scan(&held)
+	if err != nil {
+		if errors.Is(errMap(err), domain.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("replicated control store: held: %w", errMap(err))
+	}
+	return held, nil
+}
+
+// SetHeld replaces the held folders. A book without a document yet
+// gets a placeholder row at seq 0 (any real document replaces it).
+func (s *ReplicatedControlStore) SetHeld(ctx context.Context, vaultID uuid.UUID, held []byte) error {
+	const q = `
+INSERT INTO replicated_control_state (vault_id, seq, state, held_folders)
+VALUES ($1, 0, '{}'::jsonb, $2)
+ON CONFLICT (vault_id) DO UPDATE SET held_folders = EXCLUDED.held_folders`
+	if _, err := s.pool.Exec(ctx, q, vaultID, held); err != nil {
+		return fmt.Errorf("replicated control store: set held: %w", errMap(err))
+	}
+	return nil
+}

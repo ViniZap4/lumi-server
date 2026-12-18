@@ -20,6 +20,7 @@ type AdminFolders interface {
 type folderACLJSON struct {
 	SubjectKind string     `json:"subject_kind"`
 	SubjectID   *uuid.UUID `json:"subject_id,omitempty"`
+	SubjectRef  string     `json:"subject_ref,omitempty"`
 	Level       string     `json:"level"`
 }
 
@@ -63,7 +64,7 @@ func (h *HTTP) vaultFolders(c *fiber.Ctx) error {
 	for i, r := range rules {
 		j := folderRuleJSON{ID: r.ID, Prefix: r.Prefix, Notes: counts[i], ACL: []folderACLJSON{}}
 		for _, a := range r.ACL {
-			j.ACL = append(j.ACL, folderACLJSON{SubjectKind: a.SubjectKind, SubjectID: a.SubjectID, Level: a.Level.String()})
+			j.ACL = append(j.ACL, folderACLJSON{SubjectKind: a.SubjectKind, SubjectID: a.SubjectID, SubjectRef: a.SubjectRef, Level: a.Level.String()})
 		}
 		out = append(out, j)
 	}

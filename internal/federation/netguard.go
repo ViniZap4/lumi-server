@@ -236,9 +236,16 @@ func (p NetPolicy) WSDialer() Dialer {
 // http(s), a host, and nothing else — no userinfo, path, query or fragment
 // (callers strip one trailing slash via normalizeServerURL first). It does
 // not apply the https/network policy; see NetPolicy.CheckPeerURL.
+const (
+	maxServerURLLen  = 2048
+	maxServerHostLen = 253
+)
+
 func validateServerURL(raw string) error {
 	bad := fmt.Errorf("%w: server url must be an absolute http(s) URL with no path, query, credentials or fragment", domain.ErrValidation)
-	if raw == "" || strings.ContainsAny(raw, " \t\r\n\\") {
+	// RFC limits, before any parsing: a URL of at most 2048 bytes, a
+	// host name of at most 253.
+	if raw == "" || len(raw) > maxServerURLLen || strings.ContainsAny(raw, " \t\r\n\\") {
 		return bad
 	}
 	u, err := url.Parse(raw)
@@ -247,7 +254,7 @@ func validateServerURL(raw string) error {
 	}
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Opaque != "" || u.User != nil ||
 		u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery ||
-		u.Fragment != "" || strings.Contains(raw, "#") || u.Hostname() == "" {
+		u.Fragment != "" || strings.Contains(raw, "#") || u.Hostname() == "" || len(u.Hostname()) > maxServerHostLen {
 		return bad
 	}
 	if port := u.Port(); port != "" {

@@ -210,6 +210,11 @@ func (m *Manager) connectOnce(ctx context.Context, vaultID uuid.UUID, homeURL st
 	if link == nil {
 		return errLinkInactive
 	}
+	if m.svc.TrustPaused(ctx, homeURL) {
+		// The org trust in home expired: the link pauses until renewed
+		// (§14.2); the reconcile loop restarts it.
+		return fmt.Errorf("%w: trust expired", errLinkInactive)
+	}
 
 	ts := m.svc.now().Unix()
 	proof := ed25519.Sign(m.svc.priv, StatusProofMessage(vaultID, m.svc.baseURL, ts))

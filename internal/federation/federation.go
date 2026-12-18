@@ -92,6 +92,8 @@ type HomeClient interface {
 	SyncChallenge(ctx context.Context, homeURL string, req ChallengeRequest) (nonce string, err error)
 	// NotifyRevoked delivers a revocation notice to a follower.
 	NotifyRevoked(ctx context.Context, followerURL string, n RevokeNotice) error
+	// AnnounceRotation tells a peer about this server's new key (§14.4).
+	AnnounceRotation(ctx context.Context, peerURL string, n RotationNotice) error
 }
 
 // ChallengeRequest is the sync-challenge payload. TS/Sig are the optional
@@ -156,6 +158,7 @@ type Service struct {
 	baseURL     string
 	relay       LinkController
 	now         func() time.Time
+	swept       sweptVaults
 	net         NetPolicy
 	operators   OperatorChecker
 
@@ -179,6 +182,19 @@ type Service struct {
 	erasureMu    sync.Mutex
 	erasureAlert map[uuid.UUID]time.Time // link id → last alert
 	links        *Links
+
+	// E6 org trust (trust.go); nil = disabled.
+	trust *trustState
+	// users resolves local usernames (SubjectRefs); folderChanged is told
+	// when a followed book's signed folders change.
+	users         UserGetter
+	folderChanged func(vaultID uuid.UUID)
+	// peerIdx: every trusted or linked peer URL (peerindex.go).
+	peerIdx peerIndex
+	// parked keeps hidden notes' histories pending (park.go); nil = off.
+	parked ParkStore
+	// held: held folders when the replicated store has no column (held.go).
+	held heldMem
 }
 
 // Feed is the account-feed surface the federation layer publishes to
@@ -485,6 +501,11 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse
 	if policy == "" {
 		policy = SeverKeep
 	}
+	// A trusted peer is pinned to its trust's key (T15): an invite token
+	// does not let another key speak for that URL.
+	if err := s.keyPinned(ctx, followerURL, pubKey); err != nil {
+		return AcceptResponse{}, err
+	}
 	// MarkUsed is atomic (used_at IS NULL guard): concurrent accepts race
 	// safely, exactly one wins.
 	if err := s.invites.MarkUsed(ctx, req.Token, now.UTC()); err != nil {
@@ -499,6 +520,7 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse
 	if j := strings.TrimSpace(req.JurisdictionOpt); j != "" {
 		jurisdiction = &j
 	}
+	defer s.markPeersDirty()
 	if _, err := s.federations.Insert(ctx, domain.Federation{
 		VaultID:      v.ID,
 		Role:         "home",
@@ -556,20 +578,13 @@ func (s *Service) Join(ctx context.Context, in JoinInput) (domain.Vault, domain.
 	// Joining makes this server dial an arbitrary URL and store a full
 	// replica of someone else's vault: operator-only (SPEC-V3 "operator-
 	// to-operator trust decision"), never any logged-in user.
-	if s.operators == nil {
-		return domain.Vault{}, domain.Federation{}, fmt.Errorf("%w: federation join is restricted to server operators", domain.ErrForbidden)
-	}
-	isOp, err := s.operators.IsOperator(ctx, in.Actor)
-	if err != nil {
+	homeURL := normalizeServerURL(in.HomeURL)
+	if err := s.mayJoin(ctx, in.Actor, homeURL); err != nil {
 		return domain.Vault{}, domain.Federation{}, err
-	}
-	if !isOp {
-		return domain.Vault{}, domain.Federation{}, fmt.Errorf("%w: federation join is restricted to server operators", domain.ErrForbidden)
 	}
 	if _, err := s.Identity(); err != nil {
 		return domain.Vault{}, domain.Federation{}, err
 	}
-	homeURL := normalizeServerURL(in.HomeURL)
 	if err := s.net.CheckPeerURL(homeURL); err != nil {
 		return domain.Vault{}, domain.Federation{}, err
 	}
@@ -587,6 +602,10 @@ func (s *Service) Join(ctx context.Context, in JoinInput) (domain.Vault, domain.
 	homePub, err := hex.DecodeString(homeIdent.PublicKey)
 	if err != nil || len(homePub) != ed25519.PublicKeySize {
 		return domain.Vault{}, domain.Federation{}, fmt.Errorf("%w: home returned an invalid public key", domain.ErrValidation)
+	}
+	// A trusted home must present its pinned key (T15).
+	if err := s.keyPinned(ctx, homeURL, homePub); err != nil {
+		return domain.Vault{}, domain.Federation{}, err
 	}
 
 	mode := in.Mode
@@ -646,6 +665,7 @@ func (s *Service) Join(ctx context.Context, in JoinInput) (domain.Vault, domain.
 	if j := strings.TrimSpace(in.Jurisdiction); j != "" {
 		jurisdiction = &j
 	}
+	defer s.markPeersDirty()
 	fed, err := s.federations.Insert(ctx, domain.Federation{
 		VaultID:      replica.ID,
 		Role:         "follower",
@@ -676,6 +696,40 @@ func (s *Service) Join(ctx context.Context, in JoinInput) (domain.Vault, domain.
 		"sever_policy": policy,
 	})
 	return replica, fed, nil
+}
+
+// mayJoin decides who may make this server join a remote book: server
+// operators always (SPEC-V3 operator-to-operator trust); with a live org
+// trust in that home (§14.2), also the members the trust joiner admits.
+func (s *Service) mayJoin(ctx context.Context, actor uuid.UUID, homeURL string) error {
+	denied := fmt.Errorf("%w: federation join is restricted to server operators", domain.ErrForbidden)
+	if s.operators != nil {
+		isOp, err := s.operators.IsOperator(ctx, actor)
+		if err != nil {
+			return err
+		}
+		if isOp {
+			return nil
+		}
+	}
+	if s.trust == nil || s.trust.joiner == nil {
+		return denied
+	}
+	t, err := s.liveTrust(ctx, homeURL)
+	if err != nil {
+		return err
+	}
+	if t == nil {
+		return denied
+	}
+	ok, err := s.trust.joiner(ctx, actor)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return denied
+	}
+	return nil
 }
 
 // provisionLocal creates the local vault for a link (same UUID, home's
@@ -754,7 +808,9 @@ func (s *Service) RevokeFederation(ctx context.Context, vaultID, fedID, actor uu
 		s.notifyRevokedAsync(s.signRevokeNotice(vaultID, f.PeerURL, revokedAt))
 	}
 	s.feedFederationChanged(vaultID)
+	hidden := 0
 	if f.Role == "follower" {
+		hidden = s.severHide(ctx, vaultID)
 		// Authorization falls back from home's control state to local
 		// membership once the follower link is gone (a mirror stays
 		// clamped read-only).
@@ -763,10 +819,11 @@ func (s *Service) RevokeFederation(ctx context.Context, vaultID, fedID, actor uu
 			s.feed.VaultAccessChanged(vaultID)
 		}
 	}
-	s.recordAudit(ctx, &actor, vaultID, domain.ActionFederationRevoke, ip, ua, map[string]any{
-		"kind":     "federation",
-		"peer_url": f.PeerURL,
-	})
+	payload := map[string]any{"kind": "federation", "peer_url": f.PeerURL}
+	if hidden > 0 {
+		payload["restricted_hidden"] = hidden
+	}
+	s.recordAudit(ctx, &actor, vaultID, domain.ActionFederationRevoke, ip, ua, payload)
 	return nil
 }
 

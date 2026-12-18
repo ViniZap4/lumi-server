@@ -182,6 +182,14 @@ type fakeHome struct {
 	accept    func(AcceptRequest) (AcceptResponse, error)
 	challenge func(ChallengeRequest) (string, error)
 	notified  chan RevokeNotice // nil: notices dropped
+	rotations chan RotationNotice
+}
+
+func (f *fakeHome) AnnounceRotation(_ context.Context, _ string, n RotationNotice) error {
+	if f.rotations != nil {
+		f.rotations <- n
+	}
+	return nil
 }
 
 func (f *fakeHome) Identity(context.Context, string) (Identity, error) { return f.identity, nil }

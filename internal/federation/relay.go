@@ -7,6 +7,7 @@ package federation
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -115,13 +116,33 @@ type RelayDeps struct {
 	// of the history it ended (G2). nil disables tombstone-aware
 	// reconciliation.
 	Tombstone TombstoneFunc
-	// TombstonePath reports the path a deleted note had (deletedRestricted).
-	TombstonePath func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, bool)
 	// FolderRules reads a book's restricted folders
 	// (docs/SPEC-ENTERPRISE.md §8, §14.5). Until E6 a note under any rule
 	// crosses no link, and home drops follower frames touching one. nil =
 	// no rules anywhere.
 	FolderRules func(ctx context.Context, vaultID uuid.UUID) ([]*folders.Rule, error)
+	// Hide (follower) drops a note home says the link lost, with a
+	// "hidden" tombstone (never an erasure that would travel back).
+	// nil falls back to Delete.
+	Hide DeleteFunc
+	// HeldFolders (follower) returns folders that left home's document
+	// and are still enforced here until the link has checked which of
+	// their notes home lists (§14.5); ReleaseHeld stops enforcing the
+	// named ones (by folded prefix). nil: nothing is held.
+	HeldFolders func(ctx context.Context, vaultID uuid.UUID) []*folders.Rule
+	ReleaseHeld func(ctx context.Context, vaultID uuid.UUID, prefixFolds []string)
+	// Park / Unpark / DropParked (follower) keep a hidden note's history
+	// pending instead of erasing it (park.go). nil: a hide erases it.
+	Park       func(ctx context.Context, vaultID uuid.UUID, noteID, epoch string, state []byte) error
+	Unpark     func(ctx context.Context, vaultID uuid.UUID, noteID, epoch string) ([]byte, error)
+	DropParked func(ctx context.Context, vaultID uuid.UUID, noteID string) error
+	// TombstoneReason (follower) reports the reason of a note id's latest
+	// tombstone ("" when none); a "hidden" one is not an offline delete.
+	TombstoneReason func(ctx context.Context, vaultID uuid.UUID, noteID string) string
+	// TombstonePath (home) reports the path a deleted note had, so its
+	// delete reaches only links that carried it (§8.6/§8.7: a restricted
+	// note's id never reaches a peer that never held it).
+	TombstonePath func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, bool)
 	// Frontmatter / ApplyFrontmatter replicate frontmatter (G1) over
 	// frameNoteMeta2 to v2 peers. nil disables (sending resp. applying).
 	Frontmatter      FrontmatterFunc
@@ -164,6 +185,12 @@ type RelayDeps struct {
 	// publish mirror gets a minimised, re-signed copy (publish.go). nil
 	// sends ControlCurrent's document to every link.
 	ControlFor func(ctx context.Context, vaultID uuid.UUID, peerURL string) (state, sig []byte, ok bool)
+	// ControlLink (home, E6) returns the control document of a replica
+	// or mirror link: narrowed to its peer's remote groups and folders.
+	// nil sends ControlCurrent's document. proto is the peer's relay
+	// protocol: below 3 it gets no groups or folders (it cannot apply
+	// them, and folder names are metadata).
+	ControlLink func(ctx context.Context, vaultID uuid.UUID, peerURL string, proto int) (state, sig []byte, ok bool)
 }
 
 // ChangesFunc pages a vault's change log (notes.Service.Changes).
@@ -198,6 +225,8 @@ type Links struct {
 
 	deps    RelayDeps
 	rootCtx context.Context
+	// health holds per-link counters (§14.6), keyed vault|peer.
+	health sync.Map
 }
 
 func NewLinks(rootCtx context.Context, deps RelayDeps) *Links {
@@ -249,12 +278,13 @@ func (l *Links) sessionsFor(vaultID uuid.UUID) []*Session {
 // construction (Session.send drops the link rather than waiting).
 func (l *Links) OnPersist(vaultID uuid.UUID, noteID string, update []byte, originKind string) {
 	sessions := l.sessionsFor(vaultID)
-	if len(sessions) > 0 && l.restrictedNote(vaultID, noteID) {
-		return // restricted notes cross no link until E6 (§14.5)
-	}
+	path, restricted := l.restrictedNote(vaultID, noteID)
 	for _, s := range sessions {
 		if s.originKind() == originKind {
 			continue // don't echo an update back to its source link
+		}
+		if restricted && !s.carries(path) {
+			continue // the link's peer may not read it (§14.5)
 		}
 		if !s.sendsContent() {
 			// A mirror never authors content: anything persisted here
@@ -291,8 +321,19 @@ func (l *Links) contentSessionsFor(vaultID uuid.UUID) []*Session {
 // dedicated hook.)
 func (l *Links) NoteCreated(vaultID uuid.UUID, noteID, path, title string) {
 	sessions := l.contentSessionsFor(vaultID)
-	if len(sessions) == 0 || l.restrictedPath(vaultID, path) {
+	if len(sessions) == 0 {
 		return
+	}
+	if l.restrictedPath(vaultID, path) {
+		kept := sessions[:0]
+		for _, s := range sessions {
+			if s.carries(path) {
+				kept = append(kept, s)
+			}
+		}
+		if sessions = kept; len(sessions) == 0 {
+			return
+		}
 	}
 	var state []byte
 	var err error
@@ -348,12 +389,13 @@ func (l *Links) fanMeta2(vaultID uuid.UUID, noteID string, except *Session) {
 		return
 	}
 	n, err := l.deps.Notes.Get(l.rootCtx, vaultID, noteID)
-	if err != nil || l.restrictedPath(vaultID, n.Path) {
+	if err != nil {
 		return
 	}
+	restricted := l.restrictedPath(vaultID, n.Path)
 	frame := l.meta2Frame(vaultID, NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title})
 	for _, s := range sessions {
-		if s == except {
+		if s == except || (restricted && !s.carries(n.Path)) {
 			continue
 		}
 		if s.publish != nil {
@@ -387,9 +429,6 @@ func (l *Links) meta2Frame(vaultID uuid.UUID, m NoteMeta) []byte {
 // NoteDeleted is the notes.Service notifier for local deletions: propagate
 // to every link on the vault.
 func (l *Links) NoteDeleted(vaultID uuid.UUID, noteID string) {
-	if l.deletedRestricted(vaultID, noteID) {
-		return
-	}
 	l.fanDelete(vaultID, noteID, nil)
 }
 
@@ -399,12 +438,12 @@ func (l *Links) NoteMoved(vaultID uuid.UUID, noteID, newPath, newTitle string) {
 }
 
 func (l *Links) fanMove(vaultID uuid.UUID, m NoteMeta, except *Session) {
-	if l.restrictedPath(vaultID, m.Path) {
-		// Moved into a restricted folder: links lose the note (§14.5).
-		l.fanDelete(vaultID, m.ID, except)
-		return
-	}
 	frame := EncodeNoteMove(m)
+	// With restricted folders a move can take a note into or out of a
+	// link's reach; the old path is gone, so the receiving side is made
+	// whole: announce + state + move where the link reaches the new path
+	// (idempotent for a note it holds), hide where it does not (§14.5).
+	hasRules := len(l.rules(vaultID)) > 0
 	for _, s := range l.contentSessionsFor(vaultID) {
 		if s == except {
 			continue
@@ -413,6 +452,15 @@ func (l *Links) fanMove(vaultID uuid.UUID, m NoteMeta, except *Session) {
 			s.publishSync(m.ID, true)
 			continue
 		}
+		if !hasRules {
+			s.send(frame)
+			continue
+		}
+		if !s.carries(m.Path) {
+			s.sendHide(m.ID)
+			continue
+		}
+		s.sendWhole(m.ID)
 		s.send(frame)
 	}
 }
@@ -423,41 +471,50 @@ func (l *Links) PushControl(vaultID uuid.UUID, state, sig []byte) {
 	frame := EncodeControlState(state, sig)
 	for _, s := range l.sessionsFor(vaultID) {
 		if s.role == "home" {
-			// The new document may grant or take away capabilities of
-			// the link's users: refresh the ceiling before anything else
-			// arrives on it.
-			s.setCaps(PeerCeiling(state, s.peerURL))
 			if s.publish != nil {
+				s.setCaps(PeerCeiling(state, s.peerURL))
 				if st, sg, ok := s.controlFor(); ok {
 					s.send(EncodeControlState(st, sg))
 				}
 				continue
 			}
-			s.send(frame)
+			if l.deps.ControlLink == nil {
+				s.setCaps(PeerCeiling(state, s.peerURL))
+				s.send(frame)
+				continue
+			}
+			// The new document may grant or take away capabilities and
+			// folders of the link's users: refresh the ceiling, hide what
+			// the peer lost, send its document, then what it gained.
+			s.pushControl()
 		}
 	}
 }
 
-// deletedRestricted reports whether a deleted note was under a restricted
-// folder: it never crossed a link, so its delete must not either
-// (§8.6/§8.7: its id is told to no peer). With rules and a path that
-// cannot be read, it answers true (a missed delete is reconciled on the
-// next opening, G2; a leaked id is not recoverable).
-func (l *Links) deletedRestricted(vaultID uuid.UUID, noteID string) bool {
-	if len(l.rules(vaultID)) == 0 {
-		return false
-	}
-	path, ok := "", false
-	if l.deps.TombstonePath != nil {
-		path, ok = l.deps.TombstonePath(l.rootCtx, vaultID, noteID)
-	}
-	return !ok || l.restrictedPath(vaultID, path)
-}
-
 func (l *Links) fanDelete(vaultID uuid.UUID, noteID string, except *Session) {
 	frame := EncodeNoteDelete(noteID)
+	// With restricted folders the delete goes only to links that carried
+	// the note's path; when that path cannot be read no peer is told
+	// (a missed delete is reconciled on the next opening, G2; a leaked
+	// id is not recoverable).
+	var path string
+	restricted := false
+	if rules := l.rules(vaultID); len(rules) > 0 {
+		p, ok := "", false
+		if l.deps.TombstonePath != nil {
+			p, ok = l.deps.TombstonePath(l.rootCtx, vaultID, noteID)
+		}
+		if !ok {
+			path, restricted = "", true
+		} else if folders.UnderAny(rules, p) {
+			path, restricted = p, true
+		}
+	}
 	for _, s := range l.contentSessionsFor(vaultID) {
 		if s == except {
+			continue
+		}
+		if restricted && s.role == "home" && (path == "" || !s.carries(path)) {
 			continue
 		}
 		if s.publish != nil {
@@ -465,6 +522,16 @@ func (l *Links) fanDelete(vaultID uuid.UUID, noteID string, except *Session) {
 			continue
 		}
 		s.send(frame)
+	}
+}
+
+// RefreshCaps re-reads the ceiling of every home-side session to peerURL
+// on the vault (an org trust changed, §14.2).
+func (l *Links) RefreshCaps(vaultID uuid.UUID, peerURL string) {
+	for _, s := range l.sessionsFor(vaultID) {
+		if s.role == "home" && s.peerURL == peerURL {
+			s.loadCaps()
+		}
 	}
 }
 
@@ -482,6 +549,20 @@ func (l *Links) ClosePeer(vaultID uuid.UUID, peerURL string) {
 // Session is one live relay link. Symmetric after the handshake; role only
 // decides who sends the opening manifest.
 type Session struct {
+	health *linkHealth
+	// homeHeld (follower): notes home listed or sent on this link.
+	homeHeld map[string]bool
+	// opened (follower): home's full listing arrived on this link, so
+	// homeHeld names every note home lets it hold. Until then folders
+	// that left home's document stay held (enforced) instead of hiding
+	// notes home is about to list (§14.5).
+	opened atomic.Bool
+	// parkWait (follower): re-listed notes whose parked delta waits for
+	// home's state (park.go), by id → epoch. Guarded by folderMu.
+	parkWait map[string]string
+	// home (follower): home's known state per note (park.go).
+	home homeState
+
 	conn    wsConn
 	vaultID uuid.UUID
 	peerURL string
@@ -535,6 +616,11 @@ type Session struct {
 	publish   *PublishPolicy
 	pubMu     sync.Mutex
 	published map[string]bool
+
+	// Home side (E6, §14.5): what the peer was last told about
+	// restricted folders (relay.go folderState).
+	folderMu sync.Mutex
+	folders  folderState
 }
 
 // sendsContent reports whether this side may send content frames on the
@@ -614,6 +700,7 @@ func (l *Links) NewSessionWith(ctx context.Context, conn wsConn, vaultID uuid.UU
 		sess.published = map[string]bool{}
 	}
 	sess.peerProto.Store(int32(o.PeerProto))
+	sess.health = l.healthFor(vaultID, peerURL)
 	return sess
 }
 
@@ -706,6 +793,7 @@ func (s *Session) writePump() {
 				return
 			}
 			countFrame("out", frame)
+			s.health.frame("out")
 		case <-s.done:
 			return
 		}
@@ -722,6 +810,12 @@ func (s *Session) sendOpening() error { return s.sendOpeningFrom(0) }
 // Opening frames are queued blocking (the writer drains them), so a large
 // vault cannot overflow the send buffer before the link even starts.
 func (s *Session) sendOpeningFrom(resumeFrom int64) error {
+	controlSent := s.primeFolders()
+	sendControl := func() {
+		if !controlSent {
+			s.sendControl()
+		}
+	}
 	if s.mode == ModeMirror && resumeFrom > 0 && s.publish == nil {
 		ok, err := s.sendResumeChanges(resumeFrom)
 		if err != nil {
@@ -730,7 +824,7 @@ func (s *Session) sendOpeningFrom(resumeFrom int64) error {
 		if ok {
 			s.deps.Log.Info().Str("peer", s.peerURL).Str("vault", s.vaultID.String()).Int64("from", resumeFrom).
 				Msg("federation: mirror resumed from its home seq")
-			s.sendControl()
+			sendControl()
 			s.sendHead(true)
 			return nil
 		}
@@ -756,7 +850,7 @@ func (s *Session) sendOpeningFrom(resumeFrom int64) error {
 			s.sendStep1(m.ID)
 		}
 	}
-	s.sendControl()
+	sendControl()
 	if s.mode == ModeMirror {
 		s.sendHead(true)
 	}
@@ -792,8 +886,8 @@ func (s *Session) listAllNotes() ([]NoteMeta, error) {
 		}
 		rules := s.links.rules(s.vaultID)
 		for _, n := range batch {
-			if folders.UnderAny(rules, n.Path) {
-				continue // restricted: on no link until E6 (§14.5)
+			if folders.UnderAny(rules, n.Path) && !s.carries(n.Path) {
+				continue // restricted: only to a peer that may read it (§14.5)
 			}
 			out = append(out, NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch})
 		}
@@ -815,6 +909,7 @@ func (s *Session) readLoop() error {
 			}
 		}
 		countFrame("in", data)
+		s.health.frame("in")
 		frame, err := DecodeFrame(data)
 		if err != nil {
 			return fmt.Errorf("federation: bad frame from %s: %w", s.peerURL, err)
@@ -830,14 +925,18 @@ func (s *Session) handleFrame(f Frame) error {
 		f.Manifest = s.dropRestrictedManifest(f)
 	}
 	if s.role == "home" && s.touchesRestricted(f) {
-		// Until E6 home drops every follower frame that creates, edits,
-		// moves or deletes a note under a restricted folder (§14.5).
+		// Home drops every follower frame that creates, edits, moves or
+		// deletes a note under a restricted folder the link's peer may
+		// not write, or that takes a note out of a rule (§14.5).
 		id := f.NoteID
 		if id == "" {
 			id = f.Note.ID
 		}
 		s.deny(f, id, "folder")
 		return nil
+	}
+	if f.Type == frameNoteHide {
+		return s.handleHide(f)
 	}
 	if s.mode == ModeMirror {
 		var handled bool
@@ -866,6 +965,11 @@ func (s *Session) handleFrame(f Frame) error {
 		known := map[string]bool{}
 		for _, m := range f.Manifest {
 			known[m.ID] = true
+			s.markHomeHeld(m.ID)
+		}
+		s.opened.Store(true)
+		s.flushHeld()
+		for _, m := range f.Manifest {
 			if s.deletedOffline(m) {
 				// G2: deleted here while the link was down. Tell home
 				// (it authorizes, G3) instead of recreating it locally.
@@ -919,6 +1023,8 @@ func (s *Session) handleFrame(f Frame) error {
 				}
 				s.markCreatedHere(f.Note.ID)
 			}
+		} else {
+			s.markHomeHeld(f.Note.ID)
 		}
 		if err := s.ensureNote(f.Note); err != nil {
 			return err
@@ -935,6 +1041,12 @@ func (s *Session) handleFrame(f Frame) error {
 			s.reannounce(f.NoteID)
 			return nil
 		}
+		if s.role == "follower" && s.deps.DropParked != nil {
+			// Home's erasure reaches a history parked here too (LGPD).
+			if err := s.deps.DropParked(s.ctx, s.vaultID, f.NoteID); err != nil {
+				return err
+			}
+		}
 		if s.deps.Delete == nil {
 			return nil
 		}
@@ -945,9 +1057,7 @@ func (s *Session) handleFrame(f Frame) error {
 			return err
 		}
 		// Relay onward to the vault's other links, skipping the source.
-		if !s.links.deletedRestricted(s.vaultID, f.NoteID) {
-			s.links.fanDelete(s.vaultID, f.NoteID, s)
-		}
+		s.links.fanDelete(s.vaultID, f.NoteID, s)
 		return nil
 
 	case frameNoteMove:
@@ -999,6 +1109,10 @@ func (s *Session) handleFrame(f Frame) error {
 			// peer: drop the link rather than run on unverified state.
 			return fmt.Errorf("federation: control state rejected: %w", err)
 		}
+		// A folder that left the document stays held (enforced) until
+		// home's listing on this link says which notes under it stay:
+		// in the opening the document comes before the manifest.
+		s.flushHeld()
 		s.send(EncodeControlAck(seq))
 		return nil
 
@@ -1026,7 +1140,14 @@ func (s *Session) handleFrame(f Frame) error {
 			if s.role == "home" && !s.authorizeContent(f, msg.Body) {
 				return nil
 			}
-			return s.applyRemote(f.NoteID, msg.Body)
+			if err := s.applyRemote(f.NoteID, msg.Body); err != nil {
+				return err
+			}
+			if s.role == "follower" {
+				s.noteHomeUpdate(f.NoteID, msg.Body)
+				s.restoreParked(f.NoteID)
+			}
+			return nil
 		}
 		return nil
 
@@ -1094,6 +1215,13 @@ func (s *Session) deletedOffline(m NoteMeta) bool {
 		return false
 	}
 	epoch, found := s.lastTombstone(m.ID)
+	if found && s.deps.TombstoneReason != nil {
+		// A note home hid from this link (§14.5) was not deleted here:
+		// never send that back as an erasure.
+		if r := s.deps.TombstoneReason(s.ctx, s.vaultID, m.ID); r != "" && r != "deleted" {
+			return false
+		}
+	}
 	return found && epoch == m.Epoch
 }
 
@@ -1101,7 +1229,7 @@ func (s *Session) deletedOffline(m NoteMeta) bool {
 // after refusing its delete.
 func (s *Session) reannounce(noteID string) {
 	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID)
-	if err != nil || s.links.restrictedPath(s.vaultID, n.Path) {
+	if err != nil || !s.carries(n.Path) {
 		return
 	}
 	state, err := s.withDoc(noteID, func(doc *crdt.Doc) ([]byte, error) {
@@ -1214,6 +1342,8 @@ func frameKind(t uint64) string {
 		return "move"
 	case frameNoteMeta2:
 		return "note_meta2"
+	case frameNoteHide:
+		return "hide"
 	case frameControlState:
 		return "control_state"
 	case frameControlAck:
@@ -1232,6 +1362,7 @@ func frameKind(t uint64) string {
 // deny logs and audits (deduplicated) a refused follower frame.
 func (s *Session) deny(f Frame, noteID, reason string) {
 	kind := frameKind(f.Type)
+	s.health.deny(denyCause(reason))
 	key := kind + "|" + noteID + "|" + reason
 	s.guardMu.Lock()
 	first := !s.denied[key]
@@ -1274,6 +1405,12 @@ func (s *Session) sendStep1(noteID string) {
 
 // handleStep1 answers the peer's state vector with the diff they lack.
 func (s *Session) handleStep1(noteID string, sv []byte) error {
+	if s.role == "follower" && validateNoteID(noteID) == nil {
+		// Home asks only about notes it holds and this link carries
+		// (its opening, or a create of ours it accepted).
+		s.markHomeHeld(noteID)
+		s.noteHomeSV(noteID, sv)
+	}
 	// Never answer for a note this side does not hold: loading it would
 	// hand out an empty (or lazily seeded) doc for an id the peer made up.
 	if n, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID); err != nil {
@@ -1281,7 +1418,7 @@ func (s *Session) handleStep1(noteID string, sv []byte) error {
 			return nil
 		}
 		return err
-	} else if s.links.restrictedPath(s.vaultID, n.Path) {
+	} else if !s.carries(n.Path) {
 		return nil // answered like a note this side does not hold
 	}
 	if s.mode == ModeMirror && s.role == "home" {
@@ -1375,7 +1512,7 @@ func (s *Session) ensureNote(m NoteMeta) error {
 	now := time.Now().UTC()
 	// Adopt the sender's epoch (when it sent one): the doc this row will
 	// hold is the sender's history, relayed. Existing rows keep theirs.
-	return s.deps.Notes.Upsert(s.ctx, domain.Note{
+	if err := s.deps.Notes.Upsert(s.ctx, domain.Note{
 		ID:        m.ID,
 		VaultID:   s.vaultID,
 		Path:      m.Path,
@@ -1383,7 +1520,13 @@ func (s *Session) ensureNote(m NoteMeta) error {
 		CreatedAt: now,
 		UpdatedAt: now,
 		CRDTEpoch: m.Epoch,
-	})
+	}); err != nil {
+		return err
+	}
+	// A note hidden here earlier comes back with what was written here,
+	// once home's state for it has arrived.
+	s.awaitParked(m)
+	return nil
 }
 
 func validateNoteID(id string) error {
@@ -1406,14 +1549,14 @@ func validateRelPath(p string) error {
 // lumi_relay_bytes_total). Unknown types are bucketed as "other".
 func countFrame(dir string, frame []byte) {
 	kind := "other"
-	if t, _, err := readVarUint(frame); err == nil && t >= frameManifest && t <= frameNoteMeta2 {
+	if t, _, err := readVarUint(frame); err == nil && t >= frameManifest && t <= frameNoteHide {
 		kind = frameKind(t)
 	}
 	metrics.RelayFrames.With(dir, kind).Inc()
 	metrics.RelayBytes.With(dir).Add(int64(len(frame)))
 }
 
-// ---- restricted folders (docs/SPEC-ENTERPRISE.md §14.5, until E6) ----------------
+// ---- restricted folders (docs/SPEC-ENTERPRISE.md §8, §14.5) ----------------------
 
 // rules returns the book's restricted folders (nil without any). A
 // lookup failure answers a catch-all rule: nothing leaves (fail closed).
@@ -1433,51 +1576,360 @@ func (l *Links) restrictedPath(vaultID uuid.UUID, path string) bool {
 	return folders.UnderAny(l.rules(vaultID), path)
 }
 
-// restrictedNote reports a stored note under any rule of the book.
-func (l *Links) restrictedNote(vaultID uuid.UUID, noteID string) bool {
+// restrictedNote reports a stored note under any rule of the book, with
+// its path. A note that cannot be read is treated as restricted with an
+// empty path (no link carries it).
+func (l *Links) restrictedNote(vaultID uuid.UUID, noteID string) (string, bool) {
 	rs := l.rules(vaultID)
 	if len(rs) == 0 {
-		return false
+		return "", false
 	}
 	n, err := l.deps.Notes.Get(l.rootCtx, vaultID, noteID)
 	if err != nil {
-		return false
+		return "", false
 	}
-	return folders.UnderAny(rs, n.Path)
+	return n.Path, folders.UnderAny(rs, n.Path)
 }
 
-// touchesRestricted reports a follower frame that names a restricted
-// note or a restricted target path.
+// folderState is what a home-side session last told its peer about
+// restricted folders: the folders of the control document it sent (only
+// the rows naming its peer), the local rules and the ceiling they were
+// evaluated with. Reach changes are diffed against it.
+type folderState struct {
+	sent  []*folders.Rule
+	local []*folders.Rule
+	caps  domain.CapabilitySet
+}
+
+// sentFolders returns the folders last sent to the peer.
+func (s *Session) folderSnap() folderState {
+	s.folderMu.Lock()
+	defer s.folderMu.Unlock()
+	return s.folders
+}
+
+func (s *Session) setFolderSnap(f folderState) {
+	s.folderMu.Lock()
+	s.folders = f
+	s.folderMu.Unlock()
+}
+
+func (s *Session) currentCaps() domain.CapabilitySet {
+	if c := s.caps.Load(); c != nil {
+		return *c
+	}
+	return nil
+}
+
+// levelWith is the peer's level on path given the book's local rules, the
+// folders it was sent and the link ceiling. A path under a local rule
+// that the peer was not sent is none: the follower would not enforce it.
+func (s *Session) levelWith(local, sent []*folders.Rule, caps domain.CapabilitySet, path string) folders.Level {
+	var matching []*folders.Rule
+	for _, r := range local {
+		if r.Matches(path) {
+			matching = append(matching, r)
+		}
+	}
+	if len(matching) == 0 {
+		return folders.Write // no rule: the book level decides elsewhere
+	}
+	if s.publish != nil || s.role != "home" {
+		if s.role != "home" {
+			return folders.Write // follower → home: home decides
+		}
+		return folders.None // publish links never carry restricted folders
+	}
+	if s.peerProto.Load() < 3 {
+		// A pre-E6 peer neither reads the folders of a control document
+		// nor enforces them on its own readers: a restricted note never
+		// crosses to it (E5 behaviour), whatever its ACL rows say.
+		return folders.None
+	}
+	for _, r := range matching {
+		found := false
+		for _, sr := range sent {
+			if sr.PrefixFold == r.PrefixFold {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return folders.None
+		}
+	}
+	// The document the peer holds bounds what it enforces; the book's
+	// current rules bound what it may have now. A row removed locally
+	// takes effect at once, before (or without) a re-signed document.
+	return min(remoteLevel(sent, s.peerURL, path, caps), remoteLevel(local, s.peerURL, path, caps))
+}
+
+// carries reports whether this session may send a note at path to its
+// peer (§14.5): always on a follower's side (home decides), never for a
+// restricted note on a publish link, else only if some subject of the
+// peer may read the path.
+func (s *Session) carries(path string) bool {
+	local := s.links.rules(s.vaultID)
+	if !folders.UnderAny(local, path) {
+		return true
+	}
+	snap := s.folderSnap()
+	return s.levelWith(local, snap.sent, s.currentCaps(), path) >= folders.Read
+}
+
+// peerWrites reports whether the peer may write at path (§14.5).
+func (s *Session) peerWrites(path string) bool {
+	local := s.links.rules(s.vaultID)
+	if !folders.UnderAny(local, path) {
+		return true
+	}
+	snap := s.folderSnap()
+	return s.levelWith(local, snap.sent, s.currentCaps(), path) >= folders.Write
+}
+
+// sendHide tells the peer it lost a note: a hide frame to v3 peers, a
+// delete to older ones (their only way to drop it).
+func (s *Session) sendHide(noteID string) {
+	if s.peerProto.Load() >= 3 {
+		s.send(EncodeNoteHide(noteID))
+		return
+	}
+	s.send(EncodeNoteDelete(noteID))
+}
+
+// sendWhole sends the peer a note in full (announce, frontmatter, state);
+// idempotent for a note it already holds.
+func (s *Session) sendWhole(noteID string) {
+	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID)
+	if err != nil || !s.carries(n.Path) {
+		return
+	}
+	state, err := s.withDoc(noteID, func(doc *crdt.Doc) ([]byte, error) { return doc.EncodeStateAsUpdate() })
+	if err != nil {
+		return
+	}
+	m := NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
+	s.send(EncodeNoteAnnounce(m))
+	if s.speaksV2() {
+		if frame := s.links.meta2Frame(s.vaultID, m); frame != nil {
+			s.send(frame)
+		}
+	}
+	s.send(EncodeNoteSync(noteID, wsync.EncodeSyncUpdate(state)))
+}
+
+// handleHide (follower) drops a note home says this link lost.
+func (s *Session) handleHide(f Frame) error {
+	if s.role != "follower" {
+		s.deny(f, f.NoteID, "hide_from_follower")
+		return nil
+	}
+	if err := validateNoteID(f.NoteID); err != nil {
+		return err
+	}
+	hide := s.deps.Hide
+	if hide == nil {
+		hide = s.deps.Delete
+	}
+	if hide == nil {
+		return nil
+	}
+	if err := s.hideKeeping(hide, f.NoteID, false); err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return err
+	}
+	return nil
+}
+
+// compileSent reads the folders of a control document a link was sent.
+func compileSent(vaultID uuid.UUID, state []byte) []*folders.Rule {
+	if len(state) == 0 {
+		return nil
+	}
+	var doc ControlState
+	if json.Unmarshal(state, &doc) != nil {
+		return nil
+	}
+	return compileFolders(vaultID, &doc)
+}
+
+// primeFolders (home, opening) records the folders the link is about to
+// be sent. When there are any, the control document goes out first so
+// the follower enforces them before it learns a single restricted note.
+func (s *Session) primeFolders() (controlSent bool) {
+	if s.role != "home" || s.deps.ControlCurrent == nil {
+		return false
+	}
+	local := s.links.rules(s.vaultID)
+	if len(local) == 0 {
+		s.setFolderSnap(folderState{caps: s.currentCaps()})
+		return false
+	}
+	state, sig, ok := s.controlFor()
+	if !ok {
+		s.setFolderSnap(folderState{local: local, caps: s.currentCaps()})
+		return false
+	}
+	sent := compileSent(s.vaultID, state)
+	s.setFolderSnap(folderState{sent: sent, local: local, caps: s.currentCaps()})
+	if len(sent) == 0 {
+		return false
+	}
+	s.sendWait(EncodeControlState(state, sig))
+	return true
+}
+
+// pushControl (home) delivers a new control document to the link and
+// reconciles the notes whose reach changed (§14.5): notes the peer lost
+// are hidden BEFORE the new document (so the follower never holds a note
+// outside the rules it enforces), notes it gained are sent after.
+func (s *Session) pushControl() {
+	state, sig, ok := s.controlFor()
+	old := s.folderSnap()
+	s.loadCaps()
+	local := s.links.rules(s.vaultID)
+	next := folderState{local: local, caps: s.currentCaps()}
+	if ok {
+		next.sent = compileSent(s.vaultID, state)
+	}
+	var gained []string
+	var keep []NoteMeta
+	stillSent := map[string]bool{}
+	for _, r := range next.sent {
+		stillSent[r.PrefixFold] = true
+	}
+	var vanished []*folders.Rule
+	for _, r := range old.sent {
+		if !stillSent[r.PrefixFold] {
+			vanished = append(vanished, r)
+		}
+	}
+	if len(old.local) > 0 || len(local) > 0 {
+		all := append(append(append(append([]*folders.Rule{}, old.local...), local...), old.sent...), next.sent...)
+		notes, err := s.notesUnder(all)
+		if err != nil {
+			// Without the list we cannot hide what the peer lost before
+			// the new document lands: drop the link (it redials and the
+			// opening sends only what it may hold) rather than fail open.
+			s.deps.Log.Warn().Err(err).Str("peer", s.peerURL).Str("vault", s.vaultID.String()).
+				Msg("federation: control push could not list restricted notes; closing link")
+			s.close()
+			return
+		}
+		{
+			for _, n := range notes {
+				before := s.levelWith(old.local, old.sent, old.caps, n.Path) >= folders.Read
+				after := s.levelWith(next.local, next.sent, next.caps, n.Path) >= folders.Read
+				switch {
+				case before && !after:
+					s.sendHide(n.ID)
+				case !before && after:
+					gained = append(gained, n.ID)
+				case before && after && folders.UnderAny(vanished, n.Path):
+					// The peer stops enforcing this folder and drops what
+					// it holds under it unless home names it: name the
+					// notes it keeps (declassified, §14.5) first.
+					keep = append(keep, NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch})
+				}
+			}
+		}
+	}
+	for _, m := range keep {
+		s.send(EncodeNoteAnnounce(m))
+	}
+	if ok {
+		s.send(EncodeControlState(state, sig))
+	}
+	s.setFolderSnap(next)
+	for _, id := range gained {
+		s.sendWhole(id)
+	}
+}
+
+// notesUnder lists the book's notes under any of rules.
+func (s *Session) notesUnder(rules []*folders.Rule) ([]domain.Note, error) {
+	const page = 500
+	var out []domain.Note
+	for offset := 0; ; offset += page {
+		batch, err := s.deps.Notes.ListForVault(s.ctx, s.vaultID, page, offset)
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range batch {
+			if folders.UnderAny(rules, n.Path) {
+				out = append(out, n)
+			}
+		}
+		if len(batch) < page {
+			return out, nil
+		}
+	}
+}
+
+// touchesRestricted reports a follower frame home must drop (§14.5): one
+// that writes under a restricted folder its peer may not write, reads
+// (Step1) one it may not read, or takes a note out of a rule.
 func (s *Session) touchesRestricted(f Frame) bool {
 	rs := s.links.rules(s.vaultID)
 	if len(rs) == 0 {
 		return false
 	}
-	var ids []string
+	var target, id string
 	switch f.Type {
 	case frameNoteAnnounce, frameNoteMove, frameNoteMeta2:
-		if folders.UnderAny(rs, f.Note.Path) {
-			return true
-		}
-		ids = append(ids, f.Note.ID)
+		target, id = f.Note.Path, f.Note.ID
 	case frameNoteDelete, frameNoteSync:
-		ids = append(ids, f.NoteID)
+		id = f.NoteID
 	default:
 		return false
 	}
-	for _, id := range ids {
-		if id == "" {
-			continue
+	if target != "" && !s.peerWrites(target) {
+		s.hideStale(id)
+		return true
+	}
+	if id == "" {
+		return false
+	}
+	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, id)
+	if err != nil || !folders.UnderAny(rs, n.Path) {
+		return false
+	}
+	if f.Type == frameNoteSync {
+		msg, err := wsync.DecodeMessage(f.Payload)
+		if err == nil && msg.Type == wsync.MessageSync && msg.SyncSub == wsync.SyncStep1 {
+			return !s.carries(n.Path)
 		}
-		if n, err := s.deps.Notes.Get(s.ctx, s.vaultID, id); err == nil && folders.UnderAny(rs, n.Path) {
+		if err == nil && msg.Type == wsync.MessageSync && s.carries(n.Path) && s.isNoop(id, msg.Body) {
+			return false // the empty answer of a read-only peer
+		}
+	}
+	if f.Type == frameNoteAnnounce {
+		// An announce of a note home holds changes nothing; a peer that
+		// may not read it learns it lost it.
+		if !s.carries(n.Path) {
+			s.sendHide(id)
 			return true
+		}
+		return false
+	}
+	if !s.peerWrites(n.Path) {
+		if !s.carries(n.Path) && f.Type != frameNoteDelete {
+			s.sendHide(id) // a stale copy the peer must drop
+		}
+		return true
+	}
+	if f.Type == frameNoteMove && target != "" {
+		// Leaving a rule (declassify) needs folder.manage (§8.5).
+		for _, r := range rs {
+			if r.Matches(n.Path) && !r.Matches(target) && !s.peerHas(domain.CapFolderManage) {
+				return true
+			}
 		}
 	}
 	return false
 }
 
 // dropRestrictedManifest removes the follower's manifest entries that
-// name a restricted path or a restricted note here (each audited once).
+// name a restricted path or note the peer may not write (each audited).
 func (s *Session) dropRestrictedManifest(f Frame) []NoteMeta {
 	rs := s.links.rules(s.vaultID)
 	if len(rs) == 0 {
@@ -1485,17 +1937,131 @@ func (s *Session) dropRestrictedManifest(f Frame) []NoteMeta {
 	}
 	out := make([]NoteMeta, 0, len(f.Manifest))
 	for _, m := range f.Manifest {
-		hidden := folders.UnderAny(rs, m.Path)
+		hidden := !s.peerWrites(m.Path)
 		if !hidden {
-			if n, err := s.deps.Notes.Get(s.ctx, s.vaultID, m.ID); err == nil && folders.UnderAny(rs, n.Path) {
+			if n, err := s.deps.Notes.Get(s.ctx, s.vaultID, m.ID); err == nil && !s.peerWrites(n.Path) {
 				hidden = true
 			}
 		}
 		if hidden {
 			s.deny(f, m.ID, "folder")
+			s.hideStale(m.ID)
 			continue
 		}
 		out = append(out, m)
 	}
 	return out
+}
+
+// hideStale (home) tells the peer to drop its copy of a note home holds
+// under a folder the link no longer carries (§14.5): a follower that was
+// away while it lost access names it on reconnect (manifest, announce).
+func (s *Session) hideStale(id string) {
+	if id == "" || validateNoteID(id) != nil {
+		return
+	}
+	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, id)
+	if err != nil {
+		return
+	}
+	if folders.UnderAny(s.links.rules(s.vaultID), n.Path) && !s.carries(n.Path) {
+		s.sendHide(id)
+	}
+}
+
+// markHomeHeld (follower) records a note home sent on this link: home
+// sends only what the link may hold.
+func (s *Session) markHomeHeld(id string) {
+	s.folderMu.Lock()
+	if s.homeHeld == nil {
+		s.homeHeld = map[string]bool{}
+	}
+	s.homeHeld[id] = true
+	s.folderMu.Unlock()
+}
+
+// flushHeld (follower, after the opening listing) settles the folders
+// that left home's document: notes under them that home did not name on
+// this link are hidden, then the folders stop being enforced. A hide
+// that fails keeps the folder held (still enforced) for the next link.
+func (s *Session) flushHeld() {
+	if !s.opened.Load() || s.deps.HeldFolders == nil {
+		return
+	}
+	held := s.deps.HeldFolders(s.links.rootCtx, s.vaultID)
+	if len(held) == 0 {
+		return
+	}
+	if !s.hideVanished(held, nil) {
+		return
+	}
+	if s.deps.ReleaseHeld != nil {
+		folds := make([]string, 0, len(held))
+		for _, r := range held {
+			folds = append(folds, r.PrefixFold)
+		}
+		s.deps.ReleaseHeld(s.links.rootCtx, s.vaultID, folds)
+	}
+}
+
+// hideVanished (follower) drops held notes under a folder that left
+// home's document (§14.5): this server stopped enforcing it, so a copy
+// kept from before would open to every member. A note home listed or
+// sent on this link is readable here and stays. It reports whether
+// every such note is now hidden.
+func (s *Session) hideVanished(before, after []*folders.Rule) bool {
+	if len(before) == 0 {
+		return true
+	}
+	still := map[string]bool{}
+	for _, r := range after {
+		still[r.PrefixFold] = true
+	}
+	var gone []*folders.Rule
+	for _, r := range before {
+		if !still[r.PrefixFold] {
+			gone = append(gone, r)
+		}
+	}
+	if len(gone) == 0 {
+		return true
+	}
+	notes, err := s.notesUnder(gone)
+	if err != nil {
+		return false
+	}
+	hide := s.deps.Hide
+	if hide == nil {
+		hide = s.deps.Delete
+	}
+	if hide == nil {
+		return false
+	}
+	hid, failed := 0, 0
+	for _, n := range notes {
+		s.folderMu.Lock()
+		held := s.homeHeld[n.ID]
+		s.folderMu.Unlock()
+		if held {
+			continue
+		}
+		if err := s.hideKeeping(hide, n.ID, true); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			s.deps.Log.Warn().Err(err).Str("note", n.ID).Msg("federation: hide under a vanished folder")
+			failed++
+			continue
+		}
+		hid++
+	}
+	if hid > 0 {
+		// Hiding is the safe default; a note home could not name in time
+		// comes back with a full opening: drop the link, and on a mirror
+		// forget the resume point so the reconnect lists everything.
+		if s.mode == ModeMirror && s.deps.HomeSeqApplied != nil {
+			s.deps.HomeSeqApplied(s.vaultID, s.peerURL, 0)
+		}
+		s.deps.Log.Info().Str("vault", s.vaultID.String()).Int("hidden", hid).
+			Msg("federation: folder left home's document; held notes hidden, reopening the link")
+		s.close()
+	}
+	return failed == 0
 }

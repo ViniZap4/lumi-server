@@ -65,7 +65,7 @@ func (h *RelayHandlers) challenge(c *fiber.Ctx) error {
 	}
 	peerURL := normalizeServerURL(req.PeerURL)
 	fed, err := h.svc.federations.GetActiveByVaultAndPeer(c.UserContext(), vaultID, peerURL)
-	if err == nil && fed.Role == "home" && fed.PausedAt != nil {
+	if err == nil && fed.Role == "home" && (fed.PausedAt != nil || h.svc.trustRefused(c.UserContext(), vaultID, peerURL)) {
 		// Paused by an operator: same answer as an unknown link, the
 		// follower keeps backing off.
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
@@ -113,12 +113,12 @@ func (h *RelayHandlers) upgradeGuard(c *fiber.Ctx) error {
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	}
 	fed, err := h.svc.federations.GetActiveByVaultAndPeer(c.UserContext(), vaultID, peerURL)
-	if err != nil || fed.Role != "home" || fed.PausedAt != nil {
+	if err != nil || fed.Role != "home" || fed.PausedAt != nil || h.svc.trustRefused(c.UserContext(), vaultID, peerURL) {
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	}
 	sig, err := hex.DecodeString(sigHex)
 	if err != nil || len(sig) != ed25519.SignatureSize ||
-		!ed25519.Verify(ed25519.PublicKey(fed.PeerPubKey), SyncAuthMessage(nonce, vaultID.String(), peerURL), sig) {
+		!h.svc.verifyPeer(c.UserContext(), peerURL, fed.PeerPubKey, SyncAuthMessage(nonce, vaultID.String(), peerURL), sig) {
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	}
 	c.Locals(relayVaultKey, vaultID)

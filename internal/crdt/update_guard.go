@@ -39,6 +39,10 @@ type updReader struct {
 	collect bool
 	authors []uint64
 	refs    []uint64
+	// clocks, when set, records each author's end clock (UpdateStateVector):
+	// a struct group's start clock plus every block's length.
+	clocks StateVector
+	length uint64 // length of the block just read
 }
 
 var (
@@ -106,19 +110,32 @@ func (r *updReader) buf() ([]byte, error) {
 }
 
 func (r *updReader) str() error {
+	_, err := r.strLen()
+	return err
+}
+
+// strLen reads a string and returns its length in UTF-16 code units (the
+// unit Yjs clocks count).
+func (r *updReader) strLen() (uint64, error) {
 	s, err := r.buf()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !utf8.Valid(s) {
-		return errors.New("string is not valid UTF-8")
+		return 0, errors.New("string is not valid UTF-8")
 	}
-	for _, c := range s {
+	n := uint64(0)
+	for _, c := range string(s) {
 		if c == 0 {
-			return errors.New("string contains U+0000")
+			return 0, errors.New("string contains U+0000")
+		}
+		if c > 0xFFFF {
+			n += 2
+		} else {
+			n++
 		}
 	}
-	return nil
+	return n, nil
 }
 
 // count reads a length and bounds it by the remaining bytes (every
@@ -234,9 +251,11 @@ func (r *updReader) block() error {
 	if err != nil {
 		return err
 	}
+	r.length = 1
 	switch info {
 	case blockSkip, blockGC:
-		_, err := r.varUint()
+		n, err := r.varUint()
+		r.length = n
 		return err
 	}
 	if info&hasOrigin != 0 {
@@ -270,13 +289,15 @@ func (r *updReader) block() error {
 	}
 	switch info & 0x0f {
 	case contentDeleted:
-		_, err := r.varUint()
+		n, err := r.varUint()
+		r.length = n
 		return err
 	case contentJSON:
 		n, err := r.count()
 		if err != nil {
 			return err
 		}
+		r.length = n + 1
 		// yrs reads len+1 strings here (`while remaining >= 0`); mirror it.
 		for i := uint64(0); i <= n; i++ {
 			if err := r.str(); err != nil {
@@ -287,7 +308,11 @@ func (r *updReader) block() error {
 	case contentBinary:
 		_, err := r.buf()
 		return err
-	case contentString, contentEmbed:
+	case contentString:
+		n, err := r.strLen()
+		r.length = n
+		return err
+	case contentEmbed:
 		return r.str()
 	case contentFormat:
 		if err := r.str(); err != nil {
@@ -311,6 +336,7 @@ func (r *updReader) block() error {
 		if err != nil {
 			return err
 		}
+		r.length = n
 		for ; n > 0; n-- {
 			if err := r.any(0); err != nil {
 				return err
@@ -335,7 +361,8 @@ func (r *updReader) update() error {
 		if err != nil {
 			return err
 		}
-		if _, err := r.varUint(); err != nil { // starting clock
+		clock, err := r.varUint() // starting clock
+		if err != nil {
 			return err
 		}
 		if r.collect && blocks > 0 {
@@ -345,6 +372,10 @@ func (r *updReader) update() error {
 			if err := r.block(); err != nil {
 				return err
 			}
+			clock += r.length
+		}
+		if r.clocks != nil && clock > r.clocks[client] {
+			r.clocks[client] = clock
 		}
 	}
 	// Delete set: clients × (client, ranges × (clock, len)).
@@ -367,4 +398,15 @@ func (r *updReader) update() error {
 		}
 	}
 	return nil
+}
+
+// UpdateStateVector is the state an update brings a receiver up to, per
+// author: for every client it carries items of, the clock after its last
+// item. Delete sets add no clocks.
+func UpdateStateVector(update []byte) (StateVector, error) {
+	r := updReader{b: update, clocks: StateVector{}}
+	if err := r.update(); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUnsafeUpdate, err)
+	}
+	return r.clocks, nil
 }

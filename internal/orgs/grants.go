@@ -15,8 +15,10 @@ import (
 type GrantInput struct {
 	SubjectKind string
 	SubjectID   *uuid.UUID
-	RoleID      uuid.UUID
-	NoInherit   bool
+	// SubjectRef is "<slug>@<peer url>" for a remote_group grant (E6).
+	SubjectRef string
+	RoleID     uuid.UUID
+	NoInherit  bool
 }
 
 // sensitiveRole reports a role whose grant needs step-up (§15.2): a
@@ -133,6 +135,17 @@ func (s *Service) PutGrant(ctx context.Context, a Actor, vaultID uuid.UUID, in G
 		if in.SubjectID != nil {
 			return access.GrantRow{}, false, invalid("subject_id", "must be empty for an org grant")
 		}
+	case "remote_group":
+		// group@peer (docs/SPEC-ENTERPRISE.md §14.3): only with a live
+		// link_groups trust in the peer, inside its allowed_subjects.
+		if in.SubjectID != nil || s.remoteCheck == nil {
+			return access.GrantRow{}, false, invalid("subject_kind", "group or org")
+		}
+		ref, err := s.remoteCheck(ctx, "group", strings.TrimSpace(in.SubjectRef))
+		if err != nil {
+			return access.GrantRow{}, false, err
+		}
+		in.SubjectRef = ref // canonical: one subject, one spelling
 	default:
 		return access.GrantRow{}, false, invalid("subject_kind", "group or org")
 	}
@@ -148,7 +161,7 @@ func (s *Service) PutGrant(ctx context.Context, a Actor, vaultID uuid.UUID, in G
 	}
 	// Changing an existing grant is checked against its current role too
 	// (no lowering someone else's admin grant without covering it).
-	if prev, err := s.store.FindGrant(ctx, vaultID, in.SubjectKind, in.SubjectID); err == nil {
+	if prev, err := s.findGrant(ctx, vaultID, in); err == nil {
 		if pr, ok := book.Roles[prev.RoleID]; ok {
 			if err := grantError(access.AuthorizeGrant(snap, book, actorID, role.Capabilities, in.SubjectKind, subject, &pr)); err != nil {
 				return access.GrantRow{}, false, err
@@ -161,13 +174,16 @@ func (s *Service) PutGrant(ctx context.Context, a Actor, vaultID uuid.UUID, in G
 		return access.GrantRow{}, false, err
 	}
 	vid := vaultID
-	row := access.GrantRow{VaultID: vaultID, SubjectKind: in.SubjectKind, SubjectID: in.SubjectID, RoleID: in.RoleID, NoInherit: in.NoInherit}
+	row := access.GrantRow{VaultID: vaultID, SubjectKind: in.SubjectKind, SubjectID: in.SubjectID, SubjectRef: in.SubjectRef, RoleID: in.RoleID, NoInherit: in.NoInherit}
 	out, created, err := s.store.PutGrant(ctx, row, a.ptr(), func(created bool, prev access.GrantRow) domain.AuditEntry {
 		action := domain.ActionGrantCreate
 		payload := map[string]any{"vault_id": vaultID, "subject_kind": in.SubjectKind, "role_id": in.RoleID,
 			"role": target.Name, "no_inherit": in.NoInherit}
 		if in.SubjectID != nil {
 			payload["subject_id"] = *in.SubjectID
+		}
+		if in.SubjectRef != "" {
+			payload["subject_ref"] = in.SubjectRef
 		}
 		if !created {
 			action = domain.ActionGrantUpdate
@@ -181,7 +197,31 @@ func (s *Service) PutGrant(ctx context.Context, a Actor, vaultID uuid.UUID, in G
 		return access.GrantRow{}, false, err
 	}
 	s.resolver.InvalidateVault(vaultID)
+	if in.SubjectKind == "remote_group" && s.remoteChanged != nil {
+		s.remoteChanged(vaultID)
+	}
 	return out, created, nil
+}
+
+// findGrant finds the existing grant of the input's subject.
+func (s *Service) findGrant(ctx context.Context, vaultID uuid.UUID, in GrantInput) (access.GrantRow, error) {
+	if in.SubjectKind == "remote_group" {
+		rf, ok := s.store.(interface {
+			FindRemoteGrant(ctx context.Context, vaultID uuid.UUID, ref string) (access.GrantRow, error)
+		})
+		if !ok {
+			return access.GrantRow{}, domain.ErrNotFound
+		}
+		return rf.FindRemoteGrant(ctx, vaultID, in.SubjectRef)
+	}
+	return s.store.FindGrant(ctx, vaultID, in.SubjectKind, in.SubjectID)
+}
+
+// SetRemoteSubjects wires remote_group grants (E6): check vets a
+// "slug@peer" subject against the org trust, changed is told when a
+// book's remote grants change (its federation control state).
+func (s *Service) SetRemoteSubjects(check func(ctx context.Context, kind, ref string) (string, error), changed func(vaultID uuid.UUID)) {
+	s.remoteCheck, s.remoteChanged = check, changed
 }
 
 // DeleteGrant removes a grant (§6.1): the same checks as creating it.
@@ -217,10 +257,16 @@ func (s *Service) DeleteGrant(ctx context.Context, a Actor, vaultID, grantID uui
 		if g.SubjectID != nil {
 			payload["subject_id"] = *g.SubjectID
 		}
+		if g.SubjectRef != "" {
+			payload["subject_ref"] = g.SubjectRef
+		}
 		return audit(a, &vid, domain.ActionGrantDelete, payload)
 	}); err != nil {
 		return err
 	}
 	s.resolver.InvalidateVault(vaultID)
+	if g.SubjectKind == "remote_group" && s.remoteChanged != nil {
+		s.remoteChanged(vaultID)
+	}
 	return nil
 }

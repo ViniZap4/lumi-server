@@ -55,6 +55,7 @@ func fullAdminApp() *fiber.App {
 		Providers:  &sso.Service{},
 		Retention:  &Retention{},
 		Folders:    noFolders{},
+		Trust:      newFakeTrust(),
 	}
 	return h.App()
 }

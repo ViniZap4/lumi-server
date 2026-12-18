@@ -24,6 +24,14 @@ type AccessSource interface {
 	Healthy() bool
 }
 
+// FederatedSource is the federation layer's side of a followed book
+// (E6, §14.5): the restricted folders home signed for this server, and
+// the remote subjects a local user is.
+type FederatedSource interface {
+	FollowedRules(ctx context.Context, vaultID uuid.UUID) ([]*Rule, bool, error)
+	SubjectRefs(ctx context.Context, userID uuid.UUID, groupSlugs []string) (map[string]bool, error)
+}
+
 // ruleTTL bounds a cached rule set without an invalidation (backstop).
 const ruleTTL = 60 * time.Second
 
@@ -38,6 +46,7 @@ type ruleEntry struct {
 type Service struct {
 	store RuleSource
 	acc   AccessSource
+	fed   FederatedSource
 
 	mu    sync.RWMutex
 	gen   uint64
@@ -47,6 +56,17 @@ type Service struct {
 // NewService builds the filter.
 func NewService(store RuleSource, acc AccessSource) *Service {
 	return &Service{store: store, acc: acc, cache: map[uuid.UUID]ruleEntry{}}
+}
+
+// SetFederated wires followed books' rules (E6). nil disables.
+func (s *Service) SetFederated(f FederatedSource) { s.fed = f }
+
+// followed returns home's rules for a book this server follows.
+func (s *Service) followed(ctx context.Context, vaultID uuid.UUID) ([]*Rule, bool, error) {
+	if s.fed == nil {
+		return nil, false, nil
+	}
+	return s.fed.FollowedRules(ctx, vaultID)
 }
 
 // Invalidate drops the cached rules of one book (nil = every book).
@@ -75,6 +95,13 @@ func (s *Service) Rules(ctx context.Context, vaultID uuid.UUID) ([]*Rule, error)
 	if err != nil {
 		return nil, err
 	}
+	// A followed book also enforces the folders home signed for this
+	// server (§14.5); extra rules only narrow.
+	if remote, ok, err := s.followed(ctx, vaultID); err != nil {
+		return nil, err
+	} else if ok && len(remote) > 0 {
+		rules = append(append([]*Rule{}, rules...), remote...)
+	}
 	if healthy {
 		s.mu.Lock()
 		if s.gen == gen {
@@ -92,7 +119,13 @@ func (s *Service) SubjectOf(ctx context.Context, vaultID, user uuid.UUID) (Subje
 	if err != nil {
 		return sub, err
 	}
-	if user == book.Owner && (book.Kind == "" || book.Kind == "standard" || book.Kind == "personal") {
+	_, followed, err := s.followed(ctx, vaultID)
+	if err != nil {
+		return sub, err
+	}
+	// On a followed book the local owner is only whoever joined it: never
+	// on home's allow-lists (§14.5).
+	if !followed && user == book.Owner && (book.Kind == "" || book.Kind == "standard" || book.Kind == "personal") {
 		sub.Owner = true
 	}
 	snap, err := s.acc.Snapshot(ctx)
@@ -101,6 +134,7 @@ func (s *Service) SubjectOf(ctx context.Context, vaultID, user uuid.UUID) (Subje
 	}
 	reach := snap.ReachOf(user)
 	sub.Groups = make(map[uuid.UUID]bool, len(reach.Direct)+len(reach.Inherited))
+	var slugs []string
 	for g := range reach.Direct {
 		sub.Groups[g] = true
 	}
@@ -108,6 +142,16 @@ func (s *Service) SubjectOf(ctx context.Context, vaultID, user uuid.UUID) (Subje
 		sub.Groups[g] = true
 	}
 	sub.OrgMember = snap.ReceivesOrgGrants(user)
+	if followed {
+		for g := range sub.Groups {
+			if gr := snap.Groups[g]; gr != nil {
+				slugs = append(slugs, gr.Slug)
+			}
+		}
+		if sub.Remote, err = s.fed.SubjectRefs(ctx, user, slugs); err != nil {
+			return sub, err
+		}
+	}
 	return sub, nil
 }
 

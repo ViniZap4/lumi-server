@@ -39,6 +39,10 @@ const (
 	frameResumeFrom uint64 = 9  // varUint(home_vault_seq)            mirror → home (§A7.2)
 	frameChangesEnd uint64 = 10 // varUint(home_vault_seq)            home → mirror
 	frameNoteMeta2  uint64 = 11 // noteMeta varBytes(frontmatterJSON) — frontmatter (G1)
+
+	// Relay protocol v3 (docs/SPEC-ENTERPRISE.md §14.5, E6), sent only to
+	// v3 peers (older ones get a frameNoteDelete instead).
+	frameNoteHide uint64 = 12 // varBytes(id) — home → follower: the link lost the note (no erasure)
 )
 
 // RelayProtoVersion is the relay protocol this server speaks. v2 adds the
@@ -46,7 +50,7 @@ const (
 // "proto" query parameter of the relay WebSocket; home advertises it as
 // trailing data of the manifest (v1 decoders ignore both). A side sends
 // v2 frames only to a peer that advertised v2.
-const RelayProtoVersion = 2
+const RelayProtoVersion = 3
 
 // maxFrontmatterBytes caps the frontmatter JSON of one noteMeta2 frame.
 const maxFrontmatterBytes = 16 << 10
@@ -259,6 +263,14 @@ func EncodeNoteDelete(noteID string) []byte {
 	return writeVarBytes(out, []byte(noteID))
 }
 
+// EncodeNoteHide tells a follower its link lost a note (moved into a
+// folder its users may not read, or an allow-list change): drop it as
+// hidden, never as a deletion (§14.5, §8.8).
+func EncodeNoteHide(noteID string) []byte {
+	out := writeVarUint(nil, frameNoteHide)
+	return writeVarBytes(out, []byte(noteID))
+}
+
 // EncodeNoteMove propagates a rename/move (new path/title for an id).
 func EncodeNoteMove(m NoteMeta) []byte {
 	out := writeVarUint(nil, frameNoteMove)
@@ -390,7 +402,7 @@ func DecodeFrame(buf []byte) (Frame, error) {
 			}
 		}
 		return Frame{Type: typ, Note: m}, nil
-	case frameNoteDelete:
+	case frameNoteDelete, frameNoteHide:
 		noteID, _, err := readVarString(body)
 		if err != nil {
 			return Frame{}, err

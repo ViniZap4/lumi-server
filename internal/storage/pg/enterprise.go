@@ -903,7 +903,7 @@ SELECT id FROM vaults WHERE owner_group_id = $1`, group, nonNilIDs(ancestors))
 // ---- grants -------------------------------------------------------------------------------
 
 const grantSelect = `
-SELECT bg.id, bg.vault_id, bg.subject_kind, bg.subject_id, COALESCE(g.slug, ''), COALESCE(g.name, ''),
+SELECT bg.id, bg.vault_id, bg.subject_kind, bg.subject_id, COALESCE(bg.subject_ref, ''), COALESCE(g.slug, ''), COALESCE(g.name, ''),
        bg.role_id, r.name, bg.no_inherit, bg.created_at
   FROM book_grants bg
   JOIN vault_roles r ON r.id = bg.role_id
@@ -911,7 +911,7 @@ SELECT bg.id, bg.vault_id, bg.subject_kind, bg.subject_id, COALESCE(g.slug, ''),
 
 func scanGrant(r pgx.Row) (access.GrantRow, error) {
 	var g access.GrantRow
-	err := r.Scan(&g.ID, &g.VaultID, &g.SubjectKind, &g.SubjectID, &g.GroupSlug, &g.GroupName, &g.RoleID, &g.RoleName, &g.NoInherit, &g.CreatedAt)
+	err := r.Scan(&g.ID, &g.VaultID, &g.SubjectKind, &g.SubjectID, &g.SubjectRef, &g.GroupSlug, &g.GroupName, &g.RoleID, &g.RoleName, &g.NoInherit, &g.CreatedAt)
 	return g, err
 }
 
@@ -942,6 +942,25 @@ func (s *EnterpriseStore) FindGrant(ctx context.Context, vaultID uuid.UUID, kind
 	return g, nil
 }
 
+// FindRemoteGrant returns the remote_group grant of (vault, ref).
+func (s *EnterpriseStore) FindRemoteGrant(ctx context.Context, vaultID uuid.UUID, ref string) (access.GrantRow, error) {
+	g, err := scanGrant(s.pool.QueryRow(ctx, grantSelect+`
+ WHERE bg.vault_id = $1 AND bg.subject_kind = 'remote_group' AND bg.subject_ref = $2`, vaultID, ref))
+	if err != nil {
+		return access.GrantRow{}, fmt.Errorf("enterprise: grant: %w", errMap(err))
+	}
+	return g, nil
+}
+
+// RemoteGrants lists a book's remote_group grants (E6 control state).
+func (s *EnterpriseStore) RemoteGrants(ctx context.Context, vaultID uuid.UUID) ([]access.GrantRow, error) {
+	rows, err := s.pool.Query(ctx, grantSelect+` WHERE bg.vault_id = $1 AND bg.subject_kind = 'remote_group' ORDER BY bg.subject_ref`, vaultID)
+	if err != nil {
+		return nil, fmt.Errorf("enterprise: remote grants: %w", errMap(err))
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (access.GrantRow, error) { return scanGrant(r) })
+}
+
 // PutGrant creates the grant of (vault, subject) or changes its role and
 // inheritance. Returns the stored row and whether it was created.
 func (s *EnterpriseStore) PutGrant(ctx context.Context, g access.GrantRow, actor *uuid.UUID, entry func(created bool, prev access.GrantRow) domain.AuditEntry) (access.GrantRow, bool, error) {
@@ -956,8 +975,9 @@ func (s *EnterpriseStore) PutGrant(ctx context.Context, g access.GrantRow, actor
 			return domain.ErrBookKind
 		}
 		prev, err := scanGrant(tx.QueryRow(ctx, grantSelect+`
- WHERE bg.vault_id = $1 AND bg.subject_kind = $2 AND bg.subject_id IS NOT DISTINCT FROM $3 FOR UPDATE OF bg`,
-			g.VaultID, g.SubjectKind, g.SubjectID))
+ WHERE bg.vault_id = $1 AND bg.subject_kind = $2 AND bg.subject_id IS NOT DISTINCT FROM $3
+   AND bg.subject_ref IS NOT DISTINCT FROM $4 FOR UPDATE OF bg`,
+			g.VaultID, g.SubjectKind, g.SubjectID, refOrNil(g.SubjectRef)))
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			created = true
@@ -965,8 +985,8 @@ func (s *EnterpriseStore) PutGrant(ctx context.Context, g access.GrantRow, actor
 				g.ID = uuid.New()
 			}
 			if _, err := tx.Exec(ctx, `
-INSERT INTO book_grants (id, vault_id, subject_kind, subject_id, role_id, no_inherit, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)`, g.ID, g.VaultID, g.SubjectKind, g.SubjectID, g.RoleID, g.NoInherit, actor); err != nil {
+INSERT INTO book_grants (id, vault_id, subject_kind, subject_id, subject_ref, role_id, no_inherit, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, g.ID, g.VaultID, g.SubjectKind, g.SubjectID, refOrNil(g.SubjectRef), g.RoleID, g.NoInherit, actor); err != nil {
 				return fmt.Errorf("enterprise: create grant: %w", errMap(err))
 			}
 		case err != nil:
@@ -1131,4 +1151,11 @@ func (s *EnterpriseStore) ActiveUser(ctx context.Context, userID uuid.UUID) (boo
 // RecordAudit writes one audit row outside any change.
 func (s *EnterpriseStore) RecordAudit(ctx context.Context, e domain.AuditEntry) error {
 	return insertAudit(ctx, s.pool, e)
+}
+
+func refOrNil(ref string) any {
+	if ref == "" {
+		return nil
+	}
+	return ref
 }

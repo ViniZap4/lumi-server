@@ -71,6 +71,9 @@ type HTTP struct {
 	// Folders adds GET /vaults/:id/folders (restricted folders, E5; nil:
 	// not mounted).
 	Folders AdminFolders
+	// Trust adds the federation v2 trusted-servers routes (E6; nil: not
+	// mounted).
+	Trust TrustAdmin
 }
 
 type ctxKey int
@@ -154,6 +157,7 @@ func (h *HTTP) App() *fiber.App {
 	h.registerRetention(v1)
 	h.registerProviders(v1)
 	h.registerFolders(v1)
+	h.registerTrust(v1)
 	// Unknown /admin/v1 paths answer 404 only after authentication, so
 	// the route table is not discoverable without a token.
 	v1.Use(func(c *fiber.Ctx) error { return errorJSON(c, fiber.StatusNotFound, "not_found", "") })

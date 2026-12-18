@@ -360,6 +360,9 @@ func GrantJSON(g access.GrantRow) fiber.Map {
 	if g.SubjectKind == "group" {
 		m["group"] = fiber.Map{"slug": g.GroupSlug, "name": g.GroupName}
 	}
+	if g.SubjectKind == "remote_group" {
+		m["subject_ref"] = g.SubjectRef
+	}
 	return m
 }
 
@@ -387,6 +390,7 @@ func (h *Handlers) listGrants(c *fiber.Ctx) error {
 type GrantReq struct {
 	SubjectKind string     `json:"subject_kind"`
 	SubjectID   *uuid.UUID `json:"subject_id"`
+	SubjectRef  string     `json:"subject_ref"`
 	RoleID      uuid.UUID  `json:"role_id"`
 	NoInherit   bool       `json:"no_inherit"`
 }

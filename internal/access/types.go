@@ -65,12 +65,14 @@ type GrantRow struct {
 	VaultID     uuid.UUID
 	SubjectKind string
 	SubjectID   *uuid.UUID
-	GroupSlug   string
-	GroupName   string
-	RoleID      uuid.UUID
-	RoleName    string
-	NoInherit   bool
-	CreatedAt   time.Time
+	// SubjectRef is "<slug>@<peer url>" of a remote_group grant (E6).
+	SubjectRef string
+	GroupSlug  string
+	GroupName  string
+	RoleID     uuid.UUID
+	RoleName   string
+	NoInherit  bool
+	CreatedAt  time.Time
 }
 
 // BookMeta is what admins may see of a book (§7.1): metadata only.

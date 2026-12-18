@@ -120,3 +120,20 @@ var (
 	ErrOrgForbidden     = &CodedError{Status: 403, Code: "forbidden", Base: ErrForbidden}
 	ErrReadOnlyBook     = &CodedError{Status: 403, Code: "read_only_book", Base: ErrForbidden}
 )
+
+// Federation v2 refusals (docs/SPEC-ENTERPRISE.md §14, wave E6).
+var (
+	// ErrFingerprintMismatch: the key a peer presents is not the one the
+	// admin compared out of band.
+	ErrFingerprintMismatch = &CodedError{Status: 409, Code: "fingerprint_mismatch", Base: ErrConflict}
+	// ErrTrustExists: the url already has a live trust (PATCH or revoke it).
+	ErrTrustExists = &CodedError{Status: 409, Code: "trust_exists", Base: ErrConflict}
+	// ErrTrustRequired: a remote_* subject names a peer without a live
+	// trust of the needed level.
+	ErrTrustRequired = &CodedError{Status: 422, Code: "trust_required", Base: ErrValidation}
+	// ErrSubjectNotAllowed: a remote_* subject outside the trust's
+	// allowed_subjects.
+	ErrSubjectNotAllowed = &CodedError{Status: 422, Code: "subject_not_allowed", Base: ErrValidation}
+	// ErrPeerKeyMismatch: the peer's key is not the pinned one.
+	ErrPeerKeyMismatch = &CodedError{Status: 403, Code: "peer_key_mismatch", Base: ErrForbidden}
+)

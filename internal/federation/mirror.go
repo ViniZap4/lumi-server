@@ -113,6 +113,10 @@ func (s *Service) invalidateVault(vaultID uuid.UUID) {
 	if s.resolverCache != nil {
 		s.resolverCache.invalidate(vaultID)
 	}
+	// The folders filter reads home's rules through the same entry.
+	if s.folderChanged != nil {
+		s.folderChanged(vaultID)
+	}
 }
 
 // ---- relay callbacks -------------------------------------------------------------

@@ -29,6 +29,7 @@ const (
 	PropPerson      = "person"
 	PropNote        = "note"
 	PropStatus      = "status"
+	PropLinks       = "links"  // an issue's external links (SPEC-PROJECTS §3.4): built-in only
 	PropRaw         = "raw"    // a map or nested value: shown read-only as YAML
 	PropHidden      = "hidden" // never a row (identity, op-owned or structural)
 )
@@ -84,12 +85,16 @@ var propIssueFields = map[string]PropDesc{
 	"release":  {Type: PropNote},
 	"projects": {Type: PropNote, Multi: true},
 	"est":      {Type: PropNumber},
+	"links":    {Type: PropLinks},
 }
 
 // Write routes (SPEC-PROPRIEDADES §4): which op writes a property.
 const (
 	RouteIssueSet = "issue.set"
 	RouteMetaSet  = "note.meta.set"
+	// RouteIssueLink: issue.link.add / issue.link.remove, one op per link
+	// (SPEC-PROJECTS §3.4, registry 1.12.0).
+	RouteIssueLink = "issue.link"
 )
 
 // propIssueSetFields are the built-in issue fields issue.set writes
@@ -103,10 +108,13 @@ var propIssueSetFields = map[string]bool{
 
 // PropRoute is the op that writes key on a note (issue: the note is
 // `lumi: issue`): RouteIssueSet for the built-in fields issue.set takes,
-// RouteMetaSet for every other key.
+// RouteIssueLink for an issue's `links`, RouteMetaSet for every other key.
 func PropRoute(key string, issue bool) string {
 	if issue && propIssueSetFields[key] {
 		return RouteIssueSet
+	}
+	if issue && key == IssueLinksKey {
+		return RouteIssueLink
 	}
 	return RouteMetaSet
 }

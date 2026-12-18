@@ -83,6 +83,20 @@ func (h *httpClient) NotifyRevoked(ctx context.Context, followerURL string, n Re
 	return nil
 }
 
+func (h *httpClient) AnnounceRotation(ctx context.Context, peerURL string, n RotationNotice) error {
+	status, body, err := h.post(ctx, peerURL+"/api/federation/rotate", n)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errRotateRetry, err)
+	}
+	if status == http.StatusTooManyRequests || status >= 500 {
+		return fmt.Errorf("%w: peer answered %d", errRotateRetry, status)
+	}
+	if status < 200 || status >= 300 {
+		return fmt.Errorf("peer answered %d: %s", status, truncate(string(body), 200))
+	}
+	return nil
+}
+
 // post sends JSON and returns the raw answer (status + capped body).
 func (h *httpClient) post(ctx context.Context, url string, body any) (int, []byte, error) {
 	payload, err := json.Marshal(body)

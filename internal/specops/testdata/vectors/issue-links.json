@@ -1,0 +1,787 @@
+{
+  "$schema": "./vector.schema.json",
+  "contract": "lumi-ops/1",
+  "family": "issue-links",
+  "vectors": [
+    {
+      "args": {
+        "url": "https://forge.example/acme/app/pull/12"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 50,
+            "insert": "links:\n  - \"https://forge.example/acme/app/pull/12\"\n",
+            "to": 50
+          }
+        ],
+        "inverse": [
+          {
+            "from": 50,
+            "insert": "",
+            "to": 102
+          }
+        ],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "index": 0,
+          "link": {
+            "host": "forge.example",
+            "kind": "pr",
+            "label": "acme/app#12",
+            "ref": "#12",
+            "repo": "acme/app",
+            "url": "https://forge.example/acme/app/pull/12"
+          },
+          "outcome": "added"
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.add/pr-inline",
+      "op": "issue.link.add",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "title": "  Build log ",
+        "url": "https://ci.example/runs/981"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 88,
+            "insert": "  - \"[Build log](https://ci.example/runs/981)\"\n",
+            "to": 88
+          }
+        ],
+        "inverse": [
+          {
+            "from": 88,
+            "insert": "",
+            "to": 135
+          }
+        ],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n  - \"[Build log](https://ci.example/runs/981)\"\nstatus: doing\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 2,
+          "index": 1,
+          "link": {
+            "host": "ci.example",
+            "kind": "url",
+            "label": "Build log",
+            "title": "Build log",
+            "url": "https://ci.example/runs/981"
+          },
+          "outcome": "added"
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\nstatus: doing\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.add/titled-appends",
+      "op": "issue.link.add",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "url": "https://forge.example/acme/app/commit/0123456789ABCDEF0123456789abcdef01234567"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "links": [
+              "https://forge.example/acme/app/commit/0123456789ABCDEF0123456789abcdef01234567"
+            ]
+          }
+        },
+        "meta_inverse": {
+          "unset": [
+            "links"
+          ]
+        },
+        "output": "# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "index": 0,
+          "link": {
+            "host": "forge.example",
+            "kind": "commit",
+            "label": "acme/app@0123456",
+            "ref": "0123456",
+            "repo": "acme/app",
+            "url": "https://forge.example/acme/app/commit/0123456789ABCDEF0123456789abcdef01234567"
+          },
+          "outcome": "added"
+        }
+      },
+      "input": "# Exportar PDF\n",
+      "name": "issue.link.add/commit-external",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "https://git.example/grp/sub/app/-/merge_requests/7"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "links": [
+            "https://forge.example/acme/app/pull/12"
+          ],
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "links": [
+              "https://forge.example/acme/app/pull/12",
+              "https://git.example/grp/sub/app/-/merge_requests/7"
+            ]
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "links": [
+              "https://forge.example/acme/app/pull/12"
+            ]
+          }
+        },
+        "output": "# Exportar PDF\n",
+        "result": {
+          "count": 2,
+          "index": 1,
+          "link": {
+            "host": "git.example",
+            "kind": "pr",
+            "label": "grp/sub/app#7",
+            "ref": "#7",
+            "repo": "grp/sub/app",
+            "url": "https://git.example/grp/sub/app/-/merge_requests/7"
+          },
+          "outcome": "added"
+        }
+      },
+      "input": "# Exportar PDF\n",
+      "name": "issue.link.add/merge-request-subgroup",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "https://git.example/grp/app.git"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "links": [
+              "https://git.example/grp/app.git"
+            ]
+          }
+        },
+        "meta_inverse": {
+          "unset": [
+            "links"
+          ]
+        },
+        "output": "# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "index": 0,
+          "link": {
+            "host": "git.example",
+            "kind": "repo",
+            "label": "grp/app",
+            "repo": "grp/app",
+            "url": "https://git.example/grp/app.git"
+          },
+          "outcome": "added"
+        }
+      },
+      "input": "# Exportar PDF\n",
+      "name": "issue.link.add/repo-clone-url",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "HTTPS://Docs.Example:443?topic=export#pdf"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "links": [
+              "https://docs.example/?topic=export#pdf"
+            ]
+          }
+        },
+        "meta_inverse": {
+          "unset": [
+            "links"
+          ]
+        },
+        "output": "# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "index": 0,
+          "link": {
+            "host": "docs.example",
+            "kind": "url",
+            "label": "docs.example",
+            "url": "https://docs.example/?topic=export#pdf"
+          },
+          "outcome": "added"
+        }
+      },
+      "input": "# Exportar PDF\n",
+      "name": "issue.link.add/any-url-canonical",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "HTTPS://Forge.Example:443/acme/app/pull/12"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "index": 0,
+          "link": {
+            "host": "forge.example",
+            "kind": "pr",
+            "label": "acme/app#12",
+            "ref": "#12",
+            "repo": "acme/app",
+            "url": "https://forge.example/acme/app/pull/12"
+          },
+          "outcome": "unchanged"
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.add/duplicate-is-noop",
+      "op": "issue.link.add",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "title": "Fix [export] (PDF)",
+        "url": "https://forge.example/acme/app/pull/12"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 62,
+            "insert": "[Fix \\\\[export\\\\] (PDF)](https://forge.example/acme/app/pull/12)",
+            "to": 100
+          }
+        ],
+        "inverse": [
+          {
+            "from": 62,
+            "insert": "https://forge.example/acme/app/pull/12",
+            "to": 126
+          }
+        ],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"[Fix \\\\[export\\\\] (PDF)](https://forge.example/acme/app/pull/12)\"\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "index": 0,
+          "link": {
+            "host": "forge.example",
+            "kind": "pr",
+            "label": "Fix [export] (PDF)",
+            "ref": "#12",
+            "repo": "acme/app",
+            "title": "Fix [export] (PDF)",
+            "url": "https://forge.example/acme/app/pull/12"
+          },
+          "outcome": "retitled"
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.add/retitle",
+      "op": "issue.link.add",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "title": "Build log",
+        "url": "https://ci.example/runs/981"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 42,
+            "insert": "\n  - \"https://forge.example/acme/app/pull/12\"\n  - \"[Build log](https://ci.example/runs/981)\"",
+            "to": 81
+          }
+        ],
+        "inverse": [
+          {
+            "from": 42,
+            "insert": " https://forge.example/acme/app/pull/12",
+            "to": 134
+          }
+        ],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n  - \"[Build log](https://ci.example/runs/981)\"\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 2,
+          "index": 1,
+          "link": {
+            "host": "ci.example",
+            "kind": "url",
+            "label": "Build log",
+            "title": "Build log",
+            "url": "https://ci.example/runs/981"
+          },
+          "outcome": "added"
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nlinks: https://forge.example/acme/app/pull/12\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.add/lone-string-becomes-list",
+      "op": "issue.link.add",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "url": "http://forge.example/acme/app/pull/12"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "issue.link.add/refuses-http",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "javascript:alert(1)"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "issue.link.add/refuses-javascript",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "https://bot:hunter2@forge.example/acme/app"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "issue.link.add/refuses-userinfo",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "https://forge.example/acme/app/pull/12?private_token=abc123"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "issue.link.add/refuses-token-param",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "https://forge.example/acme/my app"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "issue.link.add/refuses-space",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "title": "a\nb",
+        "url": "https://ci.example/runs/981"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "issue.link.add/refuses-control-title",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "url": "https://forge.example/acme/app/pull/12"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "title": "Nota"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "issue.link.add/refuses-non-issue",
+      "op": "issue.link.add"
+    },
+    {
+      "args": {
+        "set": {
+          "links": [
+            "javascript:alert(1)"
+          ]
+        }
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/refuses-issue-links",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "unset": [
+          "links"
+        ]
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "links": [
+            "https://ci.example/runs/981"
+          ],
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "unset": [
+            "links"
+          ]
+        },
+        "meta_inverse": {
+          "set": {
+            "links": [
+              "https://ci.example/runs/981"
+            ]
+          }
+        },
+        "output": "x\n",
+        "result": {
+          "keys": 1
+        }
+      },
+      "input": "x\n",
+      "name": "note.meta.set/unsets-issue-links",
+      "op": "note.meta.set"
+    },
+    {
+      "args": {
+        "url": "https://forge.example/acme/app/pull/12"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 50,
+            "insert": "",
+            "to": 102
+          }
+        ],
+        "inverse": [
+          {
+            "from": 50,
+            "insert": "links:\n  - \"https://forge.example/acme/app/pull/12\"\n",
+            "to": 50
+          }
+        ],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 0,
+          "removed": 1
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.remove/inverse-of-add",
+      "op": "issue.link.remove",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "url": "https://FORGE.example/acme/app/pull/12"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [
+          {
+            "from": 48,
+            "insert": "",
+            "to": 93
+          }
+        ],
+        "inverse": [
+          {
+            "from": 48,
+            "insert": "https://forge.example/acme/app/pull/12\"\n  - \"",
+            "to": 48
+          }
+        ],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nlinks:\n  - \"[Build log](https://ci.example/runs/981)\"\nstatus: doing\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "removed": 1
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n  - \"[Build log](https://ci.example/runs/981)\"\nstatus: doing\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.remove/by-equivalent-form",
+      "op": "issue.link.remove",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "url": "https://forge.example/acme/app/pull/13"
+      },
+      "ctx": {
+        "frontmatter": "inline",
+        "kind": "markdown"
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "output": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n---\n\n# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "removed": 0
+        }
+      },
+      "input": "---\nlumi: issue\ntitle: Exportar PDF\nstatus: doing\nlinks:\n  - \"https://forge.example/acme/app/pull/12\"\n---\n\n# Exportar PDF\n",
+      "name": "issue.link.remove/missing-is-noop",
+      "op": "issue.link.remove",
+      "tags": [
+        "inline"
+      ]
+    },
+    {
+      "args": {
+        "url": "http://old.example/x"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "links": [
+            "http://old.example/x",
+            "https://forge.example/acme/app/pull/12"
+          ],
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "set": {
+            "links": [
+              "https://forge.example/acme/app/pull/12"
+            ]
+          }
+        },
+        "meta_inverse": {
+          "set": {
+            "links": [
+              "http://old.example/x",
+              "https://forge.example/acme/app/pull/12"
+            ]
+          }
+        },
+        "output": "# Exportar PDF\n",
+        "result": {
+          "count": 1,
+          "removed": 1
+        }
+      },
+      "input": "# Exportar PDF\n",
+      "name": "issue.link.remove/invalid-item-by-exact-url",
+      "op": "issue.link.remove"
+    },
+    {
+      "args": {
+        "url": "https://ci.example/runs/981"
+      },
+      "ctx": {
+        "kind": "markdown",
+        "meta": {
+          "links": [
+            "[Build log](https://ci.example/runs/981)"
+          ],
+          "lumi": "issue",
+          "title": "Exportar PDF"
+        }
+      },
+      "expect": {
+        "edits": [],
+        "inverse": [],
+        "meta": {
+          "unset": [
+            "links"
+          ]
+        },
+        "meta_inverse": {
+          "set": {
+            "links": [
+              "[Build log](https://ci.example/runs/981)"
+            ]
+          }
+        },
+        "output": "# Exportar PDF\n",
+        "result": {
+          "count": 0,
+          "removed": 1
+        }
+      },
+      "input": "# Exportar PDF\n",
+      "name": "issue.link.remove/last-unsets-external",
+      "op": "issue.link.remove"
+    }
+  ]
+}

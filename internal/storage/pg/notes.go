@@ -145,6 +145,28 @@ func (s *NoteStore) ListForVault(
 
 // Delete removes the note row and records a tombstone at the new seq.
 func (s *NoteStore) Delete(ctx context.Context, vaultID uuid.UUID, id string) (int64, error) {
+	return s.deleteWithReason(ctx, vaultID, id, "deleted")
+}
+
+// DeleteHidden removes a note this server lost access to (a follower
+// whose link no longer carries it, docs/SPEC-ENTERPRISE.md §14.5): the
+// tombstone says "hidden", so clients drop it without a conflict copy
+// and the relay never sends it back as an erasure.
+func (s *NoteStore) DeleteHidden(ctx context.Context, vaultID uuid.UUID, id string) (int64, error) {
+	return s.deleteWithReason(ctx, vaultID, id, "hidden")
+}
+
+// LastTombstoneReason is the reason of a note id's latest tombstone, ""
+// when none.
+func (s *NoteStore) LastTombstoneReason(ctx context.Context, vaultID uuid.UUID, id string) string {
+	var reason string
+	_ = s.pool.QueryRow(ctx, `
+SELECT reason FROM note_tombstones WHERE vault_id = $1 AND note_id = $2
+ ORDER BY seq DESC LIMIT 1`, vaultID, id).Scan(&reason)
+	return reason
+}
+
+func (s *NoteStore) deleteWithReason(ctx context.Context, vaultID uuid.UUID, id, reason string) (int64, error) {
 	var seq int64
 	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
@@ -162,8 +184,8 @@ func (s *NoteStore) Delete(ctx context.Context, vaultID uuid.UUID, id string) (i
 			return err
 		}
 		_, err = tx.Exec(ctx,
-			`INSERT INTO note_tombstones (vault_id, note_id, seq, crdt_epoch, old_path) VALUES ($1, $2, $3, $4, $5)`,
-			vaultID, id, seq, epoch, path)
+			`INSERT INTO note_tombstones (vault_id, note_id, seq, crdt_epoch, old_path, reason) VALUES ($1, $2, $3, $4, $5, $6)`,
+			vaultID, id, seq, epoch, path, reason)
 		if err != nil {
 			return err
 		}

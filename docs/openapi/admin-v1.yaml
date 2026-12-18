@@ -60,6 +60,7 @@ tags:
   - {name: sessions, description: Sessions of the public API.}
   - {name: vaults, description: Books (vaults in code).}
   - {name: federations}
+  - {name: federation-trust, description: "Federation v2 org trust between servers (E6)."}
   - {name: invites}
   - {name: audit}
   - {name: org, description: The optional organization (SPEC-ENTERPRISE §3).}
@@ -948,6 +949,164 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- federation v2: org trust (E6, docs/SPEC-ENTERPRISE.md §14) -----------
+  /admin/v1/trusted-servers:
+    get:
+      operationId: listTrustedServers
+      tags: [federation-trust]
+      summary: Trusted peer servers, and this server's own fingerprint to read out to a peer's admin.
+      responses:
+        '200':
+          description: The trusts (revoked ones included) and this server's identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, self]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/TrustedServer'}}
+                  self:
+                    type: object
+                    required: [fingerprint]
+                    properties:
+                      fingerprint: {type: string}
+                      url: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    post:
+      operationId: approveTrustedServer
+      tags: [federation-trust]
+      summary: Approve a peer server after comparing its key fingerprint out of band.
+      description: |
+        Needs an organization (`422 org_required`). Without `public_key` the
+        key is fetched from the peer; either way it must match `fingerprint`
+        (`409 fingerprint_mismatch`). A url with a live trust answers
+        `409 trust_exists` (PATCH or revoke it). An explicit `null` clears
+        `ceiling`, `allowed_subjects` and `expires_at`. Unknown fields are
+        refused.
+      x-lumi-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustInput'}
+      responses:
+        '201':
+          description: Approved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustedServer'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/TrustConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/OrgRequired'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/trusted-servers/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getTrustedServer
+      tags: [federation-trust]
+      summary: One trust.
+      responses:
+        '200': {$ref: '#/components/responses/TrustedServerOK'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    patch:
+      operationId: updateTrustedServer
+      tags: [federation-trust]
+      summary: Change a trust's level, ceiling, allowed subjects, expiry or org name.
+      description: |
+        `url`, `public_key` and `fingerprint` never change here (`400`;
+        revoke and approve, or repin). A change to `trust_level`, `ceiling`,
+        `allowed_subjects` or `expires_at` needs step-up; `org_name` alone
+        does not. A revoked trust answers `409 conflict`.
+      x-lumi-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustInput'}
+      responses:
+        '200': {$ref: '#/components/responses/TrustedServerOK'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: revokeTrustedServer
+      tags: [federation-trust]
+      summary: Revoke a trust (the row stays with `status` revoked; its links fall back to the v1 rules).
+      x-lumi-step-up: true
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/trusted-servers/{id}/repin:
+    post:
+      operationId: repinTrustedServer
+      tags: [federation-trust]
+      summary: Pin a new key for a peer after a manual fingerprint comparison (§14.4).
+      description: |
+        The key is always the one given here, never an unverified pending
+        key. It must match `fingerprint` (`409 fingerprint_mismatch`); a
+        retired key is refused (`400`). Every link with the peer moves to
+        the new key.
+      x-lumi-step-up: true
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [public_key, fingerprint]
+              properties:
+                public_key: {type: string, description: Hex Ed25519 public key.}
+                fingerprint: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/TrustedServerOK'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/TrustConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/federation/health:
+    get:
+      operationId: federationHealth
+      tags: [federation-trust]
+      summary: Per-link counters since the process started (§14.6); ids and peer URLs only, never note content or paths.
+      responses:
+        '200':
+          description: One row per (book, peer) link seen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/LinkHealth'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
 
@@ -3072,6 +3231,19 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/AdminSession'}
+    TrustedServerOK:
+      description: The trust.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/TrustedServer'}
+    TrustConflict:
+      description: The key does not match the compared fingerprint, the url already has a live trust, or the trust is revoked (`conflict`).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {enum: [fingerprint_mismatch, trust_exists, conflict]}}}
     FederationOK:
       description: The link.
       content:
@@ -3406,6 +3578,55 @@ components:
       allOf:
         - {$ref: '#/components/schemas/PageMeta'}
         - {properties: {items: {items: {$ref: '#/components/schemas/Invite'}}}}
+    TrustInput:
+      type: object
+      additionalProperties: false
+      description: On PATCH absent keys stay unchanged; `null` clears `ceiling`, `allowed_subjects` and `expires_at`.
+      properties:
+        url: {type: string, description: Approve only.}
+        public_key: {type: string, description: 'Approve only; hex Ed25519 public key, fetched from the peer when absent.'}
+        fingerprint: {type: string, description: 'Approve only; what the admin compared out of band.'}
+        org_name: {type: string}
+        trust_level: {enum: [link, link_groups]}
+        ceiling: {type: [array, 'null'], items: {type: string}, description: Capabilities a peer's subjects can reach at most; null is no clamp.}
+        allowed_subjects: {type: [array, 'null'], items: {type: string}}
+        expires_at: {type: [string, 'null'], format: date-time}
+    TrustedServer:
+      type: object
+      required: [id, url, public_key, fingerprint, org_name, trust_level, ceiling, allowed_subjects, expires_at, status,
+        approved_by, approved_at, links, links_key_mismatch]
+      properties:
+        id: {type: string, format: uuid}
+        url: {type: string}
+        public_key: {type: string, description: Hex of the pinned key.}
+        fingerprint: {type: string}
+        org_name: {type: string}
+        trust_level: {enum: [link, link_groups]}
+        ceiling: {type: [array, 'null'], items: {type: string}}
+        allowed_subjects: {type: [array, 'null'], items: {type: string}}
+        expires_at: {type: [string, 'null'], format: date-time}
+        status: {enum: [active, expired, revoked]}
+        approved_by: {type: [string, 'null'], format: uuid}
+        approved_at: {type: string, format: date-time}
+        previous_fingerprint: {type: string, description: The key kept during a signed rotation's overlap.}
+        previous_until: {type: [string, 'null'], format: date-time}
+        unverified_pending_fingerprint: {type: string, description: Information only; never pinned by default.}
+        pending_at: {type: [string, 'null'], format: date-time}
+        rotated_at: {type: [string, 'null'], format: date-time}
+        revoked_at: {type: [string, 'null'], format: date-time}
+        links: {type: integer, minimum: 0}
+        links_key_mismatch: {type: integer, minimum: 0, description: Active links pinning another key; they stay down until a repin.}
+    LinkHealth:
+      type: object
+      required: [vault_id, peer_url, frames_in, frames_out, last_frame_at, denied, connected]
+      properties:
+        vault_id: {type: string, format: uuid}
+        peer_url: {type: string}
+        frames_in: {type: integer, minimum: 0}
+        frames_out: {type: integer, minimum: 0}
+        last_frame_at: {type: [string, 'null'], format: date-time}
+        denied: {type: [object, 'null'], additionalProperties: {type: integer}, description: Refused frames by cause (e.g. `folder`).}
+        connected: {type: boolean}
     Federation:
       type: object
       required: [id, vault, role, peer_url, jurisdiction, status, last_acked_seq, control_seq, created_at, revoked_at, mode,
