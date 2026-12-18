@@ -86,11 +86,19 @@ func (s *FolderStore) SaveRule(ctx context.Context, w folders.RuleWrite) (uuid.U
 		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, actorSetting(w.Actor)); err != nil {
 			return err
 		}
+		if err := lockRulesTx(ctx, tx, w.VaultID); err != nil {
+			return err
+		}
 		// the rules as they were before this write: the event log decides
 		// with them whether an id was visible (SPEC-EVENTS §9)
 		before, err := rulesSnapshotTx(ctx, tx, w.VaultID)
 		if err != nil {
 			return err
+		}
+		if w.Check != nil {
+			if err := w.Check(ctx, before); err != nil {
+				return err
+			}
 		}
 		fold := folders.Fold(w.Prefix)
 		if id == uuid.Nil {
@@ -183,6 +191,16 @@ func (s *FolderStore) DeleteRule(ctx context.Context, vaultID, ruleID uuid.UUID,
 		return fmt.Errorf("folder store: delete rule: %w", errMap(err))
 	}
 	return nil
+}
+
+// lockRulesTx takes the book's rule lock for the rest of tx: rule
+// creates and rule renames of one book serialise on it, so a check of
+// the book's rules made after it (RuleWrite.Check: no admin rule inside
+// another restricted folder, §8.2) still holds at commit (LUMI-356). It
+// is taken before any note row lock, in every path that takes it.
+func lockRulesTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('folder_rules:' || $1::text))`, vaultID)
+	return err
 }
 
 // lockedACLTx locks a rule's row and reads its allow-list in tx.
@@ -461,6 +479,12 @@ func (s *FolderStore) MoveFolder(ctx context.Context, vaultID, actor uuid.UUID, 
 	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, actor.String()); err != nil {
 			return err
+		}
+		if len(rules) > 0 {
+			// a rule rename can make one rule the parent of another
+			if err := lockRulesTx(ctx, tx, vaultID); err != nil {
+				return err
+			}
 		}
 		before, err := rulesSnapshotTx(ctx, tx, vaultID)
 		if err != nil {

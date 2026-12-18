@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -11,6 +13,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+
+	"github.com/ViniZap4/lumi-server/internal/folders"
 )
 
 // LUMI-351: the admin API's restricted-folder rule writes
@@ -20,9 +24,10 @@ import (
 type adminFolderEnv struct {
 	*entEnv
 	app   *fiber.App
-	lpa   string // Bearer lpa_…
-	lps   string // Bearer lps_… (owner, a server admin), stepped up
-	fresh string // another lps_ session of owner, never stepped up
+	rules *folders.Handlers // the live rule handlers behind app
+	lpa   string            // Bearer lpa_…
+	lps   string            // Bearer lps_… (owner, a server admin), stepped up
+	fresh string            // another lps_ session of owner, never stepped up
 	vault string
 	path  string // /admin/v1/vaults/{vault}/folders
 }
@@ -40,6 +45,10 @@ func newAdminFolderEnv(t *testing.T) *adminFolderEnv {
 	e.exec(`UPDATE users SET server_admin = TRUE WHERE id = $1`, e.id("owner"))
 	h, secret := e.adminHTTPWithMFA()
 	h.Folders, h.FolderRules = live.folders, live.folderRules
+	rules, ok := live.folderRules.(*folders.Handlers)
+	if !ok {
+		t.Fatalf("admin folder rules are %T", live.folderRules)
+	}
 	app := h.App()
 	login := func() string {
 		r := e.call(app, "", "POST", "/admin/v1/session", map[string]string{"username": "owner", "password": entPassword})
@@ -63,7 +72,7 @@ func newAdminFolderEnv(t *testing.T) *adminFolderEnv {
 	if r := e.do("alice", "PATCH", "/api/vaults/"+vault+"/notes/secret", map[string]any{"path": "RH/Secret.md"}); r.status != 200 {
 		t.Fatalf("move secret: %d %s", r.status, r.raw)
 	}
-	return &adminFolderEnv{entEnv: e, app: app, lpa: "Bearer " + secret, lps: lps, fresh: fresh,
+	return &adminFolderEnv{entEnv: e, app: app, rules: rules, lpa: "Bearer " + secret, lps: lps, fresh: fresh,
 		vault: vault, path: "/admin/v1/vaults/" + vault + "/folders"}
 }
 
@@ -344,5 +353,140 @@ func TestAdminFolders_BookKinds(t *testing.T) {
 	var n int
 	if err := a.pool.QueryRow(a.ctx, `SELECT count(*) FROM folder_rules WHERE vault_id = ANY($1::uuid[])`, []string{personal, standard}).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("rules on personal/standard books: %d %v", n, err)
+	}
+}
+
+// TestAdminFolders_RemoteWriterCountsAsManager (LUMI-356, §8.2): a rule
+// whose only writer left is a remote_user row still has a manager while
+// that writer's server is on a live trusted link with the book; the admin
+// may add one only once the link is severed (or the trust is gone).
+func TestAdminFolders_RemoteWriterCountsAsManager(t *testing.T) {
+	a := newAdminFolderEnv(t)
+	rule := want(t, "create", a.admin(a.lps, "PUT", a.path, map[string]any{"prefix": "RH", "acl": []any{
+		row("user", a.id("carol"), "write")}}), 201, "").str("id")
+	const ref = "ana@https://peer.example"
+	a.exec(`INSERT INTO folder_acl (rule_id, subject_kind, subject_ref, level) VALUES ($1, 'remote_user', $2, 'write')`, rule, ref)
+	a.exec(`UPDATE users SET disabled_at = NOW() WHERE id = $1`, a.id("carol"))
+
+	var mu sync.Mutex
+	live, asked := true, []string{}
+	a.rules.RemoteManager = func(_ context.Context, vault uuid.UUID, kind, r string) (bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked = append(asked, vault.String()+"|"+kind+"|"+r)
+		return live, nil
+	}
+	managers := a.path + "/" + rule + "/managers"
+	alice := map[string]any{"subject_kind": "user", "subject_id": a.id("alice").String()}
+	want(t, "remote writer on a live link", a.admin(a.lps, "POST", managers, alice), 409, "rule_has_managers")
+	if len(asked) == 0 || asked[0] != a.vault+"|user|"+ref {
+		t.Fatalf("remote writer not checked against its link: %v", asked)
+	}
+	if a.sees("alice", "RH/Secret.md") {
+		t.Fatal("alice reached RH/ while a remote manager is live")
+	}
+	mu.Lock()
+	live = false // the link was severed
+	mu.Unlock()
+	want(t, "remote writer on a severed link", a.admin(a.lps, "POST", managers, alice), 204, "")
+	if rows := a.folderAudit(); len(rows) != 2 || rows[1].payload["change"] != "manager_add" {
+		t.Fatalf("audit: %+v", rows)
+	}
+}
+
+// TestAdminFolders_NestedCheckUnderRuleLock (LUMI-356): the admin's
+// "not inside another restricted folder" check runs again in the save
+// transaction under the book's rule lock. A parent rule committed while
+// the admin's create waits on that lock (the cache never saw it) refuses
+// the create with 403 folder_denied.
+func TestAdminFolders_NestedCheckUnderRuleLock(t *testing.T) {
+	a := newAdminFolderEnv(t)
+	tx, err := a.pool.Begin(a.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(a.ctx) }()
+	if _, err := tx.Exec(a.ctx, `SELECT pg_advisory_xact_lock(hashtext('folder_rules:' || $1::text))`, a.vault); err != nil {
+		t.Fatal(err)
+	}
+	var parent uuid.UUID
+	if err := tx.QueryRow(a.ctx, `INSERT INTO folder_rules (vault_id, prefix, prefix_fold) VALUES ($1, 'RH/', 'rh/') RETURNING id`, a.vault).Scan(&parent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(a.ctx, `INSERT INTO folder_acl (rule_id, subject_kind, subject_id, level) VALUES ($1, 'user', $2, 'write')`, parent, a.id("carol")); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan entResp, 1)
+	go func() {
+		done <- a.admin(a.lpa, "PUT", a.path, map[string]any{"prefix": "RH/Sub", "acl": []any{row("user", a.id("alice"), "write")}})
+	}()
+	select {
+	case r := <-done:
+		t.Fatalf("the admin create did not wait for the rule lock: %d %s", r.status, r.raw)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := tx.Commit(a.ctx); err != nil {
+		t.Fatal(err)
+	}
+	want(t, "child created under a parent committed meanwhile", <-done, 403, "folder_denied")
+	var n int
+	if err := a.pool.QueryRow(a.ctx, `SELECT count(*) FROM folder_rules WHERE vault_id = $1`, a.vault).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("rules after the race: %d %v", n, err)
+	}
+}
+
+// TestAdminFolders_ConcurrentParentAndChild (LUMI-356): a member creates
+// RH/ through the public route while an admin creates RH/Sub/ through
+// /admin/v1, at once, many times. Each round ends in one consistent
+// state: either the admin is refused (403 folder_denied, only the parent
+// exists) or the admin's rule committed first (its audit row precedes the
+// parent's). Never an admin rule created inside an existing restricted
+// folder.
+func TestAdminFolders_ConcurrentParentAndChild(t *testing.T) {
+	a := newAdminFolderEnv(t)
+	for round := 0; round < 12; round++ {
+		// a fresh folder each round: no cleanup, and the rule cache may
+		// lag (only the in-transaction check decides)
+		top := fmt.Sprintf("R%d", round)
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		var child, parent entResp
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			child = a.admin(a.lpa, "PUT", a.path, map[string]any{"prefix": top + "/Sub", "acl": []any{row("user", a.id("carol"), "write")}})
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			parent = a.do("alice", "PUT", "/api/vaults/"+a.vault+"/folders", map[string]any{"prefix": top, "acl": []any{row("user", a.id("alice"), "write")}})
+		}()
+		close(start)
+		wg.Wait()
+		if parent.status != 201 {
+			t.Fatalf("round %d: parent: %d %s", round, parent.status, parent.raw)
+		}
+		switch child.status {
+		case 403:
+			want(t, "child refused", child, 403, "folder_denied")
+			var n int
+			if err := a.pool.QueryRow(a.ctx, `SELECT count(*) FROM folder_rules WHERE vault_id = $1 AND prefix LIKE $2`, a.vault, top+"/%").Scan(&n); err != nil || n != 1 {
+				t.Fatalf("round %d: a refused child left %d rules (%v)", round, n, err)
+			}
+		case 201:
+			var childAudit, parentAudit int64
+			if err := a.pool.QueryRow(a.ctx, `SELECT
+  max(id) FILTER (WHERE payload->>'prefix' = $2),
+  max(id) FILTER (WHERE payload->>'prefix' = $3)
+  FROM audit_log WHERE vault_id = $1 AND action = 'folder.rule.create'`, a.vault, top+"/Sub/", top+"/").Scan(&childAudit, &parentAudit); err != nil {
+				t.Fatal(err)
+			}
+			if childAudit >= parentAudit {
+				t.Fatalf("round %d: the admin rule was created inside an existing restricted folder", round)
+			}
+		default:
+			t.Fatalf("round %d: child: %d %s", round, child.status, child.raw)
+		}
 	}
 }

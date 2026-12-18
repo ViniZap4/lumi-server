@@ -134,6 +134,7 @@ func wireFolders(svc *folders.Service, store *pg.FolderStore, accessResolver *ac
 	h := folders.NewHandlers(svc, store, resolver, notesSvc, notify)
 	if fed != nil && fed.TrustEnabled() {
 		h.RemoteCheck = fed.CheckRemoteSubject
+		h.RemoteManager = fed.RemoteManagerLive
 	}
 	if fed != nil {
 		h.MirrorCheck = fed.IsMirrorVault

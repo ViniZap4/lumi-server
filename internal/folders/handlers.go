@@ -47,6 +47,13 @@ type RuleWrite struct {
 	// each sees the list the previous one committed (admin managers,
 	// §8.2).
 	Rebuild func(ctx context.Context, current []ACL) ([]ACL, error)
+	// Check runs inside the transaction under the book's rule lock,
+	// before anything is written: it gets the book's rules as committed
+	// (id, prefix, fold; no allow-lists) and an error aborts the write.
+	// Rule creates and renames of one book serialise on that lock, so
+	// what Check saw still holds at commit (the admin's nesting check,
+	// LUMI-356).
+	Check func(ctx context.Context, rules []*Rule) error
 }
 
 // RuleMove is a rule's new prefix (folder rename).
@@ -121,6 +128,11 @@ type Handlers struct {
 	// MirrorCheck reports a one-way mirror book (no rule writes from the
 	// admin API; the public routes are already gated by capabilities).
 	MirrorCheck func(ctx context.Context, vaultID uuid.UUID) bool
+	// RemoteManager reports whether a remote write row (kind "user" or
+	// "group", ref "<name>@<peer url>") still manages a rule of the book:
+	// a live trust in its server and an active link of the book with it
+	// (§8.2, LUMI-356). nil: no remote row counts (no federation wired).
+	RemoteManager func(ctx context.Context, vaultID uuid.UUID, kind, ref string) (bool, error)
 	// ManagerNotice tells the allow-list and the book Admins that an
 	// admin added a manager (§8.2). nil sends nothing.
 	ManagerNotice ManagerNotifier

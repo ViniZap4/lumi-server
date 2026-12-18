@@ -392,6 +392,38 @@ func (s *Service) remoteSubjectLive(ctx context.Context, kind, ref string) bool 
 	return err == nil
 }
 
+// RemoteManagerLive reports whether a remote write row of a folder rule
+// of vaultID still manages it (SPEC-ENTERPRISE §8.2, LUMI-356): its ref
+// passes CheckRemoteSubject (a live trust in its server, link_groups for
+// a group, inside allowed_subjects) and the book has an active replica
+// link with that server. A severed or revoked link, a mirror (its peer
+// never writes), a paused link (it refuses relay) and an expired, revoked
+// or narrowed trust do not count.
+// A malformed ref is not live; a store failure is an error.
+func (s *Service) RemoteManagerLive(ctx context.Context, vaultID uuid.UUID, kind, ref string) (bool, error) {
+	local, peer, err := SplitSubject(ref)
+	if err != nil || peer == canonPeer(s.baseURL) {
+		return false, nil
+	}
+	t, err := s.liveTrust(ctx, peer)
+	if err != nil {
+		return false, err
+	}
+	if t == nil || (kind == "group" && t.TrustLevel != domain.TrustLinkGroups) || !subjectAllowed(t, kind, local) {
+		return false, nil
+	}
+	links, err := s.federations.ListForVault(ctx, vaultID)
+	if err != nil {
+		return false, err
+	}
+	for _, f := range links {
+		if f.Status == "active" && f.PausedAt == nil && f.Mode != ModeMirror && canonPeer(f.PeerURL) == peer {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // memberKeyAllowed gates a user@peer member key: allowed unless the peer
 // has a trust whose allowed_subjects leave it out (untrusted peers keep
 // the pre-E6 behaviour).

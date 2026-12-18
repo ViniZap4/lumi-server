@@ -449,3 +449,56 @@ func (l listingFedRepo) MarkSeverHidden(_ context.Context, id uuid.UUID, at time
 	}
 	return nil
 }
+
+// TestFed_RemoteManagerLiveOnTrustedActiveLink (LUMI-356, §8.2): a remote
+// writer of a folder rule counts as a manager only while its server's
+// trust is live and the book's link with it is active. A severed link, a
+// mirror link, an untrusted or expired peer, a group on a link-only trust
+// and a subject outside allowed_subjects do not count.
+func TestFed_RemoteManagerLiveOnTrustedActiveLink(t *testing.T) {
+	ctx := context.Background()
+	tf := newTrustFixture(t)
+	f := tf.link("home", tf.pub)
+	ref := "ana@" + trustPeer
+	check := func(what string, vault uuid.UUID, kind, ref string, want bool) {
+		t.Helper()
+		got, err := tf.svc.RemoteManagerLive(ctx, vault, kind, ref)
+		if err != nil || got != want {
+			t.Fatalf("%s: live=%v err=%v, want %v", what, got, err, want)
+		}
+	}
+	check("no trust", f.VaultID, "user", ref, false)
+	tr := tf.approve(t, func(t *domain.TrustedServer) { t.TrustLevel = domain.TrustLink })
+	check("trusted active link", f.VaultID, "user", ref, true)
+	check("other spelling of the peer", f.VaultID, "user", "ana@HTTPS://Peer.Example/", true)
+	check("another book", uuid.New(), "user", ref, false)
+	check("group on a link-only trust", f.VaultID, "group", "eng@"+trustPeer, false)
+	check("malformed ref", f.VaultID, "user", "no-peer", false)
+	check("this server", f.VaultID, "user", "ana@https://home.example", false)
+
+	tr.AllowedSubjects = []string{"bia@" + trustPeer}
+	_ = tf.store.UpdateTrusted(ctx, tr)
+	tf.svc.invalidateTrust(trustPeer)
+	check("outside allowed_subjects", f.VaultID, "user", ref, false)
+	tr.AllowedSubjects = nil
+	_ = tf.store.UpdateTrusted(ctx, tr)
+	tf.svc.invalidateTrust(trustPeer)
+	check("allowed again", f.VaultID, "user", ref, true)
+
+	m := f
+	m.Mode = ModeMirror
+	tf.links.rows[f.ID] = m
+	check("mirror link (its peer never writes)", f.VaultID, "user", ref, false)
+	f.Status = "severed"
+	tf.links.rows[f.ID] = f
+	check("severed link", f.VaultID, "user", ref, false)
+	f.Status = "active"
+	tf.links.rows[f.ID] = f
+	check("active again", f.VaultID, "user", ref, true)
+
+	exp := tf.clock.Add(-time.Minute)
+	tr.ExpiresAt = &exp
+	_ = tf.store.UpdateTrusted(ctx, tr)
+	tf.svc.invalidateTrust(trustPeer)
+	check("expired trust", f.VaultID, "user", ref, false)
+}

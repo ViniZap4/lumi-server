@@ -150,15 +150,15 @@ func (h *Handlers) AdminSaveRule(ctx context.Context, vaultID uuid.UUID, a Admin
 	if !ok {
 		return AdminSaved{}, errInvalidPrefix
 	}
+	// A cheap early refusal from the cache; the check that counts runs
+	// again in the save transaction, under the book's rule lock, so a
+	// parent rule created at the same moment cannot slip in (LUMI-356).
 	all, err := h.svc.Rules(ctx, vaultID)
 	if err != nil {
 		return AdminSaved{}, err
 	}
-	fold := Fold(prefix)
-	for _, r := range all {
-		if r.PrefixFold != fold && r.Matches(prefix) {
-			return AdminSaved{}, errFolderDenied
-		}
+	if nestedIn(all, prefix) {
+		return AdminSaved{}, errFolderDenied
 	}
 	acl, code, err := h.parseACL(ctx, vaultID, in.ACL)
 	if err != nil {
@@ -168,7 +168,13 @@ func (h *Handlers) AdminSaveRule(ctx context.Context, vaultID uuid.UUID, a Admin
 		return AdminSaved{}, aclCode(code)
 	}
 	w := RuleWrite{VaultID: vaultID, Prefix: prefix, ACL: acl, Actor: a.id(), Rekey: true,
-		Audit: h.adminAudit(a, ActionRuleCreate, map[string]any{"prefix": prefix, "acl_rows": len(acl)})}
+		Audit: h.adminAudit(a, ActionRuleCreate, map[string]any{"prefix": prefix, "acl_rows": len(acl)}),
+		Check: func(_ context.Context, rules []*Rule) error {
+			if nestedIn(rules, prefix) {
+				return errFolderDenied
+			}
+			return nil
+		}}
 	id, done, err := h.store.SaveRule(ctx, w)
 	if errors.Is(err, ErrRuleExists) {
 		return AdminSaved{}, errRuleExists
@@ -178,6 +184,19 @@ func (h *Handlers) AdminSaveRule(ctx context.Context, vaultID uuid.UUID, a Admin
 	}
 	h.afterAdminWrite(ctx, vaultID, done)
 	return AdminSaved{ID: id, Prefix: prefix, Rekeyed: len(done)}, nil
+}
+
+// nestedIn reports whether prefix lies inside another rule of rules (a
+// rule on the same folder is not "another": the create answers
+// rule_exists).
+func nestedIn(rules []*Rule, prefix string) bool {
+	fold := Fold(prefix)
+	for _, r := range rules {
+		if r.PrefixFold != fold && r.Matches(prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // AdminDeleteRule removes one of the book's rules. Its notes stay where
@@ -201,7 +220,8 @@ func (h *Handlers) AdminDeleteRule(ctx context.Context, vaultID, ruleID uuid.UUI
 
 // AdminAddManager adds a write-level manager (a user or a group) to a
 // rule none of whose write subjects resolves to an active user any more
-// (§8.2: every manager left). A rule that still has one answers 409
+// and none of whose remote writers is on a live trusted link (§8.2:
+// every manager left). A rule that still has one answers 409
 // rule_has_managers: its managers change it through the public route.
 // The new manager must itself resolve to an active user (409
 // rule_lockout). The rest of the allow-list and the book Admins are told.
@@ -240,6 +260,12 @@ func (h *Handlers) AdminAddManager(ctx context.Context, vaultID, ruleID uuid.UUI
 			return nil, err
 		}
 		if len(managers) > 0 {
+			return nil, errRuleHasManager
+		}
+		if remote, err := h.remoteManaged(ctx, vaultID, current); err != nil || remote {
+			if err != nil {
+				return nil, err
+			}
 			return nil, errRuleHasManager
 		}
 		acl := make([]ACL, 0, len(current)+1)
@@ -285,6 +311,39 @@ func (h *Handlers) AdminAddManager(ctx context.Context, vaultID, ruleID uuid.UUI
 		}
 	}
 	return nil
+}
+
+// remoteManaged reports whether a remote write row of acl still manages
+// the rule (§8.2): a remote_user or remote_group writer counts while its
+// server's trust is live and the book's link with that server is active.
+// On a severed link or a revoked, expired or narrowed trust it does not.
+// Without the federation wired no remote row can be live.
+func (h *Handlers) remoteManaged(ctx context.Context, vaultID uuid.UUID, acl []ACL) (bool, error) {
+	if h.RemoteManager == nil {
+		return false, nil
+	}
+	for _, a := range acl {
+		if a.Level < Write || a.SubjectRef == "" {
+			continue
+		}
+		kind := ""
+		switch a.SubjectKind {
+		case SubjectRemoteUser:
+			kind = "user"
+		case SubjectRemoteGroup:
+			kind = "group"
+		default:
+			continue
+		}
+		live, err := h.RemoteManager(ctx, vaultID, kind, a.SubjectRef)
+		if err != nil {
+			return false, err
+		}
+		if live {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (h *Handlers) afterAdminWrite(ctx context.Context, vaultID uuid.UUID, done []Rekeyed) {
