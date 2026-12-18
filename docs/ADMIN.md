@@ -21,6 +21,7 @@ Contrato entre o `lumi-server` e um futuro painel de administração. Espelha os
 - Remoção ou mudança incompatível só numa `/admin/v2`, e a rota ou o campo antigo precisa levar o cabeçalho `Deprecation` (com `Sunset` quando houver data) por pelo menos uma release antes de sair, com aviso nas notas da release.
 - Toda mudança de contrato atualiza `docs/openapi/admin-v1.yaml` no mesmo commit. Uma correção que alinha o código ao contrato documentado não conta como quebra.
 - As rotas públicas documentadas no mesmo arquivo seguem a mesma regra.
+- Contrato em uma linha: o arquivo OpenAPI é o contrato, só crescem rotas e campos, nada some sem aviso de uma release e uma `/admin/v2`, e o teste de deriva (`go test ./internal/admin/ -run OpenAPI`) reprova o commit que deixar código e arquivo divergentes. O resumo para integradores está em `docs/INTEGRATION.md` §9.
 
 ## Tokens
 - `lpa_` + 32 bytes aleatórios em base64url (47 caracteres); o banco guarda só o SHA-256 (`admin_tokens.token_hash`).
