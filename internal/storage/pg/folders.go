@@ -311,6 +311,13 @@ INSERT INTO note_tombstones (vault_id, note_id, seq, crdt_epoch, reason, old_pat
 VALUES ($1, $2, $3, $4, $5, $6, $7)`, vaultID, oldID, seq, epoch, reason, cmp.Or(oldPath, path), newID); err != nil {
 			return err
 		}
+		// The event log: the old id leaves (SPEC-EVENTS §9, a re-key is
+		// never followed by its opaque new id). path_at is where the note
+		// was visible; the new id is kept for the pull API's insiders.
+		if err := logEventTx(ctx, tx, domain.BookEvent{VaultID: vaultID, Type: domain.EventNoteDeleted, NoteID: oldID,
+			NewNoteID: newID, PathAt: path, OldPathAt: cmp.Or(oldPath, path), Reason: reason}); err != nil {
+			return err
+		}
 		return eraseNoteOpsTx(ctx, tx, vaultID, oldID)
 	}()
 	return seq, err
@@ -431,6 +438,13 @@ func (s *FolderStore) MoveFolder(ctx context.Context, vaultID, actor uuid.UUID, 
 			}
 			if tag.RowsAffected() == 0 {
 				return domain.ErrNotFound
+			}
+			if n.NewID == "" {
+				// a move that re-keys logs only the re-key's note.deleted
+				if err := logEventTx(ctx, tx, domain.BookEvent{VaultID: vaultID, Type: domain.EventNoteMoved, NoteID: n.ID,
+					PathAt: n.To, OldPathAt: n.From}); err != nil {
+					return err
+				}
 			}
 			head = seq
 			if n.NewID != "" {

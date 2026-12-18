@@ -138,7 +138,11 @@ func hasPath(all []string, p string) bool {
 // project.set and project.migrate are projects-v2 ops: they are planned over
 // the issue index (ops_projects.go), so on the legacy reader they only reach
 // the planner that answers unsupported_model.
-var projectFileOps = map[string]bool{"sprint.create": true, "project.set": true, "project.migrate": true, "issue.adopt": true, "issue.release": true, "card.promote": true}
+//
+// cycle.summary and cycle.report (1.13.0) are model-2 reads over the index
+// too: a model-1 book reaches only the planner's unsupported_model.
+var projectFileOps = map[string]bool{"sprint.create": true, "project.set": true, "project.migrate": true, "issue.adopt": true, "issue.release": true, "card.promote": true,
+	"cycle.summary": true, "cycle.report": true}
 
 // issueProjectDir is the folder above an issue holding project.md (up to
 // three levels, like the planners' projectRoot), or "".

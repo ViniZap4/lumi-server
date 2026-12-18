@@ -7360,13 +7360,19 @@
             "inverse": [],
             "meta": {
               "set": {
+                "carried": [
+                  "Ciclos/2026-12 sem 2.md"
+                ],
                 "cycle": "Ciclos/2026-12 sem 3.md"
               }
             },
             "meta_inverse": {
               "set": {
                 "cycle": "[[2026-12 sem 2]]"
-              }
+              },
+              "unset": [
+                "carried"
+              ]
             }
           }
         ],
@@ -7420,6 +7426,9 @@
             "inverse": [],
             "meta": {
               "set": {
+                "carried": [
+                  "Ciclos/2026-12 sem 2.md"
+                ],
                 "status": "backlog"
               },
               "unset": [
@@ -7430,7 +7439,10 @@
               "set": {
                 "cycle": "[[2026-12 sem 2]]",
                 "status": "doing"
-              }
+              },
+              "unset": [
+                "carried"
+              ]
             }
           }
         ],
@@ -7525,13 +7537,19 @@
             "inverse": [],
             "meta": {
               "set": {
+                "carried": [
+                  "Ciclos/2026-12 sem 2.md"
+                ],
                 "cycle": "Ciclos/2026-12 sem 3.md"
               }
             },
             "meta_inverse": {
               "set": {
                 "cycle": "[[2026-12 sem 2]]"
-              }
+              },
+              "unset": [
+                "carried"
+              ]
             }
           }
         ],
@@ -8632,6 +8650,1937 @@
             }
           ],
           "to": "Projetos/Web App.md"
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/empty-book",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "notes": {
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [],
+          "max_points": 0,
+          "more": false,
+          "project": "all",
+          "total": 0
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/all-issues-in-ruler-order",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 3,
+              "done_issues": 1,
+              "end": "2026-12-06",
+              "issues": 1,
+              "path": "Ciclos/2026-11 sem 4.md",
+              "planned": 3,
+              "start": "2026-11-30",
+              "status": "closed",
+              "title": "2026-11 sem 4"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-13",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 2.md",
+              "planned": 5,
+              "start": "2026-12-07",
+              "status": "active",
+              "title": "2026-12 sem 2"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-20",
+              "issues": 0,
+              "path": "Ciclos/2026-12 sem 3.md",
+              "planned": 0,
+              "start": "2026-12-14",
+              "status": "planned",
+              "title": "2026-12 sem 3"
+            }
+          ],
+          "max_points": 5,
+          "more": false,
+          "project": "all",
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/a-project-lists-every-cycle-with-its-own-points",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos/Server.md"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-06",
+              "issues": 0,
+              "path": "Ciclos/2026-11 sem 4.md",
+              "planned": 0,
+              "start": "2026-11-30",
+              "status": "closed",
+              "title": "2026-11 sem 4"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-13",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 2.md",
+              "planned": 5,
+              "start": "2026-12-07",
+              "status": "active",
+              "title": "2026-12 sem 2"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-20",
+              "issues": 0,
+              "path": "Ciclos/2026-12 sem 3.md",
+              "planned": 0,
+              "start": "2026-12-14",
+              "status": "planned",
+              "title": "2026-12 sem 3"
+            }
+          ],
+          "max_points": 5,
+          "more": false,
+          "project": "Projetos/Server.md",
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/undated-last-and-natural-order",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "notes": {
+        "C/S1.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-11-07",
+            "lumi": "cycle",
+            "start": "2026-11-01",
+            "status": "weird",
+            "title": "S1"
+          }
+        },
+        "C/S10.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-07",
+            "lumi": "cycle",
+            "start": "2026-12-01",
+            "status": "planned",
+            "title": "S10"
+          }
+        },
+        "C/S2.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "cycle",
+            "status": "planned",
+            "title": "S2"
+          }
+        },
+        "C/S9.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-07",
+            "lumi": "cycle",
+            "start": "2026-12-01",
+            "status": "planned",
+            "title": "S9"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-11-07",
+              "issues": 0,
+              "path": "C/S1.md",
+              "planned": 0,
+              "start": "2026-11-01",
+              "status": "planned",
+              "title": "S1"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-07",
+              "issues": 0,
+              "path": "C/S9.md",
+              "planned": 0,
+              "start": "2026-12-01",
+              "status": "planned",
+              "title": "S9"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-07",
+              "issues": 0,
+              "path": "C/S10.md",
+              "planned": 0,
+              "start": "2026-12-01",
+              "status": "planned",
+              "title": "S10"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "issues": 0,
+              "path": "C/S2.md",
+              "planned": 0,
+              "status": "planned",
+              "title": "S2"
+            }
+          ],
+          "max_points": 0,
+          "more": false,
+          "project": "all",
+          "total": 4
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/missing-est-counts-one-and-late-closes-are-not-velocity",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-47 Sem estimativa.md": {
+          "text": "# x\n",
+          "meta": {
+            "closed_at": "2026-12-02",
+            "cycle": "Ciclos/2026-11 sem 4.md",
+            "key": "LUMI-47",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "done",
+            "title": "Sem estimativa",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-48 Fechou tarde.md": {
+          "text": "# x\n",
+          "meta": {
+            "closed_at": "2026-12-09",
+            "cycle": "Ciclos/2026-11 sem 4.md",
+            "est": 2,
+            "key": "LUMI-48",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "done",
+            "title": "Fechou tarde",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 4,
+              "done_issues": 3,
+              "end": "2026-12-06",
+              "issues": 3,
+              "path": "Ciclos/2026-11 sem 4.md",
+              "planned": 6,
+              "start": "2026-11-30",
+              "status": "closed",
+              "title": "2026-11 sem 4"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-13",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 2.md",
+              "planned": 5,
+              "start": "2026-12-07",
+              "status": "active",
+              "title": "2026-12 sem 2"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-20",
+              "issues": 0,
+              "path": "Ciclos/2026-12 sem 3.md",
+              "planned": 0,
+              "start": "2026-12-14",
+              "status": "planned",
+              "title": "2026-12 sem 3"
+            }
+          ],
+          "max_points": 6,
+          "more": false,
+          "project": "all",
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/carried-counts-in-the-plan-of-the-closed-cycle",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-47 Levada.md": {
+          "text": "# x\n",
+          "meta": {
+            "carried": [
+              "Ciclos/2026-11 sem 4.md"
+            ],
+            "cycle": "Ciclos/2026-12 sem 3.md",
+            "est": 4,
+            "key": "LUMI-47",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Levada",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-48 Legado.md": {
+          "text": "# x\n",
+          "meta": {
+            "carried": [
+              "[[2026-11 sem 4]]"
+            ],
+            "key": "LUMI-48",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "backlog",
+            "title": "Legado",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-49 Quebra.md": {
+          "text": "# x\n",
+          "meta": {
+            "carried": [
+              "Ciclos/Sumiu.md"
+            ],
+            "cycle": "[[Não existe]]",
+            "est": 9,
+            "key": "LUMI-49",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "Quebra",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 2,
+              "done": 3,
+              "done_issues": 1,
+              "end": "2026-12-06",
+              "issues": 1,
+              "path": "Ciclos/2026-11 sem 4.md",
+              "planned": 8,
+              "start": "2026-11-30",
+              "status": "closed",
+              "title": "2026-11 sem 4"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-13",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 2.md",
+              "planned": 5,
+              "start": "2026-12-07",
+              "status": "active",
+              "title": "2026-12 sem 2"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-20",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 3.md",
+              "planned": 4,
+              "start": "2026-12-14",
+              "status": "planned",
+              "title": "2026-12 sem 3"
+            }
+          ],
+          "max_points": 8,
+          "more": false,
+          "project": "all",
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/goal-capacity-aliases",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "notes": {
+        "C/S1.md": {
+          "text": "# x\n",
+          "meta": {
+            "aliases": [
+              "Sprint 1"
+            ],
+            "capacity": 20,
+            "end": "2026-12-07",
+            "goal": "Sync estável",
+            "lumi": "cycle",
+            "start": "2026-12-01",
+            "status": "active",
+            "title": "S1"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "aliases": [
+                "Sprint 1"
+              ],
+              "capacity": 20,
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-07",
+              "goal": "Sync estável",
+              "issues": 0,
+              "path": "C/S1.md",
+              "planned": 0,
+              "start": "2026-12-01",
+              "status": "active",
+              "title": "S1"
+            }
+          ],
+          "max_points": 0,
+          "more": false,
+          "project": "all",
+          "total": 1
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/page-1",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos/Web.md",
+        "limit": 2
+      },
+      "notes": {
+        "C/S1.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-07",
+            "lumi": "cycle",
+            "start": "2026-12-01",
+            "status": "planned",
+            "title": "S1"
+          }
+        },
+        "C/S2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-14",
+            "lumi": "cycle",
+            "start": "2026-12-08",
+            "status": "planned",
+            "title": "S2"
+          }
+        },
+        "C/S3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-21",
+            "lumi": "cycle",
+            "start": "2026-12-15",
+            "status": "planned",
+            "title": "S3"
+          }
+        },
+        "C/S4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-28",
+            "lumi": "cycle",
+            "start": "2026-12-22",
+            "status": "planned",
+            "title": "S4"
+          }
+        },
+        "C/S5.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2027-01-04",
+            "lumi": "cycle",
+            "start": "2026-12-29",
+            "status": "planned",
+            "title": "S5"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-07",
+              "issues": 0,
+              "path": "C/S1.md",
+              "planned": 0,
+              "start": "2026-12-01",
+              "status": "planned",
+              "title": "S1"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-14",
+              "issues": 0,
+              "path": "C/S2.md",
+              "planned": 0,
+              "start": "2026-12-08",
+              "status": "planned",
+              "title": "S2"
+            }
+          ],
+          "max_points": 0,
+          "more": true,
+          "next": "eyJzIjoiMjAyNi0xMi0wOCIsIm4iOiJTMiIsInAiOiJDL1MyLm1kIn0",
+          "project": "Projetos/Web.md",
+          "total": 5
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/last-page",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "Projetos/Web.md",
+        "limit": 2,
+        "after": "eyJzIjoiMjAyNi0xMi0yMiIsIm4iOiJTNCIsInAiOiJDL1M0Lm1kIn0"
+      },
+      "notes": {
+        "C/S1.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-07",
+            "lumi": "cycle",
+            "start": "2026-12-01",
+            "status": "planned",
+            "title": "S1"
+          }
+        },
+        "C/S2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-14",
+            "lumi": "cycle",
+            "start": "2026-12-08",
+            "status": "planned",
+            "title": "S2"
+          }
+        },
+        "C/S3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-21",
+            "lumi": "cycle",
+            "start": "2026-12-15",
+            "status": "planned",
+            "title": "S3"
+          }
+        },
+        "C/S4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-28",
+            "lumi": "cycle",
+            "start": "2026-12-22",
+            "status": "planned",
+            "title": "S4"
+          }
+        },
+        "C/S5.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2027-01-04",
+            "lumi": "cycle",
+            "start": "2026-12-29",
+            "status": "planned",
+            "title": "S5"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2027-01-04",
+              "issues": 0,
+              "path": "C/S5.md",
+              "planned": 0,
+              "start": "2026-12-29",
+              "status": "planned",
+              "title": "S5"
+            }
+          ],
+          "max_points": 0,
+          "more": false,
+          "project": "Projetos/Web.md",
+          "total": 5
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/stale-cursor",
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all",
+        "after": "%%%"
+      },
+      "notes": {
+        "C/S1.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-07",
+            "lumi": "cycle",
+            "start": "2026-12-01",
+            "status": "planned",
+            "title": "S1"
+          }
+        },
+        "C/S2.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-14",
+            "lumi": "cycle",
+            "start": "2026-12-08",
+            "status": "planned",
+            "title": "S2"
+          }
+        },
+        "C/S3.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-21",
+            "lumi": "cycle",
+            "start": "2026-12-15",
+            "status": "planned",
+            "title": "S3"
+          }
+        },
+        "C/S4.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-28",
+            "lumi": "cycle",
+            "start": "2026-12-22",
+            "status": "planned",
+            "title": "S4"
+          }
+        },
+        "C/S5.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2027-01-04",
+            "lumi": "cycle",
+            "start": "2026-12-29",
+            "status": "planned",
+            "title": "S5"
+          }
+        },
+        "Projetos/Web.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "project",
+            "title": "Web"
+          }
+        }
+      },
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/needs-model-2",
+      "op": "cycle.summary",
+      "ctx": {
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "unsupported_model"
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/restricted-insider-sees-the-hidden-issue",
+      "tags": [
+        "restricted"
+      ],
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {
+        "RH/LUMI-50 Folha.md": {
+          "text": "# x\n",
+          "meta": {
+            "cycle": "Ciclos/2026-12 sem 3.md",
+            "est": 8,
+            "key": "LUMI-50",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "S",
+            "status": "todo",
+            "title": "Folha",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 3,
+              "done_issues": 1,
+              "end": "2026-12-06",
+              "issues": 1,
+              "path": "Ciclos/2026-11 sem 4.md",
+              "planned": 3,
+              "start": "2026-11-30",
+              "status": "closed",
+              "title": "2026-11 sem 4"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-13",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 2.md",
+              "planned": 5,
+              "start": "2026-12-07",
+              "status": "active",
+              "title": "2026-12 sem 2"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-20",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 3.md",
+              "planned": 8,
+              "start": "2026-12-14",
+              "status": "planned",
+              "title": "2026-12 sem 3"
+            }
+          ],
+          "max_points": 8,
+          "more": false,
+          "project": "all",
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/restricted-outsider-never-counts-it",
+      "tags": [
+        "restricted"
+      ],
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 3,
+              "done_issues": 1,
+              "end": "2026-12-06",
+              "issues": 1,
+              "path": "Ciclos/2026-11 sem 4.md",
+              "planned": 3,
+              "start": "2026-11-30",
+              "status": "closed",
+              "title": "2026-11 sem 4"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-13",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 2.md",
+              "planned": 5,
+              "start": "2026-12-07",
+              "status": "active",
+              "title": "2026-12 sem 2"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-20",
+              "issues": 0,
+              "path": "Ciclos/2026-12 sem 3.md",
+              "planned": 0,
+              "start": "2026-12-14",
+              "status": "planned",
+              "title": "2026-12 sem 3"
+            }
+          ],
+          "max_points": 5,
+          "more": false,
+          "project": "all",
+          "total": 3
+        }
+      }
+    },
+    {
+      "name": "cycle.summary/restricted-hidden-cycle-is-absent-and-its-references-broken",
+      "tags": [
+        "restricted"
+      ],
+      "op": "cycle.summary",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {},
+      "remove": [
+        "Ciclos/2026-11 sem 4.md"
+      ],
+      "expect": {
+        "result": {
+          "cycles": [
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-13",
+              "issues": 1,
+              "path": "Ciclos/2026-12 sem 2.md",
+              "planned": 5,
+              "start": "2026-12-07",
+              "status": "active",
+              "title": "2026-12 sem 2"
+            },
+            {
+              "carried_out": 0,
+              "done": 0,
+              "done_issues": 0,
+              "end": "2026-12-20",
+              "issues": 0,
+              "path": "Ciclos/2026-12 sem 3.md",
+              "planned": 0,
+              "start": "2026-12-14",
+              "status": "planned",
+              "title": "2026-12 sem 3"
+            }
+          ],
+          "max_points": 5,
+          "more": false,
+          "project": "all",
+          "total": 2
+        }
+      }
+    },
+    {
+      "name": "cycle.report/active-cycle-burndown-with-future-nulls",
+      "op": "cycle.report",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "2026-12 sem 2",
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {
+        "Ciclos/2026-12 sem 2.md": {
+          "text": "# x\n",
+          "meta": {
+            "capacity": 10,
+            "end": "2026-12-13",
+            "lumi": "cycle",
+            "start": "2026-12-07",
+            "status": "active",
+            "title": "2026-12 sem 2"
+          }
+        },
+        "Issues/LUMI-47 Feita.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "ana",
+            "closed_at": "2026-12-07",
+            "cycle": "Ciclos/2026-12 sem 2.md",
+            "est": 2,
+            "key": "LUMI-47",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "done",
+            "title": "Feita",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "burndown": [
+            {
+              "date": "2026-12-07",
+              "ideal": 7,
+              "remaining": 5
+            },
+            {
+              "date": "2026-12-08",
+              "ideal": 5.83,
+              "remaining": 5
+            },
+            {
+              "date": "2026-12-09",
+              "ideal": 4.67,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-10",
+              "ideal": 3.5,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-11",
+              "ideal": 2.33,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-12",
+              "ideal": 1.17,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-13",
+              "ideal": 0,
+              "remaining": null
+            }
+          ],
+          "by_assignee": [
+            {
+              "assignee": "vinizap",
+              "done": 0,
+              "planned": 5
+            },
+            {
+              "assignee": "ana",
+              "done": 2,
+              "planned": 2
+            }
+          ],
+          "cycle": {
+            "capacity": 10,
+            "end": "2026-12-13",
+            "path": "Ciclos/2026-12 sem 2.md",
+            "start": "2026-12-07",
+            "status": "active",
+            "title": "2026-12 sem 2"
+          },
+          "issues": {
+            "by_category": {
+              "active": 1,
+              "done": 1
+            },
+            "done": 1,
+            "open": 1,
+            "total": 2
+          },
+          "load": 0.7,
+          "points": {
+            "carried_out": 0,
+            "done": 2,
+            "open": 5,
+            "planned": 7
+          }
+        }
+      }
+    },
+    {
+      "name": "cycle.report/closed-cycle-with-carried-and-no-capacity",
+      "op": "cycle.report",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "Ciclos/2026-11 sem 4.md",
+        "project": "Projetos/Web.md"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-47 Levada.md": {
+          "text": "# x\n",
+          "meta": {
+            "carried": [
+              "Ciclos/2026-11 sem 4.md"
+            ],
+            "cycle": "Ciclos/2026-12 sem 2.md",
+            "est": 4,
+            "key": "LUMI-47",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "Levada",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "burndown": [
+            {
+              "date": "2026-11-30",
+              "ideal": 7,
+              "remaining": 7
+            },
+            {
+              "date": "2026-12-01",
+              "ideal": 5.83,
+              "remaining": 4
+            },
+            {
+              "date": "2026-12-02",
+              "ideal": 4.67,
+              "remaining": 4
+            },
+            {
+              "date": "2026-12-03",
+              "ideal": 3.5,
+              "remaining": 4
+            },
+            {
+              "date": "2026-12-04",
+              "ideal": 2.33,
+              "remaining": 4
+            },
+            {
+              "date": "2026-12-05",
+              "ideal": 1.17,
+              "remaining": 4
+            },
+            {
+              "date": "2026-12-06",
+              "ideal": 0,
+              "remaining": 4
+            }
+          ],
+          "by_assignee": [
+            {
+              "assignee": null,
+              "done": 3,
+              "planned": 7
+            }
+          ],
+          "cycle": {
+            "end": "2026-12-06",
+            "path": "Ciclos/2026-11 sem 4.md",
+            "start": "2026-11-30",
+            "status": "closed",
+            "title": "2026-11 sem 4"
+          },
+          "issues": {
+            "by_category": {
+              "done": 1
+            },
+            "done": 1,
+            "open": 0,
+            "total": 1
+          },
+          "points": {
+            "carried_out": 1,
+            "done": 3,
+            "open": 0,
+            "planned": 7
+          }
+        }
+      }
+    },
+    {
+      "name": "cycle.report/long-cycle-is-sampled-weekly",
+      "op": "cycle.report",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "Longo",
+        "project": "all"
+      },
+      "notes": {
+        "C/Longo.md": {
+          "text": "# x\n",
+          "meta": {
+            "end": "2026-12-29",
+            "lumi": "cycle",
+            "start": "2026-09-01",
+            "status": "active",
+            "title": "Longo"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "burndown": [
+            {
+              "date": "2026-09-01",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-09-08",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-09-15",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-09-22",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-09-29",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-10-06",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-10-13",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-10-20",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-10-27",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-11-03",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-11-10",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-11-17",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-11-24",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-12-01",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-12-08",
+              "ideal": 0,
+              "remaining": 0
+            },
+            {
+              "date": "2026-12-15",
+              "ideal": 0,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-22",
+              "ideal": 0,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-29",
+              "ideal": 0,
+              "remaining": null
+            }
+          ],
+          "by_assignee": [],
+          "cycle": {
+            "end": "2026-12-29",
+            "path": "C/Longo.md",
+            "start": "2026-09-01",
+            "status": "active",
+            "title": "Longo"
+          },
+          "issues": {
+            "by_category": {},
+            "done": 0,
+            "open": 0,
+            "total": 0
+          },
+          "points": {
+            "carried_out": 0,
+            "done": 0,
+            "open": 0,
+            "planned": 0
+          },
+          "step": 7
+        }
+      }
+    },
+    {
+      "name": "cycle.report/undated-has-no-burndown",
+      "op": "cycle.report",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "Sem data",
+        "project": "all"
+      },
+      "notes": {
+        "C/Sem data.md": {
+          "text": "# x\n",
+          "meta": {
+            "lumi": "cycle",
+            "status": "planned",
+            "title": "Sem data"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "burndown": [],
+          "by_assignee": [],
+          "cycle": {
+            "path": "C/Sem data.md",
+            "status": "planned",
+            "title": "Sem data"
+          },
+          "issues": {
+            "by_category": {},
+            "done": 0,
+            "open": 0,
+            "total": 0
+          },
+          "points": {
+            "carried_out": 0,
+            "done": 0,
+            "open": 0,
+            "planned": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "cycle.report/by-assignee-unassigned-last",
+      "op": "cycle.report",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "2026-12 sem 3",
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-47 A.md": {
+          "text": "# x\n",
+          "meta": {
+            "cycle": "Ciclos/2026-12 sem 3.md",
+            "est": 1,
+            "key": "LUMI-47",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "P",
+            "status": "todo",
+            "title": "A",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-48 B.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "bia",
+            "cycle": "Ciclos/2026-12 sem 3.md",
+            "est": 3,
+            "key": "LUMI-48",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "Q",
+            "status": "todo",
+            "title": "B",
+            "type": "task"
+          }
+        },
+        "Issues/LUMI-49 C.md": {
+          "text": "# x\n",
+          "meta": {
+            "assignee": "ana",
+            "cycle": "Ciclos/2026-12 sem 3.md",
+            "est": 3,
+            "key": "LUMI-49",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "R",
+            "status": "todo",
+            "title": "C",
+            "type": "task"
+          }
+        }
+      },
+      "expect": {
+        "result": {
+          "burndown": [
+            {
+              "date": "2026-12-14",
+              "ideal": 7,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-15",
+              "ideal": 5.83,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-16",
+              "ideal": 4.67,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-17",
+              "ideal": 3.5,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-18",
+              "ideal": 2.33,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-19",
+              "ideal": 1.17,
+              "remaining": null
+            },
+            {
+              "date": "2026-12-20",
+              "ideal": 0,
+              "remaining": null
+            }
+          ],
+          "by_assignee": [
+            {
+              "assignee": "ana",
+              "done": 0,
+              "planned": 3
+            },
+            {
+              "assignee": "bia",
+              "done": 0,
+              "planned": 3
+            },
+            {
+              "assignee": null,
+              "done": 0,
+              "planned": 1
+            }
+          ],
+          "cycle": {
+            "end": "2026-12-20",
+            "path": "Ciclos/2026-12 sem 3.md",
+            "start": "2026-12-14",
+            "status": "planned",
+            "title": "2026-12 sem 3"
+          },
+          "issues": {
+            "by_category": {
+              "todo": 3
+            },
+            "done": 0,
+            "open": 3,
+            "total": 3
+          },
+          "points": {
+            "carried_out": 0,
+            "done": 0,
+            "open": 7,
+            "planned": 7
+          }
+        }
+      }
+    },
+    {
+      "name": "cycle.report/missing-cycle",
+      "op": "cycle.report",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "Não existe",
+        "project": "all"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "name": "cycle.close/carried-has-no-duplicate-on-a-re-close",
+      "op": "cycle.close",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "2026-12 sem 2"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "text": "# x\n",
+          "meta": {
+            "carried": [
+              "Ciclos/2026-12 sem 2.md"
+            ],
+            "cycle": "Ciclos/2026-12 sem 2.md",
+            "est": 5,
+            "key": "LUMI-41",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "F",
+            "status": "doing",
+            "title": "S3 Escopo de conta",
+            "type": "feature"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Ciclos/2026-12 sem 2.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "status": "closed"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "active"
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "cycle": "Ciclos/2026-12 sem 3.md"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "cycle": "Ciclos/2026-12 sem 2.md"
+              }
+            }
+          }
+        ],
+        "result": {
+          "carried": 1,
+          "carry": "next",
+          "cycle": "Ciclos/2026-12 sem 2.md",
+          "to": "Ciclos/2026-12 sem 3.md"
+        },
+        "rerun": true
+      }
+    },
+    {
+      "name": "cycle.close/carried-keeps-the-last-8",
+      "op": "cycle.close",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "2026-12 sem 2",
+        "carry": "backlog"
+      },
+      "base": "fixture",
+      "notes": {
+        "Issues/LUMI-41 S3 Escopo de conta.md": {
+          "text": "# x\n",
+          "meta": {
+            "carried": [
+              "C/1.md",
+              "C/2.md",
+              "C/3.md",
+              "C/4.md",
+              "C/5.md",
+              "C/6.md",
+              "C/7.md",
+              "C/8.md"
+            ],
+            "cycle": "Ciclos/2026-12 sem 2.md",
+            "key": "LUMI-41",
+            "lumi": "issue",
+            "projects": [
+              "[[Web]]"
+            ],
+            "rank": "F",
+            "status": "doing",
+            "title": "S3 Escopo de conta",
+            "type": "feature"
+          }
+        }
+      },
+      "expect": {
+        "steps": [
+          {
+            "note": "Ciclos/2026-12 sem 2.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "status": "closed"
+              }
+            },
+            "meta_inverse": {
+              "set": {
+                "status": "active"
+              }
+            }
+          },
+          {
+            "note": "Issues/LUMI-41 S3 Escopo de conta.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "set": {
+                "carried": [
+                  "C/2.md",
+                  "C/3.md",
+                  "C/4.md",
+                  "C/5.md",
+                  "C/6.md",
+                  "C/7.md",
+                  "C/8.md",
+                  "Ciclos/2026-12 sem 2.md"
+                ],
+                "status": "backlog"
+              },
+              "unset": [
+                "cycle"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "carried": [
+                  "C/1.md",
+                  "C/2.md",
+                  "C/3.md",
+                  "C/4.md",
+                  "C/5.md",
+                  "C/6.md",
+                  "C/7.md",
+                  "C/8.md"
+                ],
+                "cycle": "Ciclos/2026-12 sem 2.md",
+                "status": "doing"
+              }
+            }
+          }
+        ],
+        "result": {
+          "carried": 1,
+          "carry": "backlog",
+          "cycle": "Ciclos/2026-12 sem 2.md"
+        }
+      }
+    },
+    {
+      "name": "cycle.plan/add-into-a-closed-cycle-is-refused",
+      "op": "cycle.plan",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "2026-11 sem 4",
+        "issues": [
+          "LUMI-42"
+        ]
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "error": {
+          "code": "invalid_args"
+        }
+      }
+    },
+    {
+      "name": "cycle.plan/remove-from-a-closed-cycle-is-allowed",
+      "op": "cycle.plan",
+      "ctx": {
+        "me": "vinizap",
+        "projects": {
+          "model": 2,
+          "prefix": "LUMI",
+          "seq": 46
+        },
+        "today": "2026-12-08"
+      },
+      "args": {
+        "cycle": "2026-11 sem 4",
+        "issues": [
+          "LUMI-44"
+        ],
+        "mode": "remove"
+      },
+      "base": "fixture",
+      "notes": {},
+      "expect": {
+        "steps": [
+          {
+            "note": "Issues/LUMI-44 Tela de login.md",
+            "edits": [],
+            "inverse": [],
+            "meta": {
+              "unset": [
+                "cycle"
+              ]
+            },
+            "meta_inverse": {
+              "set": {
+                "cycle": "[[2026-11 sem 4]]"
+              }
+            }
+          }
+        ],
+        "result": {
+          "changed": 1,
+          "cycle": "Ciclos/2026-11 sem 4.md",
+          "planned": 1
         }
       }
     },

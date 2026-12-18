@@ -67,6 +67,16 @@ func TestVendoredSpecInSync(t *testing.T) {
 		wantKS[filepath.Base(f)] = true
 	}
 	pairs["testdata/kindstyle/tone.cases.json"] = filepath.Join(spec, "vectors", "kindstyle", "tone.cases.json")
+	srcEv, _ := filepath.Glob(filepath.Join(spec, "go", "events", "*.go"))
+	wantEv := map[string]bool{}
+	for _, f := range srcEv {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		pairs["events/"+filepath.Base(f)] = f
+		wantEv[filepath.Base(f)] = true
+	}
+	pairs["testdata/events/signature.json"] = filepath.Join(spec, "vectors", "events", "signature.json")
 	for local, src := range pairs {
 		a, err := os.ReadFile(local)
 		if err != nil {
@@ -88,6 +98,12 @@ func TestVendoredSpecInSync(t *testing.T) {
 	haveKS, _ := filepath.Glob(filepath.Join("kindstyle", "*.go"))
 	for _, f := range haveKS {
 		if !strings.HasSuffix(f, "_test.go") && !wantKS[filepath.Base(f)] {
+			t.Errorf("%s no longer exists in lumi-spec (run scripts/sync-spec.sh)", f)
+		}
+	}
+	haveEv, _ := filepath.Glob(filepath.Join("events", "*.go"))
+	for _, f := range haveEv {
+		if !strings.HasSuffix(f, "_test.go") && !wantEv[filepath.Base(f)] {
 			t.Errorf("%s no longer exists in lumi-spec (run scripts/sync-spec.sh)", f)
 		}
 	}

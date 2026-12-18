@@ -71,6 +71,10 @@ var indexOps = map[string]bool{
 	"project.create": true, "project.list": true, "project.status": true, "project.set": true,
 	"roadmap.read": true,
 	"cycle.create": true, "cycle.set": true, "cycle.plan": true, "cycle.close": true,
+	// 1.13.0: cycle points over the caller's visible rows (issueView filters
+	// restricted folders, so hidden issues never count and a hidden cycle
+	// is not_found)
+	"cycle.summary": true, "cycle.report": true,
 	"release.create": true, "release.set": true,
 }
 

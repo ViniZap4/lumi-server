@@ -168,6 +168,31 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §14.2–§14.6, §15.1 e §15.2. Confiança
 - Servidor confiável: `{"id", "url", "public_key", "fingerprint", "org_name", "trust_level": "link"\|"link_groups", "ceiling", "allowed_subjects", "expires_at", "status": "active"\|"expired"\|"revoked", "approved_by", "approved_at", "previous_fingerprint"?, "previous_until"?, "unverified_pending_fingerprint"?, "pending_at"?, "rotated_at"?, "revoked_at"?, "links", "links_key_mismatch"}`. `link_groups` deixa o par usar grupos remotos (`remote_group`) em concessões e pastas; `ceiling` limita as capacidades que sujeitos do par alcançam; `allowed_subjects` restringe quais sujeitos remotos valem. `previous_fingerprint` e `previous_until` cobrem os 7 dias de sobreposição de uma rotação assinada; `unverified_pending_fingerprint` é só informação (nunca fixada por padrão); `links_key_mismatch` conta vínculos ativos presos a outra chave, parados até um `repin`.
 - Auditoria: `federation.trust.approve`, `federation.trust.update`, `federation.trust.revoke`, `federation.trust.repin` e `federation.trust.expire`; quando o par troca de chave, `federation.trust.rotate` (rotação assinada pela chave fixada, aceita) ou `federation.trust.key_refused` (chave sem essa assinatura, guardada como pendente para um `repin`).
 
+### Webhooks e eventos do livro (LUMI-347)
+Contrato: `docs/SPEC-EVENTS.md`. O registro de eventos (`book_events`) só existe nos livros com assinatura ativa ou com o registro ligado para a API de leitura (`PUT /api/vaults/{vault}/event-log`); livro sem nenhum dos dois não grava nada. As cargas levam só ids, nomes de chaves e nomes de operações: nunca caminho, título, valor ou texto. O que está abaixo de uma pasta restrita nunca é entregue, nem para quem tem acesso à pasta.
+
+Ambiente:
+- `LUMI_WEBHOOKS_ENABLED` (padrão `false`): liga os webhooks. Desligado, as rotas `/api/vaults/{vault}/webhooks…` e as de admin respondem `404`; a API de leitura (`GET /api/vaults/{vault}/events`, com `note.read`, aceita token de agente) continua.
+- `LUMI_SECRET_KEY` (a mesma do segundo fator): cifra a URL e o segredo de assinatura de cada assinatura (dados associados `webhook_subscriptions|<id>|url_enc`, `secret_enc`, `secret_prev_enc`). Sem chave, criar responde `409 secret_key_missing`.
+- `LUMI_WEBHOOK_WORKERS` (padrão `4`, de 1 a 64): envios em paralelo. Limites fixos: 20 envios/s por assinatura (rajada de 100), 2 conexões por host, 10 assinaturas por livro e 500 no servidor.
+- `LUMI_WEBHOOK_ALLOW`: lista do operador, separada por vírgula, de sufixos de host e faixas CIDR liberadas para destinos internos (por exemplo `hooks.interno.example, 10.20.0.0/16`). Só no ambiente, nunca pela API. Sem ela, destinos privados, de loopback, link-local (metadados de nuvem), CGNAT, ULA, NAT64 com IPv4 privado e nomes `.local`, `.internal` e `localhost` são recusados (`422 destination_blocked`, sem detalhe). O host é resolvido uma vez por envio, o IP verificado é o discado (com SNI), sem proxy e sem seguir redirecionamento; HTTPS obrigatório fora da lista.
+- `LUMI_EVENTS_RETENTION` (padrão `30d`, de `7d` a `90d`): tempo de vida do registro; abaixo do piso a API de leitura responde `410 resync_required` com `head`.
+- `LUMI_EVENTS_CONTENT_COALESCE` (padrão `30s`, de `10s` a `5m`): janela de agrupamento de `note.updated` por nota (o primeiro sai na hora, o último da janela sai ao fim dela).
+
+Entrega: pelo menos uma vez, assinatura Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`; as duas assinaturas durante a sobreposição de uma rotação), 12 tentativas com espera crescente (até `Retry-After`, limitado a 1 h); depois disso, letra morta. `410` desliga a assinatura (`gone`); 5 dias falhando ou mais de 1000 letras mortas, `failing`; o dono que perde `webhook.manage` ou `note.read` desliga na hora (`owner_lost_access`) e as entregas pendentes são descartadas.
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `GET /webhooks?vault=&status=` | — | `{"items": [{"id", "vault_id", "owner_id", "host", "url_masked", "types", "filter", "scope", "ordered", "status", "disabled_reason"?, "sub_seq", "last_success_at"?, "failing_since"?, "rotating", "created_at", "pending", "dead", "success_rate_24h"}]}`; nunca a URL inteira, o segredo ou uma carga |
+| `GET /webhooks/stats` | — | `{"subscriptions": {status: n}, "deliveries": {estado: n}, "oldest_pending_seconds"}` |
+| `POST /webhooks/{id}/pause` | — | `204`; o envio para e a fila continua; step-up |
+| `POST /webhooks/{id}/resume` | — | `204`; assinatura desligada é verificada de novo (ping com desafio, `422 endpoint_unverified`); step-up |
+| `POST /webhooks/{id}/disable` | — | `204`; motivo `admin`; step-up |
+| `DELETE /webhooks/{id}` | — | `204`; apaga a assinatura, os segredos e as entregas; step-up |
+
+- O dono e os administradores do livro recebem aviso em toda ação do admin e quando o servidor desliga uma assinatura.
+- Auditoria: `webhook.create`, `webhook.update`, `webhook.delete`, `webhook.rotate`, `webhook.test`, `webhook.redrive`, `webhook.disable` (o servidor desligou), e `webhook.admin.pause`, `webhook.admin.resume`, `webhook.admin.disable`, `webhook.admin.delete`. Levam o host, nunca a URL nem o segredo.
+
 ### Formatos
 - Estado (`GET /status`): além das contagens, `db_latency_ms` (ida e volta de uma consulta trivial ao banco, em ms com fração), `users_disabled`, `users_locked` (bloqueados e não desativados), `crdt_bytes` (soma de todos os cofres), `logins_24h` e `login_failures_24h` (linhas `auth.login` e `auth.login_failed` da auditoria nas últimas 24 h), `invites_active` (convites não revogados, não expirados e com usos sobrando) e `go_version`.
 - Usuário: `{"id", "username", "display_name", "state", "disabled_at", "failed_logins", "locked_until", "sessions", "owned_vaults", "vaults", "created_at", "last_login_at", "last_seen_at", "server_admin"}`. `state` é `"active"`, `"disabled"` ou `"locked"` (desativado vence). `sessions` conta as não expiradas; `vaults` conta participações (inclui as que possui). `last_login_at` é a linha `auth.login` mais recente da auditoria; `last_seen_at`, o último uso de uma sessão ainda guardada; `null` quando não há.

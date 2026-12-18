@@ -35,6 +35,8 @@ var MetaKeys = map[string]bool{
 	"rules": true, "released_key": true,
 	// 1.9.0: the stage history and the note-board flow (SPEC-QUADRO-VIVO §5, §2.2)
 	"trail": true, "lumi-flow": true,
+	// 1.13.0: the cycles cycle.close carried an issue out of (op-owned, SPEC-PROJECTS-V2 §3.3)
+	"carried": true,
 	// written only by project.migrate (SPEC-PROJECTS-V2 §9)
 	"legacy": true, "legacy_key": true, "legacy_workflow": true,
 }

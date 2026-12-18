@@ -112,6 +112,8 @@ var multiPlanners = map[string]multiPlanner{
 	"cycle.set":       v2Only(planCycleSet),
 	"cycle.plan":      v2Only(planCyclePlan),
 	"cycle.close":     v2Only(planCycleClose),
+	"cycle.summary":   v2Only(planCycleSummary),
+	"cycle.report":    v2Only(planCycleReport),
 	"release.create":  v2Only(planReleaseCreate),
 	"release.set":     v2Only(planReleaseSet),
 	"project.migrate": planProjectMigrate,

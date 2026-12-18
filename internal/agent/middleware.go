@@ -44,6 +44,10 @@ var allowlist = []route{
 	{method: http.MethodGet, segs: []string{"api", "vaults", ":vault", "notes", ":any", "outline"}},
 	{method: http.MethodGet, segs: []string{"api", "vaults", ":vault", "notes", ":any", "structure"}},
 	{method: http.MethodGet, segs: []string{"api", "vaults", ":vault", "changes"}},
+	// the durable event log (docs/SPEC-EVENTS.md §5): a read under the
+	// token's scope. The /webhooks and /event-log routes are never here
+	// (§6.3: a webhook is a standing channel; webhook.manage is hard floor).
+	{method: http.MethodGet, segs: []string{"api", "vaults", ":vault", "events"}},
 	{method: http.MethodGet, segs: []string{"api", "vaults", ":vault", "ai-policy"}},
 	{method: http.MethodPost, segs: []string{"api", "vaults", ":vault", "ops"}},
 	{method: http.MethodPost, segs: []string{"api", "changesets", ":any", "revert"}},

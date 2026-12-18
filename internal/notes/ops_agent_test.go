@@ -422,8 +422,11 @@ func TestAgentOps_UserPropertyKeys(t *testing.T) {
 		}
 	}
 	// the protected keys stay a person's
-	if r := f.agentOps("write", "r1", set(map[string]any{"set": map[string]any{"trail": []any{"x"}}})); r.status != 403 || r.body.Error.Details["reason"] != "protected_key" {
-		t.Fatalf("protected: %d %s", r.status, r.raw)
+	// (`carried` is op-owned since registry 1.13.0: only cycle.close writes it)
+	for _, k := range []string{"trail", "carried"} {
+		if r := f.agentOps("write", "r1", set(map[string]any{"set": map[string]any{k: []any{"x"}}})); r.status != 403 || r.body.Error.Details["reason"] != "protected_key" {
+			t.Fatalf("protected %s: %d %s", k, r.status, r.raw)
+		}
 	}
 	// a read-scope token and a read policy cannot write a user key
 	if r := f.agentOps("read", "r1", set(map[string]any{"set": map[string]any{"cliente": "Globex"}})); r.status != 403 || r.body.Error.Details["reason"] != "token_scope" {

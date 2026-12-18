@@ -68,7 +68,19 @@ func Require(c *fiber.Ctx, r Resolver, vaultID uuid.UUID, cap domain.Capability)
 			return respondForbidden(c, cap)
 		}
 	}
+	setEventActor(c, uid)
 	return attachView(c, vaultID, uid, role)
+}
+
+// setEventActor records the caller for the book event log
+// (docs/SPEC-EVENTS.md §2.2): the user, and the origin `user` or, for an
+// agent token, `ai:<runtime>`.
+func setEventActor(c *fiber.Ctx, uid uuid.UUID) {
+	origin := "user"
+	if a := AgentFrom(c); a != nil {
+		origin = "ai:" + a.Token.Runtime
+	}
+	c.SetUserContext(domain.WithEventActor(c.UserContext(), uid, origin))
 }
 
 // ViewHook attaches the caller's restricted-folder view (folders.View) to

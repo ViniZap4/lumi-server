@@ -69,6 +69,7 @@ tags:
   - {name: sso, description: 'Identity providers, claim mappings and login policies (SPEC-ENTERPRISE §9–§12).'}
   - {name: retention, description: 'Audit export, retention policy, access history (SPEC-ENTERPRISE §16).'}
   - {name: folders, description: Restricted folders (SPEC-ENTERPRISE §8).}
+  - {name: webhooks, description: 'Outbound book webhooks (SPEC-EVENTS §11): host and masked path, status and counts; never a URL, secret, payload or note id.'}
 security:
   - adminBearer: []
 x-lumi-stability:
@@ -1224,6 +1225,106 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/LinkHealth'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+
+  # ---- webhooks (SPEC-EVENTS §11) -------------------------------------------
+  /admin/v1/webhooks:
+    get:
+      operationId: listWebhooks
+      tags: [webhooks]
+      summary: Every webhook subscription, with its host, masked path, status and delivery counts.
+      description: |
+        Mounted while the server runs the webhook layer. Counts are per
+        subscription (pending, dead, 24 h success rate), never per note;
+        there is no payload view.
+      parameters:
+        - {name: vault, in: query, schema: {type: string, format: uuid}}
+        - {name: status, in: query, schema: {enum: [active, paused, disabled]}}
+      responses:
+        '200':
+          description: The subscriptions, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Webhook'}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/webhooks/stats:
+    get:
+      operationId: webhookStats
+      tags: [webhooks]
+      summary: Server-wide counts per subscription status and delivery state, and the oldest pending age.
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebhookStats'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/webhooks/{id}/pause:
+    post:
+      operationId: pauseWebhook
+      tags: [webhooks]
+      summary: Stop sending (fan-out continues; resuming sends what waited). Audited `webhook.admin.pause`.
+      x-lumi-step-up: true
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Paused; the owner and the book Admins get a notice.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/webhooks/{id}/resume:
+    post:
+      operationId: resumeWebhook
+      tags: [webhooks]
+      summary: Resume; a disabled subscription is re-verified first (challenge ping). Audited `webhook.admin.resume`.
+      x-lumi-step-up: true
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Active again.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/WebhookRefused'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/webhooks/{id}/disable:
+    post:
+      operationId: disableWebhook
+      tags: [webhooks]
+      summary: Disable (reason `admin`); pending deliveries stay for the retention window. Audited `webhook.admin.disable`.
+      x-lumi-step-up: true
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Disabled.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/webhooks/{id}:
+    delete:
+      operationId: deleteWebhook
+      tags: [webhooks]
+      summary: Delete a subscription with its secrets and deliveries. Audited `webhook.admin.delete` (host only, never the URL).
+      x-lumi-step-up: true
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Deleted.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
 
@@ -3229,6 +3330,11 @@ components:
       schema: {type: string, maxLength: 64, pattern: '^[a-z_]+(\.[a-z_]+)*(\.\*)?$'}
 
   responses:
+    WebhookRefused:
+      description: '`endpoint_unverified` (the challenge ping failed) or `destination_blocked` (no detail, ever).'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
     Unauthorized:
       description: Missing, malformed, unknown, expired or revoked credential.
       headers:
@@ -3757,6 +3863,41 @@ components:
         revoked_at: {type: [string, 'null'], format: date-time}
         links: {type: integer, minimum: 0}
         links_key_mismatch: {type: integer, minimum: 0, description: Active links pinning another key; they stay down until a repin.}
+    Webhook:
+      type: object
+      description: A subscription as the admin sees it (no URL, no secret, no payload, no note id).
+      required: [id, owner_id, host, url_masked, types, filter, scope, ordered, status, sub_seq, rotating, created_at, pending, dead, success_rate_24h]
+      properties:
+        id: {type: string, format: uuid}
+        vault_id: {type: string, format: uuid}
+        owner_id: {type: string, format: uuid}
+        host: {type: string}
+        url_masked: {type: string, description: 'Scheme, host and a masked path (`https://hooks.example.com/abcd…/…?…`).'}
+        types: {type: array, items: {type: string}}
+        filter:
+          type: object
+          properties:
+            prefix: {type: string}
+            kinds: {type: array, items: {type: string}}
+        scope: {enum: [ids]}
+        ordered: {type: boolean}
+        status: {enum: [active, paused, disabled]}
+        disabled_reason: {enum: [failing, owner_lost_access, gone, admin, policy]}
+        sub_seq: {type: integer, minimum: 0}
+        last_success_at: {type: string, format: date-time}
+        failing_since: {type: string, format: date-time}
+        rotating: {type: boolean, description: A previous secret is still inside its overlap.}
+        created_at: {type: string, format: date-time}
+        pending: {type: integer, minimum: 0}
+        dead: {type: integer, minimum: 0}
+        success_rate_24h: {type: [number, 'null'], minimum: 0, maximum: 1}
+    WebhookStats:
+      type: object
+      required: [subscriptions, deliveries, oldest_pending_seconds]
+      properties:
+        subscriptions: {type: object, additionalProperties: {type: integer}, description: 'Count per status.'}
+        deliveries: {type: object, additionalProperties: {type: integer}, description: 'Count per state: pending, ok, dead, dropped.'}
+        oldest_pending_seconds: {type: integer, minimum: 0}
     LinkHealth:
       type: object
       required: [vault_id, peer_url, frames_in, frames_out, last_frame_at, denied, connected]

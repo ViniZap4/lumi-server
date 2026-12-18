@@ -18,6 +18,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/storage/fs"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
@@ -222,8 +223,11 @@ type opsFixture struct {
 	// username is the signed-in user's name (ctx.me)
 	username string
 	sealed   bool
-	app      *fiber.App
-	nowFunc  func() time.Time
+	// views are per-user restricted-folder views attached to requests
+	// (what capguard.ViewHook does in production); nil = unrestricted
+	views   map[uuid.UUID]*folders.View
+	app     *fiber.App
+	nowFunc func() time.Time
 }
 
 func newOpsFixture(t testing.TB) *opsFixture {
@@ -273,6 +277,9 @@ func newOpsFixture(t testing.TB) *opsFixture {
 			name = h
 		}
 		c.Locals("auth.user", &domain.User{ID: uid, Username: name})
+		if v := f.views[uid]; v != nil {
+			c.SetUserContext(folders.WithView(c.UserContext(), v))
+		}
 		return c.Next()
 	})
 	NewHandlers(svc).RegisterOps(app.Group("/api"))

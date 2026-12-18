@@ -1,7 +1,7 @@
 {
   "$schema": "./registry.schema.json",
   "contract": "lumi-ops/1",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "spec": "docs/SPEC-OPS.md",
   "$defs": {
     "date": {
@@ -367,6 +367,7 @@
             "columns",
             "trail",
             "lumi-flow",
+            "carried",
             "type",
             "projects",
             "parent",
@@ -4616,7 +4617,7 @@
     },
     {
       "name": "cycle.plan",
-      "version": 1,
+      "version": 2,
       "summary": "Point up to 500 issues at a cycle (`cycle` link), or with mode remove clear the link of those that point at it. Model 2 only.",
       "summary_pt": "Planejar ciclo",
       "caps": [
@@ -4661,11 +4662,12 @@
           "cycle",
           "issues"
         ]
-      }
+      },
+      "notes": "1.13.0 (v2): mode add into a closed cycle is refused with invalid_args, details.reason cycle_closed (issue.set {cycle} is not refused, so history can still be repaired). remove only clears issues that still point at that cycle."
     },
     {
       "name": "cycle.close",
-      "version": 1,
+      "version": 2,
       "summary": "Close a cycle (status closed) and carry its open issues to the next cycle, or with carry backlog clear their cycle and send those outside the backlog category to the default status; ≤ 500 issues per request, `next` cursor. Never deletes. Model 2 only.",
       "summary_pt": "Encerrar ciclo",
       "caps": [
@@ -4706,7 +4708,91 @@
           "cycle"
         ]
       },
-      "notes": "Waits for human confirmation when an agent runs it (SPEC-PROJECTS-V2 §7)."
+      "notes": "Waits for human confirmation when an agent runs it (SPEC-PROJECTS-V2 §7). 1.13.0 (v2): every issue it moves out (carry next or backlog) also gets the closed cycle's canonical path appended to its `carried` list in the same meta patch (no duplicate, at most 8 entries, the oldest dropped); a changeset revert removes it. `carried` is op-owned: note.meta.set from an agent origin refuses it (403 agent_forbidden)."
+    },
+    {
+      "name": "cycle.summary",
+      "version": 1,
+      "summary": "Every visible cycle of the book in ruler order with its planned and done points for a project's issues (or all issues), the issue counts and the largest points, for the sprint ruler, the cycle picker and the velocity chart. One pass over the rows. Model 2 only.",
+      "summary_pt": "Resumo dos ciclos",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_cycle_summary",
+        "cli": "cycle summary",
+        "ex": "cycle summary"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/$defs/path",
+            "description": "a project note, or \"all\" (the overview: every issue)"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "opaque cursor: the previous page's next"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ]
+      },
+      "notes": "1.13.0 (SPEC-NAVEGACAO-PROJETOS §6.1, SPEC-PROJECTS-V2 §3.3). Result {project, cycles: [{path, title?, aliases?, start?, end?, status, goal? (≤ 200 UTF-16 units), capacity?, planned, done, issues, done_issues, carried_out}], total, max_points, more, next?}. Every visible cycle is listed whether or not the project uses it. planned = Σ est (1 when absent) of rows whose cycle is C or whose carried holds C; done = Σ est of rows linking C in category done, bounded by closed_at ≤ end for a closed cycle with an end. total and max_points are whole-set values on every page; a cursor that no longer decodes is invalid_args, details.reason bad_cursor. The executor plans over the caller's visible notes only (restricted folders), so every number follows the caller's view."
+    },
+    {
+      "name": "cycle.report",
+      "version": 1,
+      "summary": "One cycle in detail for a project's issues (or all issues): planned, done, open and carried-out points, issue counts by category, load against capacity, the burndown series and points by assignee. Model 2 only.",
+      "summary_pt": "Relatório do ciclo",
+      "caps": [
+        "note.read"
+      ],
+      "read": true,
+      "destructive": false,
+      "idempotent": true,
+      "kinds": [],
+      "scope": "multi",
+      "executor": "planner",
+      "aliases": {
+        "mcp": "lumi_cycle_report",
+        "cli": "cycle report",
+        "ex": "cycle report"
+      },
+      "args": {
+        "type": "object",
+        "properties": {
+          "cycle": {
+            "type": "string",
+            "minLength": 1
+          },
+          "project": {
+            "$ref": "#/$defs/path",
+            "description": "a project note, or \"all\" (the overview: every issue)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cycle",
+          "project"
+        ]
+      },
+      "notes": "1.13.0 (SPEC-NAVEGACAO-PROJETOS §6.1). Result {cycle: {path, title?, start?, end?, status, goal?, capacity?}, points: {planned, done, open, carried_out}, issues: {total, done, open, by_category}, load? (planned / capacity, 2 decimals), burndown: [{date, remaining (null after ctx.today), ideal}], step? (7 when the cycle spans more than 92 days; the end is always a point), by_assignee: [{assignee (null = unassigned, last), planned, done}] by planned descending then name}. Undated: burndown []. A missing or hidden cycle is not_found."
     },
     {
       "name": "release.create",

@@ -73,8 +73,37 @@ ON CONFLICT (vault_id, id) DO UPDATE
 		if seq, err = bumpHead(ctx, tx, n.VaultID); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, q, n.ID, n.VaultID, n.Path, n.Title, n.CreatedAt, n.UpdatedAt, seq, epoch)
-		return err
+		// The event log (SPEC-EVENTS §2.1): created or moved, decided by
+		// the row as it was (read only when the book logs).
+		on, err := eventsEnabledTx(ctx, tx, n.VaultID)
+		if err != nil {
+			return err
+		}
+		var oldPath string
+		existed := false
+		if on {
+			err = tx.QueryRow(ctx, `SELECT path FROM notes WHERE vault_id = $1 AND id = $2`, n.VaultID, n.ID).Scan(&oldPath)
+			switch {
+			case err == nil:
+				existed = true
+			case errors.Is(err, pgx.ErrNoRows):
+			default:
+				return err
+			}
+		}
+		if _, err = tx.Exec(ctx, q, n.ID, n.VaultID, n.Path, n.Title, n.CreatedAt, n.UpdatedAt, seq, epoch); err != nil {
+			return err
+		}
+		switch {
+		case !on:
+		case !existed:
+			return logEventTx(ctx, tx, domain.BookEvent{VaultID: n.VaultID, Type: domain.EventNoteCreated, NoteID: n.ID,
+				PathAt: n.Path, Kind: noteKindTx(ctx, tx, n.VaultID, n.ID, n.Path)})
+		case oldPath != n.Path:
+			return logEventTx(ctx, tx, domain.BookEvent{VaultID: n.VaultID, Type: domain.EventNoteMoved, NoteID: n.ID,
+				PathAt: n.Path, OldPathAt: oldPath})
+		}
+		return nil
 	})
 	if err != nil {
 		return 0, fmt.Errorf("note store: upsert: %w", errMap(err))
@@ -100,7 +129,21 @@ func (s *NoteStore) TouchContent(ctx context.Context, vaultID uuid.UUID, id stri
 		if tag.RowsAffected() == 0 {
 			return domain.ErrNotFound
 		}
-		return nil
+		// note.updated, coalesced per note (SPEC-EVENTS §2.1): the first
+		// bump of a window logs now, the rest once at its end
+		// (EventLog.FlushContent).
+		if on, err := eventsEnabledTx(ctx, tx, vaultID); err != nil || !on {
+			return err
+		}
+		if !takeContentSlot(vaultID, id) {
+			return nil
+		}
+		var p string
+		if err := tx.QueryRow(ctx, `SELECT path FROM notes WHERE vault_id = $1 AND id = $2`, vaultID, id).Scan(&p); err != nil {
+			return err
+		}
+		return logEventTx(ctx, tx, domain.BookEvent{VaultID: vaultID, Type: domain.EventNoteUpdated, NoteID: id,
+			PathAt: p, ChangeSeq: seq, Fields: []string{"body"}})
 	})
 	if err != nil {
 		return 0, fmt.Errorf("note store: touch content: %w", errMap(err))
@@ -187,6 +230,9 @@ func (s *NoteStore) deleteWithReason(ctx context.Context, vaultID uuid.UUID, id,
 			`INSERT INTO note_tombstones (vault_id, note_id, seq, crdt_epoch, old_path, reason) VALUES ($1, $2, $3, $4, $5, $6)`,
 			vaultID, id, seq, epoch, path, reason)
 		if err != nil {
+			return err
+		}
+		if err := noteDeletedEventTx(ctx, tx, vaultID, id, path, reason, ""); err != nil {
 			return err
 		}
 		// Changesets and idempotency records hold removed note text:

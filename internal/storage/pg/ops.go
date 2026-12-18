@@ -103,10 +103,15 @@ func (s *OpsStore) InsertChangeset(ctx context.Context, c domain.Changeset) erro
 	if c.RunID != "" {
 		runID = c.RunID
 	}
-	_, err := s.pool.Exec(ctx, `
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
 INSERT INTO changesets (id, user_id, vault_id, origin, note_ids, ops, inverse, reverts, created_at, expires_at, agent_token_id, run_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		c.ID, c.UserID, c.VaultID, c.Origin, c.NoteIDs, []byte(c.Ops), []byte(c.Inverse), reverts, c.CreatedAt, c.ExpiresAt, c.AgentTokenID, runID)
+			c.ID, c.UserID, c.VaultID, c.Origin, c.NoteIDs, []byte(c.Ops), []byte(c.Inverse), reverts, c.CreatedAt, c.ExpiresAt, c.AgentTokenID, runID); err != nil {
+			return err
+		}
+		return changesetEventTx(ctx, tx, c)
+	})
 	if err != nil {
 		return fmt.Errorf("ops store: insert changeset: %w", errMap(err))
 	}
@@ -199,4 +204,43 @@ SELECT DISTINCT n FROM changesets, unnest(note_ids) AS n
 		out = append(out, id)
 	}
 	return out, rows.Err()
+}
+
+// changesetEventTx logs changeset.applied (or .reverted for a revert's
+// changeset) with the op names and note ids, plus each note's path for
+// the delivery filter (SPEC-EVENTS §2.3, §9): the current row, else the
+// last tombstone's path; a note with neither is never delivered.
+func changesetEventTx(ctx context.Context, tx pgx.Tx, c domain.Changeset) error {
+	if on, err := eventsEnabledTx(ctx, tx, c.VaultID); err != nil || !on {
+		return err
+	}
+	var calls []struct {
+		Op string `json:"op"`
+	}
+	_ = json.Unmarshal(c.Ops, &calls)
+	seen := map[string]bool{}
+	var names []string
+	for _, o := range calls {
+		if o.Op != "" && !seen[o.Op] {
+			seen[o.Op] = true
+			names = append(names, o.Op)
+		}
+	}
+	paths := make([]string, len(c.NoteIDs))
+	for i, id := range c.NoteIDs {
+		err := tx.QueryRow(ctx, `
+SELECT COALESCE((SELECT path FROM notes WHERE vault_id = $1 AND id = $2),
+                (SELECT old_path FROM note_tombstones WHERE vault_id = $1 AND note_id = $2 ORDER BY seq DESC LIMIT 1), '')`,
+			c.VaultID, id).Scan(&paths[i])
+		if err != nil {
+			return err
+		}
+	}
+	typ := domain.EventChangesetApplied
+	if c.Reverts != "" {
+		typ = domain.EventChangesetReverted
+	}
+	user := c.UserID
+	return logEventTx(ctx, tx, domain.BookEvent{VaultID: c.VaultID, Type: typ, ChangesetID: c.ID, ActorID: &user,
+		Origin: c.Origin, Ops: names, NoteIDs: append([]string(nil), c.NoteIDs...), NotePaths: paths})
 }

@@ -33,8 +33,15 @@ ON CONFLICT (vault_id, path) DO UPDATE
 		if seq, err = bumpHead(ctx, tx, vaultID); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, q, vaultID, ch.Path, ch.Op, ch.SHA256, ch.Size, seq)
-		return err
+		if _, err = tx.Exec(ctx, q, vaultID, ch.Path, ch.Op, ch.SHA256, ch.Size, seq); err != nil {
+			return err
+		}
+		ev := domain.BookEvent{VaultID: vaultID, Type: domain.EventFileDeleted, PathAt: ch.Path}
+		if ch.Op == domain.FileOpPut {
+			size := ch.Size
+			ev.Type, ev.Size = domain.EventFilePut, &size
+		}
+		return logEventTx(ctx, tx, ev)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("note store: record file: %w", errMap(err))

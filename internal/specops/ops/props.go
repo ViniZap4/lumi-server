@@ -63,7 +63,7 @@ type PropCtx struct {
 
 // hiddenKeys never show as property rows: identity, op-owned and structural keys.
 var hiddenKeys = map[string]bool{
-	"id": true, "title": true, "lumi": true, "key": true, "rank": true, "trail": true, "closed_at": true,
+	"id": true, "title": true, "lumi": true, "key": true, "rank": true, "trail": true, "carried": true, "closed_at": true,
 	"released_at": true, "released_key": true, "created_at": true, "updated_at": true, "scope": true, "filter": true,
 	"rules": true, "legacy": true, "legacy_key": true, "legacy_workflow": true, "kanban-plugin": true, "columns": true,
 	"workflow": true, "cadence": true, "lumi-wip": true, "lumi-view": true, "lumi-flow": true,

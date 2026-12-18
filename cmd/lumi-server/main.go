@@ -65,6 +65,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/storage/pg"
 	"github.com/ViniZap4/lumi-server/internal/users"
 	"github.com/ViniZap4/lumi-server/internal/vaults"
+	"github.com/ViniZap4/lumi-server/internal/webhooks"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 
 	"github.com/google/uuid"
@@ -1055,6 +1056,13 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	folderW.handlers.ManagerNotice = managerNotice(broker, orgsSvc.NoticeBookAdmins)
 	agentSvc.SetNoteFilter(folderW.noteFilter)
 
+	// Durable book events and outbound webhooks (docs/SPEC-EVENTS.md).
+	webhooksSvc, err := wireWebhooks(ctx, zlog, pool, secretBox, fedResolver, folderSvc, auditStore, broker,
+		orgsSvc.NoticeBookAdmins, accessResolver)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("webhooks: %w", err)
+	}
+
 	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps, secretBox,
 		exchangeListener{broker: broker, ws: wsHandler})
 	if err != nil {
@@ -1106,6 +1114,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			federation.NewHandlers(federationSvc, fedResolver).RegisterAuthed,
 			wsHandler.RegisterTicket,
 			folderW.handlers.Register,
+			webhooks.NewHandlers(webhooksSvc, fedResolver, stepUps).Register,
 		},
 	)
 
@@ -1119,6 +1128,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		folders:     folderStore,
 		folderRules: folderW.handlers,
 		trust:       trustAdmin{Service: federationSvc, orgs: orgsSvc},
+		webhooks:    webhooksSvc,
 	}
 	if testAdminLive != nil {
 		testAdminLive(live)

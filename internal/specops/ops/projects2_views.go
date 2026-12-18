@@ -855,6 +855,11 @@ func planCyclePlan(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any, 
 	if err != nil {
 		return nil, nil, err
 	}
+	if a.Mode != "remove" && cycleState(cn) == "closed" {
+		// 1.13.0: planning into a closed cycle is refused (issue.set {cycle} stays open for history repair)
+		return nil, nil, &OpError{Code: ErrInvalidArgs, Message: cn.path + " is closed",
+			Details: map[string]any{"reason": ReasonCycleClosed}}
+	}
 	var steps []rawStep
 	seen := map[string]bool{}
 	for _, ia := range a.Issues {
@@ -949,6 +954,7 @@ func planCycleClose(in *MultiIn, raw json.RawMessage, ctx *Ctx) ([]rawStep, any,
 		}
 		r := b.byPath[p]
 		ip := newPatch(r.meta)
+		b.appendCarried(ip, r, cn.path) // 1.13.0: the plan of the closed cycle stays readable (§3.3)
 		if carry == "next" {
 			b.putRef(ip, "cycle", p, "cycle", nextPath)
 		} else {

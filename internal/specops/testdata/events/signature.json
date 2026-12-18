@@ -1,0 +1,381 @@
+{
+  "$schema": "./signature.schema.json",
+  "source": "docs/SPEC-EVENTS.md §4 (Standard Webhooks: webhook-id, webhook-timestamp, webhook-signature; HMAC-SHA256 over id.timestamp.body; whsec_ secrets = base64 key bytes; replay window ±300 s inclusive; dedupe by webhook-id after the signature passes)",
+  "tolerance_seconds": 300,
+  "sign": [
+    {
+      "name": "standard-webhooks-interop",
+      "note": "the published Standard Webhooks example: any conforming receiver library verifies lumi",
+      "secrets": [
+        "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+      ],
+      "id": "msg_p5jXN8AQM9LWM0D4loKWxJek",
+      "timestamp": 1614265330,
+      "body": "{\"test\": 2432232314}",
+      "expect": "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
+    },
+    {
+      "name": "lumi-envelope-canonical-json",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": 1797541445,
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "expect": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk="
+    },
+    {
+      "name": "utf8-body-is-signed-as-bytes",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4B",
+      "timestamp": 1797541445,
+      "body": "{\"data\":{\"fields\":[\"title\"],\"note_id\":\"diário-2026-12-17\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4B\",\"type\":\"note.updated\",\"version\":1}",
+      "expect": "v1,Xys01zowWPlxzP2UGMHayTxxeV1UMNiWlx5dDrsigbg="
+    },
+    {
+      "name": "rotation-overlap-carries-both-newest-first",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+        "whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": 1797541445,
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "expect": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk= v1,YuCRfWgR7X4yOzGQEwiDfyUXB9FAwgmQwEYoy8ibMD8="
+    },
+    {
+      "name": "retry-keeps-the-id-with-a-fresh-timestamp",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": 1797541475,
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "expect": "v1,5Z6LdJqP8kwEa/xJo0U1TXBheQ5MXO0ieNGskt9eLaA="
+    }
+  ],
+  "verify": [
+    {
+      "name": "valid",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "ok"
+    },
+    {
+      "name": "wrong-secret",
+      "secrets": [
+        "whsec_paWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaU="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "body-altered",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1843,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "id-altered",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4B",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "timestamp-altered-inside-the-window",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541446",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541446,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "past-299s-accepted",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541744,
+      "expect": "ok"
+    },
+    {
+      "name": "past-300s-accepted",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541745,
+      "expect": "ok"
+    },
+    {
+      "name": "past-301s-refused",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541746,
+      "expect": "out_of_window"
+    },
+    {
+      "name": "future-299s-accepted",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541146,
+      "expect": "ok"
+    },
+    {
+      "name": "future-301s-refused",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541144,
+      "expect": "out_of_window"
+    },
+    {
+      "name": "captured-delivery-replayed-6-minutes-later",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541805,
+      "expect": "out_of_window"
+    },
+    {
+      "name": "replay-with-a-forged-fresh-timestamp",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541805",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541805,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "rotation-receiver-still-on-the-old-secret",
+      "secrets": [
+        "whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk= v1,YuCRfWgR7X4yOzGQEwiDfyUXB9FAwgmQwEYoy8ibMD8=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "ok"
+    },
+    {
+      "name": "rotation-receiver-already-on-the-new-secret",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk= v1,YuCRfWgR7X4yOzGQEwiDfyUXB9FAwgmQwEYoy8ibMD8=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "ok"
+    },
+    {
+      "name": "rotation-receiver-holding-both",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+        "whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk= v1,YuCRfWgR7X4yOzGQEwiDfyUXB9FAwgmQwEYoy8ibMD8=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "ok"
+    },
+    {
+      "name": "rotation-neither-secret",
+      "secrets": [
+        "whsec_paWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaU="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk= v1,YuCRfWgR7X4yOzGQEwiDfyUXB9FAwgmQwEYoy8ibMD8=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "after-the-overlap-the-old-secret-fails",
+      "secrets": [
+        "whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "only-the-old-signature-matches-among-several",
+      "secrets": [
+        "whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= v1,YuCRfWgR7X4yOzGQEwiDfyUXB9FAwgmQwEYoy8ibMD8=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "ok"
+    },
+    {
+      "name": "other-versions-are-ignored",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v2,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "v1a-is-not-v1",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1a,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "bad_signature"
+    },
+    {
+      "name": "timestamp-not-a-number",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445.0",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "malformed"
+    },
+    {
+      "name": "empty-signature",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "malformed"
+    },
+    {
+      "name": "missing-id",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "expect": "malformed"
+    },
+    {
+      "name": "duplicate-id-after-a-valid-signature",
+      "secrets": [
+        "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "seen": [
+        "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A"
+      ],
+      "note": "dedupe by webhook-id runs only after the signature and window pass",
+      "expect": "duplicate"
+    },
+    {
+      "name": "duplicate-check-never-hides-a-bad-signature",
+      "secrets": [
+        "whsec_paWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaU="
+      ],
+      "id": "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A",
+      "timestamp": "1797541445",
+      "signature": "v1,E1o3BKP0RgFAhc1X5DCYAq6nVPOLUb0EE7pt3l3N/Fk=",
+      "body": "{\"actor\":\"3f9a0c2e-1b4d-4e8a-9c7f-2d6b5e1a0f33\",\"book\":\"7c1e5d2a-8f3b-4c6e-a1d9-0b2c4e6f8a10\",\"data\":{\"fields\":[\"status\",\"closed_at\",\"trail\"],\"key\":\"LUMI-41\",\"kind\":\"issue\",\"note_id\":\"lumi-41\"},\"id\":\"evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A\",\"occurred_at\":\"2026-12-17T21:04:05Z\",\"origin\":\"user\",\"sub_seq\":1842,\"type\":\"issue.changed\",\"version\":1}",
+      "now": 1797541445,
+      "seen": [
+        "evt_01JF8X3K2M9Q7R4T6V8W0Y2Z4A"
+      ],
+      "expect": "bad_signature"
+    },
+    {
+      "name": "standard-webhooks-interop",
+      "secrets": [
+        "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+      ],
+      "id": "msg_p5jXN8AQM9LWM0D4loKWxJek",
+      "timestamp": "1614265330",
+      "signature": "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=",
+      "body": "{\"test\": 2432232314}",
+      "now": 1614265330,
+      "expect": "ok"
+    }
+  ]
+}

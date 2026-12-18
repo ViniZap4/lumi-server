@@ -17,12 +17,12 @@ import (
 // refKeyKind maps each reference key to the `lumi:` kind it points at.
 var refKeyKind = map[string]string{
 	"projects": "project", "parent": "issue", "cycle": "cycle", "release": "release",
-	"epic": "epic", "milestone": "milestone",
+	"carried": "cycle", "epic": "epic", "milestone": "milestone",
 }
 
 // refKeys is the order reference keys are visited in (results, skipped
 // lists): the model-2 keys, then v1's.
-var refKeys = []string{"projects", "parent", "cycle", "release", "epic", "milestone"}
+var refKeys = []string{"projects", "parent", "cycle", "release", "carried", "epic", "milestone"}
 
 // refPath is the canonical written form of a reference to target: its
 // full book-relative path (.md kept). The YAML writer quotes it.
@@ -447,7 +447,7 @@ func planRefConvert(in *MultiIn, scope, note string, dryRun bool, ctx *Ctx) ([]r
 	}
 	keys := refKeys
 	if ctx.model2() {
-		keys = refKeys[:4] // epic and milestone are v1's (model 1) keys
+		keys = refKeys[:5] // epic and milestone are v1's (model 1) keys
 	}
 	var steps []rawStep
 	converted, changed := 0, 0

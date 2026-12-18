@@ -174,6 +174,11 @@ func (s *UserStore) Delete(ctx context.Context, id uuid.UUID, forceDeleteOwnedVa
 			}
 		}
 
+		// actor.erased goes to every logging book the user acted in, before
+		// the row goes and book_events.actor_id turns NULL (SPEC-EVENTS §10).
+		if err := actorErasedTx(ctx, tx, id); err != nil {
+			return fmt.Errorf("user store: delete: actor.erased: %w", err)
+		}
 		if err := anonymiseUserAuditTx(ctx, tx, id); err != nil {
 			return fmt.Errorf("user store: delete: anonymise audit: %w", err)
 		}

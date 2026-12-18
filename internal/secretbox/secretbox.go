@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -48,6 +49,7 @@ func (a AAD) bytes() []byte {
 type key struct {
 	id   []byte
 	aead cipher.AEAD
+	raw  []byte
 }
 
 // Box holds the current key and, during rotation, the previous one. A
@@ -87,7 +89,7 @@ func newKey(raw []byte) (*key, error) {
 		return nil, err
 	}
 	sum := sha256.Sum256(raw)
-	return &key{id: append([]byte(nil), sum[:8]...), aead: aead}, nil
+	return &key{id: append([]byte(nil), sum[:8]...), aead: aead, raw: append([]byte(nil), raw...)}, nil
 }
 
 // FromEnv reads LUMI_SECRET_KEY (base64 of 32 bytes) or
@@ -184,4 +186,16 @@ func (b *Box) KeyID() []byte {
 		return nil
 	}
 	return append([]byte(nil), b.cur.id...)
+}
+
+// Derive is a 32-byte subkey of the current key for one purpose
+// (HMAC-SHA256(key, "lumi-derive-v1|" + label)), such as the webhook
+// file_ref key; nil without a key. A key rotation changes it.
+func (b *Box) Derive(label string) []byte {
+	if !b.Enabled() {
+		return nil
+	}
+	m := hmac.New(sha256.New, b.cur.raw)
+	m.Write([]byte("lumi-derive-v1|" + label))
+	return m.Sum(nil)
 }

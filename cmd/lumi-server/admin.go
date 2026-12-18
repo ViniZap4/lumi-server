@@ -86,6 +86,7 @@ type adminLive struct {
 	folders     admin.AdminFolders
 	folderRules admin.FolderRuleAdmin
 	trust       admin.TrustAdmin
+	webhooks    admin.WebhooksAdmin
 }
 
 // trustAdmin is the admin API's org-trust surface: the federation
@@ -179,6 +180,7 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		Folders:        live.folders,
 		FolderRules:    live.folderRules,
 		Trust:          live.trust,
+		Webhooks:       live.webhooks,
 	}
 	app := api.App()
 

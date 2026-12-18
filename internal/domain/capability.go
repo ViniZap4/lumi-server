@@ -41,6 +41,12 @@ const (
 	// (§5.4). Both are held only through "*" among the seed roles.
 	CapFolderManage Capability = "folder.manage"
 	CapBookKind     Capability = "book.kind"
+
+	// CapWebhookManage creates, changes, rotates, tests and redrives a
+	// book's outbound webhooks (docs/SPEC-EVENTS.md §6.1). Held through
+	// "*" among the seed roles (Admin), assignable to custom roles, and in
+	// the agent hard floor (§6.3): a webhook is a standing channel.
+	CapWebhookManage Capability = "webhook.manage"
 )
 
 // CapabilitySet is the capability list granted to a role. Values may include

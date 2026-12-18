@@ -78,6 +78,9 @@ type HTTP struct {
 	// Trust adds the federation v2 trusted-servers routes (E6; nil: not
 	// mounted).
 	Trust TrustAdmin
+	// Webhooks adds the webhook routes (docs/SPEC-EVENTS.md §11; nil: not
+	// mounted).
+	Webhooks WebhooksAdmin
 }
 
 type ctxKey int
@@ -162,6 +165,7 @@ func (h *HTTP) App() *fiber.App {
 	h.registerProviders(v1)
 	h.registerFolders(v1)
 	h.registerTrust(v1)
+	h.registerWebhooks(v1)
 	// Unknown /admin/v1 paths answer 404 only after authentication, so
 	// the route table is not discoverable without a token.
 	v1.Use(func(c *fiber.Ctx) error { return errorJSON(c, fiber.StatusNotFound, "not_found", "") })

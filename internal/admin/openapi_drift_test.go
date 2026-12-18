@@ -15,6 +15,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/openapi"
 	"github.com/ViniZap4/lumi-server/internal/orgs"
 	"github.com/ViniZap4/lumi-server/internal/sso"
+	"github.com/ViniZap4/lumi-server/internal/webhooks"
 )
 
 // The OpenAPI description of the admin API and of the public organization
@@ -57,6 +58,7 @@ func fullAdminApp() *fiber.App {
 		Folders:     noFolders{},
 		FolderRules: &fakeFolderRules{},
 		Trust:       newFakeTrust(),
+		Webhooks:    &webhooks.Service{},
 	}
 	return h.App()
 }
