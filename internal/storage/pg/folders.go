@@ -78,7 +78,12 @@ func (s *FolderStore) SaveRule(ctx context.Context, w folders.RuleWrite) (uuid.U
 	var rekeyed []folders.Rekeyed
 	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
 		rekeyed = nil
-		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, w.Actor.String()); err != nil {
+		// An admin token acts without a user: no actor, no created_by.
+		var actor *uuid.UUID
+		if w.Actor != uuid.Nil {
+			actor = &w.Actor
+		}
+		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, actorSetting(w.Actor)); err != nil {
 			return err
 		}
 		fold := folders.Fold(w.Prefix)
@@ -87,7 +92,7 @@ func (s *FolderStore) SaveRule(ctx context.Context, w folders.RuleWrite) (uuid.U
 INSERT INTO folder_rules (vault_id, prefix, prefix_fold, created_by)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (vault_id, prefix_fold) DO NOTHING
-RETURNING id`, w.VaultID, w.Prefix, fold, w.Actor).Scan(&id)
+RETURNING id`, w.VaultID, w.Prefix, fold, actor).Scan(&id)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return folders.ErrRuleExists
 			}
@@ -95,6 +100,15 @@ RETURNING id`, w.VaultID, w.Prefix, fold, w.Actor).Scan(&id)
 				return err
 			}
 		} else {
+			if w.Rebuild != nil {
+				current, err := lockedACLTx(ctx, tx, w.VaultID, id)
+				if err != nil {
+					return err
+				}
+				if w.ACL, err = w.Rebuild(ctx, current); err != nil {
+					return err
+				}
+			}
 			tag, err := tx.Exec(ctx, `UPDATE folder_rules SET prefix = $3, prefix_fold = $4 WHERE id = $1 AND vault_id = $2`,
 				id, w.VaultID, w.Prefix, fold)
 			if err != nil {
@@ -131,7 +145,8 @@ ON CONFLICT DO NOTHING`, id, a.SubjectKind, a.SubjectID, ref, a.Level.String());
 		return insertAudit(ctx, tx, w.Audit)
 	})
 	if err != nil {
-		if errors.Is(err, folders.ErrRuleExists) || errors.Is(err, domain.ErrNotFound) {
+		var coded *domain.CodedError
+		if errors.Is(err, folders.ErrRuleExists) || errors.Is(err, domain.ErrNotFound) || errors.As(err, &coded) {
 			return uuid.Nil, nil, err
 		}
 		return uuid.Nil, nil, fmt.Errorf("folder store: save rule: %w", errMap(err))
@@ -142,7 +157,7 @@ ON CONFLICT DO NOTHING`, id, a.SubjectKind, a.SubjectID, ref, a.Level.String());
 // DeleteRule removes a rule (its ACL cascades) with its audit row.
 func (s *FolderStore) DeleteRule(ctx context.Context, vaultID, ruleID uuid.UUID, actor uuid.UUID, audit domain.AuditEntry) error {
 	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, actor.String()); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, actorSetting(actor)); err != nil {
 			return err
 		}
 		tag, err := tx.Exec(ctx, `DELETE FROM folder_rules WHERE id = $1 AND vault_id = $2`, ruleID, vaultID)
@@ -162,6 +177,47 @@ func (s *FolderStore) DeleteRule(ctx context.Context, vaultID, ruleID uuid.UUID,
 		return fmt.Errorf("folder store: delete rule: %w", errMap(err))
 	}
 	return nil
+}
+
+// lockedACLTx locks a rule's row and reads its allow-list in tx.
+func lockedACLTx(ctx context.Context, tx pgx.Tx, vaultID, ruleID uuid.UUID) ([]folders.ACL, error) {
+	var one int
+	err := tx.QueryRow(ctx, `SELECT 1 FROM folder_rules WHERE id = $1 AND vault_id = $2 FOR UPDATE`, ruleID, vaultID).Scan(&one)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `SELECT subject_kind, subject_id, COALESCE(subject_ref, ''), level FROM folder_acl WHERE rule_id = $1`, ruleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []folders.ACL
+	for rows.Next() {
+		var a folders.ACL
+		var level string
+		if err := rows.Scan(&a.SubjectKind, &a.SubjectID, &a.SubjectRef, &level); err != nil {
+			return nil, err
+		}
+		l, ok := folders.ParseLevel(level)
+		if !ok {
+			continue
+		}
+		a.Level = l
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// actorSetting is lumi.actor_id for a rule write: empty (no actor) for an
+// admin token, which lumi_actor() reads as NULL.
+func actorSetting(actor uuid.UUID) string {
+	if actor == uuid.Nil {
+		return ""
+	}
+	return actor.String()
 }
 
 // ActiveUsers filters user ids to those that exist and are not disabled

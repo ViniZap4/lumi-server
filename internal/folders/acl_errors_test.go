@@ -23,7 +23,7 @@ func (failingAccess) Healthy() bool                                         { re
 // (LUMI-346, found by the OpenAPI contract).
 func TestParseACL_InfraFailureIsNotARefusal(t *testing.T) {
 	h := &Handlers{svc: NewService(nil, failingAccess{})}
-	rows := []aclDTO{{SubjectKind: SubjectUser, SubjectID: uuid.NewString(), Level: "write"}}
+	rows := []ACLRow{{SubjectKind: SubjectUser, SubjectID: uuid.NewString(), Level: "write"}}
 	_, code, err := h.parseACL(context.Background(), uuid.New(), rows)
 	if err == nil {
 		t.Fatalf("want an internal error, got code %q", code)

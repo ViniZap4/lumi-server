@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
+	"github.com/ViniZap4/lumi-server/internal/access"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
 )
@@ -39,6 +40,13 @@ type RuleWrite struct {
 	// Rekey re-keys the notes under the prefix in the same transaction
 	// (a new rule, or one moved over other notes, §8.7).
 	Rekey bool
+	// Rebuild, on a replace, runs inside the transaction after the rule
+	// row is locked (SELECT … FOR UPDATE): it gets the rule's current
+	// allow-list and returns the one to store, or an error that aborts
+	// the write. Concurrent writers of one rule serialise on the lock and
+	// each sees the list the previous one committed (admin managers,
+	// §8.2).
+	Rebuild func(ctx context.Context, current []ACL) ([]ACL, error)
 }
 
 // RuleMove is a rule's new prefix (folder rename).
@@ -110,6 +118,12 @@ type Handlers struct {
 	// remote rows (no org trust wired).
 	// It returns the canonical ref to store.
 	RemoteCheck func(ctx context.Context, kind, ref string) (string, error)
+	// MirrorCheck reports a one-way mirror book (no rule writes from the
+	// admin API; the public routes are already gated by capabilities).
+	MirrorCheck func(ctx context.Context, vaultID uuid.UUID) bool
+	// ManagerNotice tells the allow-list and the book Admins that an
+	// admin added a manager (§8.2). nil sends nothing.
+	ManagerNotice ManagerNotifier
 }
 
 func (h *Handlers) internal(c *fiber.Ctx, where string, err error) error {
@@ -187,7 +201,7 @@ func (h *Handlers) rename(c *fiber.Ctx) error {
 	return c.JSON(res)
 }
 
-type aclDTO struct {
+type ACLRow struct {
 	SubjectKind string `json:"subject_kind"`
 	SubjectID   string `json:"subject_id,omitempty"`
 	SubjectRef  string `json:"subject_ref,omitempty"`
@@ -199,7 +213,7 @@ type ruleDTO struct {
 	Prefix    string   `json:"prefix"`
 	Level     string   `json:"level"` // the caller's folder level
 	CreatedAt string   `json:"created_at"`
-	ACL       []aclDTO `json:"acl,omitempty"`
+	ACL       []ACLRow `json:"acl,omitempty"`
 }
 
 func notFound(c *fiber.Ctx) error {
@@ -231,9 +245,9 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 		}
 		d := ruleDTO{ID: r.ID.String(), Prefix: r.Prefix, Level: l.String(), CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339)}
 		if manage {
-			d.ACL = make([]aclDTO, 0, len(r.ACL))
+			d.ACL = make([]ACLRow, 0, len(r.ACL))
 			for _, a := range r.ACL {
-				row := aclDTO{SubjectKind: a.SubjectKind, SubjectRef: a.SubjectRef, Level: a.Level.String()}
+				row := ACLRow{SubjectKind: a.SubjectKind, SubjectRef: a.SubjectRef, Level: a.Level.String()}
 				if a.SubjectID != nil {
 					row.SubjectID = a.SubjectID.String()
 				}
@@ -248,7 +262,7 @@ func (h *Handlers) list(c *fiber.Ctx) error {
 type putReq struct {
 	ID     string   `json:"id,omitempty"`
 	Prefix string   `json:"prefix"`
-	ACL    []aclDTO `json:"acl"`
+	ACL    []ACLRow `json:"acl"`
 }
 
 // gate runs the write preconditions: session, folder.manage (which
@@ -362,7 +376,7 @@ func (h *Handlers) put(c *fiber.Ctx) error {
 
 // parseACL validates the allow-list and the anti lock-out (§8.2). A
 // refusal is a wire code; err is an internal failure (500).
-func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDTO) ([]ACL, string, error) {
+func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []ACLRow) ([]ACL, string, error) {
 	if len(rows) == 0 || len(rows) > MaxACLRows {
 		return nil, "invalid_acl", nil
 	}
@@ -371,7 +385,6 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 		return nil, "", err
 	}
 	var out []ACL
-	writers := map[uuid.UUID]bool{}
 	for _, r := range rows {
 		l, ok := ParseLevel(r.Level)
 		if !ok {
@@ -385,28 +398,12 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 				return nil, "invalid_acl", nil
 			}
 			a.SubjectID = &id
-			if r.SubjectKind == SubjectGroup {
-				if snap == nil || !snap.Exists || snap.Groups[id] == nil {
-					return nil, "group_not_found", nil
-				}
-				if l == Write {
-					for u := range snap.UsersInSubtree(id) {
-						writers[u] = true
-					}
-				}
-			} else if l == Write {
-				writers[id] = true
+			if r.SubjectKind == SubjectGroup && (snap == nil || !snap.Exists || snap.Groups[id] == nil) {
+				return nil, "group_not_found", nil
 			}
 		case SubjectOrg:
 			if snap == nil || !snap.Exists {
 				return nil, "org_required", nil
-			}
-			if l == Write {
-				for u := range snap.OrgRoles {
-					if snap.ReceivesOrgGrants(u) {
-						writers[u] = true
-					}
-				}
 			}
 		case SubjectRemoteUser, SubjectRemoteGroup:
 			// A remote subject needs a live org trust in its server
@@ -433,11 +430,7 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 		}
 		out = append(out, a)
 	}
-	ids := make([]uuid.UUID, 0, len(writers))
-	for u := range writers {
-		ids = append(ids, u)
-	}
-	active, err := h.store.ActiveUsers(ctx, ids)
+	active, err := h.activeUsers(ctx, snap, out, Write)
 	if err != nil {
 		return nil, "", err
 	}
@@ -445,6 +438,43 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []aclDT
 		return nil, "rule_lockout", nil
 	}
 	return out, "", nil
+}
+
+// activeUsers resolves an allow-list's local subjects at level min or
+// above to the active users they name (the anti lock-out of §8.2 at
+// Write). Remote subjects are not local users and never count.
+func (h *Handlers) activeUsers(ctx context.Context, snap *access.Snapshot, acl []ACL, min Level) (map[uuid.UUID]bool, error) {
+	users := map[uuid.UUID]bool{}
+	for _, a := range acl {
+		if a.Level < min {
+			continue
+		}
+		switch a.SubjectKind {
+		case SubjectUser:
+			if a.SubjectID != nil {
+				users[*a.SubjectID] = true
+			}
+		case SubjectGroup:
+			if a.SubjectID != nil && snap != nil && snap.Exists {
+				for u := range snap.UsersInSubtree(*a.SubjectID) {
+					users[u] = true
+				}
+			}
+		case SubjectOrg:
+			if snap != nil && snap.Exists {
+				for u := range snap.OrgRoles {
+					if snap.ReceivesOrgGrants(u) {
+						users[u] = true
+					}
+				}
+			}
+		}
+	}
+	ids := make([]uuid.UUID, 0, len(users))
+	for u := range users {
+		ids = append(ids, u)
+	}
+	return h.store.ActiveUsers(ctx, ids)
 }
 
 // delete — DELETE /api/vaults/:vault/folders/:id. A rule the caller

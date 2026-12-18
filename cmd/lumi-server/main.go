@@ -565,6 +565,10 @@ func runServer() int {
 // shutdownFn closes whatever buildApp constructed.
 type shutdownFn func(context.Context) error
 
+// testAdminLive, when set by a test, receives the live admin dependencies
+// buildApp wires (the admin listener is off in tests).
+var testAdminLive func(adminLive)
+
 func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, fsMgr *fs.Manager) (*fiber.App, func(), shutdownFn, error) {
 	// Stores.
 	userStore := pg.NewUserStore(pool)
@@ -1048,6 +1052,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	})
 
 	folderW := wireFolders(folderSvc, folderStore, accessResolver, fedResolver, notesSvc, wsHandler, broker, zlog, filesSvc, federationSvc)
+	folderW.handlers.ManagerNotice = managerNotice(broker, orgsSvc.NoticeBookAdmins)
 	agentSvc.SetNoteFilter(folderW.noteFilter)
 
 	ssoW, err := registerSSO(cfg, zlog, pool, authSvc, auditStore, userStore, broker, stepUps, secretBox,
@@ -1105,15 +1110,20 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	)
 
 	// ---- admin listener (docs/ADMIN.md; off unless LUMI_ADMIN_ADDR) ----
-	adminShutdown, err := startAdmin(ctx, cfg, zlog, pool, adminLive{
+	live := adminLive{
 		auth: authSvc, users: usersSvc, vaults: vaultsSvc, federation: federationSvc,
 		links: relayLinks, broker: broker, hub: wsHub,
-		enterprise: &admin.Enterprise{Orgs: orgsSvc, Groups: groupsSvc, Store: entStore},
-		providers:  ssoW.svc,
-		mfa:        mfaSvc,
-		folders:    folderStore,
-		trust:      trustAdmin{Service: federationSvc, orgs: orgsSvc},
-	})
+		enterprise:  &admin.Enterprise{Orgs: orgsSvc, Groups: groupsSvc, Store: entStore},
+		providers:   ssoW.svc,
+		mfa:         mfaSvc,
+		folders:     folderStore,
+		folderRules: folderW.handlers,
+		trust:       trustAdmin{Service: federationSvc, orgs: orgsSvc},
+	}
+	if testAdminLive != nil {
+		testAdminLive(live)
+	}
+	adminShutdown, err := startAdmin(ctx, cfg, zlog, pool, live)
 	if err != nil {
 		return nil, nil, nil, err
 	}

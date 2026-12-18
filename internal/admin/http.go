@@ -71,6 +71,10 @@ type HTTP struct {
 	// Folders adds GET /vaults/:id/folders (restricted folders, E5; nil:
 	// not mounted).
 	Folders AdminFolders
+	// FolderRules adds the rule writes PUT/DELETE /vaults/:id/folders and
+	// POST …/folders/:rule/managers (E5 follow-up, LUMI-351; nil: not
+	// mounted). Needs Folders.
+	FolderRules FolderRuleAdmin
 	// Trust adds the federation v2 trusted-servers routes (E6; nil: not
 	// mounted).
 	Trust TrustAdmin

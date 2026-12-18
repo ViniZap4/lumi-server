@@ -50,12 +50,13 @@ func (noFolders) CountUnder(context.Context, uuid.UUID, []*folders.Rule) ([]int,
 // server does with an organization, SSO, retention and folders wired.
 func fullAdminApp() *fiber.App {
 	h := &HTTP{
-		Service:    &Service{},
-		Enterprise: &Enterprise{},
-		Providers:  &sso.Service{},
-		Retention:  &Retention{},
-		Folders:    noFolders{},
-		Trust:      newFakeTrust(),
+		Service:     &Service{},
+		Enterprise:  &Enterprise{},
+		Providers:   &sso.Service{},
+		Retention:   &Retention{},
+		Folders:     noFolders{},
+		FolderRules: &fakeFolderRules{},
+		Trust:       newFakeTrust(),
 	}
 	return h.App()
 }

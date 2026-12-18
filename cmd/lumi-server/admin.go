@@ -73,18 +73,19 @@ func loadAdminConfig(c config) (adminConfig, error) {
 // adminLive is what the running server hands the admin API: the same
 // services the public API uses, so admin actions take effect at once.
 type adminLive struct {
-	auth       *auth.Service
-	users      *users.Service
-	vaults     *vaults.Service
-	federation *federation.Service
-	links      *federation.Links
-	broker     *feed.Broker
-	hub        *wsync.Hub
-	enterprise *admin.Enterprise
-	providers  *sso.Service
-	mfa        *mfa.Service
-	folders    admin.AdminFolders
-	trust      admin.TrustAdmin
+	auth        *auth.Service
+	users       *users.Service
+	vaults      *vaults.Service
+	federation  *federation.Service
+	links       *federation.Links
+	broker      *feed.Broker
+	hub         *wsync.Hub
+	enterprise  *admin.Enterprise
+	providers   *sso.Service
+	mfa         *mfa.Service
+	folders     admin.AdminFolders
+	folderRules admin.FolderRuleAdmin
+	trust       admin.TrustAdmin
 }
 
 // trustAdmin is the admin API's org-trust surface: the federation
@@ -176,6 +177,7 @@ func startAdmin(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxp
 		Providers:      live.providers,
 		Retention:      retentionAdmin(cfg, pool),
 		Folders:        live.folders,
+		FolderRules:    live.folderRules,
 		Trust:          live.trust,
 	}
 	app := api.App()

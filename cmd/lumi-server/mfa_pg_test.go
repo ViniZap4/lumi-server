@@ -411,6 +411,14 @@ func TestMFA_StepUpAsksFactorWhenEnrolled(t *testing.T) {
 // second factors wired like startAdmin.
 func (e *entEnv) adminWithMFA() (*fiber.App, string) {
 	e.t.Helper()
+	h, secret := e.adminHTTPWithMFA()
+	return h.App(), secret
+}
+
+// adminHTTPWithMFA is adminWithMFA before App(), for tests that mount
+// more route groups.
+func (e *entEnv) adminHTTPWithMFA() (*admin.HTTP, string) {
+	e.t.Helper()
 	cfg := config{publicBaseURL: "https://e1.test"}
 	svc, err := buildCLIAdmin(e.ctx, cfg, zerolog.Nop(), e.pool, e.fsMgr)
 	if err != nil {
@@ -434,8 +442,7 @@ func (e *entEnv) adminWithMFA() (*fiber.App, string) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	h := &admin.HTTP{Service: svc, StartedAt: time.Now()}
-	return h.App(), secret
+	return &admin.HTTP{Service: svc, StartedAt: time.Now()}, secret
 }
 
 // TestAdmin_StepUpAsksFactorWhenEnrolled (T6): the panel login and the

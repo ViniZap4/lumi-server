@@ -135,6 +135,9 @@ func wireFolders(svc *folders.Service, store *pg.FolderStore, accessResolver *ac
 	if fed != nil && fed.TrustEnabled() {
 		h.RemoteCheck = fed.CheckRemoteSubject
 	}
+	if fed != nil {
+		h.MirrorCheck = fed.IsMirrorVault
+	}
 	h.Log = func(where string, err error) { zlog.Error().Err(err).Str("op", where).Msg("folders: rule route") }
 	return &folderWiring{svc: svc, store: store, handlers: h, notes: notesSvc, resolver: resolver}
 }
@@ -145,6 +148,18 @@ func (w *folderWiring) auditHandlers(store audit.Lister, resolver capguard.Resol
 	h := audit.NewHandlers(store, resolver)
 	h.SetNotePaths(w.store.NotePaths)
 	return h
+}
+
+// managerNotice is the admin managers route's notice (§8.2): the rule's
+// allow-list and the book Admins get a vault.access notice with reason
+// folder_manager_added.
+func managerNotice(broker *feed.Broker, bookAdmins func(ctx context.Context, vaultID, actor uuid.UUID, reason string)) folders.ManagerNotifier {
+	return func(ctx context.Context, vaultID uuid.UUID, allowList []uuid.UUID, actor uuid.UUID) {
+		if len(allowList) > 0 {
+			broker.Notice(vaultID, allowList, "folder_manager_added", actor)
+		}
+		bookAdmins(ctx, vaultID, actor, "folder_manager_added")
+	}
 }
 
 // folderFedNotifier tells the feed and the federation control plane about

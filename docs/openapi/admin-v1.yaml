@@ -852,6 +852,123 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
+    put:
+      operationId: putVaultFolderRule
+      tags: [folders]
+      summary: Create a restricted-folder rule (§8.9, §15.1); an admin never replaces an allow-list.
+      description: |
+        The body of the public `PUT /api/vaults/{vault}/folders`, create only:
+        a body with `id` answers `409 rule_update_refused` (a book's managers
+        change their rule through the public route; after every manager left,
+        `POST …/managers`). Group and org books only: a personal book answers
+        `404` (metadata only, §7.1), a standard book `409 book_kind`. The
+        allow-list is checked like the public route: known groups
+        (`422 group_not_found`), an organization for `org` rows
+        (`422 org_required`), remote subjects through a live org trust, and at
+        least one `write` row resolving to an active user (`409 rule_lockout`).
+        The admin sees no paths, so a new rule may not sit inside another
+        restricted folder (`403 folder_denied`). A new rule re-keys the notes
+        under it to opaque ids (`rekeyed`). An `lpa_` token may create; a
+        panel session needs a fresh step-up. Audited `folder.rule.create`.
+      x-lumi-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [prefix, acl]
+              properties:
+                id: {type: string, format: uuid, description: Refused (`409 rule_update_refused`); accepted in the schema because it is the public body.}
+                prefix: {type: string}
+                acl:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: {$ref: '#/components/schemas/PubFolderACL'}
+      responses:
+        '201':
+          description: Rule created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PubFolderRuleSaved'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminFolderDenied'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/AdminFolderConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/AdminFolderInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/folders/{rule}:
+    delete:
+      operationId: deleteVaultFolderRule
+      tags: [folders]
+      summary: Delete a rule; its notes stay where they are and follow the book access again.
+      description: |
+        Group and org books only (`404` personal, `409 book_kind` standard).
+        A delete declassifies the folder, so it needs a person: an `lpa_`
+        token answers `403 session_required`; the panel session needs a
+        fresh step-up. Audited `folder.rule.delete` with the admin as actor.
+      x-lumi-step-up: true
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: rule, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Deleted.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminFolderDenied'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/AdminFolderConflict'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/folders/{rule}/managers:
+    post:
+      operationId: addVaultFolderManager
+      tags: [folders]
+      summary: Add a write-level manager to a rule whose managers all left (§8.2).
+      description: |
+        Group and org books only. Only for a rule none of whose `write`
+        subjects resolves to an active user (`409 rule_has_managers`
+        otherwise). The subject (a user, or a group with at least one active
+        member) gets `write`; the other rows stay. The rest of the allow-list
+        and the book Admins get a `vault.access` notice with reason
+        `folder_manager_added`. The check and the write run under the
+        rule's row lock (concurrent adds serialise). Needs a person: an
+        `lpa_` token answers `403 session_required`; the panel session needs
+        a fresh step-up. Audited `folder.rule.update` with
+        `change: manager_add`.
+      x-lumi-step-up: true
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: rule, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject_kind, subject_id]
+              properties:
+                subject_kind: {type: string, enum: [user, group]}
+                subject_id: {type: string, format: uuid}
+      responses:
+        '204': {description: Manager added.}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminFolderDenied'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/AdminFolderConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/AdminFolderInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
 
   # ---- federations --------------------------------------------------------
   /admin/v1/federations:
@@ -2959,7 +3076,7 @@ paths:
               schema:
                 allOf:
                   - $ref: '#/components/schemas/Error'
-                  - properties: {error: {enum: [invalid_prefix, invalid_acl, group_not_found, org_required]}}
+                  - properties: {error: {enum: [invalid_prefix, invalid_acl, group_not_found, org_required, trust_required, subject_not_allowed]}}
         '500': {$ref: '#/components/responses/Internal'}
         '503': {$ref: '#/components/responses/PubTimeoutResponse'}
 
@@ -3206,6 +3323,30 @@ components:
             allOf:
               - {$ref: '#/components/schemas/Error'}
               - {properties: {error: {const: forbidden}}}
+    AdminFolderDenied:
+      description: A rule inside another restricted folder, a mirror book, or an lpa_ token on a write that needs a person (delete, manager).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {enum: [folder_denied, mirror_read_only, session_required]}}}
+    AdminFolderConflict:
+      description: Not a group or org book, a rule already on the prefix, nobody active could still manage the rule, the rule still has a manager, or a replace (an admin never replaces an allow-list).
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {enum: [book_kind, rule_exists, rule_lockout, rule_has_managers, rule_update_refused]}}}
+    AdminFolderInvalid:
+      description: Bad prefix or allow-list, an unknown group, an org row without an organization, or a remote subject without a live trust.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {enum: [invalid_prefix, invalid_acl, group_not_found, org_required, trust_required, subject_not_allowed]}}}
     BookKind:
       description: Not allowed for this kind of book (e.g. personal).
       content:
@@ -4084,8 +4225,9 @@ components:
       type: object
       required: [subject_kind, level]
       properties:
-        subject_kind: {type: string, enum: [user, group, org]}
-        subject_id: {type: string, format: uuid, description: Required for user and group; absent for org.}
+        subject_kind: {type: string, enum: [user, group, org, remote_user, remote_group]}
+        subject_id: {type: string, format: uuid, description: Required for user and group; absent for org and the remote kinds.}
+        subject_ref: {type: string, description: '`name@peer` for remote_user and remote_group (E6, §14.3; a live org trust with that peer).'}
         level: {type: string, enum: [read, write]}
     PubFolderRule:
       type: object
