@@ -73,6 +73,11 @@ type Service struct {
 
 	// F3 control plane; nil disables.
 	controlNotify ControlPlaneNotifier
+	// beforeDelete runs before a book is deleted (the federation relay
+	// erases its attachments on peers, docs/SPEC-ENTERPRISE.md §14.8.6);
+	// the func it returns runs once the delete succeeded (the revoke
+	// notices to followers).
+	beforeDelete func(ctx context.Context, vaultID uuid.UUID) (after func())
 
 	// Account feed (SetFeedDeps); all nil-safe.
 	heads   HeadReader
@@ -122,6 +127,11 @@ type ControlPlaneNotifier interface {
 
 // SetControlNotifier wires the federation control plane; nil disables.
 func (s *Service) SetControlNotifier(n ControlPlaneNotifier) { s.controlNotify = n }
+
+// SetBeforeDelete wires the pre-delete hook; nil disables.
+func (s *Service) SetBeforeDelete(fn func(ctx context.Context, vaultID uuid.UUID) (after func())) {
+	s.beforeDelete = fn
+}
 
 // ---- Slug ------------------------------------------------------------------
 
@@ -358,9 +368,16 @@ func (s *Service) Delete(ctx context.Context, vaultID, actor uuid.UUID, ip, ua s
 	if err != nil {
 		return err
 	}
+	after := func() {}
+	if s.beforeDelete != nil {
+		if fn := s.beforeDelete(ctx, vaultID); fn != nil {
+			after = fn
+		}
+	}
 	if err := s.repo.Delete(ctx, vaultID); err != nil {
 		return err
 	}
+	after()
 	s.feedDeleted(vaultID)
 	_ = s.fs.RemoveVaultDir(v.Slug)
 	s.recordAudit(ctx, actor, v.ID, domain.ActionVaultDelete, ip, ua, map[string]any{

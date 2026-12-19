@@ -1,0 +1,1070 @@
+{
+  "$schema": "./transfer.schema.json",
+  "source": "docs/SPEC-ENTERPRISE.md §14.8.4, §14.8.8",
+  "chunk_bytes": 65536,
+  "max_want_bytes": 4194304,
+  "partial_lifetime_seconds": 86400,
+  "chunks": [
+    {
+      "name": "one-short-chunk",
+      "want": {
+        "offset": 0,
+        "length": 1000
+      },
+      "expect": [
+        {
+          "offset": 0,
+          "length": 1000
+        }
+      ]
+    },
+    {
+      "name": "exact-chunk",
+      "want": {
+        "offset": 0,
+        "length": 65536
+      },
+      "expect": [
+        {
+          "offset": 0,
+          "length": 65536
+        }
+      ]
+    },
+    {
+      "name": "chunk-and-a-byte",
+      "want": {
+        "offset": 131072,
+        "length": 65537
+      },
+      "expect": [
+        {
+          "offset": 131072,
+          "length": 65536
+        },
+        {
+          "offset": 196608,
+          "length": 1
+        }
+      ]
+    },
+    {
+      "name": "full-want-64-chunks",
+      "want": {
+        "offset": 0,
+        "length": 4194304
+      },
+      "expect": [
+        {
+          "offset": 0,
+          "length": 65536
+        },
+        {
+          "offset": 65536,
+          "length": 65536
+        },
+        {
+          "offset": 131072,
+          "length": 65536
+        },
+        {
+          "offset": 196608,
+          "length": 65536
+        },
+        {
+          "offset": 262144,
+          "length": 65536
+        },
+        {
+          "offset": 327680,
+          "length": 65536
+        },
+        {
+          "offset": 393216,
+          "length": 65536
+        },
+        {
+          "offset": 458752,
+          "length": 65536
+        },
+        {
+          "offset": 524288,
+          "length": 65536
+        },
+        {
+          "offset": 589824,
+          "length": 65536
+        },
+        {
+          "offset": 655360,
+          "length": 65536
+        },
+        {
+          "offset": 720896,
+          "length": 65536
+        },
+        {
+          "offset": 786432,
+          "length": 65536
+        },
+        {
+          "offset": 851968,
+          "length": 65536
+        },
+        {
+          "offset": 917504,
+          "length": 65536
+        },
+        {
+          "offset": 983040,
+          "length": 65536
+        },
+        {
+          "offset": 1048576,
+          "length": 65536
+        },
+        {
+          "offset": 1114112,
+          "length": 65536
+        },
+        {
+          "offset": 1179648,
+          "length": 65536
+        },
+        {
+          "offset": 1245184,
+          "length": 65536
+        },
+        {
+          "offset": 1310720,
+          "length": 65536
+        },
+        {
+          "offset": 1376256,
+          "length": 65536
+        },
+        {
+          "offset": 1441792,
+          "length": 65536
+        },
+        {
+          "offset": 1507328,
+          "length": 65536
+        },
+        {
+          "offset": 1572864,
+          "length": 65536
+        },
+        {
+          "offset": 1638400,
+          "length": 65536
+        },
+        {
+          "offset": 1703936,
+          "length": 65536
+        },
+        {
+          "offset": 1769472,
+          "length": 65536
+        },
+        {
+          "offset": 1835008,
+          "length": 65536
+        },
+        {
+          "offset": 1900544,
+          "length": 65536
+        },
+        {
+          "offset": 1966080,
+          "length": 65536
+        },
+        {
+          "offset": 2031616,
+          "length": 65536
+        },
+        {
+          "offset": 2097152,
+          "length": 65536
+        },
+        {
+          "offset": 2162688,
+          "length": 65536
+        },
+        {
+          "offset": 2228224,
+          "length": 65536
+        },
+        {
+          "offset": 2293760,
+          "length": 65536
+        },
+        {
+          "offset": 2359296,
+          "length": 65536
+        },
+        {
+          "offset": 2424832,
+          "length": 65536
+        },
+        {
+          "offset": 2490368,
+          "length": 65536
+        },
+        {
+          "offset": 2555904,
+          "length": 65536
+        },
+        {
+          "offset": 2621440,
+          "length": 65536
+        },
+        {
+          "offset": 2686976,
+          "length": 65536
+        },
+        {
+          "offset": 2752512,
+          "length": 65536
+        },
+        {
+          "offset": 2818048,
+          "length": 65536
+        },
+        {
+          "offset": 2883584,
+          "length": 65536
+        },
+        {
+          "offset": 2949120,
+          "length": 65536
+        },
+        {
+          "offset": 3014656,
+          "length": 65536
+        },
+        {
+          "offset": 3080192,
+          "length": 65536
+        },
+        {
+          "offset": 3145728,
+          "length": 65536
+        },
+        {
+          "offset": 3211264,
+          "length": 65536
+        },
+        {
+          "offset": 3276800,
+          "length": 65536
+        },
+        {
+          "offset": 3342336,
+          "length": 65536
+        },
+        {
+          "offset": 3407872,
+          "length": 65536
+        },
+        {
+          "offset": 3473408,
+          "length": 65536
+        },
+        {
+          "offset": 3538944,
+          "length": 65536
+        },
+        {
+          "offset": 3604480,
+          "length": 65536
+        },
+        {
+          "offset": 3670016,
+          "length": 65536
+        },
+        {
+          "offset": 3735552,
+          "length": 65536
+        },
+        {
+          "offset": 3801088,
+          "length": 65536
+        },
+        {
+          "offset": 3866624,
+          "length": 65536
+        },
+        {
+          "offset": 3932160,
+          "length": 65536
+        },
+        {
+          "offset": 3997696,
+          "length": 65536
+        },
+        {
+          "offset": 4063232,
+          "length": 65536
+        },
+        {
+          "offset": 4128768,
+          "length": 65536
+        }
+      ]
+    }
+  ],
+  "resume": [
+    {
+      "name": "fresh-small",
+      "partial": {
+        "size": 1000,
+        "have": 0,
+        "age_seconds": 0,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "want",
+        "want": {
+          "offset": 0,
+          "length": 1000
+        }
+      }
+    },
+    {
+      "name": "fresh-large-first-want-capped",
+      "partial": {
+        "size": 26214400,
+        "have": 0,
+        "age_seconds": 0,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "want",
+        "want": {
+          "offset": 0,
+          "length": 4194304
+        }
+      }
+    },
+    {
+      "name": "resume-mid-file",
+      "partial": {
+        "size": 26214400,
+        "have": 9437307,
+        "age_seconds": 3600,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "want",
+        "want": {
+          "offset": 9437307,
+          "length": 4194304
+        }
+      }
+    },
+    {
+      "name": "resume-tail",
+      "partial": {
+        "size": 26214400,
+        "have": 25165824,
+        "age_seconds": 3600,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "want",
+        "want": {
+          "offset": 25165824,
+          "length": 1048576
+        }
+      }
+    },
+    {
+      "name": "complete-verify",
+      "partial": {
+        "size": 70000,
+        "have": 70000,
+        "age_seconds": 10,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "verify"
+      },
+      "note_text": "all bytes are there: run the §14.8.4 checks"
+    },
+    {
+      "name": "empty-file-verify",
+      "partial": {
+        "size": 0,
+        "have": 0,
+        "age_seconds": 0,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "verify"
+      },
+      "note_text": "a zero-byte file needs no want"
+    },
+    {
+      "name": "age-just-under-24h",
+      "partial": {
+        "size": 1000,
+        "have": 10,
+        "age_seconds": 86399,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "want",
+        "want": {
+          "offset": 10,
+          "length": 990
+        }
+      }
+    },
+    {
+      "name": "age-24h-discard",
+      "partial": {
+        "size": 1000,
+        "have": 10,
+        "age_seconds": 86400,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "discard"
+      },
+      "note_text": "a partial lives 24 h"
+    },
+    {
+      "name": "left-manifest-discard",
+      "partial": {
+        "size": 1000,
+        "have": 10,
+        "age_seconds": 0,
+        "in_manifest": false
+      },
+      "expect": {
+        "action": "discard"
+      },
+      "note_text": "its (path, sha256) is no longer in home's manifest"
+    },
+    {
+      "name": "longer-than-announced-discard",
+      "partial": {
+        "size": 1000,
+        "have": 1001,
+        "age_seconds": 0,
+        "in_manifest": true
+      },
+      "expect": {
+        "action": "discard"
+      },
+      "note_text": "more bytes than the announced size"
+    }
+  ],
+  "receive": [
+    {
+      "name": "lands",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "present"
+      }
+    },
+    {
+      "name": "lands-scan-clean",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "clean"
+      },
+      "expect": {
+        "ack": "present"
+      }
+    },
+    {
+      "name": "hash-mismatch",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "integrity"
+      }
+    },
+    {
+      "name": "short-of-size",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "6628fbb8088832ac4f567ecfd16d34ce54f91a7ea21a2ec1fb3e96e57c81d996",
+          "size": 101
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "integrity"
+      },
+      "note_text": "the last chunk ended before the announced size"
+    },
+    {
+      "name": "chunk-past-size",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "727b5f03f86683cc46c24740abc91f8f1bb7e3949a364670ea47d6e2a790aa4e",
+          "size": 90
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "integrity"
+      },
+      "note_text": "a chunk past the announced size discards the partial"
+    },
+    {
+      "name": "chunk-out-of-order",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "integrity"
+      },
+      "note_text": "chunks of a want arrive in order, from the partial's length"
+    },
+    {
+      "name": "sniff-mismatch",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": false,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "type"
+      },
+      "note_text": "checked after the hash"
+    },
+    {
+      "name": "hash-before-sniff",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": false,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "integrity"
+      },
+      "note_text": "order: size, hash, sniff, scan"
+    },
+    {
+      "name": "scan-rejects",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "rejected"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "scan"
+      }
+    },
+    {
+      "name": "scan-error-fails-closed",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "error"
+      },
+      "expect": {
+        "ack": "pending"
+      },
+      "note_text": "exit other than 0/1 or a timeout: kept out and retried"
+    },
+    {
+      "name": "too-large-before-transfer",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 26214401
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "too_large"
+      },
+      "note_text": "the receiver's own LUMI_MAX_FILE_MB, at the announce"
+    },
+    {
+      "name": "at-limit-ok",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 100,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "present"
+      }
+    },
+    {
+      "name": "quota-exceeded",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 1000,
+        "used_bytes": 901,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "quota"
+      }
+    },
+    {
+      "name": "quota-exactly-full-ok",
+      "receipt": {
+        "announce": {
+          "path": "attachments/foto.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 1000,
+        "used_bytes": 900,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "present"
+      }
+    },
+    {
+      "name": "svg-type",
+      "receipt": {
+        "announce": {
+          "path": "attachments/x.svg",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "type"
+      },
+      "note_text": "not on the receiver's allowlist"
+    },
+    {
+      "name": "note-type",
+      "receipt": {
+        "announce": {
+          "path": "Notas/x.md",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "type"
+      }
+    },
+    {
+      "name": "traversal-path",
+      "receipt": {
+        "announce": {
+          "path": "../etc/x.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "path"
+      }
+    },
+    {
+      "name": "dot-dir-path",
+      "receipt": {
+        "announce": {
+          "path": ".lumi/x.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "path"
+      }
+    },
+    {
+      "name": "absolute-path",
+      "receipt": {
+        "announce": {
+          "path": "/x.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "path"
+      }
+    },
+    {
+      "name": "backslash-path",
+      "receipt": {
+        "announce": {
+          "path": "a\\x.png",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "path"
+      }
+    },
+    {
+      "name": "path-before-type",
+      "receipt": {
+        "announce": {
+          "path": "../x.svg",
+          "sha256": "a41fe4cc441207c8a9e50956119f2f26e5ba6da19ea80c9b1ccd99283c95f2b5",
+          "size": 100
+        },
+        "max_file_bytes": 26214400,
+        "quota_bytes": 10737418240,
+        "used_bytes": 0,
+        "chunks": [
+          {
+            "offset": 0,
+            "data": "89504e470d0a1a0a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "offset": 60,
+            "data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ],
+        "sniff_ok": true,
+        "scan": "none"
+      },
+      "expect": {
+        "ack": "skipped",
+        "cause": "path"
+      },
+      "note_text": "order at the announce: path, type, too_large, quota"
+    }
+  ]
+}

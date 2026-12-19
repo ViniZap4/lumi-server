@@ -201,6 +201,10 @@ type IntegrityReport struct {
 	Missing   int
 	Errors    int
 	Finished  time.Time
+	// Files and FilesRefetched: received attachments checked against
+	// home's manifest and fetched again (§14.8.5).
+	Files          int
+	FilesRefetched int
 }
 
 // integrityLoop (mirror) runs the integrity pass every integrityInterval
@@ -307,6 +311,9 @@ func (s *Session) integrityPass() IntegrityReport {
 			continue
 		}
 		r.Rewritten++
+	}
+	if s.fs != nil {
+		r.Files, r.FilesRefetched = s.fs.fileIntegrity()
 	}
 	r.Finished = time.Now().UTC()
 	return r

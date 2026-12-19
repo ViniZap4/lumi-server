@@ -1,0 +1,2344 @@
+{
+  "$schema": "./eligibility.schema.json",
+  "source": "docs/SPEC-ENTERPRISE.md §14.8.1",
+  "allowlist": [
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".avif",
+    ".mp4",
+    ".webm",
+    ".mov",
+    ".mp3",
+    ".m4a",
+    ".ogg",
+    ".wav",
+    ".pdf"
+  ],
+  "cases": [
+    {
+      "name": "replica.base",
+      "note_text": "referenced by a carried note and at a carried path; orphans, files referenced only by a restricted, hidden or deleted note, restricted paths and non-attachments stay home",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    },
+    {
+      "name": "mirror.same-as-replica",
+      "note_text": "a mirror receives files as a replica does",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "mirror",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    },
+    {
+      "name": "publish.never",
+      "note_text": "publish mirrors carry no attachment (E10c reserved)",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "publish",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [],
+        "excluded": {
+          "attachments/foto.png": "publish",
+          "attachments/doc.pdf": "publish",
+          "RH/folha.png": "publish",
+          "attachments/print.png": "publish",
+          "Diretoria/grafico.png": "publish",
+          "attachments/oculto.png": "publish",
+          "attachments/velha.png": "publish",
+          "attachments/orfao.png": "publish",
+          "attachments/script.svg": "publish",
+          "attachments/.escondido.png": "publish",
+          ".lumi/capa.png": "publish",
+          "dados.csv": "publish",
+          "Mapa.canvas": "publish"
+        }
+      }
+    },
+    {
+      "name": "proto3.no-files",
+      "note_text": "below relay protocol 4 no attachment travels",
+      "link": {
+        "proto": 3,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [],
+        "excluded": {
+          "attachments/foto.png": "proto",
+          "attachments/doc.pdf": "proto",
+          "RH/folha.png": "proto",
+          "attachments/print.png": "proto",
+          "Diretoria/grafico.png": "proto",
+          "attachments/oculto.png": "proto",
+          "attachments/velha.png": "proto",
+          "attachments/orfao.png": "proto",
+          "attachments/script.svg": "proto",
+          "attachments/.escondido.png": "proto",
+          ".lumi/capa.png": "proto",
+          "dados.csv": "proto",
+          "Mapa.canvas": "proto"
+        }
+      }
+    },
+    {
+      "name": "switch-off",
+      "note_text": "the per-link files switch is off",
+      "link": {
+        "proto": 4,
+        "files": false,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [],
+        "excluded": {
+          "attachments/foto.png": "disabled",
+          "attachments/doc.pdf": "disabled",
+          "RH/folha.png": "disabled",
+          "attachments/print.png": "disabled",
+          "Diretoria/grafico.png": "disabled",
+          "attachments/oculto.png": "disabled",
+          "attachments/velha.png": "disabled",
+          "attachments/orfao.png": "disabled",
+          "attachments/script.svg": "disabled",
+          "attachments/.escondido.png": "disabled",
+          ".lumi/capa.png": "disabled",
+          "dados.csv": "disabled",
+          "Mapa.canvas": "disabled"
+        }
+      }
+    },
+    {
+      "name": "sealed.no-frames",
+      "note_text": "a sealed book sends no file frame; sealed wins over every other reason",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": true
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [],
+        "excluded": {
+          "attachments/foto.png": "sealed",
+          "attachments/doc.pdf": "sealed",
+          "RH/folha.png": "sealed",
+          "attachments/print.png": "sealed",
+          "Diretoria/grafico.png": "sealed",
+          "attachments/oculto.png": "sealed",
+          "attachments/velha.png": "sealed",
+          "attachments/orfao.png": "sealed",
+          "attachments/script.svg": "sealed",
+          "attachments/.escondido.png": "sealed",
+          ".lumi/capa.png": "sealed",
+          "dados.csv": "sealed",
+          "Mapa.canvas": "sealed"
+        }
+      }
+    },
+    {
+      "name": "sealed.wins-over-proto",
+      "note_text": "precedence: sealed, publish, proto, disabled",
+      "link": {
+        "proto": 2,
+        "files": false,
+        "mode": "replica",
+        "sealed": true
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [],
+        "excluded": {
+          "attachments/foto.png": "sealed",
+          "attachments/doc.pdf": "sealed",
+          "RH/folha.png": "sealed",
+          "attachments/print.png": "sealed",
+          "Diretoria/grafico.png": "sealed",
+          "attachments/oculto.png": "sealed",
+          "attachments/velha.png": "sealed",
+          "attachments/orfao.png": "sealed",
+          "attachments/script.svg": "sealed",
+          "attachments/.escondido.png": "sealed",
+          ".lumi/capa.png": "sealed",
+          "dados.csv": "sealed",
+          "Mapa.canvas": "sealed"
+        }
+      }
+    },
+    {
+      "name": "rule-not-in-sent-document",
+      "note_text": "a matching home rule missing from the peer's document gives level none",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type",
+          "RH/folha.png": "not_carried"
+        }
+      }
+    },
+    {
+      "name": "peer-not-on-allow-list",
+      "note_text": "no subject of the peer may read RH/",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:carol@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type",
+          "RH/folha.png": "not_carried"
+        }
+      }
+    },
+    {
+      "name": "nested-rules.one-subject-must-read-all",
+      "note_text": "ana reads RH/ and eng reads RH/Salarios/, but no single subject reads both: the level is the best over subjects of the minimum over matching rules",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        },
+        {
+          "prefix": "RH/Salarios/",
+          "allow": [
+            {
+              "subject": "group:eng@par.example",
+              "level": "read"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/",
+        "RH/Salarios/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]] ![[tabela.pdf]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        },
+        {
+          "path": "RH/Salarios/tabela.pdf",
+          "sha256": "12d4aa6093f0def9c374d78e8aa68a8b36b8e38810dd11bce48d1225a1ba7e18"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type",
+          "RH/Salarios/tabela.pdf": "not_carried"
+        }
+      }
+    },
+    {
+      "name": "nested-rules.subject-reads-all",
+      "note_text": "ana reads both rules: min(read, write) = read",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        },
+        {
+          "prefix": "RH/Salarios/",
+          "allow": [
+            {
+              "subject": "group:eng@par.example",
+              "level": "read"
+            },
+            {
+              "subject": "user:ana@par.example",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/",
+        "RH/Salarios/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]] ![[tabela.pdf]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        },
+        {
+          "path": "RH/Salarios/tabela.pdf",
+          "sha256": "12d4aa6093f0def9c374d78e8aa68a8b36b8e38810dd11bce48d1225a1ba7e18"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/Salarios/tabela.pdf",
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    },
+    {
+      "name": "rule-prefix-case-folded",
+      "note_text": "rule prefixes match case-insensitively: rh/extra.png is under RH/ and ana may read it",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n![[extra.png]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        },
+        {
+          "path": "rh/extra.png",
+          "sha256": "84bb7af60f3752f3ff8a4450798e1ab62ef49233dc6cb93883e47831348fea95"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png",
+          "rh/extra.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    },
+    {
+      "name": "open-file-referenced-by-carried-restricted-note",
+      "note_text": "a restricted note the peer may read counts as a referencing note",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]] ![](../attachments/print.png)\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png",
+          "attachments/print.png"
+        ],
+        "excluded": {
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    },
+    {
+      "name": "note-unhidden-references-count",
+      "note_text": "the same note, carried and not hidden, makes its file eligible",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": false
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png",
+          "attachments/oculto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    },
+    {
+      "name": "held-folder.new-file-not-fetched",
+      "note_text": "follower gate: a new file under a held folder waits until the folder settles",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "held_folders": [
+        "RH/"
+      ],
+      "received": [],
+      "expect": {
+        "eligible": [
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type",
+          "RH/folha.png": "held"
+        }
+      }
+    },
+    {
+      "name": "held-folder.already-held-stays",
+      "note_text": "a file the follower already holds from this link stays, enforced with the held allow-list",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n"
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "held_folders": [
+        "RH/"
+      ],
+      "received": [
+        "RH/folha.png"
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/orfao.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    },
+    {
+      "name": "frontmatter-reference-counts",
+      "note_text": "a frontmatter value that resolves to an attachment is a reference",
+      "link": {
+        "proto": 4,
+        "files": true,
+        "mode": "replica",
+        "sealed": false
+      },
+      "rules": [
+        {
+          "prefix": "RH/",
+          "allow": [
+            {
+              "subject": "user:ana@par.example",
+              "level": "read"
+            }
+          ]
+        },
+        {
+          "prefix": "Diretoria/",
+          "allow": [
+            {
+              "subject": "user:bob",
+              "level": "write"
+            }
+          ]
+        }
+      ],
+      "sent_folders": [
+        "RH/"
+      ],
+      "peer_subjects": [
+        "user:ana@par.example",
+        "group:eng@par.example"
+      ],
+      "notes": [
+        {
+          "path": "Comece aqui.md",
+          "body": "![[foto.png]] ![](attachments/doc.pdf) ![[grafico.png]] ![[script.svg]] [[dados.csv]]\n",
+          "frontmatter": {
+            "cover": "[[orfao.png]]"
+          }
+        },
+        {
+          "path": "RH/Folha.md",
+          "body": "![[folha.png]]\n"
+        },
+        {
+          "path": "Diretoria/Ata.md",
+          "body": "![[print.png]]\n"
+        },
+        {
+          "path": "Rascunho.md",
+          "body": "![[oculto.png]]\n",
+          "hidden": true
+        },
+        {
+          "path": "Velha.md",
+          "body": "![[velha.png]]\n",
+          "deleted": true
+        }
+      ],
+      "files": [
+        {
+          "path": "attachments/foto.png",
+          "sha256": "ea153f33841dac403b875d905f47c2e1480f183650f69dce21b6f477605b063b"
+        },
+        {
+          "path": "attachments/doc.pdf",
+          "sha256": "07ccaf328e0b3025a881f6a58c213f11ec494cb37c87d51513e89b28108bd444"
+        },
+        {
+          "path": "RH/folha.png",
+          "sha256": "1256bff97315cc7e603091ead7b74957f795b55e7ecf1458d23f354356078f9d"
+        },
+        {
+          "path": "attachments/print.png",
+          "sha256": "964e666df43dcabb3b9b62d28ecf75294445266dda64259d1c98c656e2057e1a"
+        },
+        {
+          "path": "Diretoria/grafico.png",
+          "sha256": "a0bb87913762879057ed929339a5f4c0c2af370474799969841271b60fd63577"
+        },
+        {
+          "path": "attachments/oculto.png",
+          "sha256": "e61b4a703e36099b4b3688becffe875c030d4f5174d846ebf83a3e6be4bac903"
+        },
+        {
+          "path": "attachments/velha.png",
+          "sha256": "15ea703f03608c504bad502534fb02a9d09e9a790378a43f08b04835aff7aea8"
+        },
+        {
+          "path": "attachments/orfao.png",
+          "sha256": "0fd9ef4ed554d21ff2c15e8bc54c97ff3998fe15fa6f87f2bb343b34c57912d2"
+        },
+        {
+          "path": "attachments/script.svg",
+          "sha256": "9086b23371e9f7bffdac69a9e16e3726250cff409e60b2ff69aa9472bf9b9ef9"
+        },
+        {
+          "path": "attachments/.escondido.png",
+          "sha256": "8c4406498b37f825b2e365c7e6d12fdf4588b6ee5d2ff6289783de8019c1a1e0"
+        },
+        {
+          "path": ".lumi/capa.png",
+          "sha256": "bbdf378fd6a7849b374a5a7c4e12679a27d88a813f50b5715bef72c10429f032"
+        },
+        {
+          "path": "dados.csv",
+          "sha256": "529660a0b5187869f181aaab29c8de71daed642ee1aa08cc18712e96ca7b6faf"
+        },
+        {
+          "path": "Mapa.canvas",
+          "sha256": "e3c8f9628da7686843ec10ff5c49ada220c0fed96ea42926a6e0bf1bcf6dd7ca"
+        }
+      ],
+      "expect": {
+        "eligible": [
+          "RH/folha.png",
+          "attachments/doc.pdf",
+          "attachments/foto.png",
+          "attachments/orfao.png"
+        ],
+        "excluded": {
+          "attachments/print.png": "unreferenced",
+          "Diretoria/grafico.png": "not_carried",
+          "attachments/oculto.png": "unreferenced",
+          "attachments/velha.png": "unreferenced",
+          "attachments/script.svg": "type",
+          "attachments/.escondido.png": "type",
+          ".lumi/capa.png": "type",
+          "dados.csv": "type",
+          "Mapa.canvas": "type"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "family": "fedfiles",
+  "description": "Attachments in federation (docs/SPEC-ENTERPRISE.md §14.8, LUMI-348, wave E10): attachment references of a note, the eligible set E(L) of a link with one reason per excluded file, the relay protocol 4 file frames 13-19 with their caps, and the receiver's chunking, resume and integrity checks. Held by go/fedfiles; the server's federation relay implements it.",
+  "rules": [
+    {
+      "glob": "refs.json",
+      "schema": "refs.schema.json"
+    },
+    {
+      "glob": "eligibility.json",
+      "schema": "eligibility.schema.json"
+    },
+    {
+      "glob": "frames.json",
+      "schema": "frames.schema.json"
+    },
+    {
+      "glob": "transfer.json",
+      "schema": "transfer.schema.json"
+    }
+  ]
+}

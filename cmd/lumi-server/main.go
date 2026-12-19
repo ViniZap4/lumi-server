@@ -265,6 +265,11 @@ type config struct {
 	publishEnabled     bool          // LUMI_PUBLISH_ENABLED
 	maxFileMB          int           // LUMI_MAX_FILE_MB (attachments, default 25)
 	faviconCacheDir    string        // LUMI_FAVICON_CACHE_DIR (default <LUMI_ROOT>/.cache/favicons)
+
+	// Attachments in federation (docs/SPEC-ENTERPRISE.md §14.8.8).
+	fedFileMBps    int    // LUMI_FEDERATION_FILE_MBPS (sender, default 32 MiB/s)
+	fedFileQuotaMB int    // LUMI_FEDERATION_FILE_QUOTA_MB (receiver per link, default 10 GiB)
+	fileScanCmd    string // LUMI_FILE_SCAN_CMD (absolute executable; empty: no scan)
 }
 
 func loadConfig() (config, error) {
@@ -345,6 +350,13 @@ func loadConfig() (config, error) {
 	if c.maxFileMB, err = envInt("LUMI_MAX_FILE_MB", files.DefaultMaxMB); err != nil {
 		return config{}, err
 	}
+	if c.fedFileMBps, err = envInt("LUMI_FEDERATION_FILE_MBPS", federation.DefaultFileMBps); err != nil {
+		return config{}, err
+	}
+	if c.fedFileQuotaMB, err = envInt("LUMI_FEDERATION_FILE_QUOTA_MB", federation.DefaultFileQuotaMB); err != nil {
+		return config{}, err
+	}
+	c.fileScanCmd = strings.TrimSpace(os.Getenv("LUMI_FILE_SCAN_CMD"))
 	c.faviconCacheDir = strings.TrimSpace(os.Getenv("LUMI_FAVICON_CACHE_DIR"))
 	if c.faviconCacheDir == "" && c.root != "" {
 		// Hidden: fswatch and the vault scan skip dot directories, and no
@@ -373,6 +385,16 @@ func (c config) validate() error {
 	}
 	if c.maxFileMB < 1 || c.maxFileMB > 1024 {
 		problems = append(problems, "LUMI_MAX_FILE_MB must be between 1 and 1024")
+	}
+	if c.fedFileMBps < 1 || c.fedFileMBps > 10240 {
+		problems = append(problems, "LUMI_FEDERATION_FILE_MBPS must be between 1 and 10240")
+	}
+	if c.fedFileQuotaMB < 0 {
+		problems = append(problems, "LUMI_FEDERATION_FILE_QUOTA_MB must be >= 0")
+	}
+	// The scan hook fails closed: a bad value refuses to boot (§14.8.7).
+	if err := federation.CheckScanCmd(c.fileScanCmd); err != nil {
+		problems = append(problems, err.Error())
 	}
 	if c.auditRetentionDays < 1 {
 		problems = append(problems, "LUMI_AUDIT_RETENTION_DAYS must be >= 1")
@@ -772,6 +794,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	// note creations get their own nudge (InitFromText bypasses the hook).
 	parkedStore := pg.NewParkedNoteStore(pool)
 	federationSvc.SetParkStore(parkedStore)
+	filesSvc := files.NewService(fsMgr, vaultStore, noteStore, broker, auditStore, fedResolver, int64(cfg.maxFileMB)<<20)
 	relayLinks := federation.NewLinks(ctx, federation.RelayDeps{
 		Registry: crdtRegistry,
 		Rooms:    wsHub,
@@ -834,6 +857,46 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			return federationSvc.ControlStateForPeer(ctx, vaultID, peerURL, false, proto)
 		}
 	})
+	// E10a attachments in federation (docs/SPEC-ENTERPRISE.md §14.8):
+	// referenced files travel on the same link, frames 13–19.
+	relayLinks.SetDeps(func(d *federation.RelayDeps) {
+		d.Files = &federation.FileDeps{
+			Store: pg.NewFederationFileStore(pool),
+			Book:  filesSvc,
+			ReadNote: func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, map[string]any, error) {
+				v, err := vaultStore.GetByID(ctx, vaultID)
+				if err != nil {
+					return "", nil, err
+				}
+				n, err := noteStore.Get(ctx, vaultID, noteID)
+				if err != nil {
+					return "", nil, err
+				}
+				front, body, err := fsMgr.ReadNote(v.Slug, n.Path)
+				return string(body), front, err
+			},
+			Locate: func(ctx context.Context, slug, rel string) (uuid.UUID, string, error) {
+				v, err := vaultStore.GetBySlug(ctx, slug)
+				if err != nil {
+					return uuid.Nil, "", err
+				}
+				n, err := noteStore.GetByPath(ctx, v.ID, rel)
+				if err != nil {
+					return uuid.Nil, "", err
+				}
+				return v.ID, n.ID, nil
+			},
+			// Hidden: fswatch and the vault scan skip dot directories.
+			PartialDir:     filepath.Join(cfg.root, ".fed-partial"),
+			MaxFileBytes:   int64(cfg.maxFileMB) << 20,
+			QuotaBytes:     federationSvc.QuotaFor(int64(cfg.fedFileQuotaMB) << 20),
+			Scan:           federation.NewScanHook(cfg.fileScanCmd),
+			BytesPerSecond: int64(cfg.fedFileMBps) << 20,
+		}
+	})
+	filesSvc.SetNotifier(relayLinks)
+	fsMgr.SetOnNoteWrite(relayLinks.NoteFileWritten)
+	go relayLinks.RunFileReconcile(ctx, 0)
 	federationSvc.SetLinks(relayLinks)
 	crdtRegistry.SetOnPersist(relayLinks.OnPersist)
 	notesSvc.SetFederationNotifier(relayLinks)
@@ -916,6 +979,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	membersSvc.SetControlNotifier(federationSvc)
 	rolesSvc.SetControlNotifier(federationSvc)
 	vaultsSvc.SetControlNotifier(federationSvc)
+	vaultsSvc.SetBeforeDelete(federationSvc.BeforeVaultDelete)
 	usersSvc.SetControlNotifier(federationSvc)
 	usersSvc.SetFederationLister(fedStore)
 
@@ -967,7 +1031,6 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	}
 	go faviconSvc.RunJanitor(ctx, 6*time.Hour)
 
-	filesSvc := files.NewService(fsMgr, vaultStore, noteStore, broker, auditStore, fedResolver, int64(cfg.maxFileMB)<<20)
 	// Link ops (note.move, links.convert) resolve attachments too.
 	notesSvc.SetAttachmentLister(func(ctx context.Context, vaultID uuid.UUID) ([]string, error) {
 		infos, _, err := filesSvc.List(ctx, vaultID, "")

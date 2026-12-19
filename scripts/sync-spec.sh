@@ -16,6 +16,10 @@
 #   go/events/*.go (non-test)    -> internal/specops/events/ (webhook
 #                                   signatures, docs/SPEC-EVENTS.md §4)
 #   vectors/events/signature.json -> internal/specops/testdata/events/
+#   go/fedfiles/*.go (non-test)  -> internal/specops/fedfiles/ (attachments
+#                                   in federation, SPEC-ENTERPRISE §14.8;
+#                                   the go/ops import rewritten as above)
+#   vectors/fedfiles/*.json      -> internal/specops/testdata/fedfiles/
 # and the spec commit is recorded in internal/specops/SPEC_COMMIT.
 # internal/specops/sync_test.go fails when the copy drifts from a spec
 # checkout next to the server (../spec in the umbrella, or $LUMI_SPEC_DIR).
@@ -27,8 +31,8 @@ spec=${1:-${LUMI_SPEC_DIR:-../spec}}
 dst=internal/specops
 [ -f "$spec/ops/registry.json" ] || { echo "sync-spec: no lumi-spec checkout at $spec" >&2; exit 1; }
 
-rm -f "$dst"/ops/*.go "$dst"/kindstyle/*.go "$dst"/events/*.go "$dst"/testdata/vectors/*.json "$dst"/testdata/projects2/*.json "$dst"/testdata/kindstyle/*.json "$dst"/testdata/events/*.json
-mkdir -p "$dst/ops" "$dst/kindstyle" "$dst/events" "$dst/testdata/vectors" "$dst/testdata/projects2" "$dst/testdata/kindstyle" "$dst/testdata/events"
+rm -f "$dst"/ops/*.go "$dst"/kindstyle/*.go "$dst"/events/*.go "$dst"/fedfiles/*.go "$dst"/testdata/vectors/*.json "$dst"/testdata/projects2/*.json "$dst"/testdata/kindstyle/*.json "$dst"/testdata/events/*.json "$dst"/testdata/fedfiles/*.json
+mkdir -p "$dst/ops" "$dst/kindstyle" "$dst/events" "$dst/fedfiles" "$dst/testdata/vectors" "$dst/testdata/projects2" "$dst/testdata/kindstyle" "$dst/testdata/events" "$dst/testdata/fedfiles"
 for f in "$spec"/go/ops/*.go; do
   case "$f" in *_test.go) continue ;; esac
   cp "$f" "$dst/ops/"
@@ -42,6 +46,11 @@ for f in "$spec"/go/events/*.go; do
   cp "$f" "$dst/events/"
 done
 cp "$spec/vectors/events/signature.json" "$dst/testdata/events/"
+for f in "$spec"/go/fedfiles/*.go; do
+  case "$f" in *_test.go) continue ;; esac
+  sed 's#"github.com/ViniZap4/lumi-spec/go/ops"#"github.com/ViniZap4/lumi-server/internal/specops/ops"#' "$f" > "$dst/fedfiles/$(basename "$f")"
+done
+cp "$spec"/vectors/fedfiles/*.json "$dst/testdata/fedfiles/"
 cp "$spec/ops/registry.json" "$dst/registry.json"
 cp "$spec/vectors/kindstyle/tone.cases.json" "$dst/testdata/kindstyle/"
 cp "$spec"/ops/vectors/*.json "$dst/testdata/vectors/"

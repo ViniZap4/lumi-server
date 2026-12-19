@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -59,6 +60,26 @@ type RoleSnapshot struct {
 // needs. Safe for concurrent use.
 type Manager struct {
 	Root string
+
+	// onWrite hears every note file written or moved through the Manager
+	// (the federation relay refreshes the note's attachment references,
+	// docs/SPEC-ENTERPRISE.md §14.8.10). It must not block.
+	onWrite atomic.Pointer[func(slug, relativePath string)]
+}
+
+// SetOnNoteWrite wires the note-write hook; nil clears it.
+func (m *Manager) SetOnNoteWrite(fn func(slug, relativePath string)) {
+	if fn == nil {
+		m.onWrite.Store(nil)
+		return
+	}
+	m.onWrite.Store(&fn)
+}
+
+func (m *Manager) noteWritten(slug, relativePath string) {
+	if fn := m.onWrite.Load(); fn != nil {
+		(*fn)(slug, relativePath)
+	}
 }
 
 func NewManager(root string) (*Manager, error) {

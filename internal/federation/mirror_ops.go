@@ -46,6 +46,11 @@ func (s *Service) CheckErasureSLA(ctx context.Context) []domain.Federation {
 	}
 	var lagging []domain.Federation
 	now := s.now()
+	handled := map[uuid.UUID]bool{}
+	active := map[uuid.UUID]domain.Federation{}
+	for _, f := range rows {
+		active[f.ID] = f
+	}
 	for _, f := range rows {
 		if f.Mode != ModeMirror {
 			continue
@@ -55,6 +60,7 @@ func (s *Service) CheckErasureSLA(ctx context.Context) []domain.Federation {
 			continue
 		}
 		lagging = append(lagging, f)
+		handled[f.ID] = true
 		s.erasureMu.Lock()
 		last, seen := s.erasureAlert[f.ID]
 		due := !seen || now.Sub(last) >= erasureAlertEvery
@@ -70,10 +76,19 @@ func (s *Service) CheckErasureSLA(ctx context.Context) []domain.Federation {
 			"pending_deletes": st.PendingDeletes,
 			"sla_seconds":     int64(s.ErasureSLA() / time.Second),
 		}
+		if n := s.pendingFileDeletes(ctx, f.ID); n > 0 {
+			payload["pending_file_deletes"] = n
+		}
 		if st.OldestPendingDeleteAt != nil {
 			payload["oldest_pending_delete_at"] = st.OldestPendingDeleteAt.UTC().Format(time.RFC3339)
 		}
 		s.recordAudit(ctx, nil, f.VaultID, domain.ActionFederationErasureLagging, "", "", payload)
+	}
+	// Attachments: every link mode, its own payload key (§14.8.6).
+	for _, f := range s.checkFileErasure(ctx, active, handled) {
+		if !handled[f.ID] {
+			lagging = append(lagging, f)
+		}
 	}
 	return lagging
 }
@@ -109,13 +124,19 @@ func (s *Service) RecordIntegrity(vaultID uuid.UUID, peerURL string, r Integrity
 		_ = is.RecordIntegrity(ctx, vaultID, peerURL, r.Finished)
 	}
 	metrics.MirrorIntegrityRewritten.Add(int64(r.Rewritten))
-	if r.Rewritten > 0 || r.Missing > 0 {
-		s.recordAudit(ctx, nil, vaultID, domain.ActionMirrorIntegrity, "", "", map[string]any{
+	if r.Rewritten > 0 || r.Missing > 0 || r.FilesRefetched > 0 {
+		payload := map[string]any{
 			"peer_url":  peerURL,
 			"notes":     r.Notes,
 			"rewritten": r.Rewritten,
 			"missing":   r.Missing,
-		})
+		}
+		if r.Files > 0 {
+			// Attachments (§14.8.5): counts only.
+			payload["files"] = r.Files
+			payload["files_refetched"] = r.FilesRefetched
+		}
+		s.recordAudit(ctx, nil, vaultID, domain.ActionMirrorIntegrity, "", "", payload)
 	}
 }
 

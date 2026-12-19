@@ -43,14 +43,18 @@ const (
 	// Relay protocol v3 (docs/SPEC-ENTERPRISE.md §14.5, E6), sent only to
 	// v3 peers (older ones get a frameNoteDelete instead).
 	frameNoteHide uint64 = 12 // varBytes(id) — home → follower: the link lost the note (no erasure)
+
+	// Relay protocol v4 (docs/SPEC-ENTERPRISE.md §14.8, E10a): the file
+	// frames 13–19 (files_wire.go), sent only to v4 peers.
 )
 
 // RelayProtoVersion is the relay protocol this server speaks. v2 adds the
 // frames 8–11 and the mirror mode. A follower advertises it with the
 // "proto" query parameter of the relay WebSocket; home advertises it as
 // trailing data of the manifest (v1 decoders ignore both). A side sends
-// v2 frames only to a peer that advertised v2.
-const RelayProtoVersion = 3
+// v2 frames only to a peer that advertised v2. v3 adds folders and the
+// hide frame (E6); v4 the file frames 13–19 (E10a, §14.8.3).
+const RelayProtoVersion = 4
 
 // maxFrontmatterBytes caps the frontmatter JSON of one noteMeta2 frame.
 const maxFrontmatterBytes = 16 << 10
@@ -308,6 +312,8 @@ type Frame struct {
 	// Proto is the peer's relay protocol version advertised in a
 	// manifest (1 when absent).
 	Proto int
+	// File is a decoded file frame (types 13–19, relay protocol 4).
+	File *FileFrame
 }
 
 func DecodeFrame(buf []byte) (Frame, error) {
@@ -440,6 +446,12 @@ func DecodeFrame(buf []byte) (Frame, error) {
 			return Frame{}, fmt.Errorf("%w: frontmatter larger than %d bytes", errFrameTooLarge, maxFrontmatterBytes)
 		}
 		return Frame{Type: typ, Note: m, Payload: fm}, nil
+	case frameFileManifest, frameFileAnnounce, frameFileRemove, frameBlobWant, frameBlobChunk, frameBlobNack, frameFileAck:
+		ff, err := decodeFileFrame(buf)
+		if err != nil {
+			return Frame{}, err
+		}
+		return Frame{Type: typ, File: &ff}, nil
 	default:
 		// Forward compatibility: a frame type from a newer peer is
 		// skipped, never a reason to drop the link.

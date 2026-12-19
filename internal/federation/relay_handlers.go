@@ -90,6 +90,8 @@ const (
 	relayModeKey    = "federation.mode"
 	relayResumeKey  = "federation.resume"
 	relayPublishKey = "federation.publish"
+	relayFedKey     = "federation.id"
+	relayFilesKey   = "federation.files"
 )
 
 // upgradeGuard authenticates the WS upgrade: single-use nonce bound to
@@ -147,6 +149,9 @@ func (h *RelayHandlers) upgradeGuard(c *fiber.Ctx) error {
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	}
 	c.Locals(relayPublishKey, publish)
+	// Attachments (§14.8): the link row and its switch, from home's row.
+	c.Locals(relayFedKey, fed.ID)
+	c.Locals(relayFilesKey, fed.Files)
 	return c.Next()
 }
 
@@ -163,8 +168,11 @@ func (h *RelayHandlers) handleConn(conn *websocket.Conn) {
 	mode, _ := conn.Locals(relayModeKey).(string)
 	resume, _ := conn.Locals(relayResumeKey).(bool)
 	publish, _ := conn.Locals(relayPublishKey).(*PublishPolicy)
+	fedID, _ := conn.Locals(relayFedKey).(uuid.UUID)
+	filesOn, _ := conn.Locals(relayFilesKey).(bool)
 	sess := h.links.NewSessionWith(nil, conn, vaultID, peerURL, "home", SessionOptions{
 		PeerProto: proto, Mode: mode, ExpectResume: resume, Publish: publish,
+		FederationID: fedID, FilesOff: !filesOn,
 	})
 	if err := sess.Run(); err != nil {
 		h.log.Warn().Err(err).Str("peer", peerURL).Msg("federation: relay session ended")

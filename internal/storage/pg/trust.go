@@ -23,7 +23,7 @@ func NewTrustStore(pool *pgxpool.Pool) *TrustStore { return &TrustStore{pool: po
 const trustSelect = `
 SELECT id, url, public_key, org_name, trust_level, ceiling, allowed_subjects, expires_at, expired_at,
        approved_by, approved_at, previous_key, previous_key_until, pending_key, pending_key_at,
-       rotated_at, revoked_at, updated_at, retired_keys
+       rotated_at, revoked_at, updated_at, retired_keys, file_quota_mb
   FROM trusted_servers`
 
 func scanTrust(scan func(dest ...any) error) (domain.TrustedServer, error) {
@@ -31,7 +31,7 @@ func scanTrust(scan func(dest ...any) error) (domain.TrustedServer, error) {
 	var ceiling, allowed []string
 	err := scan(&t.ID, &t.URL, &t.PublicKey, &t.OrgName, &t.TrustLevel, &ceiling, &allowed, &t.ExpiresAt, &t.ExpiredAt,
 		&t.ApprovedBy, &t.ApprovedAt, &t.PreviousKey, &t.PreviousKeyUntil, &t.PendingKey, &t.PendingKeyAt,
-		&t.RotatedAt, &t.RevokedAt, &t.UpdatedAt, &t.RetiredKeys)
+		&t.RotatedAt, &t.RevokedAt, &t.UpdatedAt, &t.RetiredKeys, &t.FileQuotaMB)
 	if err != nil {
 		return t, err
 	}
@@ -105,10 +105,10 @@ func (s *TrustStore) TrustByURL(ctx context.Context, url string) (domain.Trusted
 func (s *TrustStore) InsertTrusted(ctx context.Context, t domain.TrustedServer) error {
 	_, err := s.pool.Exec(ctx, `
 INSERT INTO trusted_servers (id, url, public_key, org_name, trust_level, ceiling, allowed_subjects, expires_at,
-                             approved_by, approved_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`,
+                             approved_by, approved_at, updated_at, file_quota_mb)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)`,
 		t.ID, t.URL, t.PublicKey, t.OrgName, t.TrustLevel, capsOrNil(t.Ceiling), strsOrNil(t.AllowedSubjects),
-		t.ExpiresAt, t.ApprovedBy, t.ApprovedAt)
+		t.ExpiresAt, t.ApprovedBy, t.ApprovedAt, t.FileQuotaMB)
 	if err != nil {
 		if errors.Is(errMap(err), domain.ErrConflict) {
 			return domain.ErrTrustExists
@@ -125,11 +125,11 @@ UPDATE trusted_servers
    SET public_key = $2, org_name = $3, trust_level = $4, ceiling = $5, allowed_subjects = $6,
        expires_at = $7, expired_at = $8, previous_key = $9, previous_key_until = $10,
        pending_key = $11, pending_key_at = $12, rotated_at = $13, revoked_at = $14, updated_at = $15,
-       retired_keys = $16
+       retired_keys = $16, file_quota_mb = $17
  WHERE id = $1`,
 		t.ID, t.PublicKey, t.OrgName, t.TrustLevel, capsOrNil(t.Ceiling), strsOrNil(t.AllowedSubjects),
 		t.ExpiresAt, t.ExpiredAt, t.PreviousKey, t.PreviousKeyUntil, t.PendingKey, t.PendingKeyAt,
-		t.RotatedAt, t.RevokedAt, time.Now().UTC(), retiredOrEmpty(t.RetiredKeys))
+		t.RotatedAt, t.RevokedAt, time.Now().UTC(), retiredOrEmpty(t.RetiredKeys), t.FileQuotaMB)
 	if err != nil {
 		return fmt.Errorf("trust store: update: %w", errMap(err))
 	}

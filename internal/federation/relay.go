@@ -191,6 +191,10 @@ type RelayDeps struct {
 	// protocol: below 3 it gets no groups or folders (it cannot apply
 	// them, and folder names are metadata).
 	ControlLink func(ctx context.Context, vaultID uuid.UUID, peerURL string, proto int) (state, sig []byte, ok bool)
+
+	// Files carries attachments on replica and mirror links (relay
+	// protocol 4, docs/SPEC-ENTERPRISE.md §14.8). nil: notes only.
+	Files *FileDeps
 }
 
 // ChangesFunc pages a vault's change log (notes.Service.Changes).
@@ -227,6 +231,10 @@ type Links struct {
 	rootCtx context.Context
 	// health holds per-link counters (§14.6), keyed vault|peer.
 	health sync.Map
+
+	// fileG is the per-server attachment state (files_link.go).
+	fileOnce sync.Once
+	fileG    *fileGlobal
 }
 
 func NewLinks(rootCtx context.Context, deps RelayDeps) *Links {
@@ -458,6 +466,12 @@ func (l *Links) fanMove(vaultID uuid.UUID, m NoteMeta, except *Session) {
 		}
 		if !s.carries(m.Path) {
 			s.sendHide(m.ID)
+			if s.fs != nil && s.role == "home" {
+				// The attachments only this note referenced leave with it,
+				// now: an access loss never waits for the coalescing
+				// delay or a reference flush (§14.8.5).
+				go s.fs.homeRecompute(true)
+			}
 			continue
 		}
 		s.sendWhole(m.ID)
@@ -621,6 +635,16 @@ type Session struct {
 	// restricted folders (relay.go folderState).
 	folderMu sync.Mutex
 	folders  folderState
+
+	// Attachments (relay protocol 4, files_*.go). fedID is the link row;
+	// filesOn its `files` switch; fs nil when files are not wired.
+	fedID      uuid.UUID
+	filesOn    atomic.Bool
+	fs         *fileSession
+	fileBucket *tokenBucket
+	// bulkCh is the low-priority lane of blobChunk frames: the writer
+	// drains sendCh first (§14.8.2).
+	bulkCh chan []byte
 }
 
 // sendsContent reports whether this side may send content frames on the
@@ -647,6 +671,12 @@ type SessionOptions struct {
 	LastIntegrity time.Time
 	// Publish (home side of a publish mirror link) is the link's scope.
 	Publish *PublishPolicy
+	// FederationID is the link row (attachments keep their state per
+	// link); without it the link carries no files.
+	FederationID uuid.UUID
+	// FilesOff is the link's `files` switch turned off (default on,
+	// §14.8.9 D3).
+	FilesOff bool
 }
 
 // Link modes (vault_federations.mode).
@@ -694,13 +724,17 @@ func (l *Links) NewSessionWith(ctx context.Context, conn wsConn, vaultID uuid.UU
 		resumeFrom:    o.ResumeFrom,
 		lastIntegrity: o.LastIntegrity,
 		divergentSeen: map[string]bool{},
+		fedID:         o.FederationID,
+		bulkCh:        make(chan []byte),
 	}
+	sess.filesOn.Store(!o.FilesOff)
 	if o.Publish != nil && o.Mode == ModeMirror && role == "home" {
 		sess.publish = o.Publish
 		sess.published = map[string]bool{}
 	}
 	sess.peerProto.Store(int32(o.PeerProto))
 	sess.health = l.healthFor(vaultID, peerURL)
+	sess.initFiles()
 	return sess
 }
 
@@ -784,19 +818,28 @@ func (s *Session) Run() error {
 	return s.readLoop()
 }
 
+// writePump writes queued frames. Note, control, hide and delete frames
+// (sendCh) always go before the next file chunk (bulkCh): a live
+// keystroke waits behind at most one 64 KiB chunk (§14.8.2).
 func (s *Session) writePump() {
 	for {
+		var frame []byte
 		select {
-		case frame := <-s.sendCh:
-			if err := s.conn.WriteMessage(binaryMessage, frame); err != nil {
-				s.close()
+		case frame = <-s.sendCh:
+		default:
+			select {
+			case frame = <-s.sendCh:
+			case frame = <-s.bulkCh:
+			case <-s.done:
 				return
 			}
-			countFrame("out", frame)
-			s.health.frame("out")
-		case <-s.done:
+		}
+		if err := s.conn.WriteMessage(binaryMessage, frame); err != nil {
+			s.close()
 			return
 		}
+		countFrame("out", frame)
+		s.health.frame("out")
 	}
 }
 
@@ -826,6 +869,9 @@ func (s *Session) sendOpeningFrom(resumeFrom int64) error {
 				Msg("federation: mirror resumed from its home seq")
 			sendControl()
 			s.sendHead(true)
+			// The files have no resume point: a resumed mirror gets the
+			// file manifest too (§14.8.3).
+			s.startFileOpening()
 			return nil
 		}
 	}
@@ -854,6 +900,7 @@ func (s *Session) sendOpeningFrom(resumeFrom int64) error {
 	if s.mode == ModeMirror {
 		s.sendHead(true)
 	}
+	s.startFileOpening()
 	return nil
 }
 
@@ -921,6 +968,9 @@ func (s *Session) readLoop() error {
 }
 
 func (s *Session) handleFrame(f Frame) error {
+	if isFileFrame(f.Type) {
+		return s.handleFileFrame(f)
+	}
 	if s.role == "home" && f.Type == frameManifest {
 		f.Manifest = s.dropRestrictedManifest(f)
 	}
@@ -1354,6 +1404,8 @@ func frameKind(t uint64) string {
 		return "resume_from"
 	case frameChangesEnd:
 		return "changes_end"
+	case frameFileManifest, frameFileAnnounce, frameFileRemove, frameBlobWant, frameBlobChunk, frameBlobNack, frameFileAck:
+		return fileFrameNames[t]
 	default:
 		return fmt.Sprintf("frame_%d", t)
 	}
@@ -1549,7 +1601,7 @@ func validateRelPath(p string) error {
 // lumi_relay_bytes_total). Unknown types are bucketed as "other".
 func countFrame(dir string, frame []byte) {
 	kind := "other"
-	if t, _, err := readVarUint(frame); err == nil && t >= frameManifest && t <= frameNoteHide {
+	if t, _, err := readVarUint(frame); err == nil && t >= frameManifest && t <= frameFileAck {
 		kind = frameKind(t)
 	}
 	metrics.RelayFrames.With(dir, kind).Inc()
@@ -1833,6 +1885,22 @@ func (s *Session) pushControl() {
 			}
 		}
 	}
+	// Attachments the link loses go before the document too, in the same
+	// order as note hides; gained ones after it (§14.8.5).
+	var fileGains []FileMeta
+	releaseFiles := func() {}
+	if s.fs != nil {
+		g, fok, rel := s.fs.controlFiles(next)
+		releaseFiles = rel
+		if !fok {
+			rel()
+			s.deps.Log.Warn().Str("peer", s.peerURL).Str("vault", s.vaultID.String()).
+				Msg("federation: control push could not compute the link's attachments; closing link")
+			s.close()
+			return
+		}
+		fileGains = g
+	}
 	for _, m := range keep {
 		s.send(EncodeNoteAnnounce(m))
 	}
@@ -1840,8 +1908,12 @@ func (s *Session) pushControl() {
 		s.send(EncodeControlState(state, sig))
 	}
 	s.setFolderSnap(next)
+	releaseFiles()
 	for _, id := range gained {
 		s.sendWhole(id)
+	}
+	if s.fs != nil {
+		s.fs.announce(fileGains)
 	}
 }
 
@@ -1985,7 +2057,7 @@ func (s *Session) markHomeHeld(id string) {
 // this link are hidden, then the folders stop being enforced. A hide
 // that fails keeps the folder held (still enforced) for the next link.
 func (s *Session) flushHeld() {
-	if !s.opened.Load() || s.deps.HeldFolders == nil {
+	if !s.opened.Load() || s.deps.HeldFolders == nil || !s.filesSettled() {
 		return
 	}
 	held := s.deps.HeldFolders(s.links.rootCtx, s.vaultID)
@@ -1995,12 +2067,19 @@ func (s *Session) flushHeld() {
 	if !s.hideVanished(held, nil) {
 		return
 	}
+	if s.fs != nil && !s.fs.purgeHeld(held) {
+		return
+	}
 	if s.deps.ReleaseHeld != nil {
 		folds := make([]string, 0, len(held))
 		for _, r := range held {
 			folds = append(folds, r.PrefixFold)
 		}
 		s.deps.ReleaseHeld(s.links.rootCtx, s.vaultID, folds)
+	}
+	if s.fs != nil {
+		// Files that waited for the folder may be fetched now.
+		go s.fs.retryHeld()
 	}
 }
 

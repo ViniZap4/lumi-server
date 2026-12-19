@@ -133,7 +133,11 @@ func (w *sweptVaults) add(id uuid.UUID) {
 // vault so the sweep leaves it alone. Returns how many notes it hid.
 func (s *Service) severHide(ctx context.Context, vaultID uuid.UUID) int {
 	hidden, failed := s.hideSevered(ctx, vaultID)
-	if failed > 0 {
+	// Attachments received on the ended links (§14.8.6): restricted ones
+	// purged, open ones kept. The row is marked only when both are done,
+	// so the sweep retries a failed purge.
+	_, fileFailed := s.purgeSeveredFiles(ctx, vaultID)
+	if failed > 0 || fileFailed > 0 {
 		return hidden
 	}
 	rows, err := s.federations.ListForVault(ctx, vaultID)

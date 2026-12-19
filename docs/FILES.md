@@ -42,6 +42,22 @@ Mesmas regras das notas: relativo ao livro, sem `..`, sem segmentos começando c
 
 `file.put` (`path`, `size`, `sha256`, `mime`, `created`) e `file.delete` (`path`, `size`), com usuário, IP e user agent, como as notas.
 
+## Federação (protocolo de relay 4)
+
+Contrato: `docs/SPEC-ENTERPRISE.md` §14.8 (onda E10a). Em vínculos de réplica e de espelho, a origem envia ao par só os anexos **referenciados** por uma nota que o vínculo leva (wikilink, link markdown ou valor de frontmatter) e cujo caminho o vínculo leva (pastas restritas só para pares com direito). Órfãos, arquivos citados só por notas que o par não vê, livros publicados e pares com protocolo anterior a 4 não recebem nada. Os quadros vão no mesmo socket do relay, em pedaços de 64 KiB que nunca passam na frente de uma edição de nota.
+
+| Variável | Padrão | Efeito |
+|---|---|---|
+| `LUMI_FEDERATION_FILE_MBPS` | `32` | taxa máxima de envio do servidor em MiB/s (cada vínculo usa no máximo um quarto). |
+| `LUMI_FEDERATION_FILE_QUOTA_MB` | `10240` | cota de recebimento por vínculo; `0` = não recebe anexos. O admin muda por par com `file_quota_mb` em `PATCH /admin/v1/trusted-servers/{id}`. |
+| `LUMI_FILE_SCAN_CMD` | vazio | antivírus opcional: caminho absoluto de um executável, chamado sem shell e com ambiente vazio, com o arquivo recebido como único argumento (60 s). Saída 0 = limpo, 1 = recusado, qualquer outra coisa = falha fechada (o arquivo não entra e é tentado de novo). Um valor relativo ou não executável impede a partida. |
+
+- Recebimento: o arquivo chega em `<LUMI_ROOT>/.fed-partial/<vínculo>/<sha256>.part` (0600, vive 24 h e retoma de onde parou), é conferido (tamanho, SHA-256, tipo e assinatura do conteúdo, antivírus) e só então entra no livro pelo mesmo caminho do envio normal. Um arquivo do próprio servidor no mesmo caminho vira `<nome> (conflito offline).<ext>`. Dois caminhos da origem que o sistema de arquivos trata como o mesmo nome (maiúsculas/minúsculas, NFC/NFD) ficam os dois: o segundo a chegar entra como `<nome> (<8 hex do sha256 do caminho>).<ext>`.
+- Exclusões: apagar um anexo na origem remove-o em todo par que o recebeu (também os que estavam fora do ar, na reconexão); a origem guarda a pendência até o par confirmar e audita `federation.erasure_lagging` com `pending_file_deletes` passado o prazo (`LUMI_MIRROR_ERASURE_SLA`).
+- Fim do vínculo: a réplica apaga os anexos recebidos sob pastas restritas da origem e mantém os abertos.
+- Chave por vínculo: `PATCH /api/vaults/:vault/federations/:id {"files": false}` (precisa de `vault.federate` e sessão; nunca `lpk_`) para de enviar e receber anexos sem apagar o que já chegou. Para apagar, desfaça o vínculo.
+- Auditoria: `federation.file_rejected` (`peer_url`, `cause`, `sha256_prefix`, `size`), `federation.file_quota` (no máximo uma vez por dia por vínculo) e `federation.files_set`. Nenhum registro leva caminho, nome de arquivo ou título.
+
 ## Fora da v1
 
-Federação e espelhos (os anexos não vão para outros servidores; um espelho só serve o que está no próprio disco), cópia de livro com anexos, cota por livro, SVG, cache offline nos clientes.
+Livros publicados (os anexos não vão para o espelho de publicação), cópia de livro com anexos, cota por livro, SVG, cache offline nos clientes.

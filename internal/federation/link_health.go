@@ -19,7 +19,10 @@ const (
 	DenyCeiling = "ceiling"
 	DenyFolder  = "folder"
 	DenyTrust   = "trust"
-	DenyOther   = "other"
+	// DenyFile: a file frame refused (unannounced want, refused path,
+	// a frame from the wrong side; §14.8.3, §14.8.7).
+	DenyFile  = "file"
+	DenyOther = "other"
 )
 
 type linkHealth struct {
@@ -27,6 +30,25 @@ type linkHealth struct {
 	last    atomic.Int64 // unix nanoseconds of the last frame either way
 	mu      sync.Mutex
 	denied  map[string]int64
+
+	// Attachments (§14.8.9): files and bytes in and out, skips by cause.
+	filesIn, filesOut atomic.Int64
+	bytesIn, bytesOut atomic.Int64
+	skipped           map[string]int64
+}
+
+// FileHealth is a link's attachment counters (§14.8.9): in-process
+// counters since start plus the link rows (removing, pending fetches,
+// quota used).
+type FileHealth struct {
+	FilesIn        int64            `json:"files_in"`
+	FilesOut       int64            `json:"files_out"`
+	BytesIn        int64            `json:"bytes_in"`
+	BytesOut       int64            `json:"bytes_out"`
+	PendingFetches int64            `json:"pending_fetches"`
+	Removing       int64            `json:"removing"`
+	Skipped        map[string]int64 `json:"skipped"`
+	QuotaUsed      int64            `json:"quota_used"`
 }
 
 // LinkHealth is one link's counters as the admin API shows them.
@@ -38,6 +60,7 @@ type LinkHealth struct {
 	LastFrameAt *time.Time       `json:"last_frame_at"`
 	Denied      map[string]int64 `json:"denied"`
 	Connected   bool             `json:"connected"`
+	Files       *FileHealth      `json:"files,omitempty"`
 }
 
 func healthKey(vaultID uuid.UUID, peerURL string) string {
@@ -49,8 +72,39 @@ func (l *Links) healthFor(vaultID uuid.UUID, peerURL string) *linkHealth {
 	if h, ok := l.health.Load(key); ok {
 		return h.(*linkHealth)
 	}
-	h, _ := l.health.LoadOrStore(key, &linkHealth{denied: map[string]int64{}})
+	h, _ := l.health.LoadOrStore(key, &linkHealth{denied: map[string]int64{}, skipped: map[string]int64{}})
 	return h.(*linkHealth)
+}
+
+func (h *linkHealth) fileBytes(dir string, n int64) {
+	if h == nil {
+		return
+	}
+	if dir == "in" {
+		h.bytesIn.Add(n)
+	} else {
+		h.bytesOut.Add(n)
+	}
+}
+
+func (h *linkHealth) fileDone(dir string) {
+	if h == nil {
+		return
+	}
+	if dir == "in" {
+		h.filesIn.Add(1)
+	} else {
+		h.filesOut.Add(1)
+	}
+}
+
+func (h *linkHealth) skip(cause string) {
+	if h == nil || cause == "" {
+		return
+	}
+	h.mu.Lock()
+	h.skipped[cause]++
+	h.mu.Unlock()
 }
 
 func (h *linkHealth) frame(dir string) {
@@ -83,6 +137,8 @@ func denyCause(reason string) string {
 		return DenyCeiling
 	case reason == "trust":
 		return DenyTrust
+	case reason == "file":
+		return DenyFile
 	default:
 		return DenyOther
 	}
@@ -123,6 +179,14 @@ func (l *Links) Health() []LinkHealth {
 		for c, n := range h.denied {
 			row.Denied[c] = n
 		}
+		if l.deps.Files != nil {
+			fh := &FileHealth{FilesIn: h.filesIn.Load(), FilesOut: h.filesOut.Load(), BytesIn: h.bytesIn.Load(),
+				BytesOut: h.bytesOut.Load(), Skipped: map[string]int64{}}
+			for c, n := range h.skipped {
+				fh.Skipped[c] = n
+			}
+			row.Files = fh
+		}
 		h.mu.Unlock()
 		out = append(out, row)
 		return true
@@ -141,10 +205,40 @@ func (s *Service) trustRefused(ctx context.Context, vaultID uuid.UUID, peerURL s
 	return true
 }
 
-// LinkHealth returns every link's counters (nil before the relay is wired).
+// LinkHealth returns every link's counters (nil before the relay is
+// wired), with the attachment rows of each link (§14.8.9).
 func (s *Service) LinkHealth() []LinkHealth {
 	if s.links == nil {
 		return nil
 	}
-	return s.links.Health()
+	rows := s.links.Health()
+	d := s.links.deps.Files
+	if d == nil || d.Store == nil {
+		return rows
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	stats, err := d.Store.FileLinkStats(ctx)
+	if err != nil {
+		return rows
+	}
+	by := map[string]FileLinkStat{}
+	for _, st := range stats {
+		by[healthKey(st.VaultID, st.PeerURL)] = st
+	}
+	for i := range rows {
+		st, ok := by[healthKey(rows[i].VaultID, rows[i].PeerURL)]
+		if !ok || rows[i].Files == nil {
+			continue
+		}
+		rows[i].Files.Removing = st.Removing
+		rows[i].Files.PendingFetches = st.PendingIn
+		rows[i].Files.QuotaUsed = st.QuotaUsed
+		for c, n := range st.SkippedOut {
+			if rows[i].Files.Skipped[c] < n {
+				rows[i].Files.Skipped[c] = n
+			}
+		}
+	}
+	return rows
 }

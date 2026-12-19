@@ -160,6 +160,16 @@ func TestFed_DeclassifiedFolderKeptOnFollower(t *testing.T) {
 	e6 := &e6Home{}
 	e6.set(folders.ACL{SubjectKind: folders.SubjectRemoteGroup, SubjectRef: "eng@" + peerA, Level: folders.Read})
 	e6.install(home, "RH/")
+	// The rule is switched off later through a flag, not by replacing
+	// the dependency while the first link's goroutines may still read it.
+	var declassified atomic.Bool
+	rules := home.links.deps.FolderRules
+	home.links.deps.FolderRules = func(ctx context.Context, v uuid.UUID) ([]*folders.Rule, error) {
+		if declassified.Load() {
+			return nil, nil
+		}
+		return rules(ctx, v)
+	}
 	box := &rulesBox{}
 	box.install(a, vaultID)
 	home.seedNote(t, vaultID, "nsec", "RH/Sec.md", "Sec", "SECRET-BODY")
@@ -174,7 +184,7 @@ func TestFed_DeclassifiedFolderKeptOnFollower(t *testing.T) {
 	stop()
 	time.Sleep(100 * time.Millisecond)
 	// Declassify: the rule goes at home.
-	home.links.deps.FolderRules = func(context.Context, uuid.UUID) ([]*folders.Rule, error) { return nil, nil }
+	declassified.Store(true)
 	_, stop2 := liveLinkTo(t, home, a, vaultID, peerA)
 	defer stop2()
 	time.Sleep(500 * time.Millisecond)

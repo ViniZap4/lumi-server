@@ -248,7 +248,9 @@ func (m *Manager) connectOnce(ctx context.Context, vaultID uuid.UUID, homeURL st
 		return fmt.Errorf("dial: %w", err)
 	}
 	m.log.Info().Str("home", homeURL).Str("vault", vaultID.String()).Msg("federation: relay link up")
-	opts := SessionOptions{Mode: link.Mode, SendResume: mirror, ResumeFrom: link.HomeSeq}
+	opts := SessionOptions{Mode: link.Mode, SendResume: mirror, ResumeFrom: link.HomeSeq,
+		// Attachments (§14.8): a publish mirror carries none (E10c).
+		FederationID: link.ID, FilesOff: !link.Files || len(link.Publish) > 0}
 	if link.LastIntegrityAt != nil {
 		opts.LastIntegrity = *link.LastIntegrityAt
 	}

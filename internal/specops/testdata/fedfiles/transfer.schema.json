@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumi.dev/spec/vectors/fedfiles/transfer.schema.json",
+  "title": "chunking, resume and the receiver's checks (SPEC-ENTERPRISE §14.8.4, §14.8.8)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source",
+    "chunk_bytes",
+    "max_want_bytes",
+    "partial_lifetime_seconds",
+    "chunks",
+    "resume",
+    "receive"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "chunk_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_want_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "partial_lifetime_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "chunks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "want",
+          "expect"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note_text": {
+            "type": "string"
+          },
+          "want": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "offset",
+              "length"
+            ],
+            "properties": {
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "expect": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "offset",
+                "length"
+              ],
+              "properties": {
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "resume": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "partial",
+          "expect"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note_text": {
+            "type": "string"
+          },
+          "partial": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "size",
+              "have",
+              "age_seconds",
+              "in_manifest"
+            ],
+            "properties": {
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "have": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "age_seconds": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "in_manifest": {
+                "type": "boolean"
+              }
+            }
+          },
+          "expect": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "enum": [
+                  "want",
+                  "verify",
+                  "discard"
+                ]
+              },
+              "want": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "offset",
+                  "length"
+                ],
+                "properties": {
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "length": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "receive": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "receipt",
+          "expect"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note_text": {
+            "type": "string"
+          },
+          "receipt": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "announce",
+              "max_file_bytes",
+              "quota_bytes",
+              "used_bytes",
+              "chunks",
+              "sniff_ok",
+              "scan"
+            ],
+            "properties": {
+              "announce": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "sha256",
+                  "size"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "max_file_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "quota_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "used_bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chunks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "offset",
+                    "data"
+                  ],
+                  "properties": {
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "data": {
+                      "type": "string",
+                      "pattern": "^([0-9a-f]{2})*$"
+                    }
+                  }
+                }
+              },
+              "sniff_ok": {
+                "type": "boolean"
+              },
+              "scan": {
+                "enum": [
+                  "none",
+                  "clean",
+                  "rejected",
+                  "error"
+                ]
+              }
+            }
+          },
+          "expect": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ack"
+            ],
+            "properties": {
+              "ack": {
+                "enum": [
+                  "present",
+                  "skipped",
+                  "pending"
+                ]
+              },
+              "cause": {
+                "enum": [
+                  "too_large",
+                  "quota",
+                  "type",
+                  "integrity",
+                  "scan",
+                  "path"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -160,6 +160,16 @@ func trustBody(c *fiber.Ctx) (federation.TrustInput, error) {
 				at = &t
 			}
 			in.ExpiresAt = &at
+		case "file_quota_mb":
+			var q *int
+			if !isNull {
+				var n int
+				if json.Unmarshal(v, &n) != nil || n < 0 {
+					return bad(k)
+				}
+				q = &n
+			}
+			in.FileQuotaMB = &q
 		default:
 			return federation.TrustInput{}, badRequest(c, k, "unknown field")
 		}

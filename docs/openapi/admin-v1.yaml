@@ -1144,12 +1144,13 @@ paths:
     patch:
       operationId: updateTrustedServer
       tags: [federation-trust]
-      summary: Change a trust's level, ceiling, allowed subjects, expiry or org name.
+      summary: Change a trust's level, ceiling, allowed subjects, expiry, org name or file quota.
       description: |
         `url`, `public_key` and `fingerprint` never change here (`400`;
         revoke and approve, or repin). A change to `trust_level`, `ceiling`,
-        `allowed_subjects` or `expires_at` needs step-up; `org_name` alone
-        does not. A revoked trust answers `409 conflict`.
+        `allowed_subjects` or `expires_at` needs step-up; `org_name` and
+        `file_quota_mb` do not (not an access change). A revoked trust
+        answers `409 conflict`.
       x-lumi-step-up: true
       requestBody:
         required: true
@@ -3817,7 +3818,7 @@ components:
     TrustInput:
       type: object
       additionalProperties: false
-      description: On PATCH absent keys stay unchanged; `null` clears `ceiling`, `allowed_subjects` and `expires_at`.
+      description: On PATCH absent keys stay unchanged; `null` clears `ceiling`, `allowed_subjects`, `expires_at` and `file_quota_mb`. Changing only `org_name` or `file_quota_mb` needs no step-up.
       properties:
         url: {type: string, description: Approve only.}
         public_key: {type: string, description: 'Approve only; hex Ed25519 public key, fetched from the peer when absent.'}
@@ -3827,6 +3828,7 @@ components:
         ceiling: {type: [array, 'null'], items: {type: string}, description: Capabilities a peer's subjects can reach at most; null is no clamp.}
         allowed_subjects: {type: [array, 'null'], items: {type: string}}
         expires_at: {type: [string, 'null'], format: date-time}
+        file_quota_mb: {type: [integer, 'null'], minimum: 0, description: 'Receiver quota for attachments per link with this peer, in MiB; null is the server default (LUMI_FEDERATION_FILE_QUOTA_MB), 0 is no files.'}
     TrustedServer:
       type: object
       required: [id, url, public_key, fingerprint, org_name, trust_level, ceiling, allowed_subjects, expires_at, status,
@@ -3852,6 +3854,7 @@ components:
         revoked_at: {type: [string, 'null'], format: date-time}
         links: {type: integer, minimum: 0}
         links_key_mismatch: {type: integer, minimum: 0, description: Active links pinning another key; they stay down until a repin.}
+        file_quota_mb: {type: [integer, 'null'], minimum: 0, description: 'Attachments quota per link with this peer, in MiB (null is the server default, 0 is no files).'}
     Webhook:
       type: object
       description: A subscription as the admin sees it (no URL, no secret, no payload, no note id).
@@ -3896,8 +3899,21 @@ components:
         frames_in: {type: integer, minimum: 0}
         frames_out: {type: integer, minimum: 0}
         last_frame_at: {type: [string, 'null'], format: date-time}
-        denied: {type: [object, 'null'], additionalProperties: {type: integer}, description: Refused frames by cause (e.g. `folder`).}
+        denied: {type: [object, 'null'], additionalProperties: {type: integer}, description: 'Refused frames by cause (e.g. `folder`, `file`).'}
         connected: {type: boolean}
+        files:
+          type: object
+          description: 'Attachments on the link (relay protocol 4). Counters since the process started, plus the link rows. Counts only, never paths.'
+          required: [files_in, files_out, bytes_in, bytes_out, pending_fetches, removing, skipped, quota_used]
+          properties:
+            files_in: {type: integer, minimum: 0}
+            files_out: {type: integer, minimum: 0}
+            bytes_in: {type: integer, minimum: 0}
+            bytes_out: {type: integer, minimum: 0}
+            pending_fetches: {type: integer, minimum: 0}
+            removing: {type: integer, minimum: 0, description: Files deleted or hidden at home that the peer has not acknowledged yet.}
+            skipped: {type: object, additionalProperties: {type: integer}, description: 'Skipped files by cause (too_large, quota, type, integrity, scan, path).'}
+            quota_used: {type: integer, minimum: 0, description: Bytes received on the link and held.}
     Federation:
       type: object
       required: [id, vault, role, peer_url, jurisdiction, status, last_acked_seq, control_seq, created_at, revoked_at, mode,

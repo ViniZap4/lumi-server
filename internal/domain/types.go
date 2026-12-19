@@ -461,6 +461,12 @@ const (
 	ActionPublishEnable             = "publish.enable"
 	ActionPublishDisable            = "publish.disable"
 
+	// Attachments in federation (docs/SPEC-ENTERPRISE.md §14.8.9). No
+	// payload holds a path, file name or note title.
+	ActionFederationFileRejected = "federation.file_rejected" // receiver: integrity, scan, type or path failure
+	ActionFederationFileQuota    = "federation.file_quota"    // receiver: a link reached its file quota (once a day)
+	ActionFederationFilesSet     = "federation.files_set"     // a link's `files` switch changed
+
 	// Enterprise (docs/SPEC-ENTERPRISE.md §16.1).
 	ActionOrgCreate          = "org.create"
 	ActionOrgUpdate          = "org.update"
@@ -519,6 +525,9 @@ type Federation struct {
 	// SeverHiddenAt (follower side, E6): when the kept replica dropped
 	// home's restricted notes after this link ended.
 	SeverHiddenAt *time.Time
+	// Files is the link's attachments switch (docs/SPEC-ENTERPRISE.md
+	// §14.8.9; default on).
+	Files bool
 }
 
 // IsMirrorFollower reports whether this row makes the local vault a
@@ -556,6 +565,9 @@ type TrustedServer struct {
 	RotatedAt   *time.Time
 	RevokedAt   *time.Time
 	UpdatedAt   time.Time
+	// FileQuotaMB overrides the receiver's file quota per link with this
+	// peer (nil: the server default; 0: no files, §14.8.8).
+	FileQuotaMB *int
 }
 
 // Trust levels (§14.2).

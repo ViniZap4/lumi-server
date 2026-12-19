@@ -354,6 +354,12 @@ func WithView(ctx context.Context, v *View) context.Context {
 	return context.WithValue(ctx, viewKey{}, v)
 }
 
+// WithoutView drops any caller's view: the server itself acts (the
+// federation relay landing or removing bytes a peer sent, §14.8.4).
+func WithoutView(ctx context.Context) context.Context {
+	return context.WithValue(ctx, viewKey{}, (*View)(nil))
+}
+
 // FromContext returns the caller's view; nil = the server itself.
 func FromContext(ctx context.Context) *View {
 	v, _ := ctx.Value(viewKey{}).(*View)

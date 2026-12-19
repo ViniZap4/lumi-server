@@ -1,0 +1,422 @@
+{
+  "$schema": "./frames.schema.json",
+  "source": "docs/SPEC-ENTERPRISE.md §14.8.3",
+  "caps": {
+    "max_path_bytes": 4096,
+    "hash_bytes": 32,
+    "max_manifest_page": 5000,
+    "max_manifest_entries": 200000,
+    "chunk_bytes": 65536,
+    "max_want_bytes": 4194304
+  },
+  "enums": {
+    "frame": {
+      "fileManifest": 13,
+      "fileAnnounce": 14,
+      "fileRemove": 15,
+      "blobWant": 16,
+      "blobChunk": 17,
+      "blobNack": 18,
+      "fileAck": 19
+    },
+    "reason": {
+      "deleted": 1,
+      "hidden": 2
+    },
+    "code": {
+      "unavailable": 1,
+      "busy": 2
+    },
+    "state": {
+      "present": 1,
+      "removed": 2,
+      "skipped": 3
+    },
+    "cause": {
+      "too_large": 1,
+      "quota": 2,
+      "type": 3,
+      "integrity": 4,
+      "scan": 5,
+      "path": 6
+    }
+  },
+  "frames": [
+    {
+      "name": "fileManifest.two-entries-last-page",
+      "frame": {
+        "type": "fileManifest",
+        "entries": [
+          {
+            "path": "attachments/foto.png",
+            "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+            "size": 70000
+          },
+          {
+            "path": "Relatórios/doc.pdf",
+            "sha256": "f0481bfc558c5fdd4d3f6ea5b2cbfd78feaddf45af5955f436905cf493df475b",
+            "size": 0
+          }
+        ],
+        "more": false
+      },
+      "hex": "0d02146174746163686d656e74732f666f746f2e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7f0a2041352656c6174c3b372696f732f646f632e70646620f0481bfc558c5fdd4d3f6ea5b2cbfd78feaddf45af5955f436905cf493df475b0000"
+    },
+    {
+      "name": "fileManifest.empty-more-pages",
+      "frame": {
+        "type": "fileManifest",
+        "entries": [],
+        "more": true
+      },
+      "hex": "0d0001"
+    },
+    {
+      "name": "fileAnnounce",
+      "frame": {
+        "type": "fileAnnounce",
+        "path": "attachments/foto.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "size": 26214400
+      },
+      "hex": "0e146174746163686d656e74732f666f746f2e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b78080c00c"
+    },
+    {
+      "name": "fileRemove.deleted",
+      "frame": {
+        "type": "fileRemove",
+        "path": "attachments/foto.png",
+        "reason": "deleted"
+      },
+      "hex": "0f146174746163686d656e74732f666f746f2e706e6701"
+    },
+    {
+      "name": "fileRemove.hidden",
+      "frame": {
+        "type": "fileRemove",
+        "path": "RH/folha.png",
+        "reason": "hidden"
+      },
+      "hex": "0f0c52482f666f6c68612e706e6702"
+    },
+    {
+      "name": "blobWant.max-length",
+      "frame": {
+        "type": "blobWant",
+        "path": "attachments/foto.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "offset": 4194304,
+        "length": 4194304
+      },
+      "hex": "10146174746163686d656e74732f666f746f2e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b78080800280808002"
+    },
+    {
+      "name": "blobChunk.full-64kib-chunk",
+      "frame": {
+        "type": "blobChunk",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "offset": 65536,
+        "data": [
+          {
+            "repeat": "ab",
+            "count": 65536
+          }
+        ]
+      },
+      "hex": [
+        "1105612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7808004808004",
+        {
+          "repeat": "ab",
+          "count": 65536
+        }
+      ],
+      "note_text": "long runs are written as {repeat, count} segments"
+    },
+    {
+      "name": "blobChunk.short",
+      "frame": {
+        "type": "blobChunk",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "offset": 0,
+        "data": "89504e470d0a1a0a"
+      },
+      "hex": "1105612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7000889504e470d0a1a0a"
+    },
+    {
+      "name": "blobNack.unavailable",
+      "frame": {
+        "type": "blobNack",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "code": "unavailable"
+      },
+      "hex": "1205612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b701"
+    },
+    {
+      "name": "blobNack.busy-with-retry",
+      "frame": {
+        "type": "blobNack",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "code": "busy",
+        "retry_after_ms": 1500
+      },
+      "hex": "1205612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b702dc0b"
+    },
+    {
+      "name": "fileAck.present",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "present"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b701"
+    },
+    {
+      "name": "fileAck.removed",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "removed"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b702"
+    },
+    {
+      "name": "fileAck.skipped-too_large",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "skipped",
+        "cause": "too_large"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70301"
+    },
+    {
+      "name": "fileAck.skipped-quota",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "skipped",
+        "cause": "quota"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70302"
+    },
+    {
+      "name": "fileAck.skipped-type",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "skipped",
+        "cause": "type"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70303"
+    },
+    {
+      "name": "fileAck.skipped-integrity",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "skipped",
+        "cause": "integrity"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70304"
+    },
+    {
+      "name": "fileAck.skipped-scan",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "skipped",
+        "cause": "scan"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70305"
+    },
+    {
+      "name": "fileAck.skipped-path",
+      "frame": {
+        "type": "fileAck",
+        "path": "a.png",
+        "sha256": "73ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b7",
+        "state": "skipped",
+        "cause": "path"
+      },
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70306"
+    },
+    {
+      "name": "trailing-bytes-ignored",
+      "frame": {
+        "type": "fileRemove",
+        "path": "a.png",
+        "reason": "deleted"
+      },
+      "hex": "0f05612e706e67010700",
+      "decode_only": true,
+      "note_text": "as for frames 1-12, a decoder ignores bytes after the defined fields"
+    },
+    {
+      "name": "path.4095-bytes-ok",
+      "frame": {
+        "type": "fileRemove",
+        "path": "a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/x.png",
+        "reason": "deleted"
+      },
+      "hex": "0fff1f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f612f782e706e6701"
+    }
+  ],
+  "decode_errors": [
+    {
+      "name": "empty",
+      "hex": "",
+      "error": "truncated",
+      "note_text": "no frame type"
+    },
+    {
+      "name": "unknown-type",
+      "hex": "14",
+      "error": "invalid",
+      "note_text": "frames above 19 are not protocol 4"
+    },
+    {
+      "name": "truncated-path",
+      "hex": "0f0a616263",
+      "error": "truncated",
+      "note_text": "varBytes longer than the frame"
+    },
+    {
+      "name": "truncated-before-reason",
+      "hex": "0f05612e706e67",
+      "error": "truncated",
+      "note_text": "reason missing"
+    },
+    {
+      "name": "empty-path",
+      "hex": "0f0001",
+      "error": "invalid",
+      "note_text": "a path is never empty"
+    },
+    {
+      "name": "path-over-4096",
+      "hex": [
+        "0f8120",
+        {
+          "repeat": "61",
+          "count": 4097
+        },
+        "01"
+      ],
+      "error": "cap",
+      "note_text": "path ≤ 4096 bytes"
+    },
+    {
+      "name": "hash-31-bytes",
+      "hex": "1305612e706e671f0000000000000000000000000000000000000000000000000000000000000001",
+      "error": "invalid",
+      "note_text": "sha256 is exactly 32 raw bytes"
+    },
+    {
+      "name": "hash-33-bytes",
+      "hex": "1305612e706e672100000000000000000000000000000000000000000000000000000000000000000001",
+      "error": "cap",
+      "note_text": "sha256 is exactly 32 raw bytes"
+    },
+    {
+      "name": "remove-reason-3",
+      "hex": "0f05612e706e6703",
+      "error": "invalid",
+      "note_text": "reason is 1 or 2"
+    },
+    {
+      "name": "manifest-page-5001",
+      "hex": "0d8927",
+      "error": "cap",
+      "note_text": "a page holds at most 5000 entries (checked before reading them)"
+    },
+    {
+      "name": "manifest-more-2",
+      "hex": "0d0002",
+      "error": "invalid",
+      "note_text": "more is 0 or 1"
+    },
+    {
+      "name": "manifest-short-entry",
+      "hex": "0d0205612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b701",
+      "error": "truncated",
+      "note_text": "n names two entries, one is there"
+    },
+    {
+      "name": "want-length-0",
+      "hex": "1005612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70000",
+      "error": "invalid",
+      "note_text": "a want asks for at least one byte"
+    },
+    {
+      "name": "want-over-4mib",
+      "hex": "1005612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70081808002",
+      "error": "cap",
+      "note_text": "length ≤ 4 MiB"
+    },
+    {
+      "name": "chunk-over-64kib",
+      "hex": [
+        "1105612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b700818004",
+        {
+          "repeat": "00",
+          "count": 65537
+        }
+      ],
+      "error": "cap",
+      "note_text": "data ≤ 64 KiB"
+    },
+    {
+      "name": "chunk-empty",
+      "hex": "1105612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70000",
+      "error": "invalid",
+      "note_text": "a chunk carries at least one byte"
+    },
+    {
+      "name": "nack-code-3",
+      "hex": "1205612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b703",
+      "error": "invalid",
+      "note_text": "code is 1 or 2"
+    },
+    {
+      "name": "nack-busy-without-retry",
+      "hex": "1205612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b702",
+      "error": "truncated",
+      "note_text": "busy carries retry_after_ms"
+    },
+    {
+      "name": "ack-state-4",
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b704",
+      "error": "invalid",
+      "note_text": "state is 1, 2 or 3"
+    },
+    {
+      "name": "ack-skipped-without-cause",
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b703",
+      "error": "truncated",
+      "note_text": "skipped carries a cause"
+    },
+    {
+      "name": "ack-cause-7",
+      "hex": "1305612e706e672073ff62e7561bd6a07f956f29b3b48dcb7c299a823ac5071fcb933545b65719b70307",
+      "error": "invalid",
+      "note_text": "causes are 1 to 6"
+    },
+    {
+      "name": "varint-overflow",
+      "hex": "0fffffffffffffffffffff01",
+      "error": "invalid",
+      "note_text": "a varUint above 64 bits"
+    }
+  ]
+}

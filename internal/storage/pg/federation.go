@@ -54,7 +54,7 @@ func NewFederationStore(pool *pgxpool.Pool) *FederationStore {
 
 const federationCols = `id, vault_id, role, peer_url, peer_pubkey, jurisdiction, status, last_acked_seq, created_at, revoked_at,
   mode, sever_policy, mirror_acked_seq, home_seq, last_contact_at, paused_at, resync_requested_at, promoted_at,
-  last_integrity_at, publish, sever_hidden_at`
+  last_integrity_at, publish, sever_hidden_at, files`
 
 func (s *FederationStore) Insert(ctx context.Context, f domain.Federation) (domain.Federation, error) {
 	const q = `
@@ -76,6 +76,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
 	if err != nil {
 		return domain.Federation{}, fmt.Errorf("federation store: insert: %w", errMap(err))
 	}
+	f.Files = true // the column default (§14.8.9 D3)
 	return f, nil
 }
 
@@ -153,7 +154,7 @@ func scanFederation(scan func(dest ...any) error) (domain.Federation, error) {
 	var f domain.Federation
 	if err := scan(&f.ID, &f.VaultID, &f.Role, &f.PeerURL, &f.PeerPubKey, &f.Jurisdiction, &f.Status, &f.LastAckedSeq, &f.CreatedAt, &f.RevokedAt,
 		&f.Mode, &f.SeverPolicy, &f.MirrorAckedSeq, &f.HomeSeq, &f.LastContactAt, &f.PausedAt, &f.ResyncRequestedAt, &f.PromotedAt,
-		&f.LastIntegrityAt, &f.Publish, &f.SeverHiddenAt); err != nil {
+		&f.LastIntegrityAt, &f.Publish, &f.SeverHiddenAt, &f.Files); err != nil {
 		return domain.Federation{}, err
 	}
 	return f, nil

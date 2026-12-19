@@ -100,7 +100,19 @@ type Service struct {
 	resolver capguard.Resolver
 	maxBytes int64
 	hashes   *hashCache
+	notify   Notifier
 }
+
+// Notifier hears every attachment write and removal (the federation
+// relay announces and removes them on its links, docs/SPEC-ENTERPRISE.md
+// §14.8.5). Implementations must not block.
+type Notifier interface {
+	FilePut(vaultID uuid.UUID, path string)
+	FileDeleted(vaultID uuid.UUID, path string)
+}
+
+// SetNotifier wires the federation relay; nil disables.
+func (s *Service) SetNotifier(n Notifier) { s.notify = n }
 
 // NewService wires the file service. maxBytes <= 0 uses DefaultMaxMB.
 func NewService(fsMgr *lfs.Manager, vaults VaultLookup, log ChangeLog, heads HeadPublisher, a audit.Recorder, resolver capguard.Resolver, maxBytes int64) *Service {
@@ -234,6 +246,49 @@ func (s *Service) Put(ctx context.Context, vaultID uuid.UUID, in PutInput) (Info
 	if v := folders.ForVault(ctx, vaultID); v != nil && !v.CanWrite(in.Path) {
 		return Info{}, false, folders.ErrFolderDenied // before any existence check (§8.6)
 	}
+	info, created, err := s.put(ctx, vaultID, in)
+	if err != nil {
+		return Info{}, false, err
+	}
+	s.recordAudit(ctx, in.Actor, vaultID, domain.ActionFilePut, in.IP, in.UA, map[string]any{
+		"path": in.Path, "size": info.Size, "sha256": info.SHA256, "mime": info.MIME, "created": created,
+	})
+	return info, created, nil
+}
+
+// Land writes bytes received from a federation peer into the book
+// (docs/SPEC-ENTERPRISE.md §14.8.4): the same path as Put (ValidatePath,
+// SafeJoin, the parent check, size limit, sniff, a temp file and one
+// rename, the change log and vault head), without a user, a folder view
+// or a per-file audit row (the link's health counts them).
+func (s *Service) Land(ctx context.Context, vaultID uuid.UUID, rel string, src io.Reader) (Info, error) {
+	info, _, err := s.put(folders.WithoutView(ctx), vaultID, PutInput{Path: rel, Body: src})
+	return info, err
+}
+
+// Remove deletes a file a federation peer had sent (an erasure from home,
+// a sever purge) and logs the delete so clients drop cached bytes. No
+// user, no folder view, no per-file audit row.
+func (s *Service) Remove(ctx context.Context, vaultID uuid.UUID, rel string) error {
+	_, err := s.remove(folders.WithoutView(ctx), vaultID, rel)
+	return err
+}
+
+// WalkAll lists every allow-listed file of the book with its hash, at
+// most max entries (an error past it), ignoring any folder view: the
+// federation relay computes what a link may carry itself.
+func (s *Service) WalkAll(ctx context.Context, vaultID uuid.UUID, max int) ([]Info, error) {
+	out, truncated, err := s.list(folders.WithoutView(ctx), vaultID, "", max)
+	if err != nil {
+		return nil, err
+	}
+	if truncated {
+		return nil, fmt.Errorf("%w: more than %d files", domain.ErrValidation, max)
+	}
+	return out, nil
+}
+
+func (s *Service) put(ctx context.Context, vaultID uuid.UUID, in PutInput) (Info, bool, error) {
 	abs, root, err := s.resolve(ctx, vaultID, in.Path)
 	if err != nil {
 		return Info{}, false, err
@@ -314,9 +369,9 @@ func (s *Service) Put(ctx context.Context, vaultID uuid.UUID, in PutInput) (Info
 	info := Info{Path: in.Path, Size: size, MIME: mime, SHA256: sum, UpdatedAt: fi.ModTime().UTC()}
 
 	s.record(ctx, vaultID, domain.FileChange{Path: in.Path, Op: domain.FileOpPut, SHA256: sum, Size: size})
-	s.recordAudit(ctx, in.Actor, vaultID, domain.ActionFilePut, in.IP, in.UA, map[string]any{
-		"path": in.Path, "size": size, "sha256": sum, "mime": mime, "created": created,
-	})
+	if s.notify != nil {
+		s.notify.FilePut(vaultID, in.Path)
+	}
 	return info, created, nil
 }
 
@@ -359,29 +414,41 @@ func (s *Service) Delete(ctx context.Context, vaultID uuid.UUID, rel string, act
 		}
 		return folders.ErrFolderDenied
 	}
-	abs, _, err := s.resolve(ctx, vaultID, rel)
+	size, err := s.remove(ctx, vaultID, rel)
 	if err != nil {
 		return err
 	}
+	s.recordAudit(ctx, actor, vaultID, domain.ActionFileDelete, ip, ua, map[string]any{
+		"path": rel, "size": size,
+	})
+	return nil
+}
+
+func (s *Service) remove(ctx context.Context, vaultID uuid.UUID, rel string) (int64, error) {
+	abs, _, err := s.resolve(ctx, vaultID, rel)
+	if err != nil {
+		return 0, err
+	}
 	fi, err := os.Lstat(abs)
 	if errors.Is(err, os.ErrNotExist) || (err == nil && !fi.Mode().IsRegular()) {
-		return fmt.Errorf("%w: file %q", domain.ErrNotFound, rel)
+		return 0, fmt.Errorf("%w: file %q", domain.ErrNotFound, rel)
 	}
 	if err != nil {
-		return fmt.Errorf("files: stat: %w", err)
+		return 0, fmt.Errorf("files: stat: %w", err)
 	}
 	if err := os.Remove(abs); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("%w: file %q", domain.ErrNotFound, rel)
+			return 0, fmt.Errorf("%w: file %q", domain.ErrNotFound, rel)
 		}
-		return fmt.Errorf("files: remove: %w", err)
+		return 0, fmt.Errorf("files: remove: %w", err)
 	}
 	s.hashes.drop(abs)
 	s.record(ctx, vaultID, domain.FileChange{Path: rel, Op: domain.FileOpDelete})
-	s.recordAudit(ctx, actor, vaultID, domain.ActionFileDelete, ip, ua, map[string]any{
-		"path": rel, "size": fi.Size(),
-	})
-	return nil
+	if s.notify != nil {
+		// Erasure reaches every link that held the file (§14.8.6).
+		s.notify.FileDeleted(vaultID, rel)
+	}
+	return fi.Size(), nil
 }
 
 // Open returns the open file, its info and the strong validator. The
@@ -431,6 +498,10 @@ func (s *Service) Open(ctx context.Context, vaultID uuid.UUID, rel string) (*os.
 // allowlist (notes included) are skipped. truncated reports a cut at
 // MaxListEntries.
 func (s *Service) List(ctx context.Context, vaultID uuid.UUID, prefix string) ([]Info, bool, error) {
+	return s.list(ctx, vaultID, prefix, MaxListEntries)
+}
+
+func (s *Service) list(ctx context.Context, vaultID uuid.UUID, prefix string, maxEntries int) ([]Info, bool, error) {
 	if err := ValidatePrefix(prefix); err != nil {
 		return nil, false, err
 	}
@@ -486,7 +557,7 @@ func (s *Service) List(ctx context.Context, vaultID uuid.UUID, prefix string) ([
 		if view != nil && !view.Visible(rel) {
 			return nil // hidden: absent, and not counted (§8.6)
 		}
-		if len(out) >= MaxListEntries {
+		if len(out) >= maxEntries {
 			truncated = true
 			return filepath.SkipAll
 		}

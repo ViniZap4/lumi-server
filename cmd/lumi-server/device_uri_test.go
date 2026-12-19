@@ -11,7 +11,8 @@ import (
 
 func bootCfg() config {
 	return config{databaseURL: "postgres://x", root: "/tmp/x", port: 8080, maxFileMB: 25, auditRetentionDays: 30,
-		registration: "invite-only", allowedOrigins: []string{"https://lumi.example"}, publicBaseURL: "https://api.lumi.example"}
+		registration: "invite-only", allowedOrigins: []string{"https://lumi.example"}, publicBaseURL: "https://api.lumi.example",
+		fedFileMBps: 32, fedFileQuotaMB: 10240}
 }
 
 // TestDeviceFlow_InvalidURIRefusesBoot: an invalid

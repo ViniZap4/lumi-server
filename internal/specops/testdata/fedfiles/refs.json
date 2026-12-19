@@ -1,0 +1,269 @@
+{
+  "$schema": "./refs.schema.json",
+  "source": "docs/SPEC-ENTERPRISE.md §14.8.1 rule 4",
+  "books": {
+    "book": [
+      "Comece aqui.md",
+      "Projetos/Plano.md",
+      "Projetos/diagrama.png",
+      "Projetos/img/capa.webp",
+      "attachments/foto.png",
+      "attachments/Foto Grande.jpg",
+      "attachments/relatório.pdf",
+      "arquivo/foto.png",
+      "audio/nota de voz.m4a",
+      "dados.csv",
+      "Mapa.canvas"
+    ]
+  },
+  "cases": [
+    {
+      "name": "wiki.embed-shortest-path",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "Veja ![[diagrama.png]] aqui.\n",
+      "expect": [
+        "Projetos/diagrama.png"
+      ]
+    },
+    {
+      "name": "wiki.embed-size-and-align",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "![[capa.webp|400|center]]\n",
+      "expect": [
+        "Projetos/img/capa.webp"
+      ]
+    },
+    {
+      "name": "wiki.link-not-embed-counts",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "Leia [[relatório.pdf|o relatório]].\n",
+      "expect": [
+        "attachments/relatório.pdf"
+      ]
+    },
+    {
+      "name": "wiki.nfd-text-matches-nfc-file",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "[[relatório.pdf]]\n",
+      "expect": [
+        "attachments/relatório.pdf"
+      ]
+    },
+    {
+      "name": "wiki.relative-folder-first",
+      "files": "book",
+      "note": "arquivo/Notas.md",
+      "body": "![[foto.png]]\n",
+      "expect": [
+        "arquivo/foto.png"
+      ]
+    },
+    {
+      "name": "wiki.ambiguous-suffix-code-point-pick",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "![[foto.png]]\n",
+      "expect": [
+        "arquivo/foto.png"
+      ],
+      "note_text": "two suffix matches, no shared folder, same depth: the first in code-point order"
+    },
+    {
+      "name": "wiki.path-disambiguates",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "![[attachments/foto.png]]\n",
+      "expect": [
+        "attachments/foto.png"
+      ]
+    },
+    {
+      "name": "wiki.no-extension-guessing",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "![[diagrama]]\n",
+      "expect": []
+    },
+    {
+      "name": "markdown.relative-to-note",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "![d](diagrama.png)\n",
+      "expect": [
+        "Projetos/diagrama.png"
+      ]
+    },
+    {
+      "name": "markdown.exact-no-suffix-search",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "![d](diagrama.png)\n",
+      "expect": []
+    },
+    {
+      "name": "markdown.leading-slash-is-root",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "![f](/attachments/foto.png)\n",
+      "expect": [
+        "attachments/foto.png"
+      ]
+    },
+    {
+      "name": "markdown.parent-folder",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "[pdf](../attachments/relatório.pdf)\n",
+      "expect": [
+        "attachments/relatório.pdf"
+      ]
+    },
+    {
+      "name": "markdown.angle-brackets-space",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "![g](<../attachments/Foto Grande.jpg>)\n",
+      "expect": [
+        "attachments/Foto Grande.jpg"
+      ]
+    },
+    {
+      "name": "markdown.percent-encoded",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "![g](../attachments/Foto%20Grande.jpg)\n",
+      "expect": [
+        "attachments/Foto Grande.jpg"
+      ]
+    },
+    {
+      "name": "markdown.fragment-cut",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "[p](attachments/relatório.pdf#page=2)\n",
+      "expect": [
+        "attachments/relatório.pdf"
+      ]
+    },
+    {
+      "name": "external.never",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "![x](https://example.com/foto.png) [l](lumi://open?path=foto.png) ![[https://example.com/foto.png]] ![y](//example.com/foto.png)\n",
+      "expect": []
+    },
+    {
+      "name": "notes.never-attachments",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "[[Plano]] [p](Projetos/Plano.md) ![[Mapa.canvas]]\n",
+      "expect": []
+    },
+    {
+      "name": "type.not-allow-listed",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "[[dados.csv]] ![](dados.csv)\n",
+      "expect": []
+    },
+    {
+      "name": "missing.target",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "![[nada.png]] ![](attachments/nada.png)\n",
+      "expect": []
+    },
+    {
+      "name": "code.fence-and-span-ignored",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "```\n![[diagrama.png]]\n```\n\n`![[capa.webp]]`\n",
+      "expect": []
+    },
+    {
+      "name": "dedupe-and-sort",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "![[diagrama.png]] ![d](diagrama.png) ![[attachments/foto.png]] ![[capa.webp]]\n",
+      "expect": [
+        "Projetos/diagrama.png",
+        "Projetos/img/capa.webp",
+        "attachments/foto.png"
+      ]
+    },
+    {
+      "name": "frontmatter.wikilink",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "",
+      "frontmatter": {
+        "cover": "[[capa.webp]]"
+      },
+      "expect": [
+        "Projetos/img/capa.webp"
+      ]
+    },
+    {
+      "name": "frontmatter.bare-value-as-wikilink-target",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "",
+      "frontmatter": {
+        "banner": "attachments/foto.png"
+      },
+      "expect": [
+        "attachments/foto.png"
+      ]
+    },
+    {
+      "name": "frontmatter.list-items",
+      "files": "book",
+      "note": "Projetos/Plano.md",
+      "body": "",
+      "frontmatter": {
+        "anexos": [
+          "[[relatório.pdf]]",
+          "[voz](<../audio/nota de voz.m4a>)",
+          3
+        ]
+      },
+      "expect": [
+        "attachments/relatório.pdf",
+        "audio/nota de voz.m4a"
+      ]
+    },
+    {
+      "name": "frontmatter.ignored-values",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "",
+      "frontmatter": {
+        "source": "https://example.com/foto.png",
+        "count": 3,
+        "done": true,
+        "nested": {
+          "img": "[[capa.webp]]"
+        },
+        "empty": "  "
+      },
+      "expect": []
+    },
+    {
+      "name": "frontmatter.plus-body",
+      "files": "book",
+      "note": "Comece aqui.md",
+      "body": "![[diagrama.png]]\n",
+      "frontmatter": {
+        "cover": "![[capa.webp]]"
+      },
+      "expect": [
+        "Projetos/diagrama.png",
+        "Projetos/img/capa.webp"
+      ]
+    }
+  ]
+}

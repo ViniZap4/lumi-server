@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lumi.dev/spec/vectors/fedfiles/eligibility.schema.json",
+  "title": "the eligible set E(L) of a link (SPEC-ENTERPRISE §14.8.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source",
+    "allowlist",
+    "cases"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "allowlist": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^\\.[a-z0-9]+$"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "link",
+          "notes",
+          "files",
+          "expect"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note_text": {
+            "type": "string"
+          },
+          "link": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proto",
+              "files",
+              "mode",
+              "sealed"
+            ],
+            "properties": {
+              "proto": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "files": {
+                "type": "boolean"
+              },
+              "mode": {
+                "enum": [
+                  "replica",
+                  "mirror",
+                  "publish"
+                ]
+              },
+              "sealed": {
+                "type": "boolean"
+              }
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "prefix",
+                "allow"
+              ],
+              "properties": {
+                "prefix": {
+                  "type": "string",
+                  "pattern": "/$"
+                },
+                "allow": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "subject",
+                      "level"
+                    ],
+                    "properties": {
+                      "subject": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "level": {
+                        "enum": [
+                          "read",
+                          "write"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "sent_folders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "/$"
+            }
+          },
+          "peer_subjects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "held_folders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "/$"
+            }
+          },
+          "received": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "body"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "body": {
+                  "type": "string"
+                },
+                "frontmatter": {
+                  "type": "object"
+                },
+                "hidden": {
+                  "type": "boolean"
+                },
+                "deleted": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          },
+          "expect": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "eligible",
+              "excluded"
+            ],
+            "properties": {
+              "eligible": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              },
+              "excluded": {
+                "type": "object",
+                "additionalProperties": {
+                  "enum": [
+                    "sealed",
+                    "publish",
+                    "proto",
+                    "disabled",
+                    "type",
+                    "not_carried",
+                    "unreferenced",
+                    "held"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

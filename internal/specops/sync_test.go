@@ -77,6 +77,19 @@ func TestVendoredSpecInSync(t *testing.T) {
 		wantEv[filepath.Base(f)] = true
 	}
 	pairs["testdata/events/signature.json"] = filepath.Join(spec, "vectors", "events", "signature.json")
+	srcFF, _ := filepath.Glob(filepath.Join(spec, "go", "fedfiles", "*.go"))
+	wantFF := map[string]bool{}
+	for _, f := range srcFF {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		pairs["fedfiles/"+filepath.Base(f)] = f
+		wantFF[filepath.Base(f)] = true
+	}
+	srcFFV, _ := filepath.Glob(filepath.Join(spec, "vectors", "fedfiles", "*.json"))
+	for _, f := range srcFFV {
+		pairs["testdata/fedfiles/"+filepath.Base(f)] = f
+	}
 	for local, src := range pairs {
 		a, err := os.ReadFile(local)
 		if err != nil {
@@ -87,7 +100,7 @@ func TestVendoredSpecInSync(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.HasPrefix(local, "kindstyle/") {
+		if strings.HasPrefix(local, "kindstyle/") || strings.HasPrefix(local, "fedfiles/") {
 			// the one rewritten import (scripts/sync-spec.sh)
 			b = bytes.ReplaceAll(b, []byte(`"github.com/ViniZap4/lumi-spec/go/ops"`), []byte(`"github.com/ViniZap4/lumi-server/internal/specops/ops"`))
 		}
@@ -98,6 +111,12 @@ func TestVendoredSpecInSync(t *testing.T) {
 	haveKS, _ := filepath.Glob(filepath.Join("kindstyle", "*.go"))
 	for _, f := range haveKS {
 		if !strings.HasSuffix(f, "_test.go") && !wantKS[filepath.Base(f)] {
+			t.Errorf("%s no longer exists in lumi-spec (run scripts/sync-spec.sh)", f)
+		}
+	}
+	haveFF, _ := filepath.Glob(filepath.Join("fedfiles", "*.go"))
+	for _, f := range haveFF {
+		if !strings.HasSuffix(f, "_test.go") && !wantFF[filepath.Base(f)] {
 			t.Errorf("%s no longer exists in lumi-spec (run scripts/sync-spec.sh)", f)
 		}
 	}

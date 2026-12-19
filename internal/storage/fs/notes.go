@@ -49,6 +49,7 @@ func (m *Manager) WriteNote(slug, relativePath string, frontmatter map[string]an
 	if err := AtomicWrite(full, data, noteFilePerm); err != nil {
 		return fmt.Errorf("storage/fs: write note: %w", err)
 	}
+	m.noteWritten(slug, relativePath)
 	return nil
 }
 
@@ -119,6 +120,7 @@ func (m *Manager) MoveNote(slug, oldPath, newPath string) error {
 	if err := os.Rename(src, dst); err != nil {
 		return fmt.Errorf("storage/fs: rename note: %w", err)
 	}
+	m.noteWritten(slug, newPath)
 	return nil
 }
 
@@ -136,6 +138,7 @@ func (m *Manager) WriteNoteRaw(slug, relativePath string, data []byte) error {
 	if err := AtomicWrite(full, data, noteFilePerm); err != nil {
 		return fmt.Errorf("storage/fs: write note: %w", err)
 	}
+	m.noteWritten(slug, relativePath)
 	return nil
 }
 

@@ -1,6 +1,8 @@
 package federation
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -57,6 +59,9 @@ func (h *Handlers) RegisterAuthed(authed fiber.Router) {
 	authed.Get("/vaults/:vault/federations", h.listFederations)
 	authed.Delete("/vaults/:vault/federations/:id",
 		capguard.RequireCapability(h.resolver, domain.CapVaultFederate), h.revokeFederation)
+	// Attachments switch (§14.8.9): a person's session only, never lpk_.
+	authed.Patch("/vaults/:vault/federations/:id",
+		capguard.RequireCapability(h.resolver, domain.CapVaultFederate), h.patchFederation)
 
 	// F3: cross-server member grants (home side). member_key travels in
 	// the body — it contains a URL, which has no business in a path.
@@ -287,6 +292,35 @@ func (h *Handlers) revokeFederation(c *fiber.Ctx) error {
 	return c.SendStatus(http.StatusNoContent)
 }
 
+// patchFederation changes a link's `files` switch (the only field).
+func (h *Handlers) patchFederation(c *fiber.Ctx) error {
+	if capguard.RequireSession(c) != nil {
+		return nil
+	}
+	vid, err := capguard.WithVaultID(c)
+	if err != nil {
+		return nil
+	}
+	fedID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return c.Status(http.StatusNotFound).JSON(fiber.Map{"error": "not_found"})
+	}
+	var body struct {
+		Files *bool `json:"files"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(c.Body()))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&body); err != nil || body.Files == nil || dec.More() {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
+	}
+	actor, _ := capguard.UserIDFrom(c)
+	f, err := h.svc.SetLinkFiles(c.UserContext(), vid, fedID, *body.Files, actor, c.IP(), string(c.Request().Header.UserAgent()))
+	if err != nil {
+		return mapErr(c, err)
+	}
+	return c.JSON(toFederationDTO(f, h.svc.MirrorLinkStats(c.UserContext(), f)))
+}
+
 // ---- federated members (F3) -------------------------------------------------------
 
 type federatedMemberReq struct {
@@ -409,6 +443,7 @@ func toFederationDTO(f domain.Federation, st LinkStats) fiber.Map {
 		"sever_policy":   orDefault(f.SeverPolicy, SeverKeep),
 		"publish":        UnmarshalPublish(f.Publish),
 		"paused":         f.PausedAt != nil,
+		"files":          f.Files,
 	}
 	if f.Mode == ModeMirror {
 		if f.Role == "home" {

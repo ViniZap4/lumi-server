@@ -466,6 +466,9 @@ type TrustInput struct {
 	Ceiling         *[]string   `json:"-"`
 	AllowedSubjects *[]string   `json:"-"`
 	ExpiresAt       **time.Time `json:"-"`
+	// FileQuotaMB (§14.8.8): nil unchanged; a pointer to nil = the server
+	// default; 0 = no files from this peer.
+	FileQuotaMB **int `json:"-"`
 }
 
 // TrustView is a trust as the admin API shows it: fingerprints, never raw
@@ -493,6 +496,9 @@ type TrustView struct {
 	// LinksKeyMismatch counts active links whose row pins another key
 	// than the trust: they stay down until a re-pin (shown on approve).
 	LinksKeyMismatch int `json:"links_key_mismatch"`
+	// FileQuotaMB is the receiver's file quota per link with this peer
+	// (null: the server default; 0: no files, §14.8.8).
+	FileQuotaMB *int `json:"file_quota_mb"`
 }
 
 func (s *Service) view(ctx context.Context, t domain.TrustedServer) TrustView {
@@ -501,6 +507,7 @@ func (s *Service) view(ctx context.Context, t domain.TrustedServer) TrustView {
 		OrgName: t.OrgName, TrustLevel: t.TrustLevel, ExpiresAt: t.ExpiresAt, ApprovedBy: t.ApprovedBy,
 		ApprovedAt: t.ApprovedAt, PreviousUntil: t.PreviousKeyUntil, PendingAt: t.PendingKeyAt,
 		RotatedAt: t.RotatedAt, RevokedAt: t.RevokedAt, AllowedSubjects: t.AllowedSubjects,
+		FileQuotaMB: t.FileQuotaMB,
 	}
 	if t.Ceiling != nil {
 		v.Ceiling = make([]string, len(t.Ceiling))
@@ -762,6 +769,17 @@ func applyTrustInput(t *domain.TrustedServer, in TrustInput, now time.Time) erro
 		t.ExpiresAt = exp
 		t.ExpiredAt = nil // a renewal resumes paused links
 	}
+	if in.FileQuotaMB != nil {
+		q := *in.FileQuotaMB
+		if q != nil {
+			if *q < 0 || *q > 1<<30 {
+				return fmt.Errorf("%w: file_quota_mb must be between 0 and 1073741824", domain.ErrValidation)
+			}
+			v := *q
+			q = &v
+		}
+		t.FileQuotaMB = q
+	}
 	return nil
 }
 
@@ -789,8 +807,8 @@ func (s *Service) UpdateTrust(ctx context.Context, a TrustActor, id uuid.UUID, i
 	v := s.view(ctx, t)
 	s.trustAudit(ctx, a, domain.ActionFederationTrustUpdate, map[string]any{
 		"trust_id": t.ID, "url": t.URL,
-		"old": map[string]any{"trust_level": old.TrustLevel, "ceiling": old.Ceiling, "allowed_subjects": old.AllowedSubjects, "expires_at": old.ExpiresAt, "org_name": old.OrgName},
-		"new": map[string]any{"trust_level": v.TrustLevel, "ceiling": v.Ceiling, "allowed_subjects": v.AllowedSubjects, "expires_at": v.ExpiresAt, "org_name": v.OrgName},
+		"old": map[string]any{"trust_level": old.TrustLevel, "ceiling": old.Ceiling, "allowed_subjects": old.AllowedSubjects, "expires_at": old.ExpiresAt, "org_name": old.OrgName, "file_quota_mb": old.FileQuotaMB},
+		"new": map[string]any{"trust_level": v.TrustLevel, "ceiling": v.Ceiling, "allowed_subjects": v.AllowedSubjects, "expires_at": v.ExpiresAt, "org_name": v.OrgName, "file_quota_mb": v.FileQuotaMB},
 	})
 	s.peerTrustChanged(ctx, t.URL)
 	return v, nil
