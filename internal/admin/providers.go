@@ -2,6 +2,7 @@ package admin
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -11,8 +12,9 @@ import (
 
 // Identity provider, mapping and policy routes (docs/SPEC-ENTERPRISE.md
 // §12, §15.1, wave E2). Secrets are write-only: no answer carries one.
-// Every mutation is audited by the sso service. Step-up arrives with
-// the panel confirmations (E3), like the E1 enterprise routes.
+// Every mutation is audited by the sso service and asks a panel session
+// for a fresh step-up (§15.2): a provider or a mapping decides who signs
+// in and which groups they get.
 
 func (h *HTTP) registerProviders(v1 fiber.Router) {
 	if h.Providers == nil {
@@ -23,6 +25,7 @@ func (h *HTTP) registerProviders(v1 fiber.Router) {
 	v1.Get("/providers/:id", h.provGet)
 	v1.Patch("/providers/:id", h.provUpdate)
 	v1.Delete("/providers/:id", h.provDelete)
+	v1.Post("/providers/:id/test", h.provTest)
 	v1.Get("/providers/:id/mappings", h.provMappings)
 	v1.Put("/providers/:id/mappings", h.provCreateMapping)
 	v1.Delete("/providers/:id/mappings/:m", h.provDeleteMapping)
@@ -89,6 +92,9 @@ func (h *HTTP) provGet(c *fiber.Ctx) error {
 }
 
 func (h *HTTP) provCreate(c *fiber.Ctx) error {
+	if !h.trustStepUp(c) {
+		return nil
+	}
 	var in sso.ProviderInput
 	if err := c.BodyParser(&in); err != nil {
 		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
@@ -104,6 +110,9 @@ func (h *HTTP) provUpdate(c *fiber.Ctx) error {
 	id, ok := idParam(c, "id")
 	if !ok {
 		return notFound(c)
+	}
+	if !h.trustStepUp(c) {
+		return nil
 	}
 	var in sso.ProviderInput
 	if err := c.BodyParser(&in); err != nil {
@@ -121,10 +130,31 @@ func (h *HTTP) provDelete(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
+	if !h.trustStepUp(c) {
+		return nil
+	}
 	if err := h.Providers.DeleteProvider(c.UserContext(), ssoActor(c), id); err != nil {
 		return h.ssoFail(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// provTest — POST /admin/v1/providers/{id}/test: a dry run of the
+// provider's public documents. Read-only, so it asks no step-up.
+func (h *HTTP) provTest(c *fiber.Ctx) error {
+	id, ok := idParam(c, "id")
+	if !ok {
+		return notFound(c)
+	}
+	out, err := h.Providers.TestProvider(c.UserContext(), ssoActor(c), id)
+	if err != nil {
+		var e *sso.Error
+		if errors.As(err, &e) && e.Status == fiber.StatusTooManyRequests {
+			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(sso.ProviderTestRetryAfter))
+		}
+		return h.ssoFail(c, err)
+	}
+	return c.JSON(out)
 }
 
 func (h *HTTP) provMappings(c *fiber.Ctx) error {
@@ -155,6 +185,9 @@ func (h *HTTP) provCreateMapping(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
+	if !h.trustStepUp(c) {
+		return nil
+	}
 	var in sso.MappingInput
 	if err := c.BodyParser(&in); err != nil {
 		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
@@ -174,6 +207,9 @@ func (h *HTTP) provDeleteMapping(c *fiber.Ctx) error {
 	mid, ok := idParam(c, "m")
 	if !ok {
 		return notFound(c)
+	}
+	if !h.trustStepUp(c) {
+		return nil
 	}
 	if err := h.Providers.DeleteMapping(c.UserContext(), ssoActor(c), id, mid); err != nil {
 		return h.ssoFail(c, err)
@@ -211,6 +247,9 @@ func (h *HTTP) provPrelink(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
+	if !h.trustStepUp(c) {
+		return nil
+	}
 	var body struct {
 		ProviderID uuid.UUID `json:"provider_id"`
 		Subject    string    `json:"subject"`
@@ -233,6 +272,9 @@ func (h *HTTP) provAdminUnlink(c *fiber.Ctx) error {
 	iid, ok := idParam(c, "iid")
 	if !ok {
 		return notFound(c)
+	}
+	if !h.trustStepUp(c) {
+		return nil
 	}
 	if err := h.Providers.AdminUnlink(c.UserContext(), ssoActor(c), user, iid); err != nil {
 		return h.ssoFail(c, err)

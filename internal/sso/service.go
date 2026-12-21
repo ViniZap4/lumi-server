@@ -92,6 +92,8 @@ type Service struct {
 
 	rlStartIP     *auth.RateLimiter
 	rlStartGlobal *auth.RateLimiter
+	// rlProviderTest is the "test connection" budget per administrator.
+	rlProviderTest *auth.RateLimiter
 
 	// policyWarnAt throttles the unreadable-policy warning (unix time).
 	policyWarnAt atomic.Int64
@@ -109,9 +111,10 @@ func NewService(store Store, authSvc *auth.Service, audit Audit, opts Options) *
 	c := opts.Net.Client()
 	s := &Service{
 		store: store, auth: authSvc, audit: audit, opts: opts, client: c, now: time.Now,
-		rlStartIP:     auth.NewRateLimiter(20, time.Minute, 10*time.Minute),
-		rlStartGlobal: auth.NewRateLimiter(600, time.Minute, 10*time.Minute),
-		links:         map[string]pendingLink{},
+		rlStartIP:      auth.NewRateLimiter(20, time.Minute, 10*time.Minute),
+		rlStartGlobal:  auth.NewRateLimiter(600, time.Minute, 10*time.Minute),
+		rlProviderTest: auth.NewRateLimiter(providerTestBurst, time.Minute, 10*time.Minute),
+		links:          map[string]pendingLink{},
 	}
 	s.oidc = newOIDCRuntime(c, func() time.Time { return s.now() })
 	return s

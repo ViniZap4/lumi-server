@@ -49,11 +49,11 @@ Todas sob `/admin/v1`.
 | `GET /users?q={texto}&state=active\|disabled\|locked&server_admin=true` | — | página de usuários por `username`; `q` filtra por trecho do nome de usuário ou de exibição, sem diferenciar maiúsculas; `server_admin=true` deixa só os administradores |
 | `GET /users/{id}` | — | um usuário, com `"owned_vault_ids": [...]` (sempre presente; `[]` quando não possui livro) |
 | `POST /users` | `{"username", "password", "display_name"?}` | `201` usuário |
-| `POST /users/{id}/password` | `{"password"}` | `204`; zera falhas e bloqueio e encerra todas as sessões do usuário |
+| `POST /users/{id}/password` | `{"password"}` | `204`; zera falhas e bloqueio e encerra todas as sessões do usuário; step-up; token `lpa_` não troca a senha de um administrador do servidor (`403 session_required`) |
 | `POST /users/{id}/disable` | — | `204`; encerra as sessões; idempotente |
 | `POST /users/{id}/enable` | — | `204`; idempotente |
 | `POST /users/{id}/unlock` | — | `204`; zera `failed_logins` e `locked_until` |
-| `POST /users/{id}/server-admin` | `{"enabled": bool}` | `204`; dá ou tira a marca `server_admin`; idempotente; tirar a do último administrador ativo (não desativado) responde `409 {"error":"conflict","detail":"last_server_admin"}`, inclusive de si mesmo; tirar encerra as sessões `lps_` do usuário |
+| `POST /users/{id}/server-admin` | `{"enabled": bool}` | `204`; dá ou tira a marca `server_admin`; idempotente; tirar a do último administrador ativo (não desativado) responde `409 {"error":"conflict","detail":"last_server_admin"}`, inclusive de si mesmo; tirar encerra as sessões `lps_` do usuário; dar e tirar pedem step-up; token `lpa_` não dá a marca (`403 session_required`), só tira |
 | `DELETE /users/{id}?delete_owned_vaults=true` | — | `204`; apagamento LGPD (abaixo) |
 | `DELETE /users/{id}/sessions` | — | `200 {"revoked": n}`; encerra todas as sessões do usuário (desconecta em todo lugar); auditado mesmo com `n` zero |
 | `GET /sessions?user={id}` | — | página de sessões, mais novas primeiro; sem `user`, todas |
@@ -133,7 +133,26 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §13 e §7.4. Sem fator cadastrado e sem pol
 - `POST /step-up {"password", "method"?, "code"?}` (só sessão `lps_`): marca a sessão por 5 min (`admin_tokens.step_up_at`). Com fator cadastrado, pede senha **e** fator (`401 mfa_required` sem código, `401 invalid_code`). 5 falhas em 10 min encerram a sessão. Token `lpa_` responde `409`. Auditoria `auth.step_up`.
 - `POST /users/{id}/mfa/reset {"username"}` (nome redigitado): `200 {"factors": n}`; apaga fatores e códigos de recuperação, encerra todas as sessões do usuário (app, derivadas e painel, com `session.ended`) e deixa um aviso que ele vê no próximo acesso (`GET /api/users/me/notices`, `kind: "mfa_reset"`). Sessão `lps_` precisa de step-up recente (`428 step_up_required`). Auditoria `auth.mfa.reset`.
 - Terminal (quebra-vidro): `lumi-server user mfa-reset <user>`, mesmo efeito, auditado pelo terminal.
-- As rotas de organização, grupos, concessões e pessoas nos livros também conferem a marca real da sessão `lps_`; quais pedem está em cada tabela. Token `lpa_` é criado no servidor e conta como step-up feito.
+- As rotas de organização, grupos, concessões e pessoas nos livros também conferem a marca real da sessão `lps_`; quais pedem está em cada tabela. Token `lpa_` é criado no servidor e conta como step-up feito, mas não pode virar uma pessoa administradora: dar a marca `server_admin` ou trocar a senha de quem a tem responde `403 session_required` (use o painel ou o terminal).
+
+### Provedores de SSO e mapeamentos
+Contrato: `docs/SPEC-ENTERPRISE.md` §9, §10, §12 e §15.2. Provedores OIDC (`kind: "oidc"`) e GitHub (`kind: "github"`). O segredo do cliente nunca volta em resposta nenhuma (só `client_secret_set`) e guardar um exige `LUMI_SECRET_KEY` (`409 secret_key_missing`).
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `GET /providers`, `GET /providers/{id}` | — | os provedores; o de um só traz `only_sign_in_accounts`, quantas contas só entram por ele |
+| `POST /providers` | `{"slug", "display_name", "kind", "issuer", "client_id", "client_secret"?, "config"?, "enabled"?, …}` | `201` o provedor, com a `callback_url` a cadastrar no provedor; step-up |
+| `PATCH /providers/{id}` | os mesmos campos, menos `kind` | o provedor; ligar e desligar também passa por aqui (`enabled`); step-up |
+| `DELETE /providers/{id}` | — | `204`; `409 last_provider` quando contas ficariam sem como entrar; step-up |
+| `POST /providers/{id}/test` | — | `200 {"ok", "checks": [{"id", "ok", "code"}]}`; testa a conexão, sem step-up (abaixo) |
+| `GET /providers/{id}/mappings` | — | mapeamentos de valor do token para grupo |
+| `PUT /providers/{id}/mappings` | `{"claim"?, "value", "group_id"}` | `201` o mapeamento; `409 mapping_exists`; step-up |
+| `DELETE /providers/{id}/mappings/{m}` | — | `204`; step-up |
+| `POST /users/{id}/identities` | `{"provider_id", "subject"}` | `201`; vínculo pendente, que só vale depois que a pessoa confirma na própria conta; encerra as sessões dela; step-up |
+| `DELETE /users/{id}/identities/{iid}` | — | `204`; step-up |
+
+- Step-up: sessão `lps_` sem `POST /step-up` nos últimos 5 minutos recebe `428 step_up_required`; token `lpa_` passa.
+- Teste de conexão: busca o que um login busca, pelo mesmo cliente protegido (só https, endereço público ou dentro de `LUMI_SSO_ALLOWED_CIDRS`, sem redirecionamento, 5 s por busca), e funciona com o provedor desligado. As etapas são `discovery` (documento de descoberta), `issuer` (o emissor do documento é o configurado) e `jwks` (chaves de assinatura); no GitHub há só `discovery`, a raiz da API. Para na primeira falha: etapa que não rodou não aparece. Códigos: `unreachable`, `address_blocked`, `issuer_mismatch`, `invalid_document`, `no_keys`. Não prova o segredo do cliente e nunca devolve o que o provedor respondeu nem o endereço resolvido. Limite: 10 por minuto por administrador (`429`).
 
 ### Políticas de entrada e de cadastro
 Não dependem de SSO, de organização nem de `LUMI_SECRET_KEY`. Ficam em `server_settings` e valem na hora, sem reiniciar.

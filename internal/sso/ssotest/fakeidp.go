@@ -152,6 +152,8 @@ func (f *FakeIdP) serve(w http.ResponseWriter, r *http.Request) {
 		f.token(w, r, false)
 	case "/gh/login/oauth/access_token":
 		f.token(w, r, true)
+	case "/gh/api/v3/":
+		_ = json.NewEncoder(w).Encode(map[string]string{"current_user_url": f.GitHubBase() + "/api/v3/user"})
 	case "/gh/api/v3/user":
 		f.ghAuth(w, r, map[string]any{"id": f.GitHub.ID, "login": f.GitHub.Login, "name": f.GitHub.Name})
 	case "/gh/api/v3/user/emails":

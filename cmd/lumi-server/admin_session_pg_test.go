@@ -191,6 +191,12 @@ func TestAdminSessionLoginAgainstPostgres(t *testing.T) {
 	if !found {
 		t.Fatalf("session not listed: %v", page)
 	}
+	if code, _ := call("POST", "/admin/v1/users/"+u.ID.String()+"/server-admin", tok, `{"enabled":false}`); code != 428 {
+		t.Fatalf("self revoke without step-up: %d", code)
+	}
+	if code, _ := call("POST", "/admin/v1/step-up", tok, `{"password":"correct horse 9"}`); code != 200 {
+		t.Fatalf("step-up: %d", code)
+	}
 	if code, _ := call("POST", "/admin/v1/users/"+u.ID.String()+"/server-admin", tok, `{"enabled":false}`); code != 409 {
 		t.Fatalf("self revoke as last admin: %d", code)
 	}

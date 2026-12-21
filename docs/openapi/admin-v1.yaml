@@ -372,7 +372,9 @@ paths:
     post:
       operationId: setUserPassword
       tags: [users]
+      x-lumi-step-up: true
       summary: Set a password; clears failures and the lock and ends every session of the user.
+      description: "An lps_ session needs a fresh `POST /admin/v1/step-up`. An lpa_ token cannot reset the password of a server admin (`403 session_required`); the terminal command can."
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody:
         required: true
@@ -383,8 +385,17 @@ paths:
         '204': {description: Changed.}
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: An `lpa_` token on a server admin.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: session_required}}}
         '404': {$ref: '#/components/responses/NotFound'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/users/{id}/disable:
@@ -428,8 +439,9 @@ paths:
     post:
       operationId: setServerAdmin
       tags: [users]
+      x-lumi-step-up: true
       summary: Grant or clear the `server_admin` flag (idempotent).
-      description: Clearing the last active server admin answers `409 conflict` with `detail` `last_server_admin`. Clearing ends the user's lps_ sessions.
+      description: Clearing the last active server admin answers `409 conflict` with `detail` `last_server_admin`. Clearing ends the user's lps_ sessions. An lps_ session needs a fresh `POST /admin/v1/step-up` to grant or clear. An lpa_ token cannot grant (`403 session_required`); it can clear. The terminal command does both.
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody:
         required: true
@@ -440,9 +452,18 @@ paths:
         '204': {description: Set.}
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: An `lpa_` token granting the flag.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: session_required}}}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/users/{id}/sessions:
@@ -535,6 +556,7 @@ paths:
     post:
       operationId: prelinkIdentity
       tags: [sso]
+      x-lumi-step-up: true
       summary: Pre-link an identity (`provider_id`, `subject`) the user confirms later.
       description: The body is parsed leniently (unknown fields ignored).
       parameters: [{$ref: '#/components/parameters/Id'}]
@@ -560,12 +582,14 @@ paths:
         '409': {$ref: '#/components/responses/SSOConflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/SSOInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/users/{id}/identities/{iid}:
     delete:
       operationId: unlinkIdentity
       tags: [sso]
+      x-lumi-step-up: true
       summary: Remove a linked identity of a user (audited).
       parameters:
         - {$ref: '#/components/parameters/Id'}
@@ -574,6 +598,7 @@ paths:
         '204': {description: Removed.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
 
@@ -2100,6 +2125,7 @@ paths:
     post:
       operationId: createProvider
       tags: [sso]
+      x-lumi-step-up: true
       summary: Add an OIDC or GitHub provider.
       description: The body is parsed leniently (unknown fields ignored). Needs `LUMI_SECRET_KEY` (`409 secret_key_missing`).
       requestBody:
@@ -2118,6 +2144,7 @@ paths:
         '409': {$ref: '#/components/responses/SSOConflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/SSOInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/providers/{id}:
@@ -2142,6 +2169,7 @@ paths:
     patch:
       operationId: updateProvider
       tags: [sso]
+      x-lumi-step-up: true
       summary: Change a provider (`kind` cannot change). Lenient body.
       requestBody:
         required: true
@@ -2160,17 +2188,45 @@ paths:
         '409': {$ref: '#/components/responses/SSOConflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/SSOInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
     delete:
       operationId: deleteProvider
       tags: [sso]
+      x-lumi-step-up: true
       summary: Remove a provider (refused when accounts could no longer sign in, `409 last_provider`).
       responses:
         '204': {description: Removed.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/SSOConflict'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/providers/{id}/test:
+    post:
+      operationId: testProvider
+      tags: [sso]
+      summary: Test the connection to a saved provider, enabled or not.
+      description: >-
+        Fetches what a sign-in fetches, through the same guarded client: the
+        discovery document, its issuer and the signing keys. For GitHub, the
+        API root (one `discovery` check). Changes nothing, needs no step-up
+        and does not prove the client secret. Checks run in order and stop
+        at the first failure, so a check that did not run is not listed.
+        Answers never carry the provider's response nor resolved addresses.
+        At most 10 tests a minute per administrator. Older servers answer
+        404 without this route.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: The result; a failing provider is a 200 with `ok` false.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderTest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/providers/{id}/mappings:
@@ -2192,6 +2248,7 @@ paths:
     put:
       operationId: createProviderMapping
       tags: [sso]
+      x-lumi-step-up: true
       summary: Add an exact-value claim mapping to a group (member role only). Lenient body.
       requestBody:
         required: true
@@ -2216,12 +2273,14 @@ paths:
         '409': {$ref: '#/components/responses/SSOConflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/SSOInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/providers/{id}/mappings/{m}:
     delete:
       operationId: deleteProviderMapping
       tags: [sso]
+      x-lumi-step-up: true
       summary: Remove a mapping.
       parameters:
         - {$ref: '#/components/parameters/Id'}
@@ -2230,6 +2289,7 @@ paths:
         '204': {description: Removed.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
 
@@ -4374,6 +4434,27 @@ components:
         allowed_orgs: {type: array, items: {type: string}}
         trust_idp_mfa: {type: boolean}
         username_claim: {type: string}
+    ProviderTest:
+      type: object
+      required: [ok, checks]
+      properties:
+        ok: {type: boolean, description: Every check passed.}
+        checks:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [id, ok, code]
+            properties:
+              id: {enum: [discovery, issuer, jwks]}
+              ok: {type: boolean}
+              code:
+                description: >-
+                  Null when the check passed. `unreachable`: no usable answer
+                  (DNS, TLS, timeout, redirect, error status).
+                  `address_blocked`: the host resolves to an address outside
+                  the public internet and `LUMI_SSO_ALLOWED_CIDRS`.
+                enum: [null, unreachable, address_blocked, issuer_mismatch, invalid_document, no_keys]
     Provider:
       type: object
       required: [id, slug, display_name, kind, issuer, client_id, client_secret_set, scopes, config, enabled, status, callback_url,

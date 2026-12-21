@@ -1023,9 +1023,19 @@ type serverAdminReq struct {
 	Enabled *bool `json:"enabled"`
 }
 
+// personRequired refuses an lpa_ token where it could make itself a
+// person who passes every step-up: signing in as a server admin.
+func personRequired(c *fiber.Ctx, what string) error {
+	return errorJSON(c, fiber.StatusForbidden, "session_required", what+" needs an admin panel session (lps_) or the server's terminal")
+}
+
 // setServerAdmin — POST /admin/v1/users/{id}/server-admin {"enabled"}:
 // 204; 409 {"error":"conflict","detail":"last_server_admin"} when it would
 // clear the last active server admin.
+//
+// It and setPassword ask a panel session for a fresh step-up (§7.4 of
+// docs/SPEC-ENTERPRISE.md): without it a stolen session could mint an
+// administrator, sign in as it and pass every other gate.
 func (h *HTTP) setServerAdmin(c *fiber.Ctx) error {
 	id, ok := pathUUID(c)
 	if !ok {
@@ -1037,6 +1047,12 @@ func (h *HTTP) setServerAdmin(c *fiber.Ctx) error {
 	}
 	if req.Enabled == nil {
 		return badRequest(c, "enabled", "is required")
+	}
+	if *req.Enabled && !tokenOf(c).IsSession() {
+		return personRequired(c, "granting server admin")
+	}
+	if !h.trustStepUp(c) {
+		return nil
 	}
 	if err := h.Service.SetServerAdmin(c.UserContext(), actorOf(c), id, *req.Enabled); err != nil {
 		return h.fail(c, err)
@@ -1052,6 +1068,18 @@ func (h *HTTP) setPassword(c *fiber.Ctx) error {
 	var req passwordReq
 	if err := decode(c, &req); err != nil {
 		return err
+	}
+	if !tokenOf(c).IsSession() {
+		u, err := h.Service.Store.GetUser(c.UserContext(), id)
+		if err != nil {
+			return h.fail(c, err)
+		}
+		if u.ServerAdmin {
+			return personRequired(c, "resetting a server admin's password")
+		}
+	}
+	if !h.trustStepUp(c) {
+		return nil
 	}
 	if err := h.Service.SetPassword(c.UserContext(), actorOf(c), id, req.Password); err != nil {
 		return h.fail(c, err)

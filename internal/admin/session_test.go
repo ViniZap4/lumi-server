@@ -215,6 +215,24 @@ func TestSessionLogout_AndEndsWithTheAccount(t *testing.T) {
 	}
 }
 
+// steppedUp is a panel session of the user with a fresh step-up.
+func (h *harness) steppedUp(t *testing.T, user, password string) string {
+	t.Helper()
+	tok := h.login(t, user, password).json(t)["token"].(string)
+	h.markStepUp()
+	return tok
+}
+
+// markStepUp gives every panel session a step-up made now.
+func (h *harness) markStepUp() {
+	now := h.svc.clock()
+	for _, x := range h.store.tokens {
+		if x.IsSession() {
+			x.StepUpAt = &now
+		}
+	}
+}
+
 func TestServerAdminFlagRoute(t *testing.T) {
 	h, _, alice := newSessionHarness(t)
 	h.api.Limiter = NewFailureLimiter(100, time.Hour, 100)
@@ -224,19 +242,20 @@ func TestServerAdminFlagRoute(t *testing.T) {
 	if r := h.do(t, "POST", path(bob.ID), h.token, `{}`); r.status != 400 || r.json(t)["field"] != "enabled" {
 		t.Fatalf("missing enabled: %d %s", r.status, r.body)
 	}
-	if r := h.do(t, "POST", path(uuid.New()), h.token, `{"enabled":true}`); r.status != 404 {
+	if r := h.do(t, "POST", path(uuid.New()), h.token, `{"enabled":false}`); r.status != 404 {
 		t.Fatalf("unknown user: %d", r.status)
 	}
+	tok := h.steppedUp(t, "alice", "correct horse 9")
 	// Alice is the only server admin: removing her flag is refused.
 	r := h.do(t, "POST", path(alice.ID), h.token, `{"enabled":false}`)
 	if r.status != 409 || r.json(t)["detail"] != "last_server_admin" || !alice.ServerAdmin {
 		t.Fatalf("last admin: %d %s", r.status, r.body)
 	}
-	if r := h.do(t, "POST", path(bob.ID), h.token, `{"enabled":true}`); r.status != 204 {
+	if r := h.do(t, "POST", path(bob.ID), tok, `{"enabled":true}`); r.status != 204 {
 		t.Fatalf("grant: %d %s", r.status, r.body)
 	}
-	a := checkAdminAudit(t, h, ActionUserServerAdmin, &bob.ID)
-	if !strings.Contains(string(a.Payload), `"enabled":true`) {
+	a := h.store.audit[len(h.store.audit)-1]
+	if a.Action != ActionUserServerAdmin || !strings.Contains(string(a.Payload), `"enabled":true`) || !strings.Contains(string(a.Payload), `"token_name":"session"`) {
 		t.Fatalf("payload %s", a.Payload)
 	}
 	if u := h.do(t, "GET", "/admin/v1/users/"+bob.ID.String(), h.token, "").json(t); u["server_admin"] != true {
@@ -248,7 +267,6 @@ func TestServerAdminFlagRoute(t *testing.T) {
 
 	// Now alice may drop her own flag from her own session; the session
 	// ends with it.
-	tok := h.login(t, "alice", "correct horse 9").json(t)["token"].(string)
 	if r := h.do(t, "POST", path(alice.ID), tok, `{"enabled":false}`); r.status != 204 {
 		t.Fatalf("self revoke: %d %s", r.status, r.body)
 	}

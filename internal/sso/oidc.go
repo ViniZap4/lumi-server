@@ -29,6 +29,16 @@ type discovery struct {
 	JWKSURI               string `json:"jwks_uri"`
 }
 
+// checkEndpoints: the endpoints a sign-in needs must be https URLs.
+func (d discovery) checkEndpoints() error {
+	for _, u := range []string{d.AuthorizationEndpoint, d.TokenEndpoint, d.JWKSURI} {
+		if err := CheckURL(u); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 type discEntry struct {
 	doc discovery
 	at  time.Time
@@ -90,10 +100,8 @@ func (o *oidcRuntime) discover(ctx context.Context, p ProviderRow) (discovery, e
 	if d.Issuer != p.Issuer {
 		return discovery{}, fmt.Errorf("%w: discovery issuer differs from the configured issuer", ErrUnavailable)
 	}
-	for _, u := range []string{d.AuthorizationEndpoint, d.TokenEndpoint, d.JWKSURI} {
-		if err := CheckURL(u); err != nil {
-			return discovery{}, err
-		}
+	if err := d.checkEndpoints(); err != nil {
+		return discovery{}, err
 	}
 	if d.UserinfoEndpoint != "" {
 		if err := CheckURL(d.UserinfoEndpoint); err != nil {
