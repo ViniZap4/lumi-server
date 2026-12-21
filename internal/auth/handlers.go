@@ -106,10 +106,14 @@ type userDTO struct {
 	DisplayName string `json:"display_name"`
 }
 
+func registrationClosed(c *fiber.Ctx) error {
+	return errorJSON(c, fiber.StatusForbidden, "registration_closed",
+		"public registration is disabled; use an invite link")
+}
+
 func (h *Handlers) RegisterHandler(c *fiber.Ctx) error {
-	if h.svc.cfg.RegistrationPolicy != PolicyOpen {
-		return errorJSON(c, fiber.StatusForbidden, "registration_closed",
-			"public registration is disabled; use an invite link")
+	if h.svc.Registration(c.UserContext()) != PolicyOpen {
+		return registrationClosed(c)
 	}
 	var body registerReq
 	if err := c.BodyParser(&body); err != nil {
@@ -127,6 +131,9 @@ func (h *Handlers) RegisterHandler(c *fiber.Ctx) error {
 		UserAgent: c.Get(fiber.HeaderUserAgent),
 		Client:    body.Client,
 	})
+	if errors.Is(err, errRegistrationClosed) {
+		return registrationClosed(c)
+	}
 	if err != nil {
 		var locked *domain.AccountLockedError
 		if errors.As(err, &locked) {

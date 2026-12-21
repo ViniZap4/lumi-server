@@ -436,17 +436,24 @@ func (s *Service) DeleteMapping(ctx context.Context, a Actor, provider, id uuid.
 
 // ---- policies ------------------------------------------------------------------
 
-// Policies are the editable SSO policies.
+// Policies are the editable sign-in and signup policies.
 type Policies struct {
 	PasswordLogin string `json:"password_login"`
 	SSOSessionTTL string `json:"sso_session_ttl"`
+	// Registration is the policy in force, RegistrationSource where it
+	// comes from: "panel" (server_settings) or "env" (LUMI_REGISTRATION).
+	Registration       auth.RegistrationPolicy `json:"registration"`
+	RegistrationSource string                  `json:"registration_source"`
 }
 
 func (s *Service) GetPolicies(ctx context.Context) Policies {
-	return Policies{PasswordLogin: s.PasswordLogin(ctx), SSOSessionTTL: s.SSOSessionTTL(ctx).String()}
+	reg, src := s.registration(ctx)
+	return Policies{PasswordLogin: s.PasswordLogin(ctx), SSOSessionTTL: s.SSOSessionTTL(ctx).String(),
+		Registration: reg, RegistrationSource: src}
 }
 
-// SetPolicy changes password_login or sso_session_ttl. Moving
+// SetPolicy changes password_login, sso_session_ttl or registration (the
+// caller asks the step-up for opening registration). Moving
 // password_login away from enabled needs a server-admin panel session
 // that itself signed in through an enabled provider, and at least one
 // other server admin or org owner with a linked identity of an enabled
@@ -473,6 +480,11 @@ func (s *Service) SetPolicy(ctx context.Context, a Actor, key, value string) err
 		}
 		old = s.SSOSessionTTL(ctx).String()
 		value = d.String()
+	case PolicyRegistration:
+		if !validRegistration(value) {
+			return bad("registration must be open or invite-only")
+		}
+		old = string(s.Registration(ctx))
 	default:
 		return fail(http.StatusNotFound, "not_found")
 	}
@@ -528,6 +540,10 @@ func (s *Service) SetPolicyCLI(ctx context.Context, key, value string) error {
 			return bad("sso_session_ttl must be between 1h and 720h")
 		}
 		value = d.String()
+	case PolicyRegistration:
+		if !validRegistration(value) {
+			return bad("registration must be open or invite-only")
+		}
 	default:
 		return bad("unknown policy")
 	}

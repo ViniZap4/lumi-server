@@ -16,6 +16,10 @@ const (
 	PasswordDisabled  = "disabled"
 )
 
+// errRegistrationClosed refuses a public signup while the policy is
+// invite-only (403 registration_closed).
+var errRegistrationClosed = errors.New("auth: public registration is closed")
+
 // SetPasswordPolicy wires the policy reader (nil = always enabled).
 func (s *Service) SetPasswordPolicy(f func(ctx context.Context) string) { s.passwordPolicy = f }
 
@@ -64,4 +68,25 @@ func (s *Service) VerifyPassword(ctx context.Context, in LoginInput) (domain.Use
 		return domain.User{}, domain.ErrInvalidCredentials
 	}
 	return u, err
+}
+
+// SetRegistrationPolicy wires the reader of the registration policy in
+// force (docs/SPEC-ADMIN.md §3.9: the panel's value, else the env
+// default). It is read on every signup and every /api/info, so a change
+// applies live; nil = the configured default.
+func (s *Service) SetRegistrationPolicy(f func(ctx context.Context) RegistrationPolicy) {
+	s.registrationPolicy = f
+}
+
+// Registration is the registration policy in force. Anything but a plain
+// "open" is invite-only.
+func (s *Service) Registration(ctx context.Context) RegistrationPolicy {
+	p := s.cfg.RegistrationPolicy
+	if s.registrationPolicy != nil {
+		p = s.registrationPolicy(ctx)
+	}
+	if p == PolicyOpen {
+		return PolicyOpen
+	}
+	return PolicyInviteOnly
 }

@@ -121,6 +121,23 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §13 e §7.4. Sem fator cadastrado e sem pol
 - Terminal (quebra-vidro): `lumi-server user mfa-reset <user>`, mesmo efeito, auditado pelo terminal.
 - As demais rotas de admin continuam contando como step-up feito até o painel (E3) chamar `POST /step-up`.
 
+### Políticas de entrada e de cadastro
+Não dependem de SSO, de organização nem de `LUMI_SECRET_KEY`. Ficam em `server_settings` e valem na hora, sem reiniciar.
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `GET /policies` | — | `{"password_login", "sso_session_ttl", "registration": "open"\|"invite-only", "registration_source": "panel"\|"env"}`, sempre os valores em vigor |
+| `PUT /policies/registration` | `{"value": "open"\|"invite-only"}` | `200` as políticas; outro valor `422 invalid`; abrir pede step-up (`428 step_up_required`) |
+| `PUT /policies/password_login` | `{"value": "enabled"\|"admin_only"\|"disabled"}` | `200` as políticas; sair de `enabled` pode responder `409 sso_admin_required` |
+| `PUT /policies/sso_session_ttl` | `{"value": duração de 1h a 720h}` | `200` as políticas |
+
+- Cadastro (`registration`): `open` deixa qualquer pessoa criar conta em `POST /api/auth/register`; com `invite-only` a rota responde `403 registration_closed`. O valor gravado aqui vence `LUMI_REGISTRATION`, que é só o padrão enquanto nada (ou um valor inválido) está gravado; `registration_source` diz qual dos dois vale. `GET /api/info` publica o valor em vigor.
+- `invite-only` não bloqueia convites, contas criadas pelo admin nem o SSO (a criação de conta por SSO é regra do provedor).
+- Step-up: só abrir (`open`) pede, e só de sessão `lps_`, que precisa de `POST /step-up` nos últimos 5 minutos; token `lpa_` passa, como nas outras rotas com step-up. Fechar nunca pede, para ser sempre rápido.
+- Se o banco não responde, o cadastro é recusado e `/api/info` mostra `invite-only`, mesmo com `LUMI_REGISTRATION=open`.
+- Auditoria: `policy.set` com `key`, `old` e `new`; pelo terminal, `cli.policy_set`.
+- Terminal: `lumi-server policy show` e `lumi-server policy set registration open|invite-only`, com efeito imediato no servidor no ar.
+
 ### Retenção, exportação da auditoria e histórico de acesso (onda E7)
 Contrato: `docs/SPEC-ENTERPRISE.md` §16.2 e §16.3, SPEC-ADMIN §2.6.
 

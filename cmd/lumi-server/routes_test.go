@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/rs/zerolog"
 
+	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/federation"
 	"github.com/ViniZap4/lumi-server/internal/invites"
 )
@@ -127,9 +129,10 @@ func TestRegisterRoutes_InfoPublicEventsAuthed(t *testing.T) {
 		authCalls++
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
 	}
-	info := serverInfo{Name: "lumi.work.com", Version: "1.2.3", Protocol: 1, PublicKey: "ab12", Registration: "invite-only", MaxFileMB: 25}
+	info := serverInfo{Name: "lumi.work.com", Version: "1.2.3", Protocol: 1, PublicKey: "ab12", MaxFileMB: 25}
+	closed := func(context.Context) auth.RegistrationPolicy { return auth.PolicyInviteOnly }
 	registerRoutes(app, requireAuth,
-		[]func(fiber.Router){func(r fiber.Router) { r.Get("/api/info", infoHandler(info)) }},
+		[]func(fiber.Router){func(r fiber.Router) { r.Get("/api/info", infoHandlerLive(closed, nil, info)) }},
 		[]func(fiber.Router){func(r fiber.Router) { r.Get("/events", func(c *fiber.Ctx) error { return nil }) }},
 	)
 	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/info", nil), -1)

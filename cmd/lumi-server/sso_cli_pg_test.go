@@ -56,7 +56,7 @@ func TestCLI_BreakGlassRestoresPassword(t *testing.T) {
 
 	run := func(args ...string) (string, int) {
 		var out, errw bytes.Buffer
-		code := runSSOCLI(ctx, pool, secrets, args, &out, &errw)
+		code := runSSOCLI(ctx, pool, secrets, auth.PolicyInviteOnly, args, &out, &errw)
 		return out.String() + errw.String(), code
 	}
 	if out, code := run("policy", "set", "password_login", "disabled"); code != 0 {

@@ -1431,7 +1431,7 @@ paths:
     get:
       operationId: getLoginPolicies
       tags: [sso]
-      summary: Login policies.
+      summary: Login and signup policies in force.
       responses:
         '200': {$ref: '#/components/responses/PoliciesOK'}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -1441,14 +1441,18 @@ paths:
     put:
       operationId: setLoginPolicy
       tags: [sso]
-      summary: Set `password_login` (enabled|admin_only|disabled) or `sso_session_ttl` (1h..720h).
+      x-lumi-step-up: true
+      summary: Set `password_login` (enabled|admin_only|disabled), `sso_session_ttl` (1h..720h) or `registration` (open|invite-only).
       description: |
+        Applied live and audited (`policy.set` with `key`, `old`, `new`).
+        Step-up: only `registration` = `open` asks for one (`428
+        step_up_required`); `invite-only` and the other keys never do.
         Moving `password_login` away from `enabled` needs an lps_ session that
         signed in through an enabled provider and another admin or org owner
         with a linked identity (`409 sso_admin_required`). Another key answers
         `404`. The body is parsed leniently.
       parameters:
-        - {name: key, in: path, required: true, schema: {enum: [password_login, sso_session_ttl]}}
+        - {name: key, in: path, required: true, schema: {enum: [password_login, sso_session_ttl, registration]}}
       requestBody:
         required: true
         content:
@@ -1462,6 +1466,7 @@ paths:
         '409': {$ref: '#/components/responses/SSOConflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/SSOInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/policies/audit_retention_days:
@@ -3502,7 +3507,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Group'}
     PoliciesOK:
-      description: Login policies.
+      description: Login and signup policies in force.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/LoginPolicies'}
@@ -4156,10 +4161,12 @@ components:
         max: {const: 3650}
     LoginPolicies:
       type: object
-      required: [password_login, sso_session_ttl]
+      required: [password_login, sso_session_ttl, registration, registration_source]
       properties:
         password_login: {enum: [enabled, admin_only, disabled]}
         sso_session_ttl: {type: string, description: 'Go duration, e.g. 12h0m0s.'}
+        registration: {enum: [open, invite-only], description: 'Who may create an account with POST /api/auth/register.'}
+        registration_source: {enum: [panel, env], description: 'panel - set through this API or the CLI; env - the LUMI_REGISTRATION default.'}
     ProviderConfig:
       type: object
       properties:

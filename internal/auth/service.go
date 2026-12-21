@@ -43,6 +43,8 @@ type Service struct {
 
 	// passwordPolicy reads password_login (policy.go); nil = enabled.
 	passwordPolicy func(ctx context.Context) string
+	// registrationPolicy reads the policy in force (policy.go); nil = cfg.
+	registrationPolicy func(ctx context.Context) RegistrationPolicy
 }
 
 // SessionListener hears about sessions ending so long-lived streams (the
@@ -135,12 +137,14 @@ func canonicaliseUsername(raw string) (string, error) {
 	return u, nil
 }
 
-// Register creates a new user, records consent, and issues an initial session.
+// Register is the public signup: it creates a new user, records consent
+// and issues an initial session. It is refused unless the registration
+// policy in force is open.
 func (s *Service) Register(ctx context.Context, in RegisterInput) (domain.Session, error) {
 	if u, err := canonicaliseUsername(in.Username); err == nil && ReservedUsername(u) {
 		return domain.Session{}, fmt.Errorf("auth: username is reserved: %w", domain.ErrValidation)
 	}
-	return s.register(ctx, in, s.cfg.RequireConsent)
+	return s.register(ctx, in, s.cfg.RequireConsent, true)
 }
 
 // reservedUsernames are never assigned to a new account by registration
@@ -154,12 +158,13 @@ var reservedUsernames = map[string]bool{
 // ReservedUsername reports whether u is on the reserved list.
 func ReservedUsername(u string) bool { return reservedUsernames[u] }
 
-// registerSkippingConsent is the bootstrap entry point.
+// registerSkippingConsent is the bootstrap entry point; the registration
+// policy does not apply to it.
 func (s *Service) registerSkippingConsent(ctx context.Context, in RegisterInput) (domain.Session, error) {
-	return s.register(ctx, in, false)
+	return s.register(ctx, in, false, false)
 }
 
-func (s *Service) register(ctx context.Context, in RegisterInput, requireConsent bool) (domain.Session, error) {
+func (s *Service) register(ctx context.Context, in RegisterInput, requireConsent, public bool) (domain.Session, error) {
 	username, err := canonicaliseUsername(in.Username)
 	if err != nil {
 		return domain.Session{}, err
@@ -186,6 +191,13 @@ func (s *Service) register(ctx context.Context, in RegisterInput, requireConsent
 	hash, err := HashPassword(in.Password, s.cfg.BcryptCost)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("auth: register: %w", err)
+	}
+
+	// Read right before the insert: a signup already past the handler's
+	// check (hashing takes a while) must not land after an admin closed
+	// registration.
+	if public && s.Registration(ctx) != PolicyOpen {
+		return domain.Session{}, errRegistrationClosed
 	}
 
 	user, err := s.users.CreateUser(ctx, CreateUserInput{

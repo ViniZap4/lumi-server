@@ -6,6 +6,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
+	"github.com/ViniZap4/lumi-server/internal/auth"
+	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/sso"
 )
 
@@ -192,7 +194,16 @@ func (h *HTTP) polSet(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return errorJSON(c, fiber.StatusBadRequest, "validation_failed", "invalid json body")
 	}
-	if err := h.Providers.SetPolicy(c.UserContext(), ssoActor(c), c.Params("key"), body.Value); err != nil {
+	key := c.Params("key")
+	// Opening registration widens who can get in: an lps_ session needs a
+	// fresh step-up (an lpa_ token is minted on the host and passes, like
+	// on the other step-up routes). Closing it never asks for one.
+	if key == sso.PolicyRegistration && body.Value == string(auth.PolicyOpen) {
+		if t := tokenOf(c); t.IsSession() && !t.SteppedUp(h.Service.clock()) {
+			return h.fail(c, domain.ErrStepUpRequired)
+		}
+	}
+	if err := h.Providers.SetPolicy(c.UserContext(), ssoActor(c), key, body.Value); err != nil {
 		return h.ssoFail(c, err)
 	}
 	return c.JSON(h.Providers.GetPolicies(c.UserContext()))

@@ -71,6 +71,9 @@ type Options struct {
 	Logger         zerolog.Logger
 	TosVersion     string
 	PrivacyVersion string
+	// Registration is LUMI_REGISTRATION, the default while the panel has
+	// not set the registration policy; anything but open is invite-only.
+	Registration auth.RegistrationPolicy
 	// GraphBaseURL overrides Microsoft Graph (tests); "" = DefaultGraphBase.
 	GraphBaseURL string
 }
@@ -176,6 +179,45 @@ func (s *Service) PasswordLogin(ctx context.Context) string {
 		return auth.PasswordEnabled
 	}
 	return v
+}
+
+// PolicyRegistration is the server_settings key of the registration
+// policy; its values are auth.PolicyOpen and auth.PolicyInviteOnly.
+const PolicyRegistration = "registration"
+
+// Where the registration policy in force comes from.
+const (
+	SourcePanel = "panel"
+	SourceEnv   = "env"
+)
+
+func validRegistration(v string) bool {
+	return v == string(auth.PolicyOpen) || v == string(auth.PolicyInviteOnly)
+}
+
+// Registration is the registration policy in force (docs/SPEC-ADMIN.md
+// §3.9): a valid server_settings row, else the env default. It needs
+// neither a provider nor an organization nor the secret key. When the
+// store cannot be read it is invite-only (fail closed), whatever the env
+// says: the row that cannot be read may have closed registration.
+func (s *Service) Registration(ctx context.Context) auth.RegistrationPolicy {
+	p, _ := s.registration(ctx)
+	return p
+}
+
+func (s *Service) registration(ctx context.Context) (auth.RegistrationPolicy, string) {
+	v, ok, err := s.store.GetSetting(ctx, PolicyRegistration)
+	if err != nil {
+		s.opts.Logger.Warn().Err(err).Msg("registration policy unreadable: registration closed")
+		return auth.PolicyInviteOnly, SourceEnv
+	}
+	if ok && validRegistration(v) {
+		return auth.RegistrationPolicy(v), SourcePanel
+	}
+	if s.opts.Registration == auth.PolicyOpen {
+		return auth.PolicyOpen, SourceEnv
+	}
+	return auth.PolicyInviteOnly, SourceEnv
 }
 
 // ---- public provider list ------------------------------------------------------

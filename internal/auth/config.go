@@ -21,8 +21,11 @@ const (
 
 // Config bundles the tunables for the auth subsystem.
 type Config struct {
-	BcryptCost         int
-	SessionTTL         time.Duration
+	BcryptCost int
+	SessionTTL time.Duration
+	// RegistrationPolicy is the LUMI_REGISTRATION default. The policy in
+	// force is Service.Registration (policy.go): never decide on this
+	// field directly.
 	RegistrationPolicy RegistrationPolicy
 	RequireConsent     bool
 	TosVersion         string

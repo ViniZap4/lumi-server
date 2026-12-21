@@ -90,9 +90,11 @@ func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *a
 		Logger:         zlog,
 		TosVersion:     cfg.tosVersion,
 		PrivacyVersion: cfg.privacyVersion,
+		Registration:   auth.RegistrationPolicy(cfg.registration),
 	})
 	svc.SetSessionListener(broker)
 	authSvc.SetPasswordPolicy(svc.PasswordLogin)
+	authSvc.SetRegistrationPolicy(svc.Registration)
 	if cfg.tokenExchange == "on" {
 		svc.EnableExchange(store, exl)
 	}
@@ -149,20 +151,23 @@ func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *a
 	}, nil
 }
 
-// infoHandlerSSO is infoHandler plus the SSO fields, present only once
-// single sign-on is configured.
-func infoHandlerSSO(extra func(context.Context) (string, []sso.PublicProvider), info serverInfo) fiber.Handler {
-	if extra == nil {
-		return infoHandler(info)
-	}
+// infoHandlerLive answers GET /api/info: the static fields of info, the
+// registration policy in force, read on every request, and the SSO
+// fields, present only once single sign-on is configured (extra may be
+// nil).
+func infoHandlerLive(registration func(context.Context) auth.RegistrationPolicy,
+	extra func(context.Context) (string, []sso.PublicProvider), info serverInfo) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		out := info
-		if pl, ps := extra(c.UserContext()); pl != "" {
-			out.PasswordLogin = pl
-			if ps == nil {
-				ps = []sso.PublicProvider{}
+		out.Registration = string(registration(c.UserContext()))
+		if extra != nil {
+			if pl, ps := extra(c.UserContext()); pl != "" {
+				out.PasswordLogin = pl
+				if ps == nil {
+					ps = []sso.PublicProvider{}
+				}
+				out.Providers = ps
 			}
-			out.Providers = ps
 		}
 		c.Set(fiber.HeaderCacheControl, "no-cache")
 		return c.JSON(out)

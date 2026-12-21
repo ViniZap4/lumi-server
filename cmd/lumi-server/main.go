@@ -504,7 +504,7 @@ func runServer() int {
 	zlog := newLogger(cfg)
 	zlog.Info().
 		Str("version", Version).
-		Str("registration", cfg.registration).
+		Str("registration_env_default", cfg.registration). // the panel may override it (server_settings)
 		Bool("require_tls", cfg.requireTLS).
 		Int("audit_retention_days", cfg.auditRetentionDays).
 		Msg("lumi-server starting")
@@ -1140,13 +1140,12 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 			auth.NewHandlers(authSvc).Register,
 			ssoW.register,
 			func(r fiber.Router) {
-				r.Get("/api/info", infoHandlerSSO(ssoW.info, serverInfo{
-					Name:         serverDisplayName(cfg),
-					Version:      Version,
-					Protocol:     feed.Protocol,
-					PublicKey:    federationSvc.PublicKeyHex(),
-					Registration: cfg.registration,
-					MaxFileMB:    cfg.maxFileMB,
+				r.Get("/api/info", infoHandlerLive(authSvc.Registration, ssoW.info, serverInfo{
+					Name:      serverDisplayName(cfg),
+					Version:   Version,
+					Protocol:  feed.Protocol,
+					PublicKey: federationSvc.PublicKeyHex(),
+					MaxFileMB: cfg.maxFileMB,
 				}))
 			},
 			invites.NewHandlers(invitesSvc).WithOptionalAuth(auth.Optional(authSvc)).RegisterPublic,
@@ -1228,13 +1227,6 @@ type serverInfo struct {
 	// configured (docs/SPEC-ENTERPRISE.md §12, §2).
 	PasswordLogin string `json:"password_login,omitempty"`
 	Providers     any    `json:"providers,omitempty"`
-}
-
-func infoHandler(info serverInfo) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		c.Set(fiber.HeaderCacheControl, "no-cache")
-		return c.JSON(info)
-	}
 }
 
 // serverDisplayName: LUMI_SERVER_NAME, else the public base URL's host,
