@@ -67,7 +67,11 @@ func runSSOCLI(ctx context.Context, pool *pgxpool.Pool, secrets *sso.Secrets, re
 	usage := func() int { fmt.Fprintln(errw, ssoUsage); return exitUsage }
 	switch {
 	case len(args) == 2 && args[0] == "policy" && args[1] == "show":
-		p := svc.GetPolicies(ctx)
+		p, err := svc.GetPolicies(ctx)
+		if err != nil {
+			fmt.Fprintln(errw, "error: cannot read the policies:", err)
+			return 1
+		}
 		fmt.Fprintf(out, "password_login\t%s\nsso_session_ttl\t%s\nregistration\t%s (%s)\n", p.PasswordLogin, p.SSOSessionTTL, p.Registration, p.RegistrationSource)
 		return exitOK
 	case len(args) == 4 && args[0] == "policy" && args[1] == "set":

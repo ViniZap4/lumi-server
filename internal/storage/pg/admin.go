@@ -585,7 +585,7 @@ SELECT m.user_id, u.username, u.display_name, r.id, r.name, (v.owner_user_id = m
 		return nil, nil, fmt.Errorf("admin store: vault members: %w", errMap(err))
 	}
 	rows, err = s.pool.Query(ctx, `
-SELECT r.id, r.name, r.is_seed, (SELECT count(*) FROM vault_members m WHERE m.role_id = r.id)
+SELECT r.id, r.name, r.is_seed, (SELECT count(*) FROM vault_members m WHERE m.role_id = r.id), r.capabilities
   FROM vault_roles r
  WHERE r.vault_id = $1
  ORDER BY r.name`, vaultID)
@@ -594,7 +594,12 @@ SELECT r.id, r.name, r.is_seed, (SELECT count(*) FROM vault_members m WHERE m.ro
 	}
 	roles, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (admin.Role, error) {
 		var x admin.Role
-		err := r.Scan(&x.ID, &x.Name, &x.Seed, &x.Members)
+		var caps []byte
+		if err := r.Scan(&x.ID, &x.Name, &x.Seed, &x.Members, &caps); err != nil {
+			return x, err
+		}
+		var err error
+		x.Capabilities, err = unmarshalCaps(caps)
 		return x, err
 	})
 	if err != nil {

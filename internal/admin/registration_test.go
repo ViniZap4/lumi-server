@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -19,41 +20,66 @@ import (
 
 type fakeSettings struct {
 	sso.Store
-	rows map[string]string
-	fail bool
+	rows  map[string]string
+	audit []domain.AuditEntry
+	fail  bool
+	hang  bool // every call blocks until its context ends
 }
 
-func (f *fakeSettings) GetSetting(_ context.Context, key string) (string, bool, error) {
+func (f *fakeSettings) err(ctx context.Context) error {
+	if f.hang {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	if f.fail {
-		return "", false, errors.New("store down")
+		return errors.New("store down")
+	}
+	return nil
+}
+
+func (f *fakeSettings) GetSetting(ctx context.Context, key string) (string, bool, error) {
+	if err := f.err(ctx); err != nil {
+		return "", false, err
 	}
 	v, ok := f.rows[key]
 	return v, ok, nil
 }
 
-func (f *fakeSettings) SetSetting(_ context.Context, key, value string, _ *uuid.UUID) error {
-	if f.fail {
-		return errors.New("store down")
+func (f *fakeSettings) GetSettings(ctx context.Context, keys []string) (map[string]string, error) {
+	if err := f.err(ctx); err != nil {
+		return nil, err
 	}
-	f.rows[key] = value
-	return nil
+	out := map[string]string{}
+	for _, k := range keys {
+		if v, ok := f.rows[k]; ok {
+			out[k] = v
+		}
+	}
+	return out, nil
 }
 
-type auditRows struct{ rows []domain.AuditEntry }
-
-func (a *auditRows) Record(_ context.Context, e domain.AuditEntry) error {
-	a.rows = append(a.rows, e)
-	return nil
+func (f *fakeSettings) SetSetting(ctx context.Context, key, value string, _ *uuid.UUID, keys []string,
+	entry func(map[string]string) (domain.AuditEntry, error)) (map[string]string, error) {
+	old, err := f.GetSettings(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	e, err := entry(old)
+	if err != nil {
+		return nil, err
+	}
+	f.rows[key], f.audit = value, append(f.audit, e)
+	return f.GetSettings(ctx, keys)
 }
 
 const regPath = "/admin/v1/policies/registration"
 
-func newRegistrationHarness(t *testing.T, env auth.RegistrationPolicy) (*harness, *fakeSettings, *auditRows, *User) {
+func newRegistrationHarness(t *testing.T, env auth.RegistrationPolicy) (*harness, *fakeSettings, *User) {
 	t.Helper()
 	h, _, alice := newSessionHarness(t)
-	st, au := &fakeSettings{rows: map[string]string{}}, &auditRows{}
-	h.api.Providers = sso.NewService(st, nil, au, sso.Options{Registration: env})
-	return h, st, au, alice
+	st := &fakeSettings{rows: map[string]string{}}
+	h.api.Providers = sso.NewService(st, nil, nil, sso.Options{Registration: env})
+	return h, st, alice
 }
 
 func wantPolicy(t *testing.T, r resp, value, source string) {
@@ -72,23 +98,20 @@ func TestRegistrationPolicy_EffectiveValueAndSource(t *testing.T) {
 		name          string
 		env           auth.RegistrationPolicy
 		row           string
-		fail          bool
 		value, source string
 	}{
-		{"env default closed", auth.PolicyInviteOnly, "", false, "invite-only", "env"},
-		{"env default open", auth.PolicyOpen, "", false, "open", "env"},
-		{"unset env is closed", "", "", false, "invite-only", "env"},
-		{"panel closes an open env", auth.PolicyOpen, "invite-only", false, "invite-only", "panel"},
-		{"panel opens a closed env", auth.PolicyInviteOnly, "open", false, "open", "panel"},
-		{"invalid row falls back to env", auth.PolicyOpen, "closed", false, "open", "env"},
-		{"store error fails closed", auth.PolicyOpen, "open", true, "invite-only", "env"},
+		{"env default closed", auth.PolicyInviteOnly, "", "invite-only", "env"},
+		{"env default open", auth.PolicyOpen, "", "open", "env"},
+		{"unset env is closed", "", "", "invite-only", "env"},
+		{"panel closes an open env", auth.PolicyOpen, "invite-only", "invite-only", "panel"},
+		{"panel opens a closed env", auth.PolicyInviteOnly, "open", "open", "panel"},
+		{"invalid row falls back to env", auth.PolicyOpen, "closed", "open", "env"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			h, st, _, _ := newRegistrationHarness(t, c.env)
+			h, st, _ := newRegistrationHarness(t, c.env)
 			if c.row != "" {
 				st.rows["registration"] = c.row
 			}
-			st.fail = c.fail
 			wantPolicy(t, h.do(t, http.MethodGet, "/admin/v1/policies", h.token, ""), c.value, c.source)
 		})
 	}
@@ -97,7 +120,7 @@ func TestRegistrationPolicy_EffectiveValueAndSource(t *testing.T) {
 // TestRegistrationPolicy_OpenNeedsStepUp: opening asks a panel session
 // for a fresh step-up; closing never does, so it is always quick.
 func TestRegistrationPolicy_OpenNeedsStepUp(t *testing.T) {
-	h, st, au, alice := newRegistrationHarness(t, auth.PolicyInviteOnly)
+	h, st, alice := newRegistrationHarness(t, auth.PolicyInviteOnly)
 	login := h.login(t, "alice", "correct horse 9").json(t)
 	sess := login["token"].(string)
 
@@ -105,18 +128,18 @@ func TestRegistrationPolicy_OpenNeedsStepUp(t *testing.T) {
 	if r.status != 428 || r.json(t)["error"] != "step_up_required" {
 		t.Fatalf("open without step-up: %d %s", r.status, r.body)
 	}
-	if len(st.rows) != 0 || len(au.rows) != 0 {
-		t.Fatalf("a refused change was written: %v %v", st.rows, au.rows)
+	if len(st.rows) != 0 || len(st.audit) != 0 {
+		t.Fatalf("a refused change was written: %v %v", st.rows, st.audit)
 	}
 	wantPolicy(t, h.do(t, http.MethodPut, regPath, sess, `{"value":"invite-only"}`), "invite-only", "panel")
 
 	// Audited with the admin, the key and both values.
-	if len(au.rows) != 1 {
-		t.Fatalf("audit rows: %d", len(au.rows))
+	if len(st.audit) != 1 {
+		t.Fatalf("audit rows: %d", len(st.audit))
 	}
 	var p map[string]any
-	_ = json.Unmarshal(au.rows[0].Payload, &p)
-	if a := au.rows[0]; a.Action != "policy.set" || a.UserID == nil || *a.UserID != alice.ID || p["key"] != "registration" ||
+	_ = json.Unmarshal(st.audit[0].Payload, &p)
+	if a := st.audit[0]; a.Action != "policy.set" || a.UserID == nil || *a.UserID != alice.ID || p["key"] != "registration" ||
 		p["old"] != "invite-only" || p["new"] != "invite-only" || p["admin_token"] != login["id"] {
 		t.Fatalf("audit %+v %s", a, a.Payload)
 	}
@@ -126,7 +149,7 @@ func TestRegistrationPolicy_OpenNeedsStepUp(t *testing.T) {
 }
 
 func TestRegistrationPolicy_RefusesBadValuesAndCallers(t *testing.T) {
-	h, st, au, _ := newRegistrationHarness(t, auth.PolicyInviteOnly)
+	h, st, _ := newRegistrationHarness(t, auth.PolicyInviteOnly)
 	for _, body := range []string{`{"value":"closed"}`, `{"value":"OPEN"}`, `{"value":" open"}`, `{"value":""}`, `{}`} {
 		if r := h.do(t, http.MethodPut, regPath, h.token, body); r.status != 422 || r.json(t)["error"] != "invalid" {
 			t.Fatalf("%s: %d %s", body, r.status, r.body)
@@ -141,7 +164,70 @@ func TestRegistrationPolicy_RefusesBadValuesAndCallers(t *testing.T) {
 	if r := h.do(t, http.MethodGet, "/admin/v1/policies", "", ""); r.status != 401 {
 		t.Fatalf("read without token: %d %s", r.status, r.body)
 	}
-	if len(st.rows) != 0 || len(au.rows) != 0 {
-		t.Fatalf("written: %v %v", st.rows, au.rows)
+	if len(st.rows) != 0 || len(st.audit) != 0 {
+		t.Fatalf("written: %v %v", st.rows, st.audit)
+	}
+}
+
+// TestPolicies_UnreadableStoreIsAnError: a store that fails or stalls is
+// an error on the panel, never a default shown as the real value.
+func TestPolicies_UnreadableStoreIsAnError(t *testing.T) {
+	h, st, _ := newRegistrationHarness(t, auth.PolicyOpen)
+	st.rows["registration"] = "open"
+	check := func(when string) {
+		t.Helper()
+		for _, r := range []resp{
+			h.do(t, http.MethodGet, "/admin/v1/policies", h.token, ""),
+			h.do(t, http.MethodPut, regPath, h.token, `{"value":"invite-only"}`),
+		} {
+			if r.status != 500 || r.json(t)["registration"] != nil {
+				t.Fatalf("%s: %d %s", when, r.status, r.body)
+			}
+		}
+	}
+	st.fail = true
+	check("store down")
+	if st.rows["registration"] != "open" || len(st.audit) != 0 {
+		t.Fatalf("a failed write left traces: %v %v", st.rows, st.audit)
+	}
+	st.fail, st.hang = false, true
+	start := time.Now()
+	if r := h.do(t, http.MethodGet, "/admin/v1/policies", h.token, ""); r.status != 500 || time.Since(start) > 5*time.Second {
+		t.Fatalf("stalled store: %d %s after %s", r.status, r.body, time.Since(start))
+	}
+}
+
+// TestRegistration_StalledStoreFailsClosed: the public read ends within
+// its own deadline even on a background context, and is closed.
+func TestRegistration_StalledStoreFailsClosed(t *testing.T) {
+	st := &fakeSettings{rows: map[string]string{"registration": "open"}, hang: true}
+	svc := sso.NewService(st, nil, nil, sso.Options{Registration: auth.PolicyOpen})
+	start := time.Now()
+	if p := svc.Registration(context.Background()); p != auth.PolicyInviteOnly {
+		t.Fatalf("stalled store: %s", p)
+	}
+	if d := time.Since(start); d > 4*time.Second {
+		t.Fatalf("took %s", d)
+	}
+}
+
+// TestPolicies_PasswordLoginNeedsStepUp (SPEC-ENTERPRISE §15.2): every
+// password_login change asks a panel session; sso_session_ttl never does.
+func TestPolicies_PasswordLoginNeedsStepUp(t *testing.T) {
+	h, st, _ := newRegistrationHarness(t, auth.PolicyInviteOnly)
+	st.rows["password_login"] = "admin_only"
+	sess := h.login(t, "alice", "correct horse 9").json(t)["token"].(string)
+	const path = "/admin/v1/policies/password_login"
+	if r := h.do(t, http.MethodPut, path, sess, `{"value":"enabled"}`); r.status != 428 || r.json(t)["error"] != "step_up_required" {
+		t.Fatalf("without step-up: %d %s", r.status, r.body)
+	}
+	if st.rows["password_login"] != "admin_only" || len(st.audit) != 0 {
+		t.Fatalf("a refused change was written: %v", st.rows)
+	}
+	if r := h.do(t, http.MethodPut, "/admin/v1/policies/sso_session_ttl", sess, `{"value":"2h"}`); r.status != 200 || r.json(t)["sso_session_ttl"] != "2h0m0s" {
+		t.Fatalf("session ttl: %d %s", r.status, r.body)
+	}
+	if r := h.do(t, http.MethodPut, path, h.token, `{"value":"enabled"}`); r.status != 200 || r.json(t)["password_login"] != "enabled" {
+		t.Fatalf("lpa_: %d %s", r.status, r.body)
 	}
 }

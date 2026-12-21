@@ -60,7 +60,10 @@ Todas sob `/admin/v1`.
 | `DELETE /sessions/{id}` | — | `204` |
 | `GET /vaults?user={id}&q={texto}` | — | página de cofres por `slug`; com `user`, os que ele possui ou dos quais é membro; `q` filtra por trecho do slug ou do nome |
 | `GET /vaults/{id}` | — | um cofre |
-| `GET /vaults/{id}/members` | — | `{"members": [...], "roles": [...]}`: membros locais (o dono primeiro, depois por nome) e papéis por nome |
+| `GET /vaults/{id}/members` | — | `{"members": [...], "roles": [...]}`: membros locais (o dono primeiro, depois por nome) e papéis por nome; cada papel traz `level` (`admin`, `edit`, `comment`, `read` ou `none`) e `sensitive` |
+| `PUT /vaults/{id}/members/{user}` | `{"role_id"}` | `201` pessoa adicionada, `200` papel trocado ou igual; o corpo é o membro; regras em "Pessoas nos livros" |
+| `DELETE /vaults/{id}/members/{user}` | — | `204`; tira o papel direto; o acesso por grupo ou pela organização continua |
+| `GET /users/{id}/books?q=&limit=&cursor=` | — | `{"items": [...], "next_cursor"}`: livros que a pessoa alcança, por `slug`, com `level`, `via`, `ceilings`, papel direto, concessões de grupo e da organização; `managed: false` com `managed_reason` (`personal`, `mirror`, `federated`) quando as duas rotas acima recusam o livro |
 | `DELETE /vaults/{id}` | — | `204`; apaga notas, papéis, membros, convites e vínculos de federação, e o diretório |
 | `GET /federations?vault={id}&mode=replica\|mirror` | — | página de vínculos de federação por criação; `mode` filtra réplicas ou espelhos |
 | `GET /federations/{id}` | — | um vínculo (com o progresso da carga inicial quando é o lado espelho e o servidor está no ar) |
@@ -79,31 +82,42 @@ Todas sob `/admin/v1`.
 | `DELETE /tokens/{id}` | — | `204`; revoga (o próprio também, com efeito na próxima chamada); idempotente |
 | `GET /audit?before={id}&limit={n}&scope=all\|admin&user={id}&vault={id}&action={ação}&since={data}&until={data}` | — | `{"entries": [...], "more", "next"}`, mais novas primeiro; `limit` padrão e máximo 100; `next` é o `before` da próxima página |
 
+### Pessoas nos livros
+Contrato: `docs/SPEC-ADMIN.md` §2.11. Funciona sem organização e nunca toca no conteúdo das notas.
+
+- Só com sessão `lps_`: token `lpa_` recebe `403 session_required` (não há conta a quem atribuir a mudança).
+- `PUT` na própria conta é sempre `409 self_action`; `DELETE` da própria conta é permitido. Para entrar num livro de grupo ou da organização, use `POST /vaults/{id}/self-add`.
+- Recusas, nesta ordem: livro pessoal `409 book_kind`; espelho `403 mirror_read_only`; livro seguido de outro servidor `409 federated`; conta inexistente (ou, no `DELETE`, que não é membro direto) `404`; papel de outro livro `422 unknown_role`; dono do livro `409 owner_protected`; único com o papel semente Admin `409 sole_admin`; conta desativada `409 conflict` (pode ser removida ou reduzida, nunca adicionada nem ampliada); livro arquivado `423 vault_archived` (só no `PUT`); step-up `428 step_up_required`, sempre por último.
+- Step-up: ao adicionar, ao ampliar o papel e quando o papel atual ou o novo é sensível. Repetir o mesmo papel responde `200` sem gravar nada.
+- Adicionar apaga o convite pendente dirigido àquela conta para o livro.
+- Auditoria no log do próprio livro: `member.add`, `member.role_change` e `member.remove`, com `via: "admin"`, `actor: "admin"` e `token_id`. Os administradores do livro recebem `vault.access` com `reason` `admin_member_add`, `admin_member_role` ou `admin_member_remove`; a pessoa recebe um `notice` com o mesmo `reason`.
+- Sockets que perderam o acesso fecham em até 5 s. Livro com seguidores: a mudança vai no próximo estado de controle assinado.
+
 ### Organização, grupos e acesso (onda E1)
-Contrato: `docs/SPEC-ENTERPRISE.md` (§3–§7, §15.1, §16.1). Sem organização, nada muda: estas rotas respondem `422 org_required` (menos `POST /org`) e os payloads de sempre não ganham campos novos. As rotas de admin agem com a posição do dono da organização e contam como step-up feito (o step-up do painel chega na onda E3); a posição nunca alcança livro pessoal.
+Contrato: `docs/SPEC-ENTERPRISE.md` (§3–§7, §15.1, §16.1). Sem organização, nada muda: estas rotas respondem `422 org_required` (menos `POST /org`) e os payloads de sempre não ganham campos novos. As rotas de admin agem com a posição do dono da organização, que nunca alcança livro pessoal. Onde a tabela diz "step-up", a sessão `lps_` precisa de `POST /step-up` nos últimos 5 minutos (`428 step_up_required`); token `lpa_` passa onde a rota o aceita. Papel sensível é o que tem curinga, `members.*`, `roles.*`, `vault.*`, `folder.manage` ou `book.kind`.
 
 | Método e rota | Corpo | Resposta |
 |---|---|---|
 | `GET /org` | — | a organização, ou `404` sem ela |
-| `POST /org` | `{"name", "slug", "default_role"?, "audit_retention_days", "owners": [ids]}` | `201`; todas as contas viram membros, as de `owners` viram `owner`; `409 org_exists` se já há uma; retenção de 30 a 3650 dias |
+| `POST /org` | `{"name", "slug", "default_role"?, "audit_retention_days", "owners": [ids]}` | `201`; todas as contas viram membros, as de `owners` viram `owner`; `409 org_exists` se já há uma; retenção de 30 a 3650 dias; step-up |
 | `PATCH /org` | `{"name"?, "default_role"?}` | a organização |
-| `DELETE /org` | — | `204`; `409 org_in_use` enquanto houver grupo, livro de grupo ou da organização, ou concessão `org` |
+| `DELETE /org` | — | `204`; `409 org_in_use` enquanto houver grupo, livro de grupo ou da organização, ou concessão `org`; step-up |
 | `GET /org/members?q=&after=&limit=` | — | página de membros com o papel na organização |
-| `PATCH /org/members/{id}` | `{"role": "owner"\|"admin"\|"member"\|"guest"}` | `204`; `409 last_org_owner` ao rebaixar o último dono |
+| `PATCH /org/members/{id}` | `{"role": "owner"\|"admin"\|"member"\|"guest"}` | `204`; `409 last_org_owner` ao rebaixar o último dono; step-up quando o papel antigo ou o novo é `owner` ou `admin` |
 | `GET /groups`, `GET /groups/tree`, `GET /groups/{id}` | — | grupos (lista plana ou árvore) |
 | `POST /groups` | `{"slug", "name", "parent_id"?, "description"?}` | `201`; `409 group_exists`, `409 group_depth` (no máximo 5 níveis), `422 unknown_group` |
 | `PATCH /groups/{id}` | `{"name"?, "description"?}` | o grupo |
-| `DELETE /groups/{id}` | — | `204`; `409 group_has_children` ou `409 group_owns_books` |
-| `POST /groups/{id}/parent` | `{"parent_id": id\|null}` | `204`; `409 group_cycle`, `409 group_depth` |
+| `DELETE /groups/{id}` | — | `204`; `409 group_has_children` ou `409 group_owns_books`; step-up |
+| `POST /groups/{id}/parent` | `{"parent_id": id\|null}` | `204`; `409 group_cycle`, `409 group_depth`; step-up |
 | `GET /groups/{id}/members` | — | membros com `owner`, `maintainer` ou `member` |
-| `PUT /groups/{id}/members/{user}` | `{"role"}` | `204`; `409 last_group_owner` se o grupo é dono de livros e perderia o último dono |
+| `PUT /groups/{id}/members/{user}` | `{"role"}` | `204`; `409 last_group_owner` se o grupo é dono de livros e perderia o último dono; só sessão `lps_`; step-up para entrar você mesmo |
 | `DELETE /groups/{id}/members/{user}` | — | `204`; livros de grupo que a pessoa possuía passam ao dono mais antigo do grupo (`vault.owner_auto_transfer`) |
 | `GET /users/{id}/groups` | — | grupos da conta, com papel e origem |
 | `GET /vaults/{id}/grants` | — | concessões do livro (`subject_kind` `group` ou `org`, papel, `no_inherit`) |
-| `PUT /vaults/{id}/grants` | `{"subject_kind", "subject_id"?, "role_id", "no_inherit"?}` | `200`/`201` concessão; livro pessoal `409 book_kind`; livro federado `409 federated`; espelho `403 mirror_read_only` |
-| `DELETE /vaults/{id}/grants/{grant}` | — | `204` |
-| `POST /vaults/{id}/self-add` | `{"role"}` ou `{"role_id"}` | `204`; só com sessão `lps_` (é preciso uma pessoa); só livros de grupo ou da organização (`409 book_kind`); auditado (`org.self_add`) e avisado aos administradores do livro |
-| `PATCH /vaults/{id}` | `{"kind"?, "group_id"?, "read_only"?, "grant_role"?}` | o livro; troca de tipo segue §5.4 (para `personal` nunca daqui); `grant_role` é o papel semente da concessão ao grupo criada com a troca para livro de grupo; arquivar não é feito por aqui |
+| `PUT /vaults/{id}/grants` | `{"subject_kind", "subject_id"?, "role_id", "no_inherit"?}` | `200`/`201` concessão; livro pessoal `409 book_kind`; livro federado `409 federated`; espelho `403 mirror_read_only`; só sessão `lps_`; step-up quando o papel novo ou o atual é sensível |
+| `DELETE /vaults/{id}/grants/{grant}` | — | `204`; step-up quando o papel é sensível |
+| `POST /vaults/{id}/self-add` | `{"role"}` ou `{"role_id"}` | `204`; só com sessão `lps_` (é preciso uma pessoa); só livros de grupo ou da organização (`409 book_kind`); auditado (`org.self_add`) e avisado aos administradores do livro; step-up |
+| `PATCH /vaults/{id}` | `{"kind"?, "group_id"?, "read_only"?, "grant_role"?}` | o livro; troca de tipo segue §5.4 (para `personal` nunca daqui); `grant_role` é o papel semente da concessão ao grupo criada com a troca para livro de grupo; arquivar não é feito por aqui; step-up quando a concessão criada tem papel sensível |
 | `GET /access/matrix?user=\|group=\|vault=` | — | `{"items": [{"user", "vault", "level", "via", "ceilings"}]}` (`user` e `vault` são ids); exatamente um filtro |
 
 - Livro pessoal: `GET /vaults/{id}` mostra só metadados (tipo, dono, contagens zeradas de membros, concessões e federação) e `GET /vaults/{id}/members` lista só o dono. Notas, títulos e caminhos nunca aparecem.
@@ -119,23 +133,24 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §13 e §7.4. Sem fator cadastrado e sem pol
 - `POST /step-up {"password", "method"?, "code"?}` (só sessão `lps_`): marca a sessão por 5 min (`admin_tokens.step_up_at`). Com fator cadastrado, pede senha **e** fator (`401 mfa_required` sem código, `401 invalid_code`). 5 falhas em 10 min encerram a sessão. Token `lpa_` responde `409`. Auditoria `auth.step_up`.
 - `POST /users/{id}/mfa/reset {"username"}` (nome redigitado): `200 {"factors": n}`; apaga fatores e códigos de recuperação, encerra todas as sessões do usuário (app, derivadas e painel, com `session.ended`) e deixa um aviso que ele vê no próximo acesso (`GET /api/users/me/notices`, `kind: "mfa_reset"`). Sessão `lps_` precisa de step-up recente (`428 step_up_required`). Auditoria `auth.mfa.reset`.
 - Terminal (quebra-vidro): `lumi-server user mfa-reset <user>`, mesmo efeito, auditado pelo terminal.
-- As demais rotas de admin continuam contando como step-up feito até o painel (E3) chamar `POST /step-up`.
+- As rotas de organização, grupos, concessões e pessoas nos livros também conferem a marca real da sessão `lps_`; quais pedem está em cada tabela. Token `lpa_` é criado no servidor e conta como step-up feito.
 
 ### Políticas de entrada e de cadastro
 Não dependem de SSO, de organização nem de `LUMI_SECRET_KEY`. Ficam em `server_settings` e valem na hora, sem reiniciar.
 
 | Método e rota | Corpo | Resposta |
 |---|---|---|
-| `GET /policies` | — | `{"password_login", "sso_session_ttl", "registration": "open"\|"invite-only", "registration_source": "panel"\|"env"}`, sempre os valores em vigor |
+| `GET /policies` | — | `{"password_login", "sso_session_ttl", "registration": "open"\|"invite-only", "registration_source": "panel"\|"env"}`, sempre os valores em vigor; `500` se o banco não puder ser lido (nunca um padrão no lugar do valor real) |
 | `PUT /policies/registration` | `{"value": "open"\|"invite-only"}` | `200` as políticas; outro valor `422 invalid`; abrir pede step-up (`428 step_up_required`) |
-| `PUT /policies/password_login` | `{"value": "enabled"\|"admin_only"\|"disabled"}` | `200` as políticas; sair de `enabled` pode responder `409 sso_admin_required` |
-| `PUT /policies/sso_session_ttl` | `{"value": duração de 1h a 720h}` | `200` as políticas |
+| `PUT /policies/password_login` | `{"value": "enabled"\|"admin_only"\|"disabled"}` | `200` as políticas; sair de `enabled` pode responder `409 sso_admin_required`; toda mudança pede step-up (`428 step_up_required`) |
+| `PUT /policies/sso_session_ttl` | `{"value": duração de 1h a 720h}` | `200` as políticas; sem step-up |
 
 - Cadastro (`registration`): `open` deixa qualquer pessoa criar conta em `POST /api/auth/register`; com `invite-only` a rota responde `403 registration_closed`. O valor gravado aqui vence `LUMI_REGISTRATION`, que é só o padrão enquanto nada (ou um valor inválido) está gravado; `registration_source` diz qual dos dois vale. `GET /api/info` publica o valor em vigor.
 - `invite-only` não bloqueia convites, contas criadas pelo admin nem o SSO (a criação de conta por SSO é regra do provedor).
-- Step-up: só abrir (`open`) pede, e só de sessão `lps_`, que precisa de `POST /step-up` nos últimos 5 minutos; token `lpa_` passa, como nas outras rotas com step-up. Fechar nunca pede, para ser sempre rápido.
-- Se o banco não responde, o cadastro é recusado e `/api/info` mostra `invite-only`, mesmo com `LUMI_REGISTRATION=open`.
-- Auditoria: `policy.set` com `key`, `old` e `new`; pelo terminal, `cli.policy_set`.
+- Step-up: abrir o cadastro (`open`) e qualquer mudança de `password_login` pedem, e só de sessão `lps_`, que precisa de `POST /step-up` nos últimos 5 minutos; token `lpa_` passa, como nas outras rotas com step-up. Fechar o cadastro nunca pede, para ser sempre rápido; `sso_session_ttl` também não.
+- Se `password_login` não puder ser lido em 2 s, só administradores do servidor entram com senha.
+- Se o banco não responde em 2 s, o cadastro é recusado e `/api/info` mostra `invite-only`, mesmo com `LUMI_REGISTRATION=open`.
+- Auditoria: `policy.set` com `key`, `old` (o valor que estava em vigor) e `new`, na mesma transação da mudança; pelo terminal, `cli.policy_set`.
 - Terminal: `lumi-server policy show` e `lumi-server policy set registration open|invite-only`, com efeito imediato no servidor no ar.
 
 ### Retenção, exportação da auditoria e histórico de acesso (onda E7)

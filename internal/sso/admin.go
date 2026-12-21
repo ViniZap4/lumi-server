@@ -25,7 +25,10 @@ type Actor struct {
 	UserID       *uuid.UUID // the panel user, nil for an lpa_ token
 	AdminTokenID uuid.UUID
 	IsSession    bool
-	IP           string
+	// StepUp reports a fresh step-up, or an lpa_ token (minted on the
+	// host, it counts as stepped up).
+	StepUp bool
+	IP     string
 }
 
 // ProviderInput creates or updates a provider. Nil pointers keep the
@@ -446,53 +449,103 @@ type Policies struct {
 	RegistrationSource string                  `json:"registration_source"`
 }
 
-func (s *Service) GetPolicies(ctx context.Context) Policies {
-	reg, src := s.registration(ctx)
-	return Policies{PasswordLogin: s.PasswordLogin(ctx), SSOSessionTTL: s.SSOSessionTTL(ctx).String(),
-		Registration: reg, RegistrationSource: src}
+// policiesOf is the policies in force for the stored settings.
+func (s *Service) policiesOf(set map[string]string) Policies {
+	out := Policies{PasswordLogin: auth.PasswordEnabled, SSOSessionTTL: sessionTTLOf(set[PolicySSOSessionTTL]).String()}
+	if v, ok := set[PolicyPasswordLogin]; ok {
+		out.PasswordLogin = v
+	}
+	out.Registration, out.RegistrationSource = s.registrationOf(set[PolicyRegistration])
+	return out
 }
 
-// SetPolicy changes password_login, sso_session_ttl or registration (the
-// caller asks the step-up for opening registration). Moving
+func (p Policies) value(key string) string {
+	switch key {
+	case PolicyPasswordLogin:
+		return p.PasswordLogin
+	case PolicySSOSessionTTL:
+		return p.SSOSessionTTL
+	}
+	return string(p.Registration)
+}
+
+// GetPolicies reads the policies in force; an unreadable store is an
+// error, never a default shown as the real value.
+func (s *Service) GetPolicies(ctx context.Context) (Policies, error) {
+	ctx, cancel := context.WithTimeout(ctx, settingsTimeout)
+	defer cancel()
+	set, err := s.store.GetSettings(ctx, policyKeys)
+	if err != nil {
+		return Policies{}, err
+	}
+	return s.policiesOf(set), nil
+}
+
+// normalisePolicy checks a policy value and returns its stored form.
+func normalisePolicy(key, value string) (string, error) {
+	switch key {
+	case PolicyPasswordLogin:
+		switch value {
+		case auth.PasswordEnabled, auth.PasswordAdminOnly, auth.PasswordDisabled:
+			return value, nil
+		}
+		return "", bad("password_login must be enabled, admin_only or disabled")
+	case PolicySSOSessionTTL:
+		d, err := time.ParseDuration(value)
+		if err != nil || d < time.Hour || d > 30*24*time.Hour {
+			return "", bad("sso_session_ttl must be a duration between 1h and 720h")
+		}
+		return d.String(), nil
+	case PolicyRegistration:
+		if !validRegistration(value) {
+			return "", bad("registration must be open or invite-only")
+		}
+		return value, nil
+	}
+	return "", fail(http.StatusNotFound, "not_found")
+}
+
+// SetPolicy changes password_login, sso_session_ttl or registration and
+// returns the policies as they are after the change. Moving
 // password_login away from enabled needs a server-admin panel session
 // that itself signed in through an enabled provider, and at least one
 // other server admin or org owner with a linked identity of an enabled
-// provider (§12, T19). Re-enabling is always allowed.
-func (s *Service) SetPolicy(ctx context.Context, a Actor, key, value string) error {
-	old := ""
-	switch key {
-	case "password_login":
-		switch value {
-		case auth.PasswordEnabled, auth.PasswordAdminOnly, auth.PasswordDisabled:
-		default:
-			return bad("password_login must be enabled, admin_only or disabled")
+// provider (§12, T19). Re-enabling needs no such guard. Any
+// password_login change, and opening registration, needs a step-up
+// (§15.2, SPEC-ADMIN §3.9); closing registration never does.
+func (s *Service) SetPolicy(ctx context.Context, a Actor, key, value string) (Policies, error) {
+	value, err := normalisePolicy(key, value)
+	if err != nil {
+		return Policies{}, err
+	}
+	guarded := false
+	if key == PolicyPasswordLogin && value != auth.PasswordEnabled {
+		cur, err := s.GetPolicies(ctx)
+		if err != nil {
+			return Policies{}, err
 		}
-		old = s.PasswordLogin(ctx)
-		if value != auth.PasswordEnabled && old != value {
+		if cur.PasswordLogin != value {
 			if err := s.ssoAdminGuard(ctx, a); err != nil {
-				return err
+				return Policies{}, err
 			}
+			guarded = true
 		}
-	case "sso_session_ttl":
-		d, err := time.ParseDuration(value)
-		if err != nil || d < time.Hour || d > 30*24*time.Hour {
-			return bad("sso_session_ttl must be a duration between 1h and 720h")
-		}
-		old = s.SSOSessionTTL(ctx).String()
-		value = d.String()
-	case PolicyRegistration:
-		if !validRegistration(value) {
-			return bad("registration must be open or invite-only")
-		}
-		old = string(s.Registration(ctx))
-	default:
-		return fail(http.StatusNotFound, "not_found")
 	}
-	if err := s.store.SetSetting(ctx, key, value, a.UserID); err != nil {
-		return err
+	if !a.StepUp && (key == PolicyPasswordLogin || key == PolicyRegistration && value == string(auth.PolicyOpen)) {
+		return Policies{}, domain.ErrStepUpRequired
 	}
-	s.record(ctx, a.UserID, ActionPolicySet, map[string]any{"key": key, "old": old, "new": value, "admin_token": a.AdminTokenID.String()}, a.IP)
-	return nil
+	set, err := s.store.SetSetting(ctx, key, value, a.UserID, policyKeys, func(set map[string]string) (domain.AuditEntry, error) {
+		old := s.policiesOf(set).value(key)
+		if key == PolicyPasswordLogin && value != auth.PasswordEnabled && old != value && !guarded {
+			// Someone re-enabled it since the check above.
+			return domain.AuditEntry{}, fmt.Errorf("sso: password_login changed meanwhile: %w", domain.ErrConflict)
+		}
+		return auditEntry(a.UserID, ActionPolicySet, map[string]any{"key": key, "old": old, "new": value, "admin_token": a.AdminTokenID.String()}, a.IP), nil
+	})
+	if err != nil {
+		return Policies{}, err
+	}
+	return s.policiesOf(set), nil
 }
 
 func (s *Service) ssoAdminGuard(ctx context.Context, a Actor) error {
@@ -527,32 +580,14 @@ func (s *Service) ssoAdminGuard(ctx context.Context, a Actor) error {
 // SetPolicyCLI is the host break-glass (`lumi-server policy set`): no
 // guard, audited as cli.policy_set (§12).
 func (s *Service) SetPolicyCLI(ctx context.Context, key, value string) error {
-	switch key {
-	case "password_login":
-		switch value {
-		case auth.PasswordEnabled, auth.PasswordAdminOnly, auth.PasswordDisabled:
-		default:
-			return bad("password_login must be enabled, admin_only or disabled")
-		}
-	case "sso_session_ttl":
-		d, err := time.ParseDuration(value)
-		if err != nil || d < time.Hour || d > 30*24*time.Hour {
-			return bad("sso_session_ttl must be between 1h and 720h")
-		}
-		value = d.String()
-	case PolicyRegistration:
-		if !validRegistration(value) {
-			return bad("registration must be open or invite-only")
-		}
-	default:
-		return bad("unknown policy")
-	}
-	old, _, _ := s.store.GetSetting(ctx, key)
-	if err := s.store.SetSetting(ctx, key, value, nil); err != nil {
+	value, err := normalisePolicy(key, value)
+	if err != nil {
 		return err
 	}
-	s.record(ctx, nil, "cli.policy_set", map[string]any{"key": key, "old": old, "new": value}, "")
-	return nil
+	_, err = s.store.SetSetting(ctx, key, value, nil, policyKeys, func(set map[string]string) (domain.AuditEntry, error) {
+		return auditEntry(nil, "cli.policy_set", map[string]any{"key": key, "old": s.policiesOf(set).value(key), "new": value}, ""), nil
+	})
+	return err
 }
 
 // RotateSecrets re-encrypts every provider secret with the current key

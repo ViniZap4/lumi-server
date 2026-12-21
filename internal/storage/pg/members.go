@@ -6,9 +6,12 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ViniZap4/lumi-server/internal/access"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/members"
 )
 
 // MemberStore persists vault membership rows.
@@ -35,32 +38,103 @@ SELECT $1::uuid, $2::uuid, $3::uuid, $4::timestamptz, $5::uuid
 	return nil
 }
 
-func (s *MemberStore) Remove(ctx context.Context, vaultID, userID uuid.UUID) error {
-	const q = `DELETE FROM vault_members WHERE vault_id = $1 AND user_id = $2`
-	tag, err := s.pool.Exec(ctx, q, vaultID, userID)
+// lockedBook is a vaults row held FOR UPDATE: every change that can take
+// a book's last Admin away holds it, so two of them cannot cross
+// (docs/SPEC-ADMIN.md §2.11 rule 11).
+type lockedBook struct {
+	kind     string
+	owner    uuid.UUID
+	archived bool
+}
+
+func lockBook(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID) (lockedBook, error) {
+	var b lockedBook
+	err := tx.QueryRow(ctx, `SELECT kind, owner_user_id, archived_at IS NOT NULL FROM vaults WHERE id = $1 FOR UPDATE`, vaultID).
+		Scan(&b.kind, &b.owner, &b.archived)
+	return b, errMap(err)
+}
+
+// otherAdmins counts the holders of the seed Admin role except the user.
+func otherAdmins(ctx context.Context, tx pgx.Tx, vaultID, userID uuid.UUID) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `
+SELECT count(*) FROM vault_members m
+  JOIN vault_roles r ON r.id = m.role_id AND r.vault_id = m.vault_id
+ WHERE m.vault_id = $1 AND m.user_id <> $2 AND r.is_seed AND r.name = 'Admin'`, vaultID, userID).Scan(&n)
+	return n, errMap(err)
+}
+
+const memberRoleSelect = `
+SELECT r.id, r.vault_id, r.name, r.capabilities, r.is_seed
+  FROM vault_members m
+  JOIN vault_roles r ON r.id = m.role_id AND r.vault_id = m.vault_id
+ WHERE m.vault_id = $1 AND m.user_id = $2`
+
+// keepAdmin locks the book and refuses to take the seed Admin role from
+// its owner or from its only holder.
+func keepAdmin(ctx context.Context, tx pgx.Tx, vaultID, userID uuid.UUID) error {
+	b, err := lockBook(ctx, tx, vaultID)
 	if err != nil {
-		return fmt.Errorf("member store: remove: %w", errMap(err))
+		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("member store: remove: %w", domain.ErrNotFound)
+	cur, err := scanRole(tx.QueryRow(ctx, memberRoleSelect, vaultID, userID))
+	if err != nil {
+		return errMap(err)
+	}
+	if b.owner == userID {
+		return members.ErrOwnerProtection{VaultID: vaultID, UserID: userID}
+	}
+	if !access.IsSeedAdmin(&cur) {
+		return nil
+	}
+	n, err := otherAdmins(ctx, tx, vaultID, userID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return members.ErrSoleAdminProtection{VaultID: vaultID, UserID: userID}
 	}
 	return nil
 }
 
+// Remove deletes a membership; never the owner's nor the only Admin's.
+func (s *MemberStore) Remove(ctx context.Context, vaultID, userID uuid.UUID) error {
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := keepAdmin(ctx, tx, vaultID, userID); err != nil {
+			return fmt.Errorf("member store: remove: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM vault_members WHERE vault_id = $1 AND user_id = $2`, vaultID, userID); err != nil {
+			return fmt.Errorf("member store: remove: %w", errMap(err))
+		}
+		return nil
+	})
+}
+
+// ChangeRole re-roles a member; the owner and the only Admin keep the
+// seed Admin role.
 func (s *MemberStore) ChangeRole(ctx context.Context, vaultID, userID, newRoleID uuid.UUID) error {
-	const q = `
-UPDATE vault_members
-   SET role_id = $3
- WHERE vault_id = $1 AND user_id = $2
-   AND EXISTS (SELECT 1 FROM vault_roles WHERE id = $3 AND vault_id = $1)`
-	tag, err := s.pool.Exec(ctx, q, vaultID, userID, newRoleID)
-	if err != nil {
-		return fmt.Errorf("member store: change role: %w", errMap(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("member store: change role: %w", domain.ErrNotFound)
-	}
-	return nil
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := lockBook(ctx, tx, vaultID); err != nil {
+			return fmt.Errorf("member store: change role: %w", err)
+		}
+		next, err := scanRole(tx.QueryRow(ctx, `SELECT id, vault_id, name, capabilities, is_seed FROM vault_roles WHERE id = $1 AND vault_id = $2`, newRoleID, vaultID))
+		if err != nil {
+			return fmt.Errorf("member store: change role: %w", errMap(err))
+		}
+		if !access.IsSeedAdmin(&next) {
+			if err := keepAdmin(ctx, tx, vaultID, userID); err != nil {
+				return fmt.Errorf("member store: change role: %w", err)
+			}
+		}
+		tag, err := tx.Exec(ctx, `UPDATE vault_members SET role_id = $3 WHERE vault_id = $1 AND user_id = $2`, vaultID, userID, newRoleID)
+		if err != nil {
+			return fmt.Errorf("member store: change role: %w", errMap(err))
+		}
+		if tag.RowsAffected() == 0 {
+			return fmt.Errorf("member store: change role: %w", domain.ErrNotFound)
+		}
+		return nil
+	})
 }
 
 func (s *MemberStore) Get(ctx context.Context, vaultID, userID uuid.UUID) (domain.Member, error) {

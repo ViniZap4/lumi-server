@@ -239,8 +239,9 @@ func TestCompat_NoOrgGolden(t *testing.T) {
 	}
 }
 
-// sortEntries orders an audit page by action: rows written within the same
-// clock tick have no defined order on the pre-E1 server.
+// sortEntries orders an audit page by action, then by row id as a number:
+// rows written within the same clock tick have no defined order on the
+// pre-E1 server, and the id as text would sort 100 before 99.
 func sortEntries(raw []byte) []byte {
 	var page struct {
 		Entries []json.RawMessage `json:"entries"`
@@ -248,14 +249,22 @@ func sortEntries(raw []byte) []byte {
 	if json.Unmarshal(raw, &page) != nil {
 		return raw
 	}
-	key := func(m json.RawMessage) string {
+	key := func(m json.RawMessage) (string, int64) {
 		var e struct {
+			ID     int64  `json:"id"`
 			Action string `json:"action"`
 		}
 		_ = json.Unmarshal(m, &e)
-		return e.Action + string(m)
+		return e.Action, e.ID
 	}
-	sort.SliceStable(page.Entries, func(i, j int) bool { return key(page.Entries[i]) < key(page.Entries[j]) })
+	sort.SliceStable(page.Entries, func(i, j int) bool {
+		ai, ni := key(page.Entries[i])
+		aj, nj := key(page.Entries[j])
+		if ai != aj {
+			return ai < aj
+		}
+		return ni < nj
+	})
 	var b bytes.Buffer
 	b.WriteString(`{"entries":[`)
 	for i, m := range page.Entries {
@@ -266,4 +275,13 @@ func sortEntries(raw []byte) []byte {
 	}
 	b.WriteString(`]}`)
 	return b.Bytes()
+}
+
+// TestCompat_SortEntriesByNumericID: the order does not flip when the
+// serial id gains a digit.
+func TestCompat_SortEntriesByNumericID(t *testing.T) {
+	got := string(sortEntries([]byte(`{"entries":[{"id":100,"action":"b"},{"id":101,"action":"a"},{"id":99,"action":"b"}]}`)))
+	if got != `{"entries":[{"id":101,"action":"a"},{"id":99,"action":"b"},{"id":100,"action":"b"}]}` {
+		t.Fatal(got)
+	}
 }

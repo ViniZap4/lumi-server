@@ -21,6 +21,11 @@ type GrantInput struct {
 	NoInherit  bool
 }
 
+// SensitiveRole is sensitiveRole for the admin role list.
+func SensitiveRole(caps domain.CapabilitySet) bool {
+	return sensitiveRole(domain.Role{Capabilities: caps})
+}
+
 // sensitiveRole reports a role whose grant needs step-up (§15.2): a
 // wildcard, members.*, roles.*, vault.*, folder.manage or book.kind.
 func sensitiveRole(r domain.Role) bool {

@@ -468,12 +468,69 @@ func (s *SSOStore) GetSetting(ctx context.Context, key string) (string, bool, er
 	return v, true, nil
 }
 
-func (s *SSOStore) SetSetting(ctx context.Context, key, value string, by *uuid.UUID) error {
-	raw, _ := json.Marshal(value)
-	_, err := s.pool.Exec(ctx, `
+func settingsOf(ctx context.Context, q interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}, keys []string) (map[string]string, error) {
+	rows, err := q.Query(ctx, `SELECT key, value FROM server_settings WHERE key = ANY($1::text[])`, keys)
+	if err != nil {
+		return nil, errMap(err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		var raw []byte
+		if err := rows.Scan(&k, &raw); err != nil {
+			return nil, err
+		}
+		if string(raw) != "null" && json.Unmarshal(raw, &v) == nil {
+			out[k] = v
+		}
+	}
+	return out, errMap(rows.Err())
+}
+
+func (s *SSOStore) GetSettings(ctx context.Context, keys []string) (map[string]string, error) {
+	return settingsOf(ctx, s.pool, keys)
+}
+
+func (s *SSOStore) SetSetting(ctx context.Context, key, value string, by *uuid.UUID, keys []string,
+	entry func(old map[string]string) (domain.AuditEntry, error)) (map[string]string, error) {
+	var now map[string]string
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// The advisory lock covers the first write, when there is no row
+		// to lock yet; the row lock covers any other writer.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('server_settings:' || $1, 0))`, key); err != nil {
+			return errMap(err)
+		}
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM server_settings WHERE key = $1 FOR UPDATE`, key); err != nil {
+			return errMap(err)
+		}
+		old, err := settingsOf(ctx, tx, keys)
+		if err != nil {
+			return err
+		}
+		e, err := entry(old)
+		if err != nil {
+			return err
+		}
+		raw, _ := json.Marshal(value)
+		if _, err := tx.Exec(ctx, `
 INSERT INTO server_settings (key, value, updated_by, updated_at) VALUES ($1, $2, $3, NOW())
-ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()`, key, raw, by)
-	return errMap(err)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()`, key, raw, by); err != nil {
+			return errMap(err)
+		}
+		if err := insertAudit(ctx, tx, e); err != nil {
+			return err
+		}
+		now = old
+		now[key] = value
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return now, nil
 }
 
 func (s *SSOStore) AdminSessionAuthMethod(ctx context.Context, tokenID uuid.UUID) (string, error) {

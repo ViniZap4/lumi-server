@@ -22,6 +22,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -121,7 +122,7 @@ func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *a
 	// configured is the opt-in of §2: a provider exists and is enabled,
 	// or password login is not plainly enabled.
 	configured := func(ctx context.Context) bool {
-		if svc.PasswordLogin(ctx) != auth.PasswordEnabled {
+		if p, err := svc.ReadPasswordLogin(ctx); err == nil && p != auth.PasswordEnabled {
 			return true
 		}
 		ps, err := svc.EnabledProviders(ctx)
@@ -146,10 +147,17 @@ func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *a
 				return "", nil
 			}
 			ps, _ := svc.EnabledProviders(ctx)
-			return svc.PasswordLogin(ctx), ps
+			p, err := svc.ReadPasswordLogin(ctx)
+			if err != nil {
+				p = auth.PasswordEnabled // what to show, not what is enforced
+			}
+			return p, ps
 		},
 	}, nil
 }
+
+// infoTimeout bounds the live reads of one GET /api/info.
+const infoTimeout = 2 * time.Second
 
 // infoHandlerLive answers GET /api/info: the static fields of info, the
 // registration policy in force, read on every request, and the SSO
@@ -158,10 +166,14 @@ func registerSSO(cfg config, zlog zerolog.Logger, pool *pgxpool.Pool, authSvc *a
 func infoHandlerLive(registration func(context.Context) auth.RegistrationPolicy,
 	extra func(context.Context) (string, []sso.PublicProvider), info serverInfo) fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		// One budget for every live read, so a stalled database cannot
+		// hang the route.
+		ctx, cancel := context.WithTimeout(c.UserContext(), infoTimeout)
+		defer cancel()
 		out := info
-		out.Registration = string(registration(c.UserContext()))
+		out.Registration = string(registration(ctx))
 		if extra != nil {
-			if pl, ps := extra(c.UserContext()); pl != "" {
+			if pl, ps := extra(ctx); pl != "" {
 				out.PasswordLogin = pl
 				if ps == nil {
 					ps = []sso.PublicProvider{}

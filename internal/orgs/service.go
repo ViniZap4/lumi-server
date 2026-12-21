@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,9 @@ type Store interface {
 	SetBookKind(ctx context.Context, vaultID uuid.UUID, kind string, group *uuid.UUID, actor *uuid.UUID, e domain.AuditEntry) error
 	SetReadOnly(ctx context.Context, vaultID uuid.UUID, readOnly bool, actor *uuid.UUID, e domain.AuditEntry) error
 	SetMember(ctx context.Context, vaultID, userID, roleID uuid.UUID, actor *uuid.UUID, e domain.AuditEntry) (*uuid.UUID, error)
+	ChangeBookMember(ctx context.Context, vaultID, userID uuid.UUID, roleID, actor *uuid.UUID, decide func(access.BookMemberState) (*domain.AuditEntry, error)) (access.BookMemberState, error)
+	BookNames(ctx context.Context, ids []uuid.UUID, user uuid.UUID, q, afterSlug string, afterID uuid.UUID, limit int) ([]access.BookName, bool, error)
+	UserDirectRoles(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]domain.Role, error)
 	RoleByName(ctx context.Context, vaultID uuid.UUID, name string) (domain.Role, error)
 	RoleByID(ctx context.Context, vaultID, roleID uuid.UUID) (domain.Role, error)
 	IsFederated(ctx context.Context, vaultID uuid.UUID) (bool, error)
@@ -59,6 +63,7 @@ type VaultLister interface {
 // triggers do not (*feed.Broker). Must not block.
 type Notifier interface {
 	Notice(vaultID uuid.UUID, users []uuid.UUID, reason string, actor uuid.UUID)
+	UserNotice(users []uuid.UUID, reason string, fields map[string]any)
 	VaultUpdated(vaultID uuid.UUID, fields ...string)
 	AccessChanged(vaultID uuid.UUID, userIDs ...uuid.UUID)
 }
@@ -121,8 +126,8 @@ func (s *Service) StepUps() *StepUps { return s.steps }
 type Actor struct {
 	UserID      uuid.UUID // uuid.Nil for an lpa_ token
 	ServerAdmin bool
-	// StepUp reports a fresh step-up (public API) or an admin path where
-	// step-up is not yet available (A3/E3).
+	// StepUp reports a fresh step-up of the session acting, or an lpa_
+	// admin token or the host's terminal, which count as stepped up.
 	StepUp bool
 	IP, UA string
 	// AdminToken names the /admin/v1 token or session acting (audit).
@@ -251,6 +256,14 @@ func (s *Service) CreateOrg(ctx context.Context, a Actor, in CreateOrgInput) (ac
 	if len(in.Owners) == 0 {
 		return access.Org{}, invalid("owners", "at least one owner")
 	}
+	if _, err := s.store.GetOrg(ctx); err == nil {
+		return access.Org{}, domain.ErrOrgExists
+	} else if !errors.Is(err, domain.ErrNotFound) {
+		return access.Org{}, err
+	}
+	if !a.StepUp { // §15.2
+		return access.Org{}, domain.ErrStepUpRequired
+	}
 	o := access.Org{ID: uuid.New(), Name: in.Name, Slug: in.Slug, DefaultRole: in.DefaultRole, AuditRetentionDays: in.AuditRetentionDays}
 	err := s.store.CreateOrg(ctx, o, in.Owners, a.ptr(), audit(a, nil, domain.ActionOrgCreate, map[string]any{
 		"org_id": o.ID, "name": o.Name, "slug": o.Slug, "default_role": o.DefaultRole,
@@ -301,6 +314,12 @@ func (s *Service) UpdateOrg(ctx context.Context, a Actor, name, defaultRole *str
 func (s *Service) DeleteOrg(ctx context.Context, a Actor) error {
 	if !a.ServerAdmin {
 		return domain.ErrOrgForbidden
+	}
+	if _, err := s.store.GetOrg(ctx); err != nil {
+		return err
+	}
+	if !a.StepUp { // §15.2
+		return domain.ErrStepUpRequired
 	}
 	return s.store.DeleteOrg(ctx, a.ptr(), audit(a, nil, domain.ActionOrgDelete, nil))
 }
@@ -443,8 +462,8 @@ func (s *Service) SelfAdd(ctx context.Context, a Actor, vaultID uuid.UUID, roleI
 }
 
 // noticeBookAdmins sends a vault.access notice to every Admin of the book
-// except the actor.
-func (s *Service) noticeBookAdmins(ctx context.Context, vaultID, actor uuid.UUID, reason string) {
+// except the actor and the others named.
+func (s *Service) noticeBookAdmins(ctx context.Context, vaultID, actor uuid.UUID, reason string, except ...uuid.UUID) {
 	if s.notify == nil {
 		return
 	}
@@ -454,7 +473,7 @@ func (s *Service) noticeBookAdmins(ctx context.Context, vaultID, actor uuid.UUID
 	}
 	var admins []uuid.UUID
 	for _, r := range rows {
-		if r.Level == "admin" && r.UserID != actor {
+		if r.Level == "admin" && r.UserID != actor && !slices.Contains(except, r.UserID) {
 			admins = append(admins, r.UserID)
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -92,6 +93,9 @@ type Service struct {
 	rlStartIP     *auth.RateLimiter
 	rlStartGlobal *auth.RateLimiter
 
+	// policyWarnAt throttles the unreadable-policy warning (unix time).
+	policyWarnAt atomic.Int64
+
 	linkMu sync.Mutex
 	links  map[string]pendingLink
 
@@ -135,16 +139,20 @@ func pkceS256(v string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-func (s *Service) record(ctx context.Context, uid *uuid.UUID, action string, payload map[string]any, ip string) {
-	if s.audit == nil {
-		return
-	}
+func auditEntry(uid *uuid.UUID, action string, payload map[string]any, ip string) domain.AuditEntry {
 	b, _ := json.Marshal(payload)
 	e := domain.AuditEntry{UserID: uid, Action: action, Payload: b}
 	if ip != "" {
 		e.IP = &ip
 	}
-	if err := s.audit.Record(ctx, e); err != nil {
+	return e
+}
+
+func (s *Service) record(ctx context.Context, uid *uuid.UUID, action string, payload map[string]any, ip string) {
+	if s.audit == nil {
+		return
+	}
+	if err := s.audit.Record(ctx, auditEntry(uid, action, payload, ip)); err != nil {
 		s.opts.Logger.Warn().Str("action", action).Msg("sso: audit record failed")
 	}
 }
@@ -157,13 +165,29 @@ func last4(sub string) string {
 	return "…" + sub[len(sub)-4:]
 }
 
+// settingsTimeout bounds every read of a live setting and of the public
+// provider list: handlers run on a background context, and a stalled
+// database or an exhausted pool must not hang a request that has a safe
+// answer (registration: closed).
+const settingsTimeout = 2 * time.Second
+
+func (s *Service) setting(ctx context.Context, key string) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, settingsTimeout)
+	defer cancel()
+	return s.store.GetSetting(ctx, key)
+}
+
 // SSOSessionTTL is sso_session_ttl (server_settings, default 7 days,
 // bounded 1 h–30 d).
 func (s *Service) SSOSessionTTL(ctx context.Context) time.Duration {
-	v, ok, err := s.store.GetSetting(ctx, "sso_session_ttl")
+	v, ok, err := s.setting(ctx, PolicySSOSessionTTL)
 	if err != nil || !ok {
 		return DefaultSSOSession
 	}
+	return sessionTTLOf(v)
+}
+
+func sessionTTLOf(v string) time.Duration {
 	d, err := time.ParseDuration(v)
 	if err != nil || d < time.Hour || d > 30*24*time.Hour {
 		return DefaultSSOSession
@@ -171,19 +195,40 @@ func (s *Service) SSOSessionTTL(ctx context.Context) time.Duration {
 	return d
 }
 
-// PasswordLogin is password_login (default enabled); auth reads it on
-// every login.
+// ReadPasswordLogin is password_login (default enabled) and whether it
+// could be read.
+func (s *Service) ReadPasswordLogin(ctx context.Context) (string, error) {
+	v, ok, err := s.setting(ctx, PolicyPasswordLogin)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return auth.PasswordEnabled, nil
+	}
+	return v, nil
+}
+
+// PasswordLogin is password_login as enforced; auth reads it on every
+// login. When it cannot be read it is admin_only (fail closed): a stalled
+// database must not reopen a password login the policy closed, and server
+// admins keep their way in.
 func (s *Service) PasswordLogin(ctx context.Context) string {
-	v, ok, err := s.store.GetSetting(ctx, "password_login")
-	if err != nil || !ok {
-		return auth.PasswordEnabled
+	v, err := s.ReadPasswordLogin(ctx)
+	if err != nil {
+		return auth.PasswordAdminOnly
 	}
 	return v
 }
 
-// PolicyRegistration is the server_settings key of the registration
-// policy; its values are auth.PolicyOpen and auth.PolicyInviteOnly.
-const PolicyRegistration = "registration"
+// The server_settings keys of the policies. The values of
+// PolicyRegistration are auth.PolicyOpen and auth.PolicyInviteOnly.
+const (
+	PolicyPasswordLogin = "password_login"
+	PolicySSOSessionTTL = "sso_session_ttl"
+	PolicyRegistration  = "registration"
+)
+
+var policyKeys = []string{PolicyPasswordLogin, PolicySSOSessionTTL, PolicyRegistration}
 
 // Where the registration policy in force comes from.
 const (
@@ -198,23 +243,28 @@ func validRegistration(v string) bool {
 // Registration is the registration policy in force (docs/SPEC-ADMIN.md
 // §3.9): a valid server_settings row, else the env default. It needs
 // neither a provider nor an organization nor the secret key. When the
-// store cannot be read it is invite-only (fail closed), whatever the env
-// says: the row that cannot be read may have closed registration.
+// store cannot be read in time it is invite-only (fail closed), whatever
+// the env says: the row that cannot be read may have closed registration.
 func (s *Service) Registration(ctx context.Context) auth.RegistrationPolicy {
-	p, _ := s.registration(ctx)
+	v, _, err := s.setting(ctx, PolicyRegistration)
+	if err != nil {
+		// At most one line a minute: every signup and /api/info lands here.
+		now := s.now().Unix()
+		if last := s.policyWarnAt.Load(); now-last >= 60 && s.policyWarnAt.CompareAndSwap(last, now) {
+			s.opts.Logger.Warn().Err(err).Msg("registration policy unreadable: registration closed")
+		}
+		return auth.PolicyInviteOnly
+	}
+	p, _ := s.registrationOf(v)
 	return p
 }
 
-func (s *Service) registration(ctx context.Context) (auth.RegistrationPolicy, string) {
-	v, ok, err := s.store.GetSetting(ctx, PolicyRegistration)
-	if err != nil {
-		s.opts.Logger.Warn().Err(err).Msg("registration policy unreadable: registration closed")
-		return auth.PolicyInviteOnly, SourceEnv
-	}
-	if ok && validRegistration(v) {
-		return auth.RegistrationPolicy(v), SourcePanel
-	}
-	if s.opts.Registration == auth.PolicyOpen {
+// registrationOf is the policy in force for a stored value ("" = none).
+func (s *Service) registrationOf(stored string) (auth.RegistrationPolicy, string) {
+	switch {
+	case validRegistration(stored):
+		return auth.RegistrationPolicy(stored), SourcePanel
+	case s.opts.Registration == auth.PolicyOpen:
 		return auth.PolicyOpen, SourceEnv
 	}
 	return auth.PolicyInviteOnly, SourceEnv
@@ -233,6 +283,8 @@ type PublicProvider struct {
 // EnabledProviders lists enabled providers (none when the secret key is
 // missing: they refuse logins anyway, §9.8).
 func (s *Service) EnabledProviders(ctx context.Context) ([]PublicProvider, error) {
+	ctx, cancel := context.WithTimeout(ctx, settingsTimeout)
+	defer cancel()
 	ps, err := s.store.ListProviders(ctx)
 	if err != nil {
 		return nil, err

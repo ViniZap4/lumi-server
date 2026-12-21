@@ -45,7 +45,7 @@ func TestDeviceFlow_VerificationURINotSettableByAdmin(t *testing.T) {
 		}
 	}
 	// A policy key of that name is refused before anything is read.
-	if err := (&sso.Service{}).SetPolicy(context.Background(), sso.Actor{}, "device_verification_uri", "https://phish.example/"); err == nil {
+	if _, err := (&sso.Service{}).SetPolicy(context.Background(), sso.Actor{}, "device_verification_uri", "https://phish.example/"); err == nil {
 		t.Fatal("a policy set the verification URI")
 	}
 }

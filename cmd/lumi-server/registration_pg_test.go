@@ -306,8 +306,158 @@ func TestCLI_PolicyRegistration(t *testing.T) {
 		t.Fatalf("show: %s", out)
 	}
 	e.expect("closed from the CLI", "invite-only")
+	var first string
+	if err := e.pool.QueryRow(e.ctx, `SELECT payload->>'old' FROM audit_log WHERE action = 'cli.policy_set' ORDER BY id LIMIT 1`).Scan(&first); err != nil || first != "invite-only" {
+		t.Fatalf("audited old value: %q %v", first, err)
+	}
+	e.exec(`ALTER TABLE server_settings RENAME TO server_settings_gone`)
+	if out, code := run("policy", "show"); code == 0 || strings.Contains(out, "registration\t") {
+		t.Fatalf("show without a store: %d %s", code, out)
+	}
+	e.exec(`ALTER TABLE server_settings_gone RENAME TO server_settings`)
 	var n int
 	if err := e.pool.QueryRow(e.ctx, `SELECT count(*) FROM audit_log WHERE action = 'cli.policy_set' AND payload->>'key' = 'registration'`).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("audit rows: %d %v", n, err)
+	}
+}
+
+// TestRegistration_StalledDatabaseFailsClosed: with the settings and the
+// provider tables locked, a signup is refused and /api/info answers, both
+// in bounded time; the panel gets an error, not a value.
+func TestRegistration_StalledDatabaseFailsClosed(t *testing.T) {
+	e := newRegEnv(t, "open")
+	sess := e.login()
+	tx, err := e.pool.Begin(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(e.ctx) }()
+	if _, err := tx.Exec(e.ctx, `LOCK TABLE server_settings, identity_providers IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	e.expect("stalled", "invite-only")
+	if r := e.panel(sess, "GET", "/admin/v1/policies", nil); r.status != 500 {
+		t.Fatalf("policies while stalled: %d %s", r.status, r.raw)
+	}
+	// password_login cannot be read either: only server admins get in.
+	login := func(user string) int {
+		return e.public("", "POST", "/api/auth/login", map[string]string{"username": user, "password": entPassword}).status
+	}
+	if a, b := login("alice"), login("boss"); a != 401 || b != 200 {
+		t.Fatalf("logins while stalled: alice %d, boss %d", a, b)
+	}
+	if d := time.Since(start); d > 20*time.Second {
+		t.Fatalf("took %s", d)
+	}
+	if err := tx.Rollback(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.expect("released", "open")
+	if a := login("alice"); a != 200 {
+		t.Fatalf("alice after the release: %d", a)
+	}
+}
+
+// TestRegistration_StaleStepUpRefused: a mark older than 5 minutes does
+// not open registration.
+func TestRegistration_StaleStepUpRefused(t *testing.T) {
+	e := newRegEnv(t, "invite-only")
+	sess := e.login()
+	if r := e.panel(sess, "POST", "/admin/v1/step-up", map[string]string{"password": entPassword}); r.status != 200 {
+		t.Fatalf("step-up: %d %s", r.status, r.raw)
+	}
+	e.exec(`UPDATE admin_tokens SET step_up_at = NOW() - INTERVAL '5 minutes 1 second' WHERE step_up_at IS NOT NULL`)
+	if r := e.set(sess, "open"); r.status != 428 || r.str("error") != "step_up_required" {
+		t.Fatalf("stale mark: %d %s", r.status, r.raw)
+	}
+	e.expect("after the refusal", "invite-only")
+}
+
+// TestRegistration_BootstrapWhileClosed: a stored invite-only row does
+// not stop the first account of an empty database.
+func TestRegistration_BootstrapWhileClosed(t *testing.T) {
+	root := os.Getenv("LUMI_TEST_DATABASE_URL")
+	if root == "" {
+		t.Skip("LUMI_TEST_DATABASE_URL not set")
+	}
+	dsn := freshDB(t, root)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := pg.Migrate(ctx, dsn, "../../migrations"); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pg.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, `INSERT INTO server_settings (key, value) VALUES ('registration', '"invite-only"')`); err != nil {
+		t.Fatal(err)
+	}
+	fsMgr, err := fs.NewManager(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config{publicBaseURL: "https://boot.test", registration: "invite-only", auditRetentionDays: 30,
+		faviconCacheDir: t.TempDir(), adminUsername: "first", adminPassword: entPassword}
+	_, drain, shutdown, err := buildApp(ctx, cfg, zerolog.Nop(), pool, fsMgr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { drain(); _ = shutdown(context.Background()) }()
+	var ok bool
+	if err := pool.QueryRow(ctx, `SELECT server_admin FROM users WHERE username = 'first'`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("first account: %v %v", ok, err)
+	}
+}
+
+// TestPolicy_ConcurrentWritesAuditChain: each audit row's old value is
+// the previous row's new one, whatever the interleaving.
+func TestPolicy_ConcurrentWritesAuditChain(t *testing.T) {
+	e := newRegEnv(t, "invite-only")
+	sess := e.login()
+	if r := e.panel(sess, "POST", "/admin/v1/step-up", map[string]string{"password": entPassword}); r.status != 200 {
+		t.Fatalf("step-up: %d %s", r.status, r.raw)
+	}
+	codes := make(chan int, 12)
+	for i := range cap(codes) {
+		go func() {
+			v := "open"
+			if i%2 == 1 {
+				v = "invite-only"
+			}
+			res, err := http.DefaultClient.Do(e.request(e.admin, sess, "PUT", "/admin/v1/policies/registration", map[string]string{"value": v}))
+			if err != nil {
+				codes <- 0
+				return
+			}
+			_ = res.Body.Close()
+			codes <- res.StatusCode
+		}()
+	}
+	for range cap(codes) {
+		if c := <-codes; c != 200 {
+			t.Fatalf("write: %d", c)
+		}
+	}
+	rows, err := e.pool.Query(e.ctx, `SELECT payload->>'old', payload->>'new' FROM audit_log WHERE action = 'policy.set' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	last, n := "invite-only", 0
+	for rows.Next() {
+		var from, to string
+		if err := rows.Scan(&from, &to); err != nil {
+			t.Fatal(err)
+		}
+		if from != last {
+			t.Fatalf("row %d: old %s after new %s", n, from, last)
+		}
+		last, n = to, n+1
+	}
+	if n != cap(codes) {
+		t.Fatalf("%d audit rows", n)
 	}
 }

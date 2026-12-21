@@ -185,6 +185,8 @@ type Role struct {
 	Name    string
 	Seed    bool
 	Members int
+	// Capabilities give the role its level and its step-up rule.
+	Capabilities domain.CapabilitySet
 }
 
 // Invite is a vault join link. ID is the hex SHA-256 of the token: it

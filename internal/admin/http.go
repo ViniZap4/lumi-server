@@ -24,7 +24,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
 
+	"github.com/ViniZap4/lumi-server/internal/access"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/members"
+	"github.com/ViniZap4/lumi-server/internal/orgs"
 	"github.com/ViniZap4/lumi-server/internal/sso"
 	"github.com/ViniZap4/lumi-server/internal/users"
 )
@@ -326,6 +329,12 @@ func (h *HTTP) fail(c *fiber.Ctx, err error) error {
 	var coded *domain.CodedError
 	if errors.As(err, &coded) {
 		return errorJSON(c, coded.Status, coded.Code, coded.Detail)
+	}
+	switch {
+	case members.IsOwnerProtection(err):
+		return errorJSON(c, fiber.StatusConflict, "owner_protected", "")
+	case members.IsSoleAdminProtection(err):
+		return errorJSON(c, fiber.StatusConflict, "sole_admin", "")
 	}
 	var sole users.SoleAdminError
 	if errors.As(err, &sole) {
@@ -672,6 +681,10 @@ type RoleJSON struct {
 	Name    string    `json:"name"`
 	Seed    bool      `json:"seed"`
 	Members int       `json:"members"`
+	// Level is the role's access level (SPEC-ENTERPRISE §6.6); Sensitive
+	// is the §15.2 test: giving or taking it needs a step-up.
+	Level     string `json:"level"`
+	Sensitive bool   `json:"sensitive"`
 }
 
 // InviteJSON never carries the token: id is its SHA-256.
@@ -1347,17 +1360,18 @@ func (h *HTTP) vaultMembers(c *fiber.Ctx) error {
 	if !ok {
 		return errorJSON(c, fiber.StatusNotFound, "not_found", "")
 	}
-	members, roles, err := h.Service.VaultMembers(c.UserContext(), id)
+	people, roles, err := h.Service.VaultMembers(c.UserContext(), id)
 	if err != nil {
 		return h.fail(c, err)
 	}
-	outM := make([]MemberJSON, 0, len(members))
-	for _, m := range members {
+	outM := make([]MemberJSON, 0, len(people))
+	for _, m := range people {
 		outM = append(outM, ToMemberJSON(m))
 	}
 	outR := make([]RoleJSON, 0, len(roles))
 	for _, r := range roles {
-		outR = append(outR, RoleJSON{ID: r.ID, Name: r.Name, Seed: r.Seed, Members: r.Members})
+		outR = append(outR, RoleJSON{ID: r.ID, Name: r.Name, Seed: r.Seed, Members: r.Members,
+			Level: access.Level(r.Capabilities), Sensitive: orgs.SensitiveRole(r.Capabilities)})
 	}
 	return c.JSON(fiber.Map{"members": outM, "roles": outR})
 }

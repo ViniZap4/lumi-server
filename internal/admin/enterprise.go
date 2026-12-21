@@ -2,7 +2,9 @@ package admin
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -16,9 +18,8 @@ import (
 
 // Enterprise wires the organization routes of docs/SPEC-ENTERPRISE.md
 // §15.1 (wave E1). A server admin can do everything an org owner can
-// (§3.2) but never reaches a personal book (§7.2). Step-up for these
-// routes arrives with the panel confirmations (SPEC-ADMIN A3, E3); until
-// then the admin token or session is the gate.
+// (§3.2) but never reaches a personal book (§7.2). The privilege changes
+// of §15.2 ask a panel session for a fresh step-up.
 type Enterprise struct {
 	Orgs   *orgs.Service
 	Groups *groups.Service
@@ -52,6 +53,9 @@ func (h *HTTP) registerEnterprise(v1 fiber.Router) {
 	v1.Delete("/groups/:id/members/:user", h.entRemoveGroupMember)
 	v1.Post("/groups/:id/parent", h.entReparent)
 	v1.Get("/users/:id/groups", h.entUserGroups)
+	v1.Get("/users/:id/books", h.entUserBooks)
+	v1.Put("/vaults/:id/members/:user", h.entPutMember)
+	v1.Delete("/vaults/:id/members/:user", h.entRemoveMember)
 	v1.Get("/vaults/:id/grants", h.entListGrants)
 	v1.Put("/vaults/:id/grants", h.entPutGrant)
 	v1.Delete("/vaults/:id/grants/:grant", h.entDeleteGrant)
@@ -61,25 +65,26 @@ func (h *HTTP) registerEnterprise(v1 fiber.Router) {
 }
 
 // entActor is the admin acting as an org owner. Self-add needs a user,
-// so only an lps_ session can self-add.
-func entActor(c *fiber.Ctx) orgs.Actor {
+// so only an lps_ session can self-add. StepUp is the session's real mark
+// (§15.2); an lpa_ token is minted on the host and counts as stepped up.
+func (h *HTTP) entActor(c *fiber.Ctx) orgs.Actor {
 	a := actorOf(c)
 	t := tokenOf(c)
-	out := orgs.Actor{ServerAdmin: true, StepUp: true, IP: a.IP, AdminToken: a.TokenID}
+	out := orgs.Actor{ServerAdmin: true, StepUp: !t.IsSession() || t.SteppedUp(h.Service.clock()), IP: a.IP, AdminToken: a.TokenID}
 	if t.IsSession() && t.UserID != nil {
 		out.UserID = *t.UserID
 	}
 	return out
 }
 
-// entPerson is entActor for changes that can bring the actor access
-// (group membership, grants): they need a person (an lps_ session), so a
-// self-join or a grant to one's own group is seen, audited and announced
-// (§4.3, T5). An lpa_ token has no account to compare with.
-func entPerson(c *fiber.Ctx) (orgs.Actor, bool) {
-	a := entActor(c)
+// entPerson is entActor for changes that can bring someone access (group
+// and book membership, grants): they need a person (an lps_ session), so
+// a self-join or a grant to one's own group is seen, audited and
+// announced (§4.3, T5). An lpa_ token has no account to compare with.
+func (h *HTTP) entPerson(c *fiber.Ctx) (orgs.Actor, bool) {
+	a := h.entActor(c)
 	if a.UserID == uuid.Nil {
-		_ = errorJSON(c, fiber.StatusForbidden, "session_required", "group membership and grants need an admin user session")
+		_ = errorJSON(c, fiber.StatusForbidden, "session_required", "membership and grants need an admin user session")
 		return a, false
 	}
 	return a, true
@@ -147,7 +152,7 @@ func (h *HTTP) entCreateOrg(c *fiber.Ctx) error {
 		}
 		owners = append(owners, u.ID)
 	}
-	org, err := h.Enterprise.Orgs.CreateOrg(ctx, entActor(c), orgs.CreateOrgInput{
+	org, err := h.Enterprise.Orgs.CreateOrg(ctx, h.entActor(c), orgs.CreateOrgInput{
 		Name: req.Name, Slug: req.Slug, DefaultRole: req.DefaultRole,
 		AuditRetentionDays: req.AuditRetentionDays, Owners: owners,
 	})
@@ -167,7 +172,7 @@ func (h *HTTP) entUpdateOrg(c *fiber.Ctx) error {
 	if err := decode(c, &req); err != nil {
 		return err
 	}
-	org, err := h.Enterprise.Orgs.UpdateOrg(c.UserContext(), entActor(c), req.Name, req.DefaultRole)
+	org, err := h.Enterprise.Orgs.UpdateOrg(c.UserContext(), h.entActor(c), req.Name, req.DefaultRole)
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -175,7 +180,7 @@ func (h *HTTP) entUpdateOrg(c *fiber.Ctx) error {
 }
 
 func (h *HTTP) entDeleteOrg(c *fiber.Ctx) error {
-	if err := h.Enterprise.Orgs.DeleteOrg(c.UserContext(), entActor(c)); err != nil {
+	if err := h.Enterprise.Orgs.DeleteOrg(c.UserContext(), h.entActor(c)); err != nil {
 		return h.entFail(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -194,7 +199,7 @@ func (h *HTTP) entOrgMembers(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	rows, more, err := h.Enterprise.Orgs.ListMembers(c.UserContext(), entActor(c), q, after, limit)
+	rows, more, err := h.Enterprise.Orgs.ListMembers(c.UserContext(), h.entActor(c), q, after, limit)
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -214,7 +219,7 @@ func (h *HTTP) entOrgMemberRole(c *fiber.Ctx) error {
 	if err := decode(c, &req); err != nil {
 		return err
 	}
-	if err := h.Enterprise.Orgs.SetMemberRole(c.UserContext(), entActor(c), id, req.Role); err != nil {
+	if err := h.Enterprise.Orgs.SetMemberRole(c.UserContext(), h.entActor(c), id, req.Role); err != nil {
 		return h.entFail(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -223,7 +228,7 @@ func (h *HTTP) entOrgMemberRole(c *fiber.Ctx) error {
 // ---- groups ------------------------------------------------------------------------------
 
 func (h *HTTP) entListGroups(c *fiber.Ctx) error {
-	gs, err := h.Enterprise.Groups.List(c.UserContext(), entActor(c))
+	gs, err := h.Enterprise.Groups.List(c.UserContext(), h.entActor(c))
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -244,7 +249,7 @@ type treeNode struct {
 }
 
 func (h *HTTP) entGroupTree(c *fiber.Ctx) error {
-	gs, err := h.Enterprise.Groups.List(c.UserContext(), entActor(c))
+	gs, err := h.Enterprise.Groups.List(c.UserContext(), h.entActor(c))
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -271,7 +276,7 @@ func (h *HTTP) entCreateGroup(c *fiber.Ctx) error {
 	if err := decode(c, &req); err != nil {
 		return err
 	}
-	g, err := h.Enterprise.Groups.Create(c.UserContext(), entActor(c), groups.CreateInput(req))
+	g, err := h.Enterprise.Groups.Create(c.UserContext(), h.entActor(c), groups.CreateInput(req))
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -283,7 +288,7 @@ func (h *HTTP) entGetGroup(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
-	g, err := h.Enterprise.Groups.Get(c.UserContext(), entActor(c), id)
+	g, err := h.Enterprise.Groups.Get(c.UserContext(), h.entActor(c), id)
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -299,7 +304,7 @@ func (h *HTTP) entUpdateGroup(c *fiber.Ctx) error {
 	if err := decode(c, &req); err != nil {
 		return err
 	}
-	g, err := h.Enterprise.Groups.Update(c.UserContext(), entActor(c), id, req.Name, req.Description)
+	g, err := h.Enterprise.Groups.Update(c.UserContext(), h.entActor(c), id, req.Name, req.Description)
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -311,7 +316,7 @@ func (h *HTTP) entDeleteGroup(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
-	if err := h.Enterprise.Groups.Delete(c.UserContext(), entActor(c), id); err != nil {
+	if err := h.Enterprise.Groups.Delete(c.UserContext(), h.entActor(c), id); err != nil {
 		return h.entFail(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -322,7 +327,7 @@ func (h *HTTP) entGroupMembers(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
-	ms, err := h.Enterprise.Groups.Members(c.UserContext(), entActor(c), id)
+	ms, err := h.Enterprise.Groups.Members(c.UserContext(), h.entActor(c), id)
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -343,7 +348,7 @@ func (h *HTTP) entSetGroupMember(c *fiber.Ctx) error {
 	if err := decode(c, &req); err != nil {
 		return err
 	}
-	pa, ok := entPerson(c)
+	pa, ok := h.entPerson(c)
 	if !ok {
 		return nil
 	}
@@ -359,7 +364,7 @@ func (h *HTTP) entRemoveGroupMember(c *fiber.Ctx) error {
 	if !ok || !ok2 {
 		return notFound(c)
 	}
-	pa, ok := entPerson(c)
+	pa, ok := h.entPerson(c)
 	if !ok {
 		return nil
 	}
@@ -378,7 +383,7 @@ func (h *HTTP) entReparent(c *fiber.Ctx) error {
 	if err := decode(c, &req); err != nil {
 		return err
 	}
-	if err := h.Enterprise.Groups.Reparent(c.UserContext(), entActor(c), id, req.ParentID); err != nil {
+	if err := h.Enterprise.Groups.Reparent(c.UserContext(), h.entActor(c), id, req.ParentID); err != nil {
 		return h.entFail(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -403,6 +408,175 @@ func (h *HTTP) entUserGroups(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"items": out})
 }
 
+// ---- people in books (docs/SPEC-ADMIN.md §2.11) --------------------------------------------
+
+type putMemberReq struct {
+	// RoleID is checked by hand so a bad value names its field.
+	RoleID any `json:"role_id"`
+}
+
+func (h *HTTP) entPutMember(c *fiber.Ctx) error {
+	a, ok := h.entPerson(c)
+	if !ok {
+		return nil
+	}
+	var req putMemberReq
+	if err := decode(c, &req); err != nil {
+		return err
+	}
+	raw, _ := req.RoleID.(string)
+	role, err := uuid.Parse(raw)
+	if err != nil {
+		return badRequest(c, "role_id", "must be a role id (UUID)")
+	}
+	id, ok := pathUUID(c)
+	user, ok2 := idParam(c, "user")
+	if !ok || !ok2 {
+		return notFound(c)
+	}
+	m, added, err := h.Enterprise.Orgs.PutBookMember(c.UserContext(), a, id, user, role)
+	if err != nil {
+		return h.entFail(c, err)
+	}
+	status := fiber.StatusOK
+	if added {
+		status = fiber.StatusCreated
+	}
+	return c.Status(status).JSON(ToMemberJSON(Member{UserID: m.UserID, Username: m.Username, DisplayName: m.DisplayName,
+		RoleID: m.Role.ID, RoleName: m.Role.Name, Owner: m.Owner, JoinedAt: m.JoinedAt}))
+}
+
+func (h *HTTP) entRemoveMember(c *fiber.Ctx) error {
+	a, ok := h.entPerson(c)
+	if !ok {
+		return nil
+	}
+	id, ok := pathUUID(c)
+	user, ok2 := idParam(c, "user")
+	if !ok || !ok2 {
+		return notFound(c)
+	}
+	if err := h.Enterprise.Orgs.RemoveBookMember(c.UserContext(), a, id, user); err != nil {
+		return h.entFail(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+type groupRefJSON struct {
+	ID   uuid.UUID `json:"id"`
+	Slug string    `json:"slug"`
+	Name string    `json:"name"`
+}
+
+type userBookGroupJSON struct {
+	Group     groupRefJSON `json:"group"`
+	Role      RoleRefJSON  `json:"role"`
+	Inherited bool         `json:"inherited"`
+}
+
+type userBookOrgJSON struct {
+	Role RoleRefJSON `json:"role"`
+}
+
+type userBookVaultJSON struct {
+	VaultRefJSON
+	Kind string `json:"kind"`
+}
+
+type userBookJSON struct {
+	Vault         userBookVaultJSON   `json:"vault"`
+	Owner         bool                `json:"owner"`
+	Level         string              `json:"level"`
+	Via           []string            `json:"via"`
+	Ceilings      []string            `json:"ceilings"`
+	Direct        *RoleRefJSON        `json:"direct"`
+	Groups        []userBookGroupJSON `json:"groups"`
+	Org           *userBookOrgJSON    `json:"org"`
+	Managed       bool                `json:"managed"`
+	ManagedReason *string             `json:"managed_reason"`
+}
+
+func toUserBookJSON(b orgs.UserBook) userBookJSON {
+	out := userBookJSON{
+		Vault: userBookVaultJSON{VaultRefJSON{ID: b.Book.ID, Slug: b.Book.Slug, Name: b.Book.Name}, b.Book.Kind},
+		Owner: b.Owner, Level: b.Level, Via: b.Via, Ceilings: b.Ceilings,
+		Groups: []userBookGroupJSON{}, Managed: b.ManagedReason == "",
+	}
+	if out.Via == nil {
+		out.Via = []string{}
+	}
+	if out.Ceilings == nil {
+		out.Ceilings = []string{}
+	}
+	if b.Direct != nil {
+		out.Direct = &RoleRefJSON{ID: b.Direct.ID, Name: b.Direct.Name}
+	}
+	for _, g := range b.Groups {
+		out.Groups = append(out.Groups, userBookGroupJSON{Group: groupRefJSON{ID: g.Group.ID, Slug: g.Group.Slug, Name: g.Group.Name},
+			Role: RoleRefJSON{ID: g.Role.ID, Name: g.Role.Name}, Inherited: g.Inherited})
+	}
+	if b.Org != nil {
+		out.Org = &userBookOrgJSON{Role: RoleRefJSON{ID: b.Org.ID, Name: b.Org.Name}}
+	}
+	if b.ManagedReason != "" {
+		out.ManagedReason = &b.ManagedReason
+	}
+	return out
+}
+
+// bookCursor reads ?cursor=: the slug and id of the last book sent.
+func bookCursor(c *fiber.Ctx) (string, uuid.UUID, error) {
+	raw := c.Query("cursor")
+	if raw == "" {
+		return "", uuid.Nil, nil
+	}
+	b, err := base64.RawURLEncoding.DecodeString(raw)
+	slug, idText, ok := strings.Cut(string(b), "|")
+	id, perr := uuid.Parse(idText)
+	if err != nil || !ok || slug == "" || perr != nil {
+		return "", uuid.Nil, badRequest(c, "cursor", "must be the next_cursor of the previous page")
+	}
+	return slug, id, nil
+}
+
+func (h *HTTP) entUserBooks(c *fiber.Ctx) error {
+	id, ok := pathUUID(c)
+	if !ok {
+		return notFound(c)
+	}
+	limit, err := queryLimit(c, maxListLimit, maxListLimit)
+	if err != nil {
+		return err
+	}
+	q, err := querySearch(c)
+	if err != nil {
+		return err
+	}
+	slug, after, err := bookCursor(c)
+	if err != nil {
+		return err
+	}
+	ctx := c.UserContext()
+	if _, err := h.Service.GetUser(ctx, id); err != nil {
+		return h.entFail(c, err)
+	}
+	rows, more, err := h.Enterprise.Orgs.UserBooks(ctx, id, q, slug, after, limit)
+	if err != nil {
+		return h.entFail(c, err)
+	}
+	items := make([]userBookJSON, 0, len(rows))
+	for _, b := range rows {
+		items = append(items, toUserBookJSON(b))
+	}
+	var next *string
+	if more && len(rows) > 0 {
+		last := rows[len(rows)-1].Book
+		k := encodeKey(last.Slug + "|" + last.ID.String())
+		next = &k
+	}
+	return c.JSON(fiber.Map{"items": items, "next_cursor": next})
+}
+
 // ---- books -------------------------------------------------------------------------------
 
 func (h *HTTP) entListGrants(c *fiber.Ctx) error {
@@ -410,7 +584,7 @@ func (h *HTTP) entListGrants(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
-	rows, err := h.Enterprise.Orgs.ListGrants(c.UserContext(), entActor(c), id)
+	rows, err := h.Enterprise.Orgs.ListGrants(c.UserContext(), h.entActor(c), id)
 	if err != nil {
 		return h.entFail(c, err)
 	}
@@ -430,7 +604,7 @@ func (h *HTTP) entPutGrant(c *fiber.Ctx) error {
 	if err := decode(c, &req); err != nil {
 		return err
 	}
-	pa, ok := entPerson(c)
+	pa, ok := h.entPerson(c)
 	if !ok {
 		return nil
 	}
@@ -451,7 +625,7 @@ func (h *HTTP) entDeleteGrant(c *fiber.Ctx) error {
 	if !ok || !ok2 {
 		return notFound(c)
 	}
-	if err := h.Enterprise.Orgs.DeleteGrant(c.UserContext(), entActor(c), id, grant); err != nil {
+	if err := h.Enterprise.Orgs.DeleteGrant(c.UserContext(), h.entActor(c), id, grant); err != nil {
 		return h.entFail(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -462,7 +636,7 @@ func (h *HTTP) entSelfAdd(c *fiber.Ctx) error {
 	if !ok {
 		return notFound(c)
 	}
-	a := entActor(c)
+	a := h.entActor(c)
 	if a.UserID == uuid.Nil {
 		return errorJSON(c, fiber.StatusForbidden, "session_required", "self-add needs an admin panel session (lps_)")
 	}
@@ -496,7 +670,7 @@ func (h *HTTP) entPatchVault(c *fiber.Ctx) error {
 	if p.Empty() {
 		return badRequest(c, "body", "kind, group_id or read_only")
 	}
-	if _, err := h.Enterprise.Orgs.ChangeKindAdmin(c.UserContext(), entActor(c), id, p); err != nil {
+	if _, err := h.Enterprise.Orgs.ChangeKindAdmin(c.UserContext(), h.entActor(c), id, p); err != nil {
 		return h.entFail(c, err)
 	}
 	v, err := h.Service.GetVault(c.UserContext(), id)

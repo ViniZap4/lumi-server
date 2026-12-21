@@ -1112,6 +1112,105 @@ ON CONFLICT (vault_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id`, vault
 	return prev, err
 }
 
+const (
+	mirrorHere = `EXISTS (SELECT 1 FROM vault_federations f WHERE f.vault_id = v.id
+  AND f.role = 'follower' AND f.mode = 'mirror' AND f.promoted_at IS NULL)`
+	followerHere = `EXISTS (SELECT 1 FROM vault_federations f WHERE f.vault_id = v.id
+  AND f.role = 'follower' AND f.status = 'active')`
+)
+
+// ChangeBookMember is one admin membership change
+// (docs/SPEC-ADMIN.md §2.11 rule 11): it locks the book's row, reads the
+// state, and lets decide refuse it, call it a no-op (nil entry) or give
+// its audit row. roleID nil removes the direct role. It returns the state
+// the change was decided on, with JoinedAt set for a new member.
+func (s *EnterpriseStore) ChangeBookMember(ctx context.Context, vaultID, userID uuid.UUID, roleID, actor *uuid.UUID,
+	decide func(access.BookMemberState) (*domain.AuditEntry, error)) (access.BookMemberState, error) {
+	var st access.BookMemberState
+	err := s.tx(ctx, actor, func(tx pgx.Tx) error {
+		b, err := lockBook(ctx, tx, vaultID)
+		if err != nil {
+			return fmt.Errorf("enterprise: book member: %w", err)
+		}
+		st = access.BookMemberState{Kind: b.kind, Owner: b.owner, Archived: b.archived}
+		if err := tx.QueryRow(ctx, `SELECT `+mirrorHere+`, `+followerHere+` FROM vaults v WHERE v.id = $1`, vaultID).
+			Scan(&st.Mirror, &st.Follower); err != nil {
+			return errMap(err)
+		}
+		err = tx.QueryRow(ctx, `SELECT username, display_name, disabled_at IS NOT NULL FROM users WHERE id = $1`, userID).
+			Scan(&st.Username, &st.DisplayName, &st.UserDisabled)
+		if err == nil {
+			st.UserFound = true
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return errMap(err)
+		}
+		cur, err := scanRole(tx.QueryRow(ctx, memberRoleSelect, vaultID, userID))
+		if err == nil {
+			st.Current = &cur
+			if err := tx.QueryRow(ctx, `SELECT joined_at FROM vault_members WHERE vault_id = $1 AND user_id = $2`, vaultID, userID).
+				Scan(&st.JoinedAt); err != nil {
+				return errMap(err)
+			}
+		} else if !errors.Is(errMap(err), domain.ErrNotFound) {
+			return errMap(err)
+		}
+		if roleID != nil {
+			r, err := scanRole(tx.QueryRow(ctx, `SELECT id, vault_id, name, capabilities, is_seed FROM vault_roles WHERE vault_id = $1 AND id = $2`, vaultID, *roleID))
+			if err == nil {
+				st.Target = &r
+			} else if !errors.Is(errMap(err), domain.ErrNotFound) {
+				return errMap(err)
+			}
+		}
+		if st.OtherAdmins, err = otherAdmins(ctx, tx, vaultID, userID); err != nil {
+			return err
+		}
+		e, err := decide(st)
+		if err != nil || e == nil {
+			return err
+		}
+		switch {
+		case roleID == nil:
+			_, err = tx.Exec(ctx, `DELETE FROM vault_members WHERE vault_id = $1 AND user_id = $2`, vaultID, userID)
+		case st.Current != nil:
+			_, err = tx.Exec(ctx, `UPDATE vault_members SET role_id = $3 WHERE vault_id = $1 AND user_id = $2`, vaultID, userID, *roleID)
+		default:
+			if err = tx.QueryRow(ctx, `INSERT INTO vault_members (vault_id, user_id, role_id, joined_at, invited_by)
+VALUES ($1, $2, $3, NOW(), $4) RETURNING joined_at`, vaultID, userID, *roleID, actor).Scan(&st.JoinedAt); err == nil {
+				// The invite they had is answered.
+				_, err = tx.Exec(ctx, `DELETE FROM invites WHERE vault_id = $1 AND invitee_user_id = $2
+  AND revoked_at IS NULL AND expires_at > NOW() AND use_count < max_uses`, vaultID, userID)
+			}
+		}
+		if err != nil {
+			return fmt.Errorf("enterprise: book member: %w", errMap(err))
+		}
+		return insertAudit(ctx, tx, *e)
+	})
+	return st, err
+}
+
+// BookNames pages the given books by slug then id, for one person: a
+// personal book only for its owner.
+func (s *EnterpriseStore) BookNames(ctx context.Context, ids []uuid.UUID, user uuid.UUID, q, afterSlug string, afterID uuid.UUID, limit int) ([]access.BookName, bool, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT v.id, v.slug, v.name, v.kind, `+mirrorHere+`, `+followerHere+`
+  FROM vaults v
+ WHERE v.id = ANY($1::uuid[]) AND (v.kind <> 'personal' OR v.owner_user_id = $2)
+   AND ($3 = '' OR v.slug ILIKE $3 ESCAPE '\' OR v.name ILIKE $3 ESCAPE '\')
+   AND ($4 = '' OR (v.slug, v.id) > ($4, $5::uuid))
+ ORDER BY v.slug, v.id
+ LIMIT $6`, nonNilIDs(ids), user, likePattern(q), afterSlug, afterID, limitArg(limit))
+	if err != nil {
+		return nil, false, fmt.Errorf("enterprise: book names: %w", errMap(err))
+	}
+	return collectPage(rows, limit, func(r pgx.Rows) (access.BookName, error) {
+		var b access.BookName
+		err := r.Scan(&b.ID, &b.Slug, &b.Name, &b.Kind, &b.Mirror, &b.Follower)
+		return b, err
+	})
+}
+
 // RoleByName finds a role of the book by name (case-sensitive).
 func (s *EnterpriseStore) RoleByName(ctx context.Context, vaultID uuid.UUID, name string) (domain.Role, error) {
 	row := s.pool.QueryRow(ctx, `SELECT id, vault_id, name, capabilities, is_seed FROM vault_roles WHERE vault_id = $1 AND name = $2`,

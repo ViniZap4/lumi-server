@@ -117,6 +117,8 @@ var (
 	ErrUnknownGroup     = &CodedError{Status: 422, Code: "unknown_group", Base: ErrValidation}
 	ErrUnknownRole      = &CodedError{Status: 422, Code: "unknown_role", Base: ErrValidation}
 	ErrStepUpRequired   = &CodedError{Status: 428, Code: "step_up_required", Base: ErrForbidden}
+	ErrSelfAction       = &CodedError{Status: 409, Code: "self_action", Base: ErrConflict}
+	ErrVaultArchived    = &CodedError{Status: 423, Code: "vault_archived", Base: ErrConflict}
 	ErrOrgForbidden     = &CodedError{Status: 403, Code: "forbidden", Base: ErrForbidden}
 	ErrReadOnlyBook     = &CodedError{Status: 403, Code: "read_only_book", Base: ErrForbidden}
 )

@@ -657,21 +657,21 @@ func TestPolicy_PasswordLoginNeedsSSOAdminSession(t *testing.T) {
 VALUES ('t', $1, NOW() + interval '1 hour', 'session', $2, 'password') RETURNING id`, randomHash(), uid).Scan(&tokID); err != nil {
 		t.Fatal(err)
 	}
-	a := sso.Actor{UserID: &uid, AdminTokenID: tokID, IsSession: true}
-	err := e.svc.SetPolicy(e.ctx, a, "password_login", "disabled")
+	a := sso.Actor{UserID: &uid, AdminTokenID: tokID, IsSession: true, StepUp: true}
+	_, err := e.svc.SetPolicy(e.ctx, a, "password_login", "disabled")
 	var se *sso.Error
 	if !errors.As(err, &se) || se.Code != "sso_admin_required" {
 		t.Fatalf("password session moved the policy: %v", err)
 	}
 	_, _ = e.pool.Exec(e.ctx, `UPDATE admin_tokens SET auth_method = $2 WHERE id = $1`, tokID, "sso:"+e.prov.Slug)
-	if err := e.svc.SetPolicy(e.ctx, a, "password_login", "disabled"); !errors.As(err, &se) || se.Code != "sso_admin_required" {
+	if _, err := e.svc.SetPolicy(e.ctx, a, "password_login", "disabled"); !errors.As(err, &se) || se.Code != "sso_admin_required" {
 		t.Fatalf("no second SSO admin: %v", err)
 	}
 	// A second server admin with a linked identity.
 	e.idp.Claims = map[string]any{"email": "admin2@" + d, "xms_edov": true}
 	s2 := e.session(t)
 	_, _ = e.pool.Exec(e.ctx, `UPDATE users SET server_admin = TRUE WHERE id = $1`, s2.UserID)
-	if err := e.svc.SetPolicy(e.ctx, a, "password_login", "disabled"); err != nil {
+	if _, err := e.svc.SetPolicy(e.ctx, a, "password_login", "disabled"); err != nil {
 		t.Fatalf("SSO admin session refused: %v", err)
 	}
 	// Password login is refused generically and never counts.

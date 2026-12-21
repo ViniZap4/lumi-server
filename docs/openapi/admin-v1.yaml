@@ -504,6 +504,33 @@ paths:
         '422': {$ref: '#/components/responses/OrgRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/users/{id}/books:
+    get:
+      operationId: listUserBooks
+      tags: [users]
+      summary: Books a person reaches, by slug, with their level and where it comes from.
+      description: Names and access only, never content. A personal book appears only for its owner. The cursor here is `cursor` / `next_cursor`.
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Search'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: cursor, in: query, description: 'Opaque cursor, the `next_cursor` of the previous page.', schema: {type: string}}
+      responses:
+        '200':
+          description: A page of books.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UserBook'}}
+                  next_cursor: {type: [string, 'null']}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/users/{id}/identities:
     post:
       operationId: prelinkIdentity
@@ -624,6 +651,7 @@ paths:
     patch:
       operationId: patchVault
       tags: [vaults]
+      x-lumi-step-up: true
       summary: Change a book's kind, group or read-only flag (SPEC-ENTERPRISE §5.4; never to personal from here).
       requestBody:
         required: true
@@ -671,6 +699,7 @@ paths:
                 allOf:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [org_required, unknown_group, unknown_role]}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
     delete:
@@ -704,6 +733,90 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/vaults/{id}/members/{user}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: user, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: putVaultMember
+      tags: [vaults]
+      x-lumi-step-up: true
+      summary: Add a person to a book (201) or change their role (200); lps_ session only (SPEC-ADMIN §2.11).
+      description: |
+        The same role again is a `200` with nothing written. Never the
+        signed-in admin (`409 self_action`). Step-up, asked last: when the
+        new role grants a capability the current direct role lacks (an add
+        always does), or when the current or the new role is sensitive.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PutVaultMember'}
+      responses:
+        '200':
+          description: Changed, or already that role.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Member'}
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Member'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/MemberForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Personal book, book followed from another server, the admin's own account, the owner, the only Admin, or a disabled account (`conflict`).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [book_kind, federated, self_action, owner_protected, sole_admin, conflict]}}}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422':
+          description: Not a role of this book.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: unknown_role}}}
+        '423':
+          description: The book is archived.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: vault_archived}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    delete:
+      operationId: deleteVaultMember
+      tags: [vaults]
+      x-lumi-step-up: true
+      summary: Take a person's direct role in a book away; lps_ session only (SPEC-ADMIN §2.11).
+      description: Access from a group or the organization stays. Step-up when the removed role is sensitive. Works on an archived book, and on the signed-in admin.
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/MemberForbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Personal book, book followed from another server, the owner, or the only Admin.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [book_kind, federated, owner_protected, sole_admin]}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/vaults/{id}/grants:
     parameters: [{$ref: '#/components/parameters/Id'}]
     get:
@@ -725,8 +838,9 @@ paths:
     put:
       operationId: putVaultGrant
       tags: [grants]
+      x-lumi-step-up: true
       summary: Create (201) or update (200) the grant of a subject on a book.
-      description: Needs an lps_ session (a person), so a grant to one's own group is seen and audited; an lpa_ token gets `403 session_required`.
+      description: Needs an lps_ session (a person), so a grant to one's own group is seen and audited; an lpa_ token gets `403 session_required`. Step-up when the new or the current role is sensitive (`Role.sensitive`).
       requestBody:
         required: true
         content:
@@ -771,13 +885,15 @@ paths:
                 allOf:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [org_required, unknown_group, unknown_role]}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/vaults/{id}/grants/{grant}:
     delete:
       operationId: deleteVaultGrant
       tags: [grants]
-      summary: Remove a grant.
+      x-lumi-step-up: true
+      summary: Remove a grant (step-up when its role is sensitive).
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {name: grant, in: path, required: true, schema: {type: string, format: uuid}}
@@ -795,12 +911,14 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/BookKind'}
         '422': {$ref: '#/components/responses/OrgRequired'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/vaults/{id}/self-add:
     post:
       operationId: selfAddVault
       tags: [grants]
+      x-lumi-step-up: true
       summary: Add the signed-in admin to a group or org book (audited `org.self_add`, the book's admins are told).
       description: Only an lps_ session (`403 session_required` for a token). Exactly one of `role` (seed role name) or `role_id`.
       parameters: [{$ref: '#/components/parameters/Id'}]
@@ -837,6 +955,7 @@ paths:
                 allOf:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [org_required, unknown_role]}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/vaults/{id}/folders:
@@ -1445,8 +1564,9 @@ paths:
       summary: Set `password_login` (enabled|admin_only|disabled), `sso_session_ttl` (1h..720h) or `registration` (open|invite-only).
       description: |
         Applied live and audited (`policy.set` with `key`, `old`, `new`).
-        Step-up: only `registration` = `open` asks for one (`428
-        step_up_required`); `invite-only` and the other keys never do.
+        Step-up (`428 step_up_required`): every `password_login` change and
+        `registration` = `open`. `registration` = `invite-only` and
+        `sso_session_ttl` never ask for one.
         Moving `password_login` away from `enabled` needs an lps_ session that
         signed in through an enabled provider and another admin or org owner
         with a linked identity (`409 sso_admin_required`). Another key answers
@@ -1578,6 +1698,7 @@ paths:
     post:
       operationId: createOrg
       tags: [org]
+      x-lumi-step-up: true
       summary: Create the organization; every account becomes a member, `owners` become owners.
       requestBody:
         required: true
@@ -1610,6 +1731,7 @@ paths:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [org_exists, conflict]}}}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
     patch:
@@ -1638,6 +1760,7 @@ paths:
     delete:
       operationId: deleteOrg
       tags: [org]
+      x-lumi-step-up: true
       summary: Delete the organization (refused while groups, group/org books or org grants exist).
       responses:
         '204': {description: Deleted.}
@@ -1652,6 +1775,7 @@ paths:
                 allOf:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {const: org_in_use}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/org/members:
@@ -1680,7 +1804,8 @@ paths:
     patch:
       operationId: setOrgMemberRole
       tags: [org]
-      summary: Change a member's org role.
+      x-lumi-step-up: true
+      summary: Change a member's org role (step-up when `owner` or `admin` is the old or the new role).
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody:
         required: true
@@ -1703,6 +1828,7 @@ paths:
                   - {properties: {error: {const: last_org_owner}}}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/OrgRequired'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
 
@@ -1813,6 +1939,7 @@ paths:
     delete:
       operationId: deleteGroup
       tags: [groups]
+      x-lumi-step-up: true
       summary: Delete a group (refused with children or owned books).
       responses:
         '204': {description: Deleted.}
@@ -1828,6 +1955,7 @@ paths:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [group_has_children, group_owns_books]}}}
         '422': {$ref: '#/components/responses/OrgRequired'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/groups/{id}/members:
@@ -1855,7 +1983,8 @@ paths:
     put:
       operationId: setGroupMember
       tags: [groups]
-      summary: Add a member or change their role (lps_ session only).
+      x-lumi-step-up: true
+      summary: Add a member or change their role (lps_ session only; step-up when it adds the signed-in admin).
       requestBody:
         required: true
         content:
@@ -1884,6 +2013,7 @@ paths:
                   - {properties: {error: {const: last_group_owner}}}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/OrgRequired'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
     delete:
@@ -1917,6 +2047,7 @@ paths:
     post:
       operationId: reparentGroup
       tags: [groups]
+      x-lumi-step-up: true
       summary: Move a group under another (`parent_id`) or to the root (`null`).
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody:
@@ -1947,6 +2078,7 @@ paths:
                 allOf:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [org_required, unknown_group]}}}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
 
@@ -3400,6 +3532,14 @@ components:
             allOf:
               - {$ref: '#/components/schemas/Error'}
               - {properties: {error: {const: conflict}}}
+    MemberForbidden:
+      description: No admin user session, or the book is a read-only mirror.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {enum: [session_required, mirror_read_only]}}}
     StepUpRequired:
       description: The session needs a fresh step-up.
       content:
@@ -3795,12 +3935,63 @@ components:
         joined_at: {type: string, format: date-time}
     Role:
       type: object
-      required: [id, name, seed, members]
+      required: [id, name, seed, members, level, sensitive]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         seed: {type: boolean}
         members: {type: integer}
+        level: {enum: [admin, edit, comment, read, none]}
+        sensitive: {type: boolean, description: 'Holds a wildcard, `members.*`, `roles.*`, `vault.*`, `folder.manage` or `book.kind`: giving it or taking it away needs a step-up.'}
+    PutVaultMember:
+      type: object
+      additionalProperties: false
+      required: [role_id]
+      properties:
+        role_id: {type: string, format: uuid, description: A role of this book.}
+    UserBook:
+      type: object
+      required: [vault, owner, level, via, ceilings, direct, groups, org, managed, managed_reason]
+      properties:
+        vault:
+          type: object
+          required: [id, slug, name, kind]
+          properties:
+            id: {type: string, format: uuid}
+            slug: {type: string}
+            name: {type: string}
+            kind: {enum: [standard, personal, group, org]}
+        owner: {type: boolean}
+        level: {enum: [admin, edit, comment, read, none]}
+        via: {type: array, items: {type: string}}
+        ceilings: {type: array, items: {type: string}}
+        direct:
+          description: The direct role, or null.
+          oneOf:
+            - {$ref: '#/components/schemas/RoleRef'}
+            - {type: 'null'}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group, role, inherited]
+            properties:
+              group:
+                type: object
+                required: [id, slug, name]
+                properties:
+                  id: {type: string, format: uuid}
+                  slug: {type: string}
+                  name: {type: string}
+              role: {$ref: '#/components/schemas/RoleRef'}
+              inherited: {type: boolean, description: Through an ancestor group.}
+        org:
+          description: The organization grant, or null.
+          oneOf:
+            - {type: object, required: [role], properties: {role: {$ref: '#/components/schemas/RoleRef'}}}
+            - {type: 'null'}
+        managed: {type: boolean, description: False when the member routes refuse this book.}
+        managed_reason: {enum: [personal, mirror, federated, null]}
     Invite:
       type: object
       required: [id, vault, inviter, role, email_hint, max_uses, use_count, state, expires_at, created_at, revoked_at]

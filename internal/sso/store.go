@@ -224,7 +224,15 @@ type Store interface {
 	CountOnlySignIn(ctx context.Context, provider uuid.UUID) (int, error)
 
 	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string, by *uuid.UUID) error
+	// GetSettings reads the string values of the given keys (absent and
+	// non-string rows are left out).
+	GetSettings(ctx context.Context, keys []string) (map[string]string, error)
+	// SetSetting changes one setting in one transaction: it locks the
+	// key, calls entry with the settings of keys as they were (an error
+	// changes nothing), writes the value and the audit row, and returns
+	// the settings of keys as they are now.
+	SetSetting(ctx context.Context, key, value string, by *uuid.UUID, keys []string,
+		entry func(old map[string]string) (domain.AuditEntry, error)) (map[string]string, error)
 	// AdminSessionAuthMethod is admin_tokens.auth_method of a panel
 	// session ("" when unknown or a token).
 	AdminSessionAuthMethod(ctx context.Context, tokenID uuid.UUID) (string, error)
