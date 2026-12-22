@@ -43,6 +43,10 @@ type fileSession struct {
 	// for (after the note opening).
 	opened  bool
 	started bool
+	// erasing (home): the book is being deleted (eraseAll). Nothing is
+	// offered on this link any more: it would follow the fileRemove and the
+	// peer would fetch the file back.
+	erasing bool
 
 	rx *receiver // follower side
 }
@@ -211,6 +215,10 @@ func (fs *fileSession) homeOpening() {
 		return
 	}
 	fs.mu.Lock()
+	if fs.erasing {
+		fs.mu.Unlock()
+		return
+	}
 	if !s.filesOn.Load() {
 		fs.clampOff(&res)
 	}
@@ -270,7 +278,10 @@ func (fs *fileSession) homeOpening() {
 		end := min(i+fileMaxManifestPage, len(metas))
 		page := FileFrame{Type: frameFileManifest, Entries: metas[i:end], More: end < len(metas)}
 		if b := mustFileFrame(page); b != nil {
-			s.sendWait(b)
+			s.waitRoom()
+			if !fs.enlist(b) {
+				return
+			}
 		}
 		if end >= len(metas) {
 			break
@@ -321,6 +332,10 @@ func (fs *fileSession) applyDiff(res eligResult, lazy bool, gains *[]FileMeta) {
 	s := fs.s
 	now := fs.d.now().UTC()
 	fs.mu.Lock()
+	if fs.erasing {
+		fs.mu.Unlock()
+		return
+	}
 	if !s.filesOn.Load() {
 		fs.clampOff(&res)
 	}
@@ -405,10 +420,23 @@ func (fs *fileSession) applyDiff(res eligResult, lazy bool, gains *[]FileMeta) {
 
 func (fs *fileSession) announce(ms []FileMeta) {
 	for _, m := range ms {
-		if b := mustFileFrame(FileFrame{Type: frameFileAnnounce, Path: m.Path, Hash: m.Hash, Size: m.Size}); b != nil {
-			fs.s.send(b)
+		if b := mustFileFrame(FileFrame{Type: frameFileAnnounce, Path: m.Path, Hash: m.Hash, Size: m.Size}); b != nil && !fs.enlist(b) {
+			return
 		}
 	}
+}
+
+// enlist queues a frame that names files the peer may fetch; false once the
+// book is being erased. Under mu, so that each is queued before the first
+// fileRemove of eraseAll or not at all (send does not block).
+func (fs *fileSession) enlist(frame []byte) bool {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	if fs.erasing {
+		return false
+	}
+	fs.s.send(frame)
+	return true
 }
 
 // controlFiles (home, pushControl) removes, before the new control

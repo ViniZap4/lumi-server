@@ -1,7 +1,7 @@
 package federation
 
 import (
-	"crypto/ed25519"
+	"context"
 	"encoding/hex"
 	"net/http"
 	"strings"
@@ -11,6 +11,8 @@ import (
 	"github.com/gofiber/websocket/v2"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
+
+	"github.com/ViniZap4/lumi-server/internal/domain"
 )
 
 // RelayHandlers is the home-side HTTP surface of the F2 relay: the
@@ -92,7 +94,18 @@ const (
 	relayPublishKey = "federation.publish"
 	relayFedKey     = "federation.id"
 	relayFilesKey   = "federation.files"
+	relayAdmitKey   = "federation.admit"
 )
+
+// homeLink is the link row the peer may open now: active, not paused, its
+// trust live, and the proof signed with the key enrolled at this moment.
+func (h *RelayHandlers) homeLink(ctx context.Context, vaultID uuid.UUID, peerURL string, proof, sig []byte) (domain.Federation, bool) {
+	fed, err := h.svc.federations.GetActiveByVaultAndPeer(ctx, vaultID, peerURL)
+	if err != nil || fed.Role != "home" || fed.PausedAt != nil || h.svc.trustRefused(ctx, vaultID, peerURL) {
+		return domain.Federation{}, false
+	}
+	return fed, h.svc.verifyPeer(ctx, peerURL, fed.PeerPubKey, proof, sig)
+}
 
 // upgradeGuard authenticates the WS upgrade: single-use nonce bound to
 // (vault, peer) plus an Ed25519 signature by the enrolled peer key over
@@ -114,15 +127,19 @@ func (h *RelayHandlers) upgradeGuard(c *fiber.Ctx) error {
 	if !h.nonces.consume(nonce, vaultID, peerURL) {
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	}
-	fed, err := h.svc.federations.GetActiveByVaultAndPeer(c.UserContext(), vaultID, peerURL)
-	if err != nil || fed.Role != "home" || fed.PausedAt != nil || h.svc.trustRefused(c.UserContext(), vaultID, peerURL) {
-		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
-	}
 	sig, err := hex.DecodeString(sigHex)
-	if err != nil || len(sig) != ed25519.SignatureSize ||
-		!h.svc.verifyPeer(c.UserContext(), peerURL, fed.PeerPubKey, SyncAuthMessage(nonce, vaultID.String(), peerURL), sig) {
+	if err != nil {
 		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
 	}
+	proof := SyncAuthMessage(nonce, vaultID.String(), peerURL)
+	fed, ok := h.homeLink(c.UserContext(), vaultID, peerURL, proof, sig)
+	if !ok {
+		return c.Status(http.StatusForbidden).JSON(fiber.Map{"error": "forbidden"})
+	}
+	c.Locals(relayAdmitKey, func(ctx context.Context) bool {
+		now, ok := h.homeLink(ctx, vaultID, peerURL, proof, sig)
+		return ok && sameLink(&fed, &now)
+	})
 	c.Locals(relayVaultKey, vaultID)
 	c.Locals(relayPeerKey, peerURL)
 	// The link mode comes from home's own row, never from the follower.
@@ -173,6 +190,12 @@ func (h *RelayHandlers) handleConn(conn *websocket.Conn) {
 	sess := h.links.NewSessionWith(nil, conn, vaultID, peerURL, "home", SessionOptions{
 		PeerProto: proto, Mode: mode, ExpectResume: resume, Publish: publish,
 		FederationID: fedID, FilesOff: !filesOn,
+		Admit: func() bool {
+			admit, ok := conn.Locals(relayAdmitKey).(func(context.Context) bool)
+			ctx, cancel := context.WithTimeout(h.links.rootCtx, admitTimeout)
+			defer cancel()
+			return ok && admit(ctx)
+		},
 	})
 	if err := sess.Run(); err != nil {
 		h.log.Warn().Err(err).Str("peer", peerURL).Msg("federation: relay session ended")

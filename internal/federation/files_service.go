@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -203,23 +204,34 @@ func (s *Service) SetLinkFiles(ctx context.Context, vaultID, fedID uuid.UUID, on
 
 // BeforeVaultDelete (home) runs before a book is deleted: every live link
 // gets fileRemove deleted for every path it held. The func it returns
-// runs once the delete succeeded: the links stop and each follower gets
+// runs after the delete. deleted: the links stop and each follower gets
 // the signed revoke notice (sever), so it purges the restricted files and
-// keeps the open ones, like notes (§14.8.6).
-func (s *Service) BeforeVaultDelete(ctx context.Context, vaultID uuid.UUID) (after func()) {
+// keeps the open ones, like notes (§14.8.6). Not deleted: the links that
+// were told to erase close, and their next opening lists the files again.
+func (s *Service) BeforeVaultDelete(ctx context.Context, vaultID uuid.UUID) (after func(deleted bool)) {
 	rows, err := s.federations.ListForVault(ctx, vaultID)
 	if err != nil {
 		return nil
 	}
+	var erased []*Session
 	if s.links != nil {
+		var wg sync.WaitGroup // side by side: one slow peer does not use up the time of the others
 		for _, sess := range s.links.sessionsFor(vaultID) {
 			if sess.role != "home" || sess.fs == nil || sess.peerProto.Load() < filesMinProto {
 				continue
 			}
-			sess.fs.eraseAll()
+			erased = append(erased, sess)
+			wg.Go(sess.fs.eraseAll)
 		}
+		wg.Wait()
 	}
-	return func() {
+	return func(deleted bool) {
+		if !deleted {
+			for _, sess := range erased {
+				sess.close()
+			}
+			return
+		}
 		now := s.now().UTC().Truncate(time.Microsecond)
 		for _, f := range rows {
 			if f.Role != "home" || f.Status != "active" {
@@ -237,10 +249,18 @@ func (s *Service) BeforeVaultDelete(ctx context.Context, vaultID uuid.UUID) (aft
 	}
 }
 
+// How long eraseAll waits for one peer; variables for the tests.
+var (
+	eraseStall = 10 * time.Second // while nothing is written
+	eraseMost  = 30 * time.Second // in all: a request waits for it
+)
+
 // eraseAll (home) sends fileRemove deleted for every path the link holds
-// and waits (bounded) until the frames left the queue.
+// and waits until they are written: the link closes after the delete, and
+// what is still queued then is never sent. Nothing is offered from here on.
 func (fs *fileSession) eraseAll() {
 	fs.mu.Lock()
+	fs.erasing = true
 	paths := map[string]bool{}
 	for p := range fs.announced {
 		paths[p] = true
@@ -250,18 +270,19 @@ func (fs *fileSession) eraseAll() {
 	}
 	fs.announced = map[string]announcedFile{}
 	fs.mu.Unlock()
+	var frames [][]byte
 	for p := range paths {
 		if b := mustFileFrame(FileFrame{Type: frameFileRemove, Path: p, Reason: removeDeleted}); b != nil {
-			fs.s.sendWait(b)
+			frames = append(frames, b)
 		}
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for len(fs.s.sendCh) > 0 && time.Now().Before(deadline) {
-		select {
-		case <-fs.s.done:
-			return
-		case <-time.After(10 * time.Millisecond):
-		}
+	if len(frames) == 0 {
+		return
+	}
+	if left := fs.s.flush(frames, eraseStall, eraseMost); left > 0 {
+		fs.s.deps.Log.Error().Str("peer", fs.s.peerURL).Str("vault", fs.s.vaultID.String()).
+			Int("files", len(frames)).Int("left", left).
+			Msg("federation: the peer was not told about every erased file of a deleted book")
 	}
 }
 

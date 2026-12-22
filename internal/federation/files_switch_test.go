@@ -116,7 +116,7 @@ func TestFederation_AttachmentBookDeleteErasesOnPeers(t *testing.T) {
 		t.Fatal("revoke notice before the delete succeeded")
 	case <-time.After(50 * time.Millisecond):
 	}
-	after()
+	after(true)
 	select {
 	case n := <-notified:
 		if n.FollowerURL != peerA {

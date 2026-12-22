@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -281,6 +282,16 @@ func (l *Links) sessionsFor(vaultID uuid.UUID) []*Session {
 	defer l.mu.RUnlock()
 	out := make([]*Session, len(l.byVault[vaultID]))
 	copy(out, l.byVault[vaultID])
+	return out
+}
+
+func (l *Links) all() []*Session {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	var out []*Session
+	for _, ss := range l.byVault {
+		out = append(out, ss...)
+	}
 	return out
 }
 
@@ -691,6 +702,15 @@ type Session struct {
 	bulkCh chan []byte
 	// room wakes an opening that waits for space in sendCh.
 	room chan struct{}
+	// wrote counts the frames written; the writer offers idle when it has
+	// written all of sendCh (flush). pumped closes when the writer ends;
+	// unwritten: it ended with a frame in hand.
+	wrote     atomic.Int64
+	idle      chan struct{}
+	pumped    chan struct{}
+	unwritten bool
+	// admit (SessionOptions.Admit).
+	admit func() bool
 }
 
 // sendsContent reports whether this side may send content frames on the
@@ -723,6 +743,9 @@ type SessionOptions struct {
 	// FilesOff is the link's `files` switch turned off (default on,
 	// §14.8.9 D3).
 	FilesOff bool
+	// Admit repeats the checks of the handshake once the session can be
+	// found by a revoke; false ends it before the first frame.
+	Admit func() bool
 }
 
 // Link modes (vault_federations.mode).
@@ -760,6 +783,9 @@ func (l *Links) NewSessionWith(ctx context.Context, conn wsConn, vaultID uuid.UU
 		ctx:         ctx,
 		sendCh:      make(chan []byte, sendBuffer),
 		room:        make(chan struct{}, 1),
+		idle:        make(chan struct{}),
+		pumped:      make(chan struct{}),
+		admit:       o.Admit,
 		done:        make(chan struct{}),
 		step1Sent:   map[string]bool{},
 		denied:      map[string]bool{},
@@ -801,21 +827,134 @@ func (s *Session) send(frame []byte) {
 	}
 }
 
+// flush queues frames and waits until they are written, as long as the writer
+// gets on: it gives up when nothing was written for stall, or after most.
+// Returns how many were not written.
+func (s *Session) flush(frames [][]byte, stall, most time.Duration) int {
+	start := time.Now()
+	wrote, last := s.wrote.Load(), start
+	t := time.NewTicker(roomPoll)
+	defer t.Stop()
+	next, idles := 0, 0
+	left := func() int { return len(frames) - next + min(next, len(s.sendCh)) }
+	for {
+		var out chan<- []byte
+		var frame []byte
+		var idle <-chan struct{}
+		if next == len(frames) {
+			idle = s.idle
+		} else if len(s.sendCh) < cap(s.sendCh)/2 { // the rest is for live edits
+			out, frame = s.sendCh, frames[next]
+		}
+		select {
+		case out <- frame:
+			next++
+		case <-idle:
+			// The first one may have been on offer since before the last
+			// frame was queued.
+			if idles++; idles == 2 {
+				return 0
+			}
+		case <-s.done:
+			// The writer may have written the last one: wait for it, no more.
+			// The connection is Run's, which ends what the writer waits for;
+			// here it may be back in the pool already.
+			select {
+			case <-s.pumped:
+			case <-time.After(time.Until(start.Add(most))):
+				return max(1, left()) // it goes on: unwritten is not to be read
+			}
+			n := left()
+			if s.unwritten && n < len(frames) {
+				n++
+			}
+			return n
+		case now := <-t.C:
+			if n := s.wrote.Load(); n != wrote {
+				wrote, last = n, now
+			}
+			if now.Sub(last) > stall || now.Sub(start) > most {
+				return max(1, left()) // the writer still has one in hand
+			}
+		}
+	}
+}
+
 func (s *Session) close() {
 	s.once.Do(func() {
 		close(s.done)
+		s.expire()
 		_ = s.conn.Close()
 	})
 }
+
+func (s *Session) ended() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// expire ends what the reader and the writer wait for on the connection:
+// Close does nothing on one that fiber handed over. It goes to the connection
+// under the WebSocket, whose deadlines any goroutine may set.
+func (s *Session) expire() {
+	if c, ok := s.conn.(interface{ NetConn() net.Conn }); ok {
+		_ = c.NetConn().SetDeadline(time.Now())
+	}
+}
+
+// waitPump (after close) waits for the writer. One that was about to write
+// sets its own deadline over the one close set, so it is set again.
+func (s *Session) waitPump() {
+	t := time.NewTicker(20 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.pumped:
+			return
+		case <-t.C:
+			s.expire()
+		}
+	}
+}
+
+// writeTime is how long one frame may take. A peer that is busy reads nothing
+// for a while and is still there: it takes in a manifest, or sends its own
+// opening, inside its read loop, minutes for a book of thousands of notes. Only
+// one that is gone loses its link here; close does not wait for this.
+func writeTime(size int) time.Duration {
+	return writeTimeout + time.Duration(size/(32<<10))*time.Second
+}
+
+// writeTimeout is a variable for the tests.
+var writeTimeout = 10 * time.Minute
 
 // Run drives the session until the connection drops or ctx is cancelled.
 // Blocking; the caller owns reconnection policy.
 func (s *Session) Run() error {
 	s.links.add(s)
+	// A revoke or a pause from here on finds the session. One that came
+	// between the handshake and now did not: look once more, before anything
+	// is sent.
+	if s.admit != nil && !s.admit() {
+		s.links.remove(s)
+		s.close()
+		close(s.pumped) // there is no writer
+		return errLinkChanged
+	}
+	// Last: the handler gives the connection back when Run returns, and the
+	// pump must not touch it then.
+	defer s.waitPump()
 	defer s.links.remove(s)
 	defer s.close()
 
-	go s.writePump()
+	go func() {
+		defer close(s.pumped)
+		s.writePump()
+	}()
 	go func() {
 		select {
 		case <-s.ctx.Done():
@@ -877,18 +1016,29 @@ func (s *Session) writePump() {
 			select {
 			case frame = <-s.sendCh:
 			case frame = <-s.bulkCh:
+			case s.idle <- struct{}{}:
+				continue
 			case <-s.done:
 				return
 			}
+		}
+		if s.ended() {
+			s.unwritten = true
+			return // nothing goes out after a revoke or a pause
 		}
 		select {
 		case s.room <- struct{}{}:
 		default:
 		}
+		if d, ok := s.conn.(interface{ SetWriteDeadline(time.Time) error }); ok {
+			_ = d.SetWriteDeadline(time.Now().Add(writeTime(len(frame))))
+		}
 		if err := s.conn.WriteMessage(binaryMessage, frame); err != nil {
+			s.unwritten = true
 			s.close()
 			return
 		}
+		s.wrote.Add(1)
 		countFrame("out", frame)
 		s.health.frame("out")
 	}

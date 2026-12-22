@@ -76,7 +76,7 @@ type Service struct {
 	// erases its attachments on peers, docs/SPEC-ENTERPRISE.md §14.8.6);
 	// the func it returns runs once the delete succeeded (the revoke
 	// notices to followers).
-	beforeDelete func(ctx context.Context, vaultID uuid.UUID) (after func())
+	beforeDelete func(ctx context.Context, vaultID uuid.UUID) (after func(deleted bool))
 
 	// Account feed (SetFeedDeps); all nil-safe.
 	heads   HeadReader
@@ -128,7 +128,7 @@ type ControlPlaneNotifier interface {
 func (s *Service) SetControlNotifier(n ControlPlaneNotifier) { s.controlNotify = n }
 
 // SetBeforeDelete wires the pre-delete hook; nil disables.
-func (s *Service) SetBeforeDelete(fn func(ctx context.Context, vaultID uuid.UUID) (after func())) {
+func (s *Service) SetBeforeDelete(fn func(ctx context.Context, vaultID uuid.UUID) (after func(deleted bool))) {
 	s.beforeDelete = fn
 }
 
@@ -367,16 +367,17 @@ func (s *Service) Delete(ctx context.Context, vaultID, actor uuid.UUID, ip, ua s
 	if err != nil {
 		return err
 	}
-	after := func() {}
+	after := func(bool) {}
 	if s.beforeDelete != nil {
 		if fn := s.beforeDelete(ctx, vaultID); fn != nil {
 			after = fn
 		}
 	}
 	if err := s.repo.Delete(ctx, vaultID); err != nil {
+		after(false)
 		return err
 	}
-	after()
+	after(true)
 	s.feedDeleted(vaultID)
 	_ = s.fs.RemoveVaultDir(v.Slug)
 	s.recordAudit(ctx, actor, v.ID, domain.ActionVaultDelete, ip, ua, map[string]any{

@@ -1,6 +1,7 @@
 package federation
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/subtle"
@@ -98,30 +99,47 @@ func (m *Manager) reconcileLoop(ctx context.Context, lister allLinkLister) {
 			return
 		case <-t.C:
 		}
+		sessions := m.links.all() // before the rows: each one's row was there already
 		rows, err := lister.ListAll(ctx)
 		if err != nil {
 			continue
 		}
-		for _, r := range rows {
-			if r.ResyncRequestedAt != nil {
-				prev, seen := seenResync[r.ID]
-				seenResync[r.ID] = *r.ResyncRequestedAt
-				if seen && r.ResyncRequestedAt.After(prev) && r.Role == "follower" && r.Status == "active" && r.PausedAt == nil {
-					m.StopLink(r.VaultID, r.PeerURL)
-					m.StartLink(ctx, r.VaultID, r.PeerURL)
-					continue
-				}
+		m.reconcile(ctx, rows, sessions, seenResync)
+	}
+}
+
+// reconcile is one round over every link row. sessions are the ones that were
+// open before the rows were read: any on a row that may not run, or that is
+// gone, closes.
+func (m *Manager) reconcile(ctx context.Context, rows []domain.Federation, sessions []*Session, seenResync map[uuid.UUID]time.Time) {
+	running := func(r domain.Federation) bool {
+		return r.Status == "active" && r.PausedAt == nil && (r.PromotedAt == nil || r.Role == "home")
+	}
+	live := map[uuid.UUID]bool{}
+	for _, r := range rows {
+		live[r.ID] = running(r)
+	}
+	for _, s := range sessions {
+		if s.fedID != uuid.Nil && !live[s.fedID] {
+			s.close()
+		}
+	}
+	for _, r := range rows {
+		if r.ResyncRequestedAt != nil {
+			prev, seen := seenResync[r.ID]
+			seenResync[r.ID] = *r.ResyncRequestedAt
+			if seen && r.ResyncRequestedAt.After(prev) && r.Role == "follower" && r.Status == "active" && r.PausedAt == nil {
+				m.StopLink(r.VaultID, r.PeerURL)
+				m.StartLink(ctx, r.VaultID, r.PeerURL)
+				continue
 			}
-			switch {
-			case r.Status != "active" || r.PausedAt != nil || r.PromotedAt != nil:
-				if r.Role == "follower" {
-					m.StopLink(r.VaultID, r.PeerURL)
-				} else if r.PausedAt != nil || r.Status != "active" {
-					m.links.ClosePeer(r.VaultID, r.PeerURL)
-				}
-			case r.Role == "follower":
-				m.StartLink(ctx, r.VaultID, r.PeerURL) // idempotent
-			}
+		}
+		switch {
+		case r.Role != "follower":
+		case running(r):
+			m.StartLink(ctx, r.VaultID, r.PeerURL) // idempotent
+		default:
+			m.StopLink(r.VaultID, r.PeerURL)
 		}
 	}
 }
@@ -193,27 +211,44 @@ func (m *Manager) runLoop(ctx context.Context, vaultID uuid.UUID, homeURL string
 	}
 }
 
-func (m *Manager) connectOnce(ctx context.Context, vaultID uuid.UUID, homeURL string) error {
-	// The link may have been revoked from our side while we slept.
+// errLinkChanged ends a session whose link was revoked, paused or changed
+// between its handshake and its first frame. A follower dials again and finds
+// out which.
+var errLinkChanged = errors.New("federation: the link changed while it opened")
+
+// admitTimeout bounds SessionOptions.Admit; no answer is a no.
+const admitTimeout = 10 * time.Second
+
+// sameLink: b is the row a session was opened on, and says the same.
+func sameLink(a, b *domain.Federation) bool {
+	return a.ID == b.ID && a.Mode == b.Mode && a.Files == b.Files && bytes.Equal(a.Publish, b.Publish)
+}
+
+// followerLink is the link to home that may run now, or errLinkInactive.
+func (m *Manager) followerLink(ctx context.Context, vaultID uuid.UUID, homeURL string) (*domain.Federation, error) {
 	rows, err := m.svc.federations.ListForVault(ctx, vaultID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var link *domain.Federation
 	for i := range rows {
 		r := &rows[i]
 		if r.Role == "follower" && r.PeerURL == homeURL && r.Status == "active" && r.PausedAt == nil && r.PromotedAt == nil {
-			link = r
-			break
+			if m.svc.TrustPaused(ctx, homeURL) {
+				// The org trust in home expired: the link pauses until
+				// renewed (§14.2); the reconcile loop restarts it.
+				return nil, fmt.Errorf("%w: trust expired", errLinkInactive)
+			}
+			return r, nil
 		}
 	}
-	if link == nil {
-		return errLinkInactive
-	}
-	if m.svc.TrustPaused(ctx, homeURL) {
-		// The org trust in home expired: the link pauses until renewed
-		// (§14.2); the reconcile loop restarts it.
-		return fmt.Errorf("%w: trust expired", errLinkInactive)
+	return nil, errLinkInactive
+}
+
+func (m *Manager) connectOnce(ctx context.Context, vaultID uuid.UUID, homeURL string) error {
+	// The link may have been revoked from our side while we slept.
+	link, err := m.followerLink(ctx, vaultID, homeURL)
+	if err != nil {
+		return err
 	}
 
 	ts := m.svc.now().Unix()
@@ -250,7 +285,13 @@ func (m *Manager) connectOnce(ctx context.Context, vaultID uuid.UUID, homeURL st
 	m.log.Info().Str("home", homeURL).Str("vault", vaultID.String()).Msg("federation: relay link up")
 	opts := SessionOptions{Mode: link.Mode, SendResume: mirror, ResumeFrom: link.HomeSeq,
 		// Attachments (§14.8): a publish mirror carries none (E10c).
-		FederationID: link.ID, FilesOff: !link.Files || len(link.Publish) > 0}
+		FederationID: link.ID, FilesOff: !link.Files || len(link.Publish) > 0,
+		Admit: func() bool {
+			ctx, cancel := context.WithTimeout(ctx, admitTimeout)
+			defer cancel()
+			now, err := m.followerLink(ctx, vaultID, homeURL)
+			return err == nil && sameLink(link, now)
+		}}
 	if link.LastIntegrityAt != nil {
 		opts.LastIntegrity = *link.LastIntegrityAt
 	}

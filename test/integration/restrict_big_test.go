@@ -133,6 +133,12 @@ func (b *bigBook) want(what string, wait time.Duration, s *server, got func(*ser
 	b.t.Logf("%s on %s: %s", what, s.name, time.Since(start).Round(100*time.Millisecond))
 }
 
+// opened is how many times the peers connected to home.
+func (b *bigBook) opened() int {
+	raw, _ := os.ReadFile(b.a.logPath)
+	return strings.Count(string(raw), "federation: follower connected")
+}
+
 // dropped counts the links the servers dropped over a full queue.
 func (b *bigBook) dropped() (n int) {
 	for _, s := range []*server{b.a, b.r, b.m} {
@@ -174,6 +180,7 @@ func TestBigBook_OldNotesAreGivenBack(t *testing.T) {
 	}
 	b.a.start(t)
 	b.restrict("RH")
+	opened := b.opened()
 	if old := os.Getenv("LUMI_IT_OLD_BINARY"); old != "" {
 		b.r.bin, b.m.bin = old, old
 	}
@@ -201,6 +208,9 @@ func TestBigBook_OldNotesAreGivenBack(t *testing.T) {
 	t.Logf("%d edits meanwhile", <-edits)
 	if d := b.dropped(); d != before {
 		t.Errorf("%d links dropped over a full queue", d-before)
+	}
+	if n := b.opened() - opened; n != len(peers) {
+		t.Errorf("%d openings for %d peers", n, len(peers))
 	}
 	for i := range 50 {
 		id := fmt.Sprintf("open-%d", i)
