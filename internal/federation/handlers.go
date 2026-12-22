@@ -365,6 +365,9 @@ func (h *Handlers) addFederatedMember(c *fiber.Ctx) error {
 	if req.RoleID == uuid.Nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "role_id_required"})
 	}
+	if err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, &req.RoleID); err != nil {
+		return mapErr(c, err)
+	}
 	if err := h.svc.AddFederatedMember(c.UserContext(), vid, req.MemberKey, req.RoleID, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
 		return mapErr(c, err)
 	}
@@ -384,6 +387,9 @@ func (h *Handlers) changeFederatedMember(c *fiber.Ctx) error {
 	if req.RoleID == uuid.Nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "role_id_required"})
 	}
+	if err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, &req.RoleID); err != nil {
+		return mapErr(c, err)
+	}
 	if err := h.svc.ChangeFederatedMemberRole(c.UserContext(), vid, req.MemberKey, req.RoleID, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
 		return mapErr(c, err)
 	}
@@ -399,6 +405,9 @@ func (h *Handlers) removeFederatedMember(c *fiber.Ctx) error {
 	var req federatedMemberReq
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
+	}
+	if err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, nil); err != nil {
+		return mapErr(c, err)
 	}
 	if err := h.svc.RemoveFederatedMember(c.UserContext(), vid, req.MemberKey, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
 		return mapErr(c, err)

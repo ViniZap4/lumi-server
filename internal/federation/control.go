@@ -407,6 +407,43 @@ func ValidateMemberKey(key string) error {
 	return nil
 }
 
+// mayGrantFederated is the no-escalation rule of local members
+// (capguard.AuthorizeGrant) for a member of a peer server: the actor's own
+// role covers the one handed out (role, nil for a removal) and the one the
+// member has now.
+func (s *Service) mayGrantFederated(ctx context.Context, r capguard.Resolver, vaultID, actor uuid.UUID, memberKey string, role *uuid.UUID) error {
+	if s.control == nil {
+		return errors.New("federation: control plane not wired")
+	}
+	v, err := s.vaults.GetByID(ctx, vaultID)
+	if err != nil {
+		return err
+	}
+	var roles []uuid.UUID
+	if role != nil {
+		roles = append(roles, *role)
+	}
+	now, err := s.control.FedMembers.ListForVault(ctx, vaultID)
+	if err != nil {
+		return err
+	}
+	for _, m := range now {
+		if m.MemberKey == strings.TrimSpace(memberKey) {
+			roles = append(roles, m.RoleID)
+		}
+	}
+	for _, id := range roles {
+		target, err := s.control.Roles.Get(ctx, vaultID, id)
+		if err != nil {
+			return fmt.Errorf("%w: role does not belong to vault", domain.ErrValidation)
+		}
+		if err := capguard.AuthorizeGrant(ctx, r, v, actor, target); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) AddFederatedMember(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID, actor uuid.UUID, ip, ua string) error {
 	if s.control == nil {
 		return errors.New("federation: control plane not wired")
