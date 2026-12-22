@@ -220,3 +220,39 @@ func TestRelayManager_SeversOnRevokedChallenge(t *testing.T) {
 		t.Fatal("runLoop kept retrying an inactive link")
 	}
 }
+
+// cancellingLinks ends the dial loop, as the manager does.
+type cancellingLinks struct {
+	recordingLinks
+	cancel context.CancelFunc
+}
+
+func (l *cancellingLinks) StopLink(vaultID uuid.UUID, peerURL string) {
+	l.recordingLinks.StopLink(vaultID, peerURL)
+	l.cancel()
+}
+
+type ctxRecorder struct{ errs []error }
+
+func (r *ctxRecorder) Record(ctx context.Context, _ domain.AuditEntry) error {
+	r.errs = append(r.errs, ctx.Err())
+	return nil
+}
+
+// The loop that learns of the revoke is stopped by it: the purge that follows
+// still runs, and not only at the next sweep.
+func TestRevokeNotice_PulledNoticeIsAppliedWhole(t *testing.T) {
+	p := newRevokePair(t)
+	n := p.revokeAtHome(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p.follower.svc.SetLinkController(&cancellingLinks{cancel: cancel})
+	rec := &ctxRecorder{}
+	p.follower.svc.audit = rec
+	if err := p.follower.svc.ApplyRevokeNotice(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() == nil || len(rec.errs) != 1 || rec.errs[0] != nil {
+		t.Fatalf("after the link stopped: %v, %v", ctx.Err(), rec.errs)
+	}
+}

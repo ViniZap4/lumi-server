@@ -199,6 +199,9 @@ func (s *Service) ApplyRevokeNotice(ctx context.Context, n RevokeNotice) error {
 	if err := s.federations.UpdateStatus(ctx, target.ID, "severed", s.now().UTC()); err != nil {
 		return err
 	}
+	// StopLink cancels the dial loop, whose context this is when the loop
+	// itself was told: what follows is not to stop with it.
+	ctx = context.WithoutCancel(ctx)
 	if s.relay != nil {
 		s.relay.StopLink(n.VaultID, homeURL)
 	}
