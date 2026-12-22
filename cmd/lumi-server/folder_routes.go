@@ -89,7 +89,12 @@ func wireFolders(svc *folders.Service, store *pg.FolderStore, accessResolver *ac
 	notesSvc.SetFolders(notes.FolderDeps{
 		Rules: svc.Rules,
 		View:  svc.View,
-		Move:  store.MoveFolder,
+		// The rules move with the notes: whoever is told of a moved note
+		// (peers, public mirrors, feeds) judges it by the new ones.
+		Move: func(ctx context.Context, vaultID, actor uuid.UUID, rules []folders.RuleMove, moves []folders.NoteMove, entry *domain.AuditEntry) (int64, error) {
+			defer svc.Changing(vaultID)()
+			return store.MoveFolder(ctx, vaultID, actor, rules, moves, entry)
+		},
 		CanSee: func(ctx context.Context, vaultID, userID uuid.UUID, path string) bool {
 			role, err := resolver.RoleForUser(ctx, vaultID, userID)
 			if err != nil {

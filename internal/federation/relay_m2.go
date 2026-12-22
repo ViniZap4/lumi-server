@@ -35,6 +35,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
 
@@ -60,8 +61,17 @@ func (s *Session) sendResumeChanges(seq int64) (bool, error) {
 	if s.deps.Changes == nil {
 		return false, nil
 	}
+	// A mirror may be past the change that restricted a note and hold it
+	// still; only a full list takes that back.
+	if rules, err := s.links.openingRules(s.vaultID); err != nil || len(rules) > 0 {
+		return false, err
+	}
 	after := seq
 	for {
+		rules, err := s.links.openingRules(s.vaultID)
+		if err != nil {
+			return false, err
+		}
 		ch, err := s.deps.Changes(s.ctx, s.vaultID, after, resumePage)
 		var rr *domain.ResyncRequiredError
 		if errors.As(err, &rr) || errors.Is(err, domain.ErrResyncRequired) {
@@ -79,7 +89,7 @@ func (s *Session) sendResumeChanges(seq int64) (bool, error) {
 				i++
 				m := NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
 				after = max(after, n.ChangeSeq)
-				if !s.carries(n.Path) {
+				if s.levelWith(rules, s.folderSnap().sent, s.currentCaps(), n.Path) < folders.Read {
 					// Restricted and out of the mirror's reach (§14.5):
 					// it may hold an older copy; never its metadata.
 					s.sendWait(EncodeNoteDelete(n.ID))
@@ -100,7 +110,7 @@ func (s *Session) sendResumeChanges(seq int64) (bool, error) {
 			after = max(after, d.Seq)
 		}
 		if !ch.More {
-			return true, nil
+			return true, s.rulesHeld(nil)
 		}
 	}
 }

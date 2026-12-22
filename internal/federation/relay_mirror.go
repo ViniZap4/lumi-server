@@ -244,21 +244,16 @@ func (s *Session) mirrorManifest(f Frame) error {
 	s.bf.resuming, s.bf.resumeIDs = false, nil
 	s.bf.mu.Unlock()
 	known := make(map[string]bool, len(f.Manifest))
-	ids := make([]string, 0, len(f.Manifest))
 	for _, m := range f.Manifest {
 		known[m.ID] = true
 		s.markHomeHeld(m.ID)
-		if err := s.mirrorEnsure(m); err != nil {
-			s.deps.Log.Warn().Err(err).Str("note", m.ID).Msg("federation: mirror manifest ensure")
-			continue
-		}
-		ids = append(ids, m.ID)
 	}
 	s.opened.Store(true)
 	s.flushHeld()
 	// Notes home no longer lists were deleted there (possibly while the
 	// link was down): delete them here too. This is how erasure reaches
-	// a mirror that was offline (§A8).
+	// a mirror that was offline (§A8). First: a re-keyed note comes back
+	// under its new id at the same path.
 	locals, err := s.listAllNotes()
 	if err != nil {
 		return err
@@ -277,6 +272,14 @@ func (s *Session) mirrorManifest(f Frame) error {
 	if removed > 0 {
 		s.deps.Log.Info().Str("vault", s.vaultID.String()).Int("deleted", removed).
 			Msg("federation: mirror removed notes home no longer has")
+	}
+	ids := make([]string, 0, len(f.Manifest))
+	for _, m := range f.Manifest {
+		if err := s.mirrorEnsure(m); err != nil {
+			s.deps.Log.Warn().Err(err).Str("note", m.ID).Msg("federation: mirror manifest ensure")
+			continue
+		}
+		ids = append(ids, m.ID)
 	}
 	s.startBackfill(ids)
 	return nil

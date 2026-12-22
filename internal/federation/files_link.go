@@ -433,25 +433,19 @@ func (l *Links) ensureRefs(ctx context.Context, vaultID uuid.UUID) error {
 	}
 	d := l.files()
 	var refs []NoteRef
-	const page = 500
-	for offset := 0; ; offset += page {
-		batch, err := l.deps.Notes.ListForVault(ctx, vaultID, page, offset)
+	notes, err := l.deps.Notes.ListForVault(ctx, vaultID, 0, 0) // whole: see listNotes
+	if err != nil {
+		return err
+	}
+	for _, n := range notes {
+		body, front, err := d.ReadNote(ctx, vaultID, n.ID)
 		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				continue // no file yet: no references
+			}
 			return err
 		}
-		for _, n := range batch {
-			body, front, err := d.ReadNote(ctx, vaultID, n.ID)
-			if err != nil {
-				if errors.Is(err, domain.ErrNotFound) {
-					continue // no file yet: no references
-				}
-				return err
-			}
-			refs = append(refs, noteRefs(n, body, front)...)
-		}
-		if len(batch) < page {
-			break
-		}
+		refs = append(refs, noteRefs(n, body, front)...)
 	}
 	if err := d.Store.ReplaceVaultRefs(ctx, vaultID, refs); err != nil {
 		return err

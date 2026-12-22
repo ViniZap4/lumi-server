@@ -112,18 +112,12 @@ func (fs *fileSession) computeE(ctx context.Context, carries func(string) bool) 
 		}
 		w.Files = append(w.Files, FileMeta{Path: in.Path, Hash: h, Size: uint64(in.Size)})
 	}
-	const page = 500
-	for offset := 0; ; offset += page {
-		batch, err := s.deps.Notes.ListForVault(ctx, s.vaultID, page, offset)
-		if err != nil {
-			return eligResult{}, err
-		}
-		for _, n := range batch {
-			w.Notes = append(w.Notes, eligNote{ID: n.ID, Path: n.Path})
-		}
-		if len(batch) < page {
-			break
-		}
+	notes, err := s.deps.Notes.ListForVault(ctx, s.vaultID, 0, 0) // whole: see listNotes
+	if err != nil {
+		return eligResult{}, err
+	}
+	for _, n := range notes {
+		w.Notes = append(w.Notes, eligNote{ID: n.ID, Path: n.Path})
 	}
 	refs, err := fs.d.Store.NoteRefs(ctx, s.vaultID)
 	if err != nil {

@@ -294,7 +294,7 @@ func (m *memNoteRepo) ListForVault(_ context.Context, vaultID uuid.UUID, limit, 
 		return nil, nil
 	}
 	end := offset + limit
-	if end > len(all) {
+	if limit <= 0 || end > len(all) {
 		end = len(all)
 	}
 	return all[offset:end], nil

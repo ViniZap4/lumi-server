@@ -169,6 +169,9 @@ type server struct {
 	admin   string // bootstrap admin username
 	pass    string
 	root    string // LUMI_ROOT
+	env     []string
+	exited  chan error
+	bin     string // another build to run; "" is this tree's
 }
 
 func startServer(t *testing.T, name, dbURL string, extraEnv ...string) *server {
@@ -176,16 +179,11 @@ func startServer(t *testing.T, name, dbURL string, extraEnv ...string) *server {
 	port := freePort(t)
 	root := t.TempDir()
 	logPath := filepath.Join(t.TempDir(), name+".log")
-	logFile, err := os.Create(logPath)
-	if err != nil {
-		t.Fatal(err)
-	}
 	s := &server{
 		name: name, base: fmt.Sprintf("http://127.0.0.1:%d", port), logPath: logPath, db: dbURL,
 		admin: name + "admin", pass: "integration-pass-" + name, root: root,
 	}
-	cmd := exec.Command(serverBinary(t))
-	cmd.Env = append(os.Environ(),
+	s.env = append(os.Environ(),
 		"LUMI_DATABASE_URL="+dbURL,
 		"LUMI_ROOT="+root,
 		fmt.Sprintf("LUMI_PORT=%d", port),
@@ -203,46 +201,77 @@ func startServer(t *testing.T, name, dbURL string, extraEnv ...string) *server {
 		"LUMI_FEDERATION_ALLOWED_CIDRS=127.0.0.0/8",
 		"LUMI_TOS_VERSION=", "LUMI_PRIVACY_VERSION=",
 	)
-	cmd.Env = append(cmd.Env, extraEnv...)
-	cmd.Stdout = logFile
-	cmd.Stderr = logFile
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	s.cmd = cmd
-	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait(); logFile.Close() }()
+	s.env = append(s.env, extraEnv...)
 	t.Cleanup(func() {
-		_ = cmd.Process.Signal(os.Interrupt)
-		select {
-		case <-exited:
-		case <-time.After(15 * time.Second):
-			_ = cmd.Process.Kill()
-			<-exited
-		}
+		s.stop()
 		if t.Failed() {
 			if b, err := os.ReadFile(logPath); err == nil {
 				t.Logf("---- %s log (tail) ----\n%s", name, tail(string(b), 6000))
 			}
 		}
 	})
+	s.bin = firstBinary
+	s.start(t)
+	return s
+}
+
+// firstBinary is what startServer runs, when set (an upgrade test).
+var firstBinary string
+
+// stop ends the process and waits for it; a stopped server may start again.
+func (s *server) stop() {
+	if s.cmd == nil {
+		return
+	}
+	_ = s.cmd.Process.Signal(os.Interrupt)
+	select {
+	case <-s.exited:
+	case <-time.After(15 * time.Second):
+		_ = s.cmd.Process.Kill()
+		<-s.exited
+	}
+	s.cmd = nil
+}
+
+// start runs the server on its port, root and database until it is ready.
+func (s *server) start(t *testing.T) {
+	t.Helper()
+	logFile, err := os.OpenFile(s.logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := s.bin
+	if bin == "" {
+		bin = serverBinary(t)
+	}
+	cmd := exec.Command(bin)
+	cmd.Env = s.env
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan error, 1)
+	s.cmd, s.exited = cmd, exited
+	go func() { exited <- cmd.Wait(); logFile.Close() }()
 	deadline := time.Now().Add(60 * time.Second)
 	for {
 		select {
 		case err := <-exited:
-			b, _ := os.ReadFile(logPath)
-			t.Fatalf("%s exited during startup: %v\n%s", name, err, b)
+			s.cmd = nil
+			b, _ := os.ReadFile(s.logPath)
+			t.Fatalf("%s exited during startup: %v\n%s", s.name, err, b)
 		default:
 		}
 		resp, err := http.Get(s.base + "/readyz")
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
-				return s
+				return
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("%s not ready", name)
+			t.Fatalf("%s not ready", s.name)
 		}
 		time.Sleep(200 * time.Millisecond)
 	}

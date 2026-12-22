@@ -18,10 +18,12 @@
 package federation
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -29,6 +31,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 	"github.com/ViniZap4/lumi-server/internal/wsync"
 )
 
@@ -139,34 +142,54 @@ func UnmarshalPublish(b []byte) *PublishPolicy {
 // noteInScope evaluates the policy against the note's current row and
 // frontmatter. Errors count as out of scope (fail closed).
 func (s *Session) noteInScope(noteID string) (NoteMeta, bool) {
+	m, in, err := s.inScope(s.links.rules(s.vaultID), noteID)
+	// The rules again, after the row: one may have moved with the note.
+	return m, in && err == nil && !s.links.restrictedPath(s.vaultID, m.Path)
+}
+
+// inScope is noteInScope under the given rules; err is a failed read of the
+// row, not a note that is gone.
+func (s *Session) inScope(rules []*folders.Rule, noteID string) (m NoteMeta, in bool, err error) {
 	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID)
-	if err != nil {
-		return NoteMeta{}, false
+	if errors.Is(err, domain.ErrNotFound) {
+		return NoteMeta{}, false, nil
 	}
-	m := NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
-	if s.links.restrictedPath(s.vaultID, n.Path) || !s.carries(n.Path) {
+	if err != nil {
+		return NoteMeta{}, false, err
+	}
+	m = NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
+	if folders.UnderAny(rules, n.Path) {
 		// Restricted folders are never published, whatever publish:
 		// true says (docs/SPEC-ENTERPRISE.md §8.5).
-		return m, false
+		return m, false, nil
 	}
 	var fm []byte
 	if s.publish.NeedsFrontmatter() {
 		if s.deps.Frontmatter == nil {
-			return m, false
+			return m, false, nil
 		}
-		if fm, err = s.deps.Frontmatter(s.ctx, s.vaultID, noteID); err != nil {
-			return m, false
+		fm, err = s.deps.Frontmatter(s.ctx, s.vaultID, noteID)
+		if errors.Is(err, domain.ErrValidation) || errors.Is(err, bufio.ErrTooLong) ||
+			errors.Is(err, domain.ErrPathEscape) || errors.Is(err, domain.ErrNotFound) {
+			return m, false, nil // what it says is no mark; it is not a failed read
+		}
+		if err != nil {
+			return m, false, err
 		}
 	}
-	return m, s.publish.Match(n.Path, fm)
+	return m, s.publish.Match(n.Path, fm), nil
 }
 
 // publishScope keeps the in-scope notes of a listing and records them as
 // the mirror's set.
-func (s *Session) publishScope(metas []NoteMeta) []NoteMeta {
+func (s *Session) publishScope(rules []*folders.Rule, metas []NoteMeta) ([]NoteMeta, error) {
 	out := metas[:0:0]
 	for _, m := range metas {
-		if _, ok := s.noteInScope(m.ID); ok {
+		_, in, err := s.inScope(rules, m.ID)
+		if err != nil {
+			return nil, err // left out, the mirror would take the page down
+		}
+		if in {
 			out = append(out, m)
 		}
 	}
@@ -176,7 +199,7 @@ func (s *Session) publishScope(metas []NoteMeta) []NoteMeta {
 		s.published[m.ID] = true
 	}
 	s.pubMu.Unlock()
-	return out
+	return out, nil
 }
 
 func (s *Session) isPublished(noteID string) bool {

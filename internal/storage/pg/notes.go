@@ -272,6 +272,17 @@ SELECT COALESCE(old_path, '') FROM note_tombstones
 	return path, true
 }
 
+// LastTombstoneRekeyed is the id a note went on under when its latest
+// tombstone is a re-key (docs/SPEC-ENTERPRISE.md §8.7).
+func (s *NoteStore) LastTombstoneRekeyed(ctx context.Context, vaultID uuid.UUID, id string) (string, bool) {
+	var newID string
+	err := s.pool.QueryRow(ctx, `
+SELECT COALESCE(new_id, '') FROM note_tombstones
+ WHERE vault_id = $1 AND note_id = $2
+ ORDER BY seq DESC LIMIT 1`, vaultID, id).Scan(&newID)
+	return newID, err == nil && newID != ""
+}
+
 // LastTombstone reports the most recent tombstone of a note id: the epoch
 // of the CRDT history it ended ("" for tombstones older than migration
 // 0010) and whether one exists at all (pruned ones are gone).

@@ -59,21 +59,15 @@ func (s *Service) hideSevered(ctx context.Context, vaultID uuid.UUID) (hidden, f
 		return 0, 0
 	}
 	var ids []string
-	const page = 500
-	for offset := 0; ; offset += page {
-		batch, err := deps.Notes.ListForVault(ctx, vaultID, page, offset)
-		if err != nil {
-			log.Error().Err(err).Str("vault", vaultID.String()).
-				Msg("federation: severed replica: cannot list notes; restricted notes NOT hidden yet, will retry")
-			return 0, 1
-		}
-		for _, n := range batch {
-			if folders.UnderAny(rules, n.Path) {
-				ids = append(ids, n.ID)
-			}
-		}
-		if len(batch) < page {
-			break
+	notes, err := deps.Notes.ListForVault(ctx, vaultID, 0, 0) // whole: see listNotes
+	if err != nil {
+		log.Error().Err(err).Str("vault", vaultID.String()).
+			Msg("federation: severed replica: cannot list notes; restricted notes NOT hidden yet, will retry")
+		return 0, 1
+	}
+	for _, n := range notes {
+		if folders.UnderAny(rules, n.Path) {
+			ids = append(ids, n.ID)
 		}
 	}
 	for _, id := range ids {

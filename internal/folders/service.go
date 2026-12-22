@@ -51,11 +51,14 @@ type Service struct {
 	mu    sync.RWMutex
 	gen   uint64
 	cache map[uuid.UUID]ruleEntry
+	// changing counts the writes of a book's rules under way: nothing read
+	// meanwhile is kept in the cache.
+	changing map[uuid.UUID]int
 }
 
 // NewService builds the filter.
 func NewService(store RuleSource, acc AccessSource) *Service {
-	return &Service{store: store, acc: acc, cache: map[uuid.UUID]ruleEntry{}}
+	return &Service{store: store, acc: acc, cache: map[uuid.UUID]ruleEntry{}, changing: map[uuid.UUID]int{}}
 }
 
 // SetFederated wires followed books' rules (E6). nil disables.
@@ -81,6 +84,23 @@ func (s *Service) Invalidate(vaultID *uuid.UUID) {
 	s.mu.Unlock()
 }
 
+// Changing wraps a write of a book's rules: call it before, and what it
+// returns after the commit and before anybody is told of the change. A reader
+// in between sees the database, and no reader after it the rules of before.
+func (s *Service) Changing(vaultID uuid.UUID) (done func()) {
+	mark := func(by int) {
+		s.mu.Lock()
+		s.gen++
+		if s.changing[vaultID] += by; s.changing[vaultID] == 0 {
+			delete(s.changing, vaultID)
+		}
+		delete(s.cache, vaultID)
+		s.mu.Unlock()
+	}
+	mark(1)
+	return func() { mark(-1) }
+}
+
 // Rules returns a book's rules (shared; callers must not mutate).
 func (s *Service) Rules(ctx context.Context, vaultID uuid.UUID) ([]*Rule, error) {
 	healthy := s.acc != nil && s.acc.Healthy()
@@ -104,7 +124,7 @@ func (s *Service) Rules(ctx context.Context, vaultID uuid.UUID) ([]*Rule, error)
 	}
 	if healthy {
 		s.mu.Lock()
-		if s.gen == gen {
+		if s.gen == gen && s.changing[vaultID] == 0 {
 			s.cache[vaultID] = ruleEntry{rules: rules, at: time.Now()}
 		}
 		s.mu.Unlock()

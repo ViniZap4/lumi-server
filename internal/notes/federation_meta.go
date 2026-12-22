@@ -77,8 +77,8 @@ func (s *Service) FrontmatterForFederation(ctx context.Context, vaultID uuid.UUI
 		return nil, err
 	}
 	b, err := json.Marshal(replicatedFront(front))
-	if err != nil {
-		return nil, err
+	if err != nil { // a value JSON has no form for, like .nan
+		return nil, fmt.Errorf("%w: frontmatter of %q: %v", domain.ErrValidation, noteID, err)
 	}
 	if len(b) > maxFederatedFrontmatter {
 		return nil, fmt.Errorf("%w: frontmatter of %q exceeds %d bytes", domain.ErrValidation, noteID, maxFederatedFrontmatter)

@@ -143,6 +143,9 @@ type RelayDeps struct {
 	// delete reaches only links that carried it (§8.6/§8.7: a restricted
 	// note's id never reaches a peer that never held it).
 	TombstonePath func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, bool)
+	// TombstoneRekeyed (home) reports the id a note went on under, when its
+	// latest tombstone is a re-key (§8.7).
+	TombstoneRekeyed func(ctx context.Context, vaultID uuid.UUID, noteID string) (newID string, ok bool)
 	// Frontmatter / ApplyFrontmatter replicate frontmatter (G1) over
 	// frameNoteMeta2 to v2 peers. nil disables (sending resp. applying).
 	Frontmatter      FrontmatterFunc
@@ -490,6 +493,7 @@ func (l *Links) PushControl(vaultID uuid.UUID, state, sig []byte) {
 				if st, sg, ok := s.controlFor(); ok {
 					s.send(EncodeControlState(st, sg))
 				}
+				s.unpublishRestricted()
 				continue
 			}
 			if l.deps.ControlLink == nil {
@@ -505,38 +509,78 @@ func (l *Links) PushControl(vaultID uuid.UUID, state, sig []byte) {
 	}
 }
 
+// fanDelete tells the links that a note is gone. With restricted folders,
+// only those that had it: a link is asked by what it was last told, not by
+// the rules of now, which may have come with the delete (a rule re-keys the
+// notes under it, §8.7).
 func (l *Links) fanDelete(vaultID uuid.UUID, noteID string, except *Session) {
-	frame := EncodeNoteDelete(noteID)
-	// With restricted folders the delete goes only to links that carried
-	// the note's path; when that path cannot be read no peer is told
-	// (a missed delete is reconciled on the next opening, G2; a leaked
-	// id is not recoverable).
-	var path string
-	restricted := false
-	if rules := l.rules(vaultID); len(rules) > 0 {
-		p, ok := "", false
+	sessions := l.contentSessionsFor(vaultID)
+	if len(sessions) == 0 {
+		return
+	}
+	live, liveErr := l.isLive(vaultID, noteID) // a new note took the id (takeback.go)
+	restricted, known, open := false, false, false
+	var path, newID string
+	if len(l.rules(vaultID)) > 0 {
+		restricted = true
 		if l.deps.TombstonePath != nil {
-			p, ok = l.deps.TombstonePath(l.rootCtx, vaultID, noteID)
-		}
-		if !ok {
-			path, restricted = "", true
-		} else if folders.UnderAny(rules, p) {
-			path, restricted = p, true
+			path, known = l.deps.TombstonePath(l.rootCtx, vaultID, noteID)
 		}
 	}
-	for _, s := range l.contentSessionsFor(vaultID) {
+	if l.deps.TombstoneRekeyed != nil {
+		newID, _ = l.deps.TombstoneRekeyed(l.rootCtx, vaultID, noteID)
+		open = newID != "" && !folders.IsOpaqueID(noteID)
+	}
+	for _, s := range sessions {
 		if s == except {
 			continue
 		}
-		if restricted && s.role == "home" && (path == "" || !s.carries(path)) {
+		if s.role == "home" && liveErr != nil {
+			s.closeUnread(noteID, liveErr)
 			continue
 		}
 		if s.publish != nil {
-			s.publishDelete(noteID)
+			s.publishDelete(noteID) // only what the mirror holds
+			s.restoreLive(noteID)
 			continue
 		}
-		s.send(frame)
+		if s.role != "home" {
+			s.send(EncodeNoteDelete(noteID))
+			continue
+		}
+		if restricted && !s.hadNote(path, known, open) {
+			continue
+		}
+		s.takeBack(noteID, live || newID != "")
+		if newID != "" {
+			// The push may have come before this delete, when the peer had
+			// no room yet for the note at the same path.
+			s.sendWhole(newID)
+		}
 	}
+}
+
+// wasOpen reports a note that was re-keyed away from a title-derived id:
+// such an id only ever named a note outside every restricted folder, so each
+// reader of the book had it and may be told of its end (§8.7).
+func (l *Links) wasOpen(ctx context.Context, vaultID uuid.UUID, noteID string) bool {
+	if folders.IsOpaqueID(noteID) || l.deps.TombstoneRekeyed == nil {
+		return false
+	}
+	_, ok := l.deps.TombstoneRekeyed(ctx, vaultID, noteID)
+	return ok
+}
+
+// hadNote reports whether the peer may have held a note that is gone. known
+// is false when its last path could not be read: only an id that was open
+// is told then (a missed delete is made good when the link reopens; a
+// leaked id is not recoverable).
+func (s *Session) hadNote(path string, known, open bool) bool {
+	told := s.folderSnap()
+	if !told.set {
+		return false // nothing told on this link yet; the opening will
+	}
+	return open || known && s.levelWith(told.local, told.sent, told.caps, path) >= folders.Read
 }
 
 // RefreshCaps re-reads the ceiling of every home-side session to peerURL
@@ -645,6 +689,8 @@ type Session struct {
 	// bulkCh is the low-priority lane of blobChunk frames: the writer
 	// drains sendCh first (§14.8.2).
 	bulkCh chan []byte
+	// room wakes an opening that waits for space in sendCh.
+	room chan struct{}
 }
 
 // sendsContent reports whether this side may send content frames on the
@@ -713,6 +759,7 @@ func (l *Links) NewSessionWith(ctx context.Context, conn wsConn, vaultID uuid.UU
 		deps:        l.deps,
 		ctx:         ctx,
 		sendCh:      make(chan []byte, sendBuffer),
+		room:        make(chan struct{}, 1),
 		done:        make(chan struct{}),
 		step1Sent:   map[string]bool{},
 		denied:      map[string]bool{},
@@ -834,6 +881,10 @@ func (s *Session) writePump() {
 				return
 			}
 		}
+		select {
+		case s.room <- struct{}{}:
+		default:
+		}
 		if err := s.conn.WriteMessage(binaryMessage, frame); err != nil {
 			s.close()
 			return
@@ -853,7 +904,11 @@ func (s *Session) sendOpening() error { return s.sendOpeningFrom(0) }
 // Opening frames are queued blocking (the writer drains them), so a large
 // vault cannot overflow the send buffer before the link even starts.
 func (s *Session) sendOpeningFrom(resumeFrom int64) error {
-	controlSent := s.primeFolders()
+	rules, err := s.links.openingRules(s.vaultID)
+	if err != nil {
+		return err
+	}
+	controlSent := s.primeFoldersWith(rules)
 	sendControl := func() {
 		if !controlSent {
 			s.sendControl()
@@ -875,14 +930,24 @@ func (s *Session) sendOpeningFrom(resumeFrom int64) error {
 			return nil
 		}
 	}
-	metas, err := s.listAllNotes()
+	metas, err := s.listNotes(rules)
 	if err != nil {
 		return err
 	}
 	if s.publish != nil {
-		metas = s.publishScope(metas)
+		if metas, err = s.publishScope(rules, metas); err != nil {
+			return err
+		}
+	}
+	// Before: the list names nothing a new rule closed. After: what the rule
+	// took back meanwhile may have been queued before the list.
+	if err := s.rulesHeld(rules); err != nil {
+		return err
 	}
 	s.sendWait(EncodeManifest(metas))
+	if err := s.rulesHeld(rules); err != nil {
+		return err // the next opening lists by the new ones
+	}
 	if s.speaksV2() {
 		for _, m := range metas {
 			if frame := s.links.meta2Frame(s.vaultID, m); frame != nil {
@@ -893,6 +958,7 @@ func (s *Session) sendOpeningFrom(resumeFrom int64) error {
 	// A mirror never authors content: nothing to ask it for (§A4.3).
 	if s.mode != ModeMirror {
 		for _, m := range metas {
+			s.waitRoom()
 			s.sendStep1(m.ID)
 		}
 	}
@@ -915,8 +981,10 @@ func (s *Session) sendControl() {
 }
 
 // sendWait queues a frame, waiting for room in the send buffer (opening
-// only: live fan-out uses send, which never blocks).
+// only: live fan-out uses send, which never blocks, and has half of the queue
+// for itself).
 func (s *Session) sendWait(frame []byte) {
+	s.waitRoom()
 	select {
 	case s.sendCh <- frame:
 	case <-s.done:
@@ -924,24 +992,26 @@ func (s *Session) sendWait(frame []byte) {
 }
 
 func (s *Session) listAllNotes() ([]NoteMeta, error) {
-	const page = 500
-	var out []NoteMeta
-	for offset := 0; ; offset += page {
-		batch, err := s.deps.Notes.ListForVault(s.ctx, s.vaultID, page, offset)
-		if err != nil {
-			return nil, err
-		}
-		rules := s.links.rules(s.vaultID)
-		for _, n := range batch {
-			if folders.UnderAny(rules, n.Path) && !s.carries(n.Path) {
-				continue // restricted: only to a peer that may read it (§14.5)
-			}
-			out = append(out, NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch})
-		}
-		if len(batch) < page {
-			return out, nil
-		}
+	return s.listNotes(s.links.rules(s.vaultID))
+}
+
+// listNotes lists what the peer may have under the given rules, in one
+// statement: pages of a list ordered by the last edit skip a note that is
+// edited in between, and a mirror deletes what is not listed.
+func (s *Session) listNotes(rules []*folders.Rule) ([]NoteMeta, error) {
+	notes, err := s.deps.Notes.ListForVault(s.ctx, s.vaultID, 0, 0)
+	if err != nil {
+		return nil, err
 	}
+	told, caps := s.folderSnap(), s.currentCaps()
+	out := make([]NoteMeta, 0, len(notes))
+	for _, n := range notes {
+		if s.levelWith(rules, told.sent, caps, n.Path) < folders.Read {
+			continue // restricted: only to a peer that may read it (§14.5)
+		}
+		out = append(out, NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch})
+	}
+	return out, nil
 }
 
 func (s *Session) readLoop() error {
@@ -954,6 +1024,11 @@ func (s *Session) readLoop() error {
 			default:
 				return err
 			}
+		}
+		select {
+		case <-s.done:
+			return nil // a frame of before a revoke or a pause is not applied after it
+		default:
 		}
 		countFrame("in", data)
 		s.health.frame("in")
@@ -1065,7 +1140,7 @@ func (s *Session) handleFrame(f Frame) error {
 				if s.deletedHere(f.Note) {
 					s.deps.Log.Info().Str("peer", s.peerURL).Str("note", f.Note.ID).
 						Msg("federation: refused to resurrect a deleted note")
-					s.send(EncodeNoteDelete(f.Note.ID))
+					s.sendGone(f.Note.ID)
 					return nil
 				}
 				if !s.authorize(domain.CapNoteCreate, f, f.Note.ID) {
@@ -1640,7 +1715,8 @@ func (l *Links) restrictedNote(vaultID uuid.UUID, noteID string) (string, bool) 
 	if err != nil {
 		return "", false
 	}
-	return n.Path, folders.UnderAny(rs, n.Path)
+	// Read again: a rule may have moved with the note since.
+	return n.Path, folders.UnderAny(l.rules(vaultID), n.Path)
 }
 
 // folderState is what a home-side session last told its peer about
@@ -1648,6 +1724,7 @@ func (l *Links) restrictedNote(vaultID uuid.UUID, noteID string) (string, bool) 
 // the rows naming its peer), the local rules and the ceiling they were
 // evaluated with. Reach changes are diffed against it.
 type folderState struct {
+	set   bool // something was told on this link
 	sent  []*folders.Rule
 	local []*folders.Rule
 	caps  domain.CapabilitySet
@@ -1661,6 +1738,7 @@ func (s *Session) folderSnap() folderState {
 }
 
 func (s *Session) setFolderSnap(f folderState) {
+	f.set = true
 	s.folderMu.Lock()
 	s.folders = f
 	s.folderMu.Unlock()
@@ -1786,9 +1864,13 @@ func (s *Session) handleHide(f Frame) error {
 	if hide == nil {
 		return nil
 	}
-	if err := s.hideKeeping(hide, f.NoteID, false); err != nil && !errors.Is(err, domain.ErrNotFound) {
+	if err := s.hideKeeping(hide, f.NoteID, false); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil
+		}
 		return err
 	}
+	s.links.fanHide(s.vaultID, f.NoteID, s)
 	return nil
 }
 
@@ -1808,10 +1890,17 @@ func compileSent(vaultID uuid.UUID, state []byte) []*folders.Rule {
 // be sent. When there are any, the control document goes out first so
 // the follower enforces them before it learns a single restricted note.
 func (s *Session) primeFolders() (controlSent bool) {
-	if s.role != "home" || s.deps.ControlCurrent == nil {
+	return s.primeFoldersWith(s.links.rules(s.vaultID))
+}
+
+func (s *Session) primeFoldersWith(local []*folders.Rule) (controlSent bool) {
+	if s.role != "home" {
 		return false
 	}
-	local := s.links.rules(s.vaultID)
+	if s.deps.ControlCurrent == nil {
+		s.setFolderSnap(folderState{local: local, caps: s.currentCaps()})
+		return false
+	}
 	if len(local) == 0 {
 		s.setFolderSnap(folderState{caps: s.currentCaps()})
 		return false
@@ -1876,6 +1965,10 @@ func (s *Session) pushControl() {
 					s.sendHide(n.ID)
 				case !before && after:
 					gained = append(gained, n.ID)
+				case before && after && folders.UnderAny(local, n.Path) && !folders.UnderAny(old.local, n.Path):
+					// New to a rule the peer may read: the note may have
+					// its new id since, and the old one was taken back.
+					gained = append(gained, n.ID)
 				case before && after && folders.UnderAny(vanished, n.Path):
 					// The peer stops enforcing this folder and drops what
 					// it holds under it unless home names it: name the
@@ -1919,22 +2012,17 @@ func (s *Session) pushControl() {
 
 // notesUnder lists the book's notes under any of rules.
 func (s *Session) notesUnder(rules []*folders.Rule) ([]domain.Note, error) {
-	const page = 500
+	notes, err := s.deps.Notes.ListForVault(s.ctx, s.vaultID, 0, 0)
+	if err != nil {
+		return nil, err
+	}
 	var out []domain.Note
-	for offset := 0; ; offset += page {
-		batch, err := s.deps.Notes.ListForVault(s.ctx, s.vaultID, page, offset)
-		if err != nil {
-			return nil, err
-		}
-		for _, n := range batch {
-			if folders.UnderAny(rules, n.Path) {
-				out = append(out, n)
-			}
-		}
-		if len(batch) < page {
-			return out, nil
+	for _, n := range notes {
+		if folders.UnderAny(rules, n.Path) {
+			out = append(out, n)
 		}
 	}
+	return out, nil
 }
 
 // touchesRestricted reports a follower frame home must drop (§14.5): one
@@ -1955,7 +2043,7 @@ func (s *Session) touchesRestricted(f Frame) bool {
 		return false
 	}
 	if target != "" && !s.peerWrites(target) {
-		s.hideStale(id)
+		s.hideStale(f.Note)
 		return true
 	}
 	if id == "" {
@@ -2017,7 +2105,7 @@ func (s *Session) dropRestrictedManifest(f Frame) []NoteMeta {
 		}
 		if hidden {
 			s.deny(f, m.ID, "folder")
-			s.hideStale(m.ID)
+			s.hideStale(m)
 			continue
 		}
 		out = append(out, m)
@@ -2025,19 +2113,50 @@ func (s *Session) dropRestrictedManifest(f Frame) []NoteMeta {
 	return out
 }
 
-// hideStale (home) tells the peer to drop its copy of a note home holds
-// under a folder the link no longer carries (§14.5): a follower that was
-// away while it lost access names it on reconnect (manifest, announce).
-func (s *Session) hideStale(id string) {
-	if id == "" || validateNoteID(id) != nil {
+// hideStale (home) tells the peer to drop its copy of a note under a folder
+// the link no longer carries (§14.5): a follower that was away while it lost
+// access names it on reconnect (manifest, announce).
+func (s *Session) hideStale(m NoteMeta) {
+	if m.ID == "" || validateNoteID(m.ID) != nil {
 		return
 	}
-	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, id)
+	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, m.ID)
+	if errors.Is(err, domain.ErrNotFound) {
+		// Gone here: re-keyed by the rule, or deleted since. The peer is
+		// told only what it shows it had, the same history, or an id
+		// every reader of the book had; any other name gets no answer.
+		epoch, found := s.lastTombstone(m.ID)
+		if found && (epoch != "" && epoch == m.Epoch || s.deletedHere(m) && s.links.wasOpen(s.ctx, s.vaultID, m.ID)) {
+			s.sendGone(m.ID)
+		}
+		return
+	}
 	if err != nil {
 		return
 	}
 	if folders.UnderAny(s.links.rules(s.vaultID), n.Path) && !s.carries(n.Path) {
-		s.sendHide(id)
+		s.sendHide(m.ID)
+	}
+}
+
+// sendGone answers a peer that still names a note home ended with the
+// delete, and with the note under its new id when it was re-keyed and the
+// peer may read it: the peer had no room for it at the same path before.
+func (s *Session) sendGone(id string) {
+	if s.publish != nil {
+		// What a public mirror may have is decided by its scope, and the new
+		// id is told by publishSync alone.
+		s.send(EncodeNoteDelete(id))
+		s.restoreLive(id)
+		return
+	}
+	var newID string
+	if s.deps.TombstoneRekeyed != nil {
+		newID, _ = s.deps.TombstoneRekeyed(s.ctx, s.vaultID, id)
+	}
+	s.takeBack(id, newID != "")
+	if newID != "" {
+		s.sendWhole(newID)
 	}
 }
 

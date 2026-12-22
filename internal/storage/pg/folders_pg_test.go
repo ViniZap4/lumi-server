@@ -93,6 +93,13 @@ func TestFolderStore_RuleAndRekeyAtomic(t *testing.T) {
 		}
 	}
 	rows.Close()
+	// The relay asks one at a time, where a re-keyed note went.
+	notes := NewNoteStore(pool)
+	for id, want := range map[string]bool{"a": true, "pub": false, "zz": false} {
+		if newID, ok := notes.LastTombstoneRekeyed(ctx, v.ID, id); ok != want || ok != folders.IsOpaqueID(newID) {
+			t.Fatalf("re-key of %s: %q %v", id, newID, ok)
+		}
+	}
 	// Batched resolution: live ids, re-keyed ids (one hop), unknown ids.
 	paths, err := store.NotePaths(ctx, v.ID, []string{"a", "b", "pub", "zz"})
 	if err != nil {
