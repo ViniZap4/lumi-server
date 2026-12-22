@@ -121,15 +121,42 @@ func (b *bigBook) synced(s *server, like string) (n int) {
 	return n
 }
 
-func (b *bigBook) want(what string, wait time.Duration, s *server, got func(*server, string) int, like string, n int) {
+// stalled is how long a count may go without getting closer before it counts
+// as stuck. How long the whole takes depends on the machine.
+const stalled = 40 * time.Second
+
+// joined waits for a peer's whole copy. It writes every row first, then every
+// header, then the content: the book's head moves with each of them.
+func (b *bigBook) joined(s *server, n int) {
+	b.t.Helper()
+	b.wait("joined", s, b.synced, "%", n, func() (head int) {
+		if err := s.scan(&head, `SELECT COALESCE(max(seq), 0) FROM vault_heads WHERE vault_id = $1`, b.vault); err != nil {
+			b.t.Fatal(err)
+		}
+		return head
+	})
+}
+
+// want waits while the count gets closer to n, and fails when it stops.
+func (b *bigBook) want(what string, s *server, got func(*server, string) int, like string, n int) {
+	b.t.Helper()
+	b.wait(what, s, got, like, n, func() int { return 0 })
+}
+
+// wait is want where a head that moves counts too.
+func (b *bigBook) wait(what string, s *server, got func(*server, string) int, like string, n int, head func() int) {
 	b.t.Helper()
 	start := time.Now()
-	eventually(b.t, wait, what+" on "+s.name, func() string {
-		if g := got(s, like); g != n {
-			return fmt.Sprintf("%d, want %d", g, n)
+	left := func() int { d := got(s, like) - n; return max(d, -d) }
+	best, at, moved := left(), head(), start
+	for now := best; now != 0; now = left() {
+		if h := head(); now < best || h > at {
+			best, at, moved = min(best, now), h, time.Now()
+		} else if time.Since(moved) > stalled {
+			b.t.Fatalf("%s on %s: stuck %d short of %d after %s", what, s.name, now, n, time.Since(start).Round(time.Second))
 		}
-		return ""
-	})
+		time.Sleep(250 * time.Millisecond)
+	}
 	b.t.Logf("%s on %s: %s", what, s.name, time.Since(start).Round(100*time.Millisecond))
 }
 
@@ -170,7 +197,7 @@ func TestBigBook_OldNotesAreGivenBack(t *testing.T) {
 	peers := []*server{b.r, b.m}
 	b.join()
 	for _, s := range peers {
-		b.want("joined", 5*time.Minute, s, b.synced, "%", n+50)
+		b.joined(s, n+50)
 	}
 	before := b.dropped()
 	b.a.stop()
@@ -202,7 +229,7 @@ func TestBigBook_OldNotesAreGivenBack(t *testing.T) {
 		}
 	}()
 	for _, s := range peers {
-		b.want("old notes gone", 5*time.Minute, s, b.count, "RH/%", 0)
+		b.want("old notes gone", s, b.count, "RH/%", 0)
 	}
 	close(stop)
 	t.Logf("%d edits meanwhile", <-edits)
@@ -261,7 +288,7 @@ func TestReusedIDDuringARekey(t *testing.T) {
 	}
 	b.join()
 	for _, s := range []*server{b.r, b.m} {
-		b.want("joined", 2*time.Minute, s, b.synced, "%", n)
+		b.joined(s, n)
 	}
 	done := make(chan struct{})
 	go func() { defer close(done); b.restrict("RH") }()
@@ -316,6 +343,11 @@ func TestReusedIDDuringARekey(t *testing.T) {
 				})
 			}
 		}
+	}
+	// Until the old note of an id is taken back at a peer, the new one is
+	// added to it there: a state on the way, and a fault once all are gone.
+	for _, s := range []*server{b.r, b.m} {
+		b.want("old notes gone", s, b.count, "RH/%", 0)
 	}
 	check("made")
 	for range 2 {

@@ -84,29 +84,24 @@ func (s *Session) sendResumeChanges(seq int64) (bool, error) {
 		// must reach the mirror in that order.
 		i, j := 0, 0
 		for i < len(ch.Notes) || j < len(ch.Deleted) {
+			if s.ended() {
+				return true, nil
+			}
 			if j >= len(ch.Deleted) || (i < len(ch.Notes) && ch.Notes[i].ChangeSeq < ch.Deleted[j].Seq) {
 				n := ch.Notes[i]
 				i++
-				m := NoteMeta{ID: n.ID, Path: n.Path, Title: n.Title, Epoch: n.CRDTEpoch}
 				after = max(after, n.ChangeSeq)
-				if s.levelWith(rules, s.folderSnap().sent, s.currentCaps(), n.Path) < folders.Read {
+				if s.levelWith(rules, s.folderSnap().sent, s.currentCaps(), n.Path) < folders.Read && !s.loseWait(n.ID) {
 					// Restricted and out of the mirror's reach (§14.5):
 					// it may hold an older copy; never its metadata.
-					s.sendWait(EncodeNoteDelete(n.ID))
 					continue
 				}
-				s.sendWait(EncodeNoteAnnounce(m))
-				if s.speaksV2() {
-					if frame := s.links.meta2Frame(s.vaultID, m); frame != nil {
-						s.sendWait(frame)
-					}
-				}
-				after = max(after, n.ChangeSeq)
+				s.offerWait(n.ID, func() ([][]byte, error) { return s.listed(n.ID) })
 				continue
 			}
 			d := ch.Deleted[j]
 			j++
-			s.sendWait(EncodeNoteDelete(d.ID))
+			s.loseWait(d.ID) // carried: made again since, its own row follows
 			after = max(after, d.Seq)
 		}
 		if !ch.More {
@@ -125,14 +120,27 @@ func (s *Session) answerMirrorStep1(noteID string, sv []byte) error {
 		return nil
 	}
 	var homeSV []byte
-	diff, err := s.withDoc(noteID, func(doc *crdt.Doc) ([]byte, error) {
-		var err error
-		if homeSV, err = doc.StateVectorV1(); err != nil {
+	var err error
+	s.offer(noteID, func() ([][]byte, error) {
+		var diff []byte
+		diff, err = s.withDoc(noteID, func(doc *crdt.Doc) ([]byte, error) {
+			var err error
+			if homeSV, err = doc.StateVectorV1(); err != nil {
+				return nil, err
+			}
+			return doc.EncodeDiffSince(sv)
+		})
+		if err != nil {
+			homeSV = nil
+			return nil, nil // returned below
+		}
+		if ok, err := s.mayHave(noteID); err != nil || !ok {
+			homeSV = nil
 			return nil, err
 		}
-		return doc.EncodeDiffSince(sv)
+		return [][]byte{EncodeNoteSyncSV(noteID, wsync.EncodeSyncStep2(diff), homeSV)}, nil
 	})
-	if err != nil {
+	if err != nil || homeSV == nil {
 		return err
 	}
 	if peer, err := crdt.DecodeStateVector(sv); err == nil {
@@ -140,7 +148,6 @@ func (s *Session) answerMirrorStep1(noteID string, sv []byte) error {
 			s.reportDivergent(noteID, "home")
 		}
 	}
-	s.send(EncodeNoteSyncSV(noteID, wsync.EncodeSyncStep2(diff), homeSV))
 	return nil
 }
 

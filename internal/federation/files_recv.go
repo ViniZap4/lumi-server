@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -82,6 +83,7 @@ type receiver struct {
 	loaded   bool
 	rows     map[string]*FileLink // in rows of the link
 	pages    map[string]FileMeta  // manifest pages so far
+	paging   bool                 // a page came, and not the last one
 	listed   map[string]FileMeta  // the last complete manifest
 	settled  bool                 // a complete manifest arrived on this session
 	queue    []FileMeta
@@ -193,6 +195,13 @@ func (fs *fileSession) rxFrame(f *FileFrame) error {
 	case frameFileManifest:
 		return fs.rxManifest(f)
 	case frameFileAnnounce:
+		r.mu.Lock()
+		if r.paging {
+			// Between two pages of the manifest, which then names it, also
+			// when it was removed and is back.
+			r.pages[f.Path] = FileMeta{Path: f.Path, Hash: f.Hash, Size: f.Size}
+		}
+		r.mu.Unlock()
 		if fs.rxActive() {
 			fs.offer(FileMeta{Path: f.Path, Hash: f.Hash, Size: f.Size}, false)
 		}
@@ -228,13 +237,14 @@ func (fs *fileSession) rxManifest(f *FileFrame) error {
 		fs.s.close()
 		return errors.New("federation: file manifest over 200 000 entries")
 	}
+	r.paging = f.More
 	if f.More {
 		r.mu.Unlock()
 		return nil
 	}
 	listed := r.pages
 	r.pages = map[string]FileMeta{}
-	r.listed = listed
+	r.listed = maps.Clone(listed) // removals change it
 	var gone []string
 	for p := range r.rows {
 		if _, ok := listed[p]; !ok {
@@ -1078,6 +1088,9 @@ func (fs *fileSession) rxRemoveLocal(p string) (Hash, error) {
 	if r.queued[p] {
 		r.dropQueued(p)
 	}
+	// Listed on a page before this: home names it no more.
+	delete(r.pages, p)
+	delete(r.listed, p)
 	r.mu.Unlock()
 	var h Hash
 	if t != nil {

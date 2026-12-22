@@ -39,8 +39,8 @@ type fileSession struct {
 	wants int
 	// lastProbeAudit (home): unannounced-want audits, one per minute.
 	lastProbeAudit time.Time
-	// opened (home): the file opening went out; started: it was asked
-	// for (after the note opening).
+	// opened (home): the link's set is computed, its manifest queued or on
+	// its way; started: it was asked for (after the note opening).
 	opened  bool
 	started bool
 	// erasing (home): the book is being deleted (eraseAll). Nothing is
@@ -179,11 +179,169 @@ func (fs *fileSession) markRemoving(p string, at time.Time) {
 }
 
 // homeOpening sends fileManifest pages (E(L) at the opening), then a
-// fileRemove for every out row the manifest no longer names.
+// fileRemove for every out row the manifest no longer names. It waits for a
+// slow peer without calcMu: a push that takes something back waits for that.
 func (fs *fileSession) homeOpening() {
 	if !fs.homeFilesActive() {
 		return
 	}
+	erase, metas, removes, ok := fs.openingSet()
+	if !ok {
+		return
+	}
+	remove := func(p string, reason uint64) []byte {
+		return mustFileFrame(FileFrame{Type: frameFileRemove, Path: p, Reason: reason})
+	}
+	for _, p := range erase {
+		if !fs.queueOpening(func() []byte { return remove(p, removeDeleted) }) {
+			return
+		}
+	}
+	if !fs.queueFileManifest(metas) {
+		return
+	}
+	for _, r := range removes {
+		if !fs.queueOpening(func() []byte {
+			if _, again := fs.announced[r.path]; again {
+				return nil // given to the peer meanwhile
+			}
+			return remove(r.path, r.reason)
+		}) {
+			return
+		}
+	}
+}
+
+// queueFileManifest queues the pages of the manifest. Each page says what the
+// peer may have when it is queued: what it lost since the set was computed is
+// left out, and what it gained is added at the end, since the peer deletes
+// what the manifest does not name. The pages already queued are put right
+// after the last one.
+func (fs *fileSession) queueFileManifest(metas []FileMeta) bool {
+	listed := make(map[string]Hash, len(metas))
+	for next, corrections := 0, 0; ; {
+		var page, more []FileMeta
+		at := next
+		if !fs.queueOpening(func() []byte {
+			page, more, at = nil, nil, next
+			for ; at < len(metas) && len(page) < fileMaxManifestPage; at++ {
+				if a, ok := fs.announced[metas[at].Path]; ok {
+					page = append(page, a.meta)
+				}
+			}
+			if at == len(metas) && corrections < fileMaxCorrections {
+				in := make(map[string]bool, len(page))
+				for _, m := range page {
+					in[m.Path] = true
+				}
+				for p, a := range fs.announced {
+					if h, ok := listed[p]; !in[p] && (!ok || h != a.meta.Hash) {
+						more = append(more, a.meta)
+					}
+				}
+			}
+			return mustFileFrame(FileFrame{Type: frameFileManifest, Entries: page, More: at < len(metas) || len(more) > 0})
+		}) {
+			return false
+		}
+		for _, m := range page {
+			listed[m.Path] = m.Hash
+		}
+		if next = at; next < len(metas) {
+			continue
+		}
+		if len(more) == 0 {
+			return fs.settleManifest(listed, corrections == fileMaxCorrections)
+		}
+		metas = append(metas, more...)
+		corrections++
+	}
+}
+
+// fileMaxCorrections bounds the pages added for a book that keeps changing;
+// what comes later is announced after the manifest.
+const fileMaxCorrections = 4
+
+// settleManifest follows the last page: a file listed on an earlier one and
+// lost since was removed at the peer before the manifest was whole, which
+// names it again. With late, what the manifest does not have is announced.
+func (fs *fileSession) settleManifest(listed map[string]Hash, late bool) bool {
+	var lost, gained []string
+	fs.mu.Lock()
+	for p := range listed {
+		if _, ok := fs.announced[p]; !ok {
+			lost = append(lost, p)
+		}
+	}
+	if late {
+		for p, a := range fs.announced {
+			if h, ok := listed[p]; !ok || h != a.meta.Hash {
+				gained = append(gained, p)
+			}
+		}
+	}
+	fs.mu.Unlock()
+	for _, p := range lost {
+		if !fs.queueOpening(func() []byte {
+			if _, again := fs.announced[p]; again {
+				return nil
+			}
+			return mustFileFrame(FileFrame{Type: frameFileRemove, Path: p, Reason: removeHidden})
+		}) {
+			return false
+		}
+	}
+	for _, p := range gained {
+		if !fs.queueOpening(func() []byte {
+			a, ok := fs.announced[p]
+			if !ok {
+				return nil
+			}
+			return mustFileFrame(FileFrame{Type: frameFileAnnounce, Path: p, Hash: a.meta.Hash, Size: a.meta.Size})
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+type fileRemoval struct {
+	path   string
+	reason uint64
+}
+
+// queueOpening queues the frame build returns, waiting for room without any
+// lock. build runs under calcMu and mu, again when the queue filled up
+// meanwhile; nil means there is nothing to queue. False when the link ended
+// or the book is being erased.
+func (fs *fileSession) queueOpening(build func() []byte) bool {
+	s := fs.s
+	try := func() (sent, ok bool) {
+		fs.calcMu.Lock()
+		defer fs.calcMu.Unlock()
+		fs.mu.Lock()
+		defer fs.mu.Unlock()
+		if fs.erasing {
+			return false, false
+		}
+		if len(s.sendCh) >= cap(s.sendCh)/2 {
+			return false, true
+		}
+		b := build()
+		return b == nil || s.tryQueue(b), true
+	}
+	for s.waitRoom() {
+		if sent, ok := try(); sent || !ok {
+			return ok
+		}
+	}
+	return false
+}
+
+// openingSet computes E(L) for the opening and records it as what the link
+// holds: from here on a recompute or a push sends the difference to it. erase
+// goes before the manifest, removes after it.
+func (fs *fileSession) openingSet() (erase []string, metas []FileMeta, removes []fileRemoval, ok bool) {
 	s := fs.s
 	fs.calcMu.Lock()
 	defer fs.calcMu.Unlock()
@@ -222,10 +380,9 @@ func (fs *fileSession) homeOpening() {
 	if !s.filesOn.Load() {
 		fs.clampOff(&res)
 	}
-	metas := sortedMetas(res.Eligible)
+	metas = sortedMetas(res.Eligible)
 	var upserts []FileLink
 	now := fs.d.now().UTC()
-	var erase []string
 	for _, m := range metas {
 		fs.announced[m.Path] = announcedFile{meta: m, refNotes: res.RefNotes[m.Path]}
 		fs.told[toldKey(m.Path, m.Hash)] = true
@@ -240,11 +397,6 @@ func (fs *fileSession) homeOpening() {
 			upserts = append(upserts, r)
 		}
 	}
-	type rm struct {
-		path   string
-		reason uint64
-	}
-	var removes []rm
 	for p, o := range fs.out {
 		if _, ok := res.Eligible[p]; ok {
 			continue
@@ -253,7 +405,7 @@ func (fs *fileSession) homeOpening() {
 		if _, exists := res.Excluded[p]; !exists {
 			reason = removeDeleted // gone from the book
 		}
-		removes = append(removes, rm{p, reason})
+		removes = append(removes, fileRemoval{p, reason})
 		if o.State != fileStateRemoving {
 			o.State, o.UpdatedAt = fileStateRemoving, now
 			upserts = append(upserts, *o)
@@ -269,32 +421,10 @@ func (fs *fileSession) homeOpening() {
 			return
 		}
 	}
-	for _, p := range erase {
-		if b := mustFileFrame(FileFrame{Type: frameFileRemove, Path: p, Reason: removeDeleted}); b != nil {
-			s.sendWait(b)
-		}
-	}
-	for i := 0; ; i += fileMaxManifestPage {
-		end := min(i+fileMaxManifestPage, len(metas))
-		page := FileFrame{Type: frameFileManifest, Entries: metas[i:end], More: end < len(metas)}
-		if b := mustFileFrame(page); b != nil {
-			s.waitRoom()
-			if !fs.enlist(b) {
-				return
-			}
-		}
-		if end >= len(metas) {
-			break
-		}
-	}
-	for _, r := range removes {
-		if b := mustFileFrame(FileFrame{Type: frameFileRemove, Path: r.path, Reason: r.reason}); b != nil {
-			s.sendWait(b)
-		}
-	}
 	fs.mu.Lock()
 	fs.opened = true
 	fs.mu.Unlock()
+	return erase, metas, removes, true
 }
 
 // homeRecompute recomputes E(L) and sends the difference. lazy keeps a

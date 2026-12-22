@@ -28,31 +28,32 @@ var errRulesChanged = errors.New("federation: the folder rules changed during th
 // wake it.
 const roomPoll = 20 * time.Millisecond
 
-// waitRoom (opening) waits until the send queue is under half full, or the
-// link ended: the other half is for what may not wait (live edits, hides, the
-// answers to a mirror, the head).
-func (s *Session) waitRoom() {
+// waitRoom (opening) waits until the send queue is under half full: the other
+// half is for what may not wait (live edits, hides, the answers to a mirror,
+// the head). False when the link ended.
+func (s *Session) waitRoom() bool {
 	if len(s.sendCh) < cap(s.sendCh)/2 {
-		return
+		return !s.ended()
 	}
 	t := time.NewTicker(roomPoll)
 	defer t.Stop()
 	for len(s.sendCh) >= cap(s.sendCh)/2 {
 		select {
 		case <-s.done:
-			return
+			return false
 		case <-s.room:
 		case <-t.C:
 		}
 	}
+	return !s.ended()
 }
 
 // takeBack queues the end of a note at the peer.
 func (s *Session) takeBack(id string, reused bool) {
 	if reused && s.peerProto.Load() >= 3 {
-		s.send(EncodeNoteHide(id))
+		s.lose(id, EncodeNoteHide(id))
 	}
-	s.send(EncodeNoteDelete(id))
+	s.lose(id, EncodeNoteDelete(id))
 	s.restoreLive(id)
 }
 
@@ -72,8 +73,9 @@ func (l *Links) fanHide(vaultID uuid.UUID, noteID string, except *Session) {
 		case s.publish != nil:
 			s.publishDelete(noteID)
 		case restricted && !s.hadNote(path, known, open):
+			s.touch(noteID)
 		default:
-			s.sendHide(noteID)
+			s.lose(noteID, s.hideFrame(noteID))
 		}
 	}
 }
@@ -86,18 +88,12 @@ func (s *Session) restoreLive(id string) {
 	live, err := s.links.isLive(s.vaultID, id)
 	switch {
 	case err != nil:
-		s.closeUnread(id, err)
+		s.drop(id, "note not readable", err)
 	case live && s.publish != nil:
 		s.publishSync(id, false)
 	case live:
 		s.sendWhole(id)
 	}
-}
-
-func (s *Session) closeUnread(id string, err error) {
-	s.deps.Log.Warn().Err(err).Str("peer", s.peerURL).Str("vault", s.vaultID.String()).Str("note", id).
-		Msg("federation: note not readable, closing link")
-	s.close()
 }
 
 func (l *Links) isLive(vaultID uuid.UUID, id string) (bool, error) {

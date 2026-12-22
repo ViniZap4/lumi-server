@@ -140,15 +140,14 @@ func UnmarshalPublish(b []byte) *PublishPolicy {
 // ---- session side (home) -------------------------------------------------------
 
 // noteInScope evaluates the policy against the note's current row and
-// frontmatter. Errors count as out of scope (fail closed).
-func (s *Session) noteInScope(noteID string) (NoteMeta, bool) {
-	m, in, err := s.inScope(s.links.rules(s.vaultID), noteID)
-	// The rules again, after the row: one may have moved with the note.
-	return m, in && err == nil && !s.links.restrictedPath(s.vaultID, m.Path)
+// frontmatter, and against the rules again after the row: one may have moved
+// with the note. err is a failed read, not a note out of scope.
+func (s *Session) noteInScope(noteID string) (m NoteMeta, in bool, err error) {
+	m, in, err = s.inScope(s.links.rules(s.vaultID), noteID)
+	return m, in && err == nil && !s.links.restrictedPath(s.vaultID, m.Path), err
 }
 
-// inScope is noteInScope under the given rules; err is a failed read of the
-// row, not a note that is gone.
+// inScope is noteInScope under the given rules.
 func (s *Session) inScope(rules []*folders.Rule, noteID string) (m NoteMeta, in bool, err error) {
 	n, err := s.deps.Notes.Get(s.ctx, s.vaultID, noteID)
 	if errors.Is(err, domain.ErrNotFound) {
@@ -180,8 +179,7 @@ func (s *Session) inScope(rules []*folders.Rule, noteID string) (m NoteMeta, in 
 	return m, s.publish.Match(n.Path, fm), nil
 }
 
-// publishScope keeps the in-scope notes of a listing and records them as
-// the mirror's set.
+// publishScope keeps the in-scope notes of a listing.
 func (s *Session) publishScope(rules []*folders.Rule, metas []NoteMeta) ([]NoteMeta, error) {
 	out := metas[:0:0]
 	for _, m := range metas {
@@ -193,13 +191,17 @@ func (s *Session) publishScope(rules []*folders.Rule, metas []NoteMeta) ([]NoteM
 			out = append(out, m)
 		}
 	}
+	return out, nil
+}
+
+// setPublishedList records a queued listing as the mirror's set.
+func (s *Session) setPublishedList(metas []NoteMeta) {
 	s.pubMu.Lock()
-	s.published = make(map[string]bool, len(out))
-	for _, m := range out {
+	defer s.pubMu.Unlock()
+	s.published = make(map[string]bool, len(metas))
+	for _, m := range metas {
 		s.published[m.ID] = true
 	}
-	s.pubMu.Unlock()
-	return out, nil
 }
 
 func (s *Session) isPublished(noteID string) bool {
@@ -223,46 +225,82 @@ func (s *Session) setPublished(noteID string, on bool) (was bool) {
 // publishSync re-evaluates one note after a create, move or metadata
 // change and sends what the publish mirror needs: enter (announce +
 // meta2 + full state), leave (delete), or the change itself (move /
-// meta2) for a note that stays in scope.
+// meta2) for a note that stays in scope. The mirror's set changes together
+// with the frames that tell it (reach.go): of two evaluations at once, the
+// one that read the older state starts again.
 func (s *Session) publishSync(noteID string, moved bool) {
-	m, in := s.noteInScope(noteID)
-	was := s.setPublished(noteID, in)
-	switch {
-	case in && !was:
-		s.publishEnter(m)
-	case !in && was:
-		s.send(EncodeNoteDelete(noteID))
-	case in && was:
-		if moved {
-			s.send(EncodeNoteMove(NoteMeta{ID: m.ID, Path: m.Path, Title: m.Title}))
-		}
-		if s.speaksV2() {
-			if frame := s.links.meta2Frame(s.vaultID, m); frame != nil {
-				s.send(frame)
+	for range offerTries {
+		mark := s.reach.mark()
+		was := s.isPublished(noteID)
+		m, in, err := s.noteInScope(noteID)
+		var frames [][]byte
+		if in {
+			var ok bool
+			if frames, ok = s.publishFrames(m, was, moved); !ok {
+				return // unreadable now: nothing changes for the mirror
 			}
+			_, in, err = s.noteInScope(noteID) // after the content was read
+		}
+		if err != nil {
+			s.drop(noteID, "note not readable", err)
+			return
+		}
+		crossed := false
+		if s.commit(noteID, mark, func() [][]byte {
+			if s.isPublished(noteID) != was {
+				crossed = true
+				return nil
+			}
+			if in {
+				if !s.setPublished(noteID, true) {
+					s.reach.bumpLocked(noteID) // an opening's listing may lack it
+				}
+				return frames
+			}
+			s.reach.bumpLocked(noteID)
+			if s.setPublished(noteID, false) {
+				return [][]byte{EncodeNoteDelete(noteID)}
+			}
+			return nil
+		}) && !crossed {
+			return
 		}
 	}
+	s.drop(noteID, keptChanging, nil)
 }
 
-func (s *Session) publishEnter(m NoteMeta) {
-	state, err := s.withDoc(m.ID, func(doc *crdt.Doc) ([]byte, error) { return doc.EncodeStateAsUpdate() })
-	if err != nil {
-		s.setPublished(m.ID, false)
-		return
+// publishFrames is what an in-scope note sends: itself in full when it
+// enters, the change when the mirror holds it.
+func (s *Session) publishFrames(m NoteMeta, was, moved bool) (frames [][]byte, ok bool) {
+	var state []byte
+	if !was {
+		var err error
+		if state, err = s.withDoc(m.ID, func(doc *crdt.Doc) ([]byte, error) { return doc.EncodeStateAsUpdate() }); err != nil {
+			return nil, false
+		}
+		frames = append(frames, EncodeNoteAnnounce(m))
+	} else if moved {
+		frames = append(frames, EncodeNoteMove(NoteMeta{ID: m.ID, Path: m.Path, Title: m.Title}))
 	}
-	s.send(EncodeNoteAnnounce(m))
 	if s.speaksV2() {
 		if frame := s.links.meta2Frame(s.vaultID, m); frame != nil {
-			s.send(frame)
+			frames = append(frames, frame)
 		}
 	}
-	s.send(EncodeNoteSync(m.ID, wsync.EncodeSyncUpdate(state)))
+	if !was {
+		frames = append(frames, EncodeNoteSync(m.ID, wsync.EncodeSyncUpdate(state)))
+	}
+	return frames, true
 }
 
 // publishDelete forwards a deletion only for a note the mirror holds.
 func (s *Session) publishDelete(noteID string) {
-	if s.setPublished(noteID, false) {
-		s.send(EncodeNoteDelete(noteID))
+	s.reach.mu.Lock()
+	s.reach.bumpLocked(noteID)
+	sent := !s.setPublished(noteID, false) || s.tryQueue(EncodeNoteDelete(noteID))
+	s.reach.mu.Unlock()
+	if !sent {
+		s.dropFull()
 	}
 }
 

@@ -463,7 +463,7 @@ func TestFed_RekeyedDuringTheOpening(t *testing.T) {
 				reopens := err != nil // and lists again, by the new rules
 				holds := false
 				for _, f := range drain(t, s) {
-					if f.Note.ID == newID {
+					if f.NoteID == newID || f.Note.ID == newID {
 						t.Errorf("read %d: the new id crossed in %s", at, frameKind(f.Type))
 					}
 					switch f.Type {
