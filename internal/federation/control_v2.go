@@ -237,7 +237,10 @@ func (s *Service) FollowedRules(ctx context.Context, vaultID uuid.UUID) ([]*fold
 	}
 	entry, ok := s.resolverCache.get(vaultID)
 	if !ok {
-		entry = s.loadEntry(ctx, vaultID)
+		var err error
+		if entry, err = s.loadEntry(ctx, vaultID); err != nil {
+			return nil, false, err
+		}
 		s.resolverCache.put(vaultID, entry)
 	}
 	if !entry.isFollower && !entry.kept {

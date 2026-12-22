@@ -162,7 +162,7 @@ INSERT INTO replicated_control_state (vault_id, seq, state, received_at)
 VALUES ($1, $2, $3, NOW())
 ON CONFLICT (vault_id) DO UPDATE
    SET seq = EXCLUDED.seq, state = EXCLUDED.state, received_at = NOW()
- WHERE replicated_control_state.seq < EXCLUDED.seq`
+ WHERE replicated_control_state.seq <= EXCLUDED.seq`
 	if _, err := s.pool.Exec(ctx, q, vaultID, seq, state); err != nil {
 		return fmt.Errorf("replicated control store: upsert: %w", errMap(err))
 	}

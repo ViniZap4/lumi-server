@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -636,5 +637,40 @@ func TestListAndDelete(t *testing.T) {
 	wantStatus(t, e.do(t, e.admin, "DELETE", "/nota.md", nil), http.StatusUnsupportedMediaType)
 	if _, err := os.Stat(filepath.Join(e.root, "nota.md")); err != nil {
 		t.Fatal("note deleted")
+	}
+}
+
+// shakyResolver fails the calls numbered from..to.
+type shakyResolver struct {
+	capguard.Resolver
+	n, from, to int
+}
+
+func (r *shakyResolver) RoleForUser(ctx context.Context, v, u uuid.UUID) (domain.Role, error) {
+	r.n++
+	if r.n >= r.from && r.n <= r.to {
+		return domain.Role{}, errors.New("the database did not answer")
+	}
+	return r.Resolver.RoleForUser(ctx, v, u)
+}
+
+// An upload never answers success for a file it did not store, whichever of
+// its role reads fail.
+func TestPut_FailedRoleReadIsNoSilentSuccess(t *testing.T) {
+	for from := 1; from <= 7; from++ {
+		for to := from; to <= from+2; to++ {
+			e := newEnv(t, 1<<20)
+			e.svc.resolver = &shakyResolver{Resolver: e.svc.resolver, from: from, to: to}
+			resp := e.do(t, e.admin, http.MethodPut, "/pic.png", pngBytes)
+			got, _ := io.ReadAll(resp.Body)
+			stored, err := os.ReadFile(filepath.Join(e.root, "pic.png"))
+			if ok := resp.StatusCode < 300; ok != (err == nil && bytes.Equal(stored, pngBytes)) || len(got) == 0 {
+				t.Errorf("reads %d-%d fail: %d %q, stored %d bytes", from, to, resp.StatusCode, got, len(stored))
+			}
+			// The two silent probes fail, the checks do not.
+			if from == 2 && to == 3 && resp.StatusCode != http.StatusCreated {
+				t.Errorf("probes fail: %d %q", resp.StatusCode, got)
+			}
+		}
 	}
 }

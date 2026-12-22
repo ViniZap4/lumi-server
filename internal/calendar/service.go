@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -588,6 +589,9 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string, boo
 		}
 		seen[b] = true
 		r, err := s.resolver.RoleForUser(ctx, b, userID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return "", domain.CalendarToken{}, err
+		}
 		if err != nil || !canRead(r) {
 			return "", domain.CalendarToken{}, fmt.Errorf("%w: book %s", domain.ErrNotFound, b)
 		}
@@ -646,7 +650,9 @@ func (s *Service) Resolve(ctx context.Context, secret string) (domain.CalendarTo
 }
 
 // Feed renders the ICS for a resolved token: every book of its scope the
-// owner can still read, dated items in [today-90, today+365].
+// owner can still read, dated items in [today-90, today+365]. What cannot be
+// read fails the whole feed: a calendar app drops the events of a book that is
+// left out, and keeps what it has on an error.
 func (s *Service) Feed(ctx context.Context, t domain.CalendarToken) ([]byte, error) {
 	now := s.now()
 	_ = s.store.TouchCalendarToken(ctx, t.ID, now.UTC())
@@ -655,12 +661,18 @@ func (s *Service) Feed(ctx context.Context, t domain.CalendarToken) ([]byte, err
 	sort.Slice(books, func(i, j int) bool { return books[i].String() < books[j].String() })
 	for _, vid := range books {
 		r, err := s.resolver.RoleForUser(ctx, vid, t.UserID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return nil, err
+		}
 		if err != nil || !canRead(r) {
 			continue // left the book, lost read, or the book is gone
 		}
 		settings, err := s.store.BookSettings(ctx, vid)
-		if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
 			continue
+		}
+		if err != nil {
+			return nil, err
 		}
 		loc := settings.Location()
 		if cal.Timezone == "" {
@@ -679,8 +691,12 @@ func (s *Service) Feed(ctx context.Context, t domain.CalendarToken) ([]byte, err
 		// (docs/SPEC-ENTERPRISE.md §8.5): the feed has no request view.
 		bctx := ctx
 		if capguard.ViewHook != nil {
-			if bctx, err = capguard.ViewHook(ctx, vid, t.UserID, r.Capabilities); err != nil {
-				continue // fail closed: the book is left out
+			bctx, err = capguard.ViewHook(ctx, vid, t.UserID, r.Capabilities)
+			if errors.Is(err, domain.ErrNotFound) {
+				continue // the book is gone
+			}
+			if err != nil {
+				return nil, err // never without the folder filter
 			}
 		}
 		items, _, err := s.agenda.Agenda(bctx, vid, q, today.Format("2006-01-02"))

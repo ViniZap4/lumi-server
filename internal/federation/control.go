@@ -351,11 +351,13 @@ func (s *Service) ApplyControlState(ctx context.Context, vaultID uuid.UUID, peer
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return 0, err
 	}
-	if doc.Seq <= cur {
+	var prev ControlState
+	broken := len(prevJSON) > 0 && json.Unmarshal(prevJSON, &prev) != nil
+	// Home sends its document at every opening: the same one repairs a stored
+	// one that this server cannot read (loadEntry).
+	if doc.Seq < cur || doc.Seq == cur && !broken {
 		return cur, nil // stale replay — ack our real cursor
 	}
-	var prev ControlState
-	_ = json.Unmarshal(prevJSON, &prev)
 	// Folders the new document drops stay enforced until a link settles
 	// them (held.go); recorded before the document itself.
 	if err := s.holdVanished(ctx, vaultID, &prev, &doc); err != nil {
@@ -541,10 +543,25 @@ type resolverCacheEntry struct {
 }
 
 type resolverCache struct {
-	mu  sync.Mutex
-	m   map[uuid.UUID]resolverCacheEntry
-	ttl time.Duration
-	now func() time.Time
+	mu       sync.Mutex
+	m        map[uuid.UUID]resolverCacheEntry
+	reported map[uuid.UUID]time.Time // failed loads in the log
+	ttl      time.Duration
+	now      func() time.Time
+}
+
+// report says whether a failed load of the book is to be logged now.
+func (c *resolverCache) report(vaultID uuid.UUID) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if at, ok := c.reported[vaultID]; ok && c.now().Sub(at) < c.ttl {
+		return false
+	}
+	if c.reported == nil {
+		c.reported = map[uuid.UUID]time.Time{}
+	}
+	c.reported[vaultID] = c.now()
+	return true
 }
 
 func newResolverCache(ttl time.Duration) *resolverCache {
@@ -642,7 +659,10 @@ func (r *ControlResolver) RoleForUser(ctx context.Context, vaultID, userID uuid.
 	}
 	entry, ok := r.cache.get(vaultID)
 	if !ok {
-		entry = r.load(ctx, svc, vaultID)
+		var err error
+		if entry, err = svc.loadEntry(ctx, vaultID); err != nil {
+			return domain.Role{}, err
+		}
 		r.cache.put(vaultID, entry)
 	}
 	role, err := r.resolve(ctx, entry, baseURL, vaultID, userID)
@@ -734,16 +754,18 @@ func (r *ControlResolver) resolve(ctx context.Context, entry resolverCacheEntry,
 	return *out, nil
 }
 
-func (r *ControlResolver) load(ctx context.Context, svc *Service, vaultID uuid.UUID) resolverCacheEntry {
-	return svc.loadEntry(ctx, vaultID)
-}
-
-// loadEntry reads a vault's federation status and replicated document.
-func (svc *Service) loadEntry(ctx context.Context, vaultID uuid.UUID) resolverCacheEntry {
-	entry := resolverCacheEntry{}
+// loadEntry reads a vault's federation status and replicated document. A
+// failed read is an error and must not be cached: an empty entry means "not
+// federated", which gives local roles, no folder rules and a writable mirror.
+func (svc *Service) loadEntry(ctx context.Context, vaultID uuid.UUID) (entry resolverCacheEntry, err error) {
+	defer func() {
+		if err != nil {
+			svc.logUnreadable(vaultID, err)
+		}
+	}()
 	rows, err := svc.federations.ListForVault(ctx, vaultID)
 	if err != nil {
-		return entry
+		return entry, fmt.Errorf("federation: links of the book: %w", err)
 	}
 	for _, row := range rows {
 		if row.IsMirrorFollower() {
@@ -758,21 +780,39 @@ func (svc *Service) loadEntry(ctx context.Context, vaultID uuid.UUID) resolverCa
 		}
 	}
 	if (!entry.isFollower && !entry.kept) || svc.control == nil {
-		return entry
+		return entry, nil
 	}
 	seq, stateJSON, err := svc.control.Replicated.Get(ctx, vaultID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return entry, nil // bootstrap: no state yet
+	}
 	if err != nil {
-		return entry // bootstrap: no state yet
+		return entry, fmt.Errorf("federation: replicated control state: %w", err)
 	}
 	var doc ControlState
-	if json.Unmarshal(stateJSON, &doc) == nil {
-		entry.rules = append(compileFolders(vaultID, &doc), svc.heldRules(ctx, vaultID, &doc)...)
-		if entry.isFollower {
-			entry.seq = seq
-			entry.doc = &doc
-		}
+	if err := json.Unmarshal(stateJSON, &doc); err != nil {
+		return entry, fmt.Errorf("federation: replicated control state seq %d not understood: %w", seq, err)
 	}
-	return entry
+	held, err := svc.heldRulesOf(ctx, vaultID, &doc)
+	if err != nil {
+		return entry, fmt.Errorf("federation: held folders: %w", err)
+	}
+	entry.rules = append(compileFolders(vaultID, &doc), held...)
+	if entry.isFollower {
+		entry.seq = seq
+		entry.doc = &doc
+	}
+	return entry, nil
+}
+
+// logUnreadable names the book whose access cannot be decided, at most once
+// per cache lifetime: every request for the book comes here meanwhile.
+func (svc *Service) logUnreadable(vaultID uuid.UUID, err error) {
+	if svc.links == nil || errors.Is(err, context.Canceled) || !svc.resolverCache.report(vaultID) {
+		return
+	}
+	svc.links.deps.Log.Error().Err(err).Str("vault", vaultID.String()).
+		Msg("federation: cannot read whether the book is followed and what home allows; it answers with an error until this can be read")
 }
 
 // ---- home side: per-link capability ceiling (G3) ---------------------------------------------

@@ -82,7 +82,7 @@ func (m *memReplicated) Get(_ context.Context, vaultID uuid.UUID) (int64, []byte
 func (m *memReplicated) Upsert(_ context.Context, vaultID uuid.UUID, seq int64, state []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if cur, ok := m.rows[vaultID]; ok && cur.seq >= seq {
+	if cur, ok := m.rows[vaultID]; ok && cur.seq > seq {
 		return nil
 	}
 	m.rows[vaultID] = struct {

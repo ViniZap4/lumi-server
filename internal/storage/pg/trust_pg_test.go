@@ -149,6 +149,17 @@ func TestTrustStore_RoundTripAndHiddenTombstone(t *testing.T) {
 	if seq, _, err := repl.Get(ctx, v.ID); err != nil || seq != 3 {
 		t.Fatalf("document after a hold: seq %d %v", seq, err)
 	}
+	// The same seq again replaces the document (home repairs an unreadable
+	// one with it); an older one never does.
+	if err := repl.Upsert(ctx, v.ID, 3, []byte(`{"seq":3,"name":"again"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := repl.Upsert(ctx, v.ID, 2, []byte(`{"seq":2,"name":"old"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if seq, st, err := repl.Get(ctx, v.ID); err != nil || seq != 3 || !strings.Contains(string(st), "again") {
+		t.Fatalf("document after the same seq and an older one: seq %d %s %v", seq, st, err)
+	}
 
 	// Parked histories: one epoch only, erased by a drop or past retention.
 	parked := NewParkedNoteStore(pool)

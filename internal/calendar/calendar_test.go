@@ -170,13 +170,17 @@ func (m *memStore) SetBookSettings(_ context.Context, v uuid.UUID, b domain.Book
 }
 
 type memRoles struct {
-	mu sync.Mutex
-	m  map[[2]uuid.UUID]domain.Role
+	mu   sync.Mutex
+	m    map[[2]uuid.UUID]domain.Role
+	fail map[uuid.UUID]bool // books whose role cannot be read
 }
 
 func (r *memRoles) RoleForUser(_ context.Context, v, u uuid.UUID) (domain.Role, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.fail[v] {
+		return domain.Role{}, errors.New("the database did not answer")
+	}
 	role, ok := r.m[[2]uuid.UUID{v, u}]
 	if !ok {
 		return domain.Role{}, domain.ErrNotFound
@@ -286,6 +290,46 @@ func TestFeedGolden(t *testing.T) {
 	// Someone else cannot revoke it.
 	if err := f.svc.Revoke(context.Background(), f.other, tok.ID); err == nil {
 		t.Fatal("another user revoked the token")
+	}
+}
+
+// A calendar app drops the events of a book that is missing from the feed, and
+// keeps what it has when the feed fails.
+func TestFeed_UnreadableBookFailsTheFeed(t *testing.T) {
+	f := newFixture(t)
+	app, _ := newApp(f, false)
+	secret, tok, err := f.svc.Create(context.Background(), f.user, "Agenda", []uuid.UUID{f.bookA, f.bookB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unavailable := func(why string) {
+		t.Helper()
+		if body, err := f.svc.Feed(context.Background(), tok); err == nil {
+			t.Fatalf("%s: a feed without the book: %d bytes", why, len(body))
+		}
+		if resp, body := call(t, app, "GET", FeedPath(secret), "", nil); resp.StatusCode != 503 || !strings.Contains(body, "unavailable") {
+			t.Fatalf("%s: %d %s", why, resp.StatusCode, body)
+		}
+	}
+	f.roles.fail = map[uuid.UUID]bool{f.bookB: true}
+	unavailable("role")
+	if _, _, err := f.svc.Create(context.Background(), f.user, "x", []uuid.UUID{f.bookB}); err == nil || errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("create with an unreadable role: %v", err)
+	}
+	f.roles.fail = nil
+
+	hook := capguard.ViewHook
+	t.Cleanup(func() { capguard.ViewHook = hook })
+	capguard.ViewHook = func(ctx context.Context, v, _ uuid.UUID, _ domain.CapabilitySet) (context.Context, error) {
+		if v == f.bookB {
+			return nil, errors.New("the database did not answer")
+		}
+		return ctx, nil
+	}
+	unavailable("folder rules")
+	capguard.ViewHook = hook
+	if body, err := f.svc.Feed(context.Background(), tok); err != nil || !strings.Contains(string(body), "Voo") {
+		t.Fatalf("afterwards: %v", err)
 	}
 }
 

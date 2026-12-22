@@ -92,3 +92,51 @@ func TestRequire_MirrorReadOnlyBody(t *testing.T) {
 		t.Fatalf("read on a mirror: %d", resp.StatusCode)
 	}
 }
+
+type failingResolver struct{}
+
+func (failingResolver) RoleForUser(context.Context, uuid.UUID, uuid.UUID) (domain.Role, error) {
+	return domain.Role{}, errors.New("the database did not answer")
+}
+
+// Handlers return nil once a check failed: with no answer written a role that
+// cannot be read was an empty 200, which clients take as success.
+func TestRequire_UnreadableRoleAnswers500(t *testing.T) {
+	ran := false
+	done := func(c *fiber.Ctx) error { ran = true; return c.SendStatus(204) }
+	guard := func(check func(c *fiber.Ctx, v uuid.UUID) error) fiber.Handler {
+		return func(c *fiber.Ctx) error {
+			v, err := WithVaultID(c)
+			if err != nil || check(c, v) != nil {
+				return nil
+			}
+			return done(c)
+		}
+	}
+	app := fiber.New()
+	app.Use(func(c *fiber.Ctx) error { SetUserID(c, uuid.New()); return c.Next() })
+	for _, method := range []string{"GET", "DELETE"} {
+		app.Add(method, "/require/:vault", guard(func(c *fiber.Ctx, v uuid.UUID) error {
+			return Require(c, failingResolver{}, v, domain.CapNoteRead)
+		}))
+		app.Add(method, "/membership/:vault", guard(func(c *fiber.Ctx, v uuid.UUID) error {
+			return RequireMembership(c, failingResolver{}, v)
+		}))
+		app.Add(method, "/middleware/:vault", RequireCapability(failingResolver{}, domain.CapNoteRead), done)
+	}
+	for _, route := range []string{"require", "membership", "middleware"} {
+		for _, method := range []string{"GET", "DELETE"} {
+			resp, err := app.Test(httptest.NewRequest(method, "/"+route+"/"+uuid.NewString(), nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode != 500 || string(body) != `{"error":"internal"}` {
+				t.Errorf("%s %s: %d %q", method, route, resp.StatusCode, body)
+			}
+		}
+	}
+	if ran {
+		t.Error("a handler ran")
+	}
+}

@@ -123,14 +123,19 @@ func (s *Service) holdVanished(ctx context.Context, vaultID uuid.UUID, prev, nex
 
 // heldRules compiles the held folders that the document does not carry.
 func (s *Service) heldRules(ctx context.Context, vaultID uuid.UUID, doc *ControlState) []*folders.Rule {
-	held, err := s.loadHeld(ctx, vaultID)
+	rules, err := s.heldRulesOf(ctx, vaultID, doc)
 	if err != nil {
 		// Unreadable: hold everything the document no longer names is
 		// unknowable; enforce the whole book (fail closed).
 		return []*folders.Rule{{VaultID: vaultID, PrefixFold: ""}}
 	}
-	if len(held) == 0 {
-		return nil
+	return rules
+}
+
+func (s *Service) heldRulesOf(ctx context.Context, vaultID uuid.UUID, doc *ControlState) ([]*folders.Rule, error) {
+	held, err := s.loadHeld(ctx, vaultID)
+	if err != nil || len(held) == 0 {
+		return nil, err
 	}
 	inDoc := map[string]bool{}
 	if doc != nil {
@@ -147,9 +152,9 @@ func (s *Service) heldRules(ctx context.Context, vaultID uuid.UUID, doc *Control
 		}
 	}
 	if len(keep) == 0 {
-		return nil
+		return nil, nil
 	}
-	return compileFolders(vaultID, &ControlState{Folders: keep})
+	return compileFolders(vaultID, &ControlState{Folders: keep}), nil
 }
 
 // HeldFolders (relay dep) returns the folders held for a followed book.

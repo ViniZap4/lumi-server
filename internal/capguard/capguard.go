@@ -34,7 +34,8 @@ type Resolver interface {
 // Require enforces that the authenticated caller holds cap inside vaultID.
 // On denial it writes a 403 JSON body and returns domain.ErrForbidden so
 // callers can short-circuit. Membership absence is mapped to forbidden
-// (not 404) to avoid leaking which vault IDs exist on the server.
+// (not 404) to avoid leaking which vault IDs exist on the server. A role that
+// cannot be read answers 500.
 func Require(c *fiber.Ctx, r Resolver, vaultID uuid.UUID, cap domain.Capability) error {
 	uid, ok := UserIDFrom(c)
 	if !ok {
@@ -45,7 +46,7 @@ func Require(c *fiber.Ctx, r Resolver, vaultID uuid.UUID, cap domain.Capability)
 		if errors.Is(err, domain.ErrNotFound) {
 			return respondForbidden(c, cap)
 		}
-		return err
+		return respondInternal(c, err)
 	}
 	if !role.Capabilities.Has(cap) {
 		if role.MirrorReadOnly {
@@ -116,8 +117,7 @@ func attachView(c *fiber.Ctx, vaultID, uid uuid.UUID, role domain.Role) error {
 	}
 	next, err := ViewHook(ctx, vaultID, uid, caps)
 	if err != nil {
-		_ = c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
-		return err
+		return respondInternal(c, err)
 	}
 	c.SetUserContext(next)
 	return nil
@@ -182,7 +182,7 @@ func RequireMembership(c *fiber.Ctx, r Resolver, vaultID uuid.UUID) error {
 		if errors.Is(err, domain.ErrNotFound) {
 			return respondForbidden(c, "")
 		}
-		return err
+		return respondInternal(c, err)
 	}
 	return attachView(c, vaultID, uid, role)
 }
@@ -288,6 +288,14 @@ func AuthorizeGrant(ctx context.Context, r Resolver, vault domain.Vault, actorID
 		return fmt.Errorf("%w: cannot grant a role with capabilities beyond your own", domain.ErrForbidden)
 	}
 	return nil
+}
+
+// respondInternal answers 500 for access that could not be read. Callers
+// return nil once a check failed: with nothing written that is an empty 200,
+// which a client takes as success.
+func respondInternal(c *fiber.Ctx, err error) error {
+	_ = c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "internal"})
+	return err
 }
 
 func respondForbidden(c *fiber.Ctx, cap domain.Capability) error {

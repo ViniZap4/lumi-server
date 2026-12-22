@@ -170,8 +170,11 @@ func (h *Handlers) put(c *fiber.Ctx) error {
 	// refused before the path or the content type is looked at, so a
 	// mirror answers mirror_read_only, never 400/415.
 	if !h.hasCap(c, domain.CapNoteCreate) && !h.hasCap(c, domain.CapNoteEdit) {
-		_ = capguard.Require(c, h.svc.resolver, vaultID, domain.CapNoteCreate)
-		return nil
+		// The probes answer false for a failed read too: when this check
+		// passes, the upload goes on (each case below checks again).
+		if capguard.Require(c, h.svc.resolver, vaultID, domain.CapNoteCreate) != nil {
+			return nil
+		}
 	}
 	p, ok := pathParam(c)
 	if !ok {
