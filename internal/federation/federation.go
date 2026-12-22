@@ -161,6 +161,7 @@ type Service struct {
 	swept       sweptVaults
 	net         NetPolicy
 	operators   OperatorChecker
+	inviters    InviterChecker
 
 	// F3 control plane (nil = disabled).
 	control       *ControlPlaneDeps
@@ -233,6 +234,9 @@ type Deps struct {
 	// Operators decides who may make this server join a remote vault
 	// (an operator-to-operator trust decision, SPEC-V3). nil = nobody.
 	Operators OperatorChecker
+	// Inviters decides whether the person behind an invite may still
+	// federate the book when it is accepted (inviter.go). nil = nobody.
+	Inviters InviterChecker
 }
 
 // OperatorChecker reports whether a local user is a server operator,
@@ -267,6 +271,7 @@ func NewService(ctx context.Context, d Deps) (*Service, error) {
 		now:          time.Now,
 		net:          d.Net,
 		operators:    d.Operators,
+		inviters:     d.Inviters,
 		mirrorCache:  newMirrorCache(),
 		violations:   map[string][]time.Time{},
 		erasureAlert: map[uuid.UUID]time.Time{},
@@ -347,6 +352,9 @@ func (s *Service) CreateInvite(ctx context.Context, in CreateInviteInput) (domai
 	}
 	if !expires.After(s.now()) {
 		return domain.FederationInvite{}, fmt.Errorf("%w: expires_at must be in the future", domain.ErrValidation)
+	}
+	if last := s.now().Add(InviteTTLMax); expires.After(last) {
+		expires = last
 	}
 	mode := in.Mode
 	if mode == "" {
@@ -478,6 +486,13 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse
 	case inv.RevokedAt != nil, inv.UsedAt != nil, !inv.ExpiresAt.After(now):
 		return AcceptResponse{}, fmt.Errorf("%w: invite not usable", domain.ErrForbidden)
 	case inv.ServerURLHint != "" && inv.ServerURLHint != followerURL:
+		return AcceptResponse{}, fmt.Errorf("%w: invite not usable", domain.ErrForbidden)
+	}
+	// An invite is worth what its author may still do (inviter.go). Before
+	// MarkUsed, and answered like an unknown token.
+	if ok, err := s.inviterMay(ctx, inv); err != nil {
+		return AcceptResponse{}, err
+	} else if !ok {
 		return AcceptResponse{}, fmt.Errorf("%w: invite not usable", domain.ErrForbidden)
 	}
 	// The mode comes from home's own invite row, never from the joiner.

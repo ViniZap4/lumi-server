@@ -785,6 +785,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		BaseURL:     cfg.publicBaseURL,
 		Net:         cfg.federationNet,
 		Operators:   federation.NewUsernameOperators(userStore, cfg.federationOperators),
+		Inviters:    federation.NewInviters(fedResolver, userStore),
 	})
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("federation service: %w", err)

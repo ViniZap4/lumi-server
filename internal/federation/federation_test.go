@@ -128,7 +128,7 @@ func (f *fakeInviteRepo) Get(_ context.Context, token string) (domain.Federation
 
 func (f *fakeInviteRepo) MarkUsed(_ context.Context, token string, at time.Time) error {
 	inv, ok := f.rows[token]
-	if !ok || inv.UsedAt != nil {
+	if !ok || inv.UsedAt != nil || inv.RevokedAt != nil {
 		return domain.ErrConflict
 	}
 	inv.UsedAt = &at
@@ -251,6 +251,12 @@ type fedFixture struct {
 	creator *fakeCreator
 	audit   *captureRecorder
 	vault   domain.Vault
+	// lost: the people who may no longer federate (InviterChecker).
+	lost map[uuid.UUID]bool
+}
+
+func (fx *fedFixture) MayFederate(_ context.Context, _, user uuid.UUID, _ bool) (bool, error) {
+	return !fx.lost[user], nil
 }
 
 // allOperators treats every user as a server operator (join tests).
@@ -279,6 +285,7 @@ func newFedFixture(t *testing.T, baseURL string) *fedFixture {
 		Audit:       fx.audit,
 		BaseURL:     baseURL,
 		Operators:   allOperators{},
+		Inviters:    fx,
 	})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

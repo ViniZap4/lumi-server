@@ -331,9 +331,10 @@ func (s *FederationInviteStore) Get(ctx context.Context, token string) (domain.F
 	return inv, nil
 }
 
-// MarkUsed stamps used_at exactly once: a second concurrent accept loses.
+// MarkUsed stamps used_at exactly once: a second concurrent accept loses,
+// and so does one that a revocation overtook.
 func (s *FederationInviteStore) MarkUsed(ctx context.Context, token string, at time.Time) error {
-	const q = `UPDATE federation_invites SET used_at = $2 WHERE token = $1 AND used_at IS NULL`
+	const q = `UPDATE federation_invites SET used_at = $2 WHERE token = $1 AND used_at IS NULL AND revoked_at IS NULL`
 	tag, err := s.pool.Exec(ctx, q, token, at)
 	if err != nil {
 		return fmt.Errorf("federation invite store: mark used: %w", errMap(err))
