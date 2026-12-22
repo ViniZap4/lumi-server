@@ -307,12 +307,22 @@ VALUES ($1, $2, $3, $4, $5)`, u.ID, u.Username, u.PasswordHash, u.DisplayName, u
 	})
 }
 
-func (s *AdminStore) SetPassword(ctx context.Context, id uuid.UUID, hash string, e domain.AuditEntry) error {
+func (s *AdminStore) SetPassword(ctx context.Context, id uuid.UUID, hash string, ordinaryOnly bool, e domain.AuditEntry) error {
 	return s.withAudit(ctx, e, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-UPDATE users SET password_hash = $2, failed_logins = 0, locked_until = NULL WHERE id = $1`, id, hash)
+UPDATE users SET password_hash = $2, failed_logins = 0, locked_until = NULL
+ WHERE id = $1 AND NOT ($3 AND server_admin)`, id, hash, ordinaryOnly)
 		if err != nil {
 			return fmt.Errorf("admin store: set password: %w", errMap(err))
+		}
+		if tag.RowsAffected() == 0 && ordinaryOnly {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&exists); err != nil {
+				return errMap(err)
+			}
+			if exists {
+				return domain.ErrSessionRequired
+			}
 		}
 		if err := affected(tag, "set password"); err != nil {
 			return err

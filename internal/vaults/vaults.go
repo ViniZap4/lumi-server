@@ -30,7 +30,6 @@ type VaultRepo interface {
 	GetBySlug(ctx context.Context, slug string) (domain.Vault, error)
 	ListForUser(ctx context.Context, userID uuid.UUID) ([]domain.Vault, error)
 	UpdateName(ctx context.Context, id uuid.UUID, name string) error
-	UpdateOwner(ctx context.Context, id, newOwner uuid.UUID) error
 	SetCopiedFrom(ctx context.Context, id uuid.UUID, provenance []byte) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -419,6 +418,10 @@ func (s *Service) ListForUser(ctx context.Context, userID uuid.UUID) ([]domain.V
 }
 
 func (s *Service) recordAudit(ctx context.Context, userID, vaultID uuid.UUID, action, ip, ua string, payload map[string]any) {
+	_ = s.audit.Record(ctx, auditEntry(userID, vaultID, action, ip, ua, payload))
+}
+
+func auditEntry(userID, vaultID uuid.UUID, action, ip, ua string, payload map[string]any) domain.AuditEntry {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		body = []byte(`{}`)
@@ -438,7 +441,7 @@ func (s *Service) recordAudit(ctx context.Context, userID, vaultID uuid.UUID, ac
 	if ua != "" {
 		entry.UserAgent = &ua
 	}
-	_ = s.audit.Record(ctx, entry)
+	return entry
 }
 
 // ---- Handlers --------------------------------------------------------------

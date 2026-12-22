@@ -20,6 +20,7 @@ import (
 
 	"github.com/ViniZap4/lumi-server/internal/domain"
 	"github.com/ViniZap4/lumi-server/internal/retention"
+	"github.com/ViniZap4/lumi-server/internal/sso"
 )
 
 // Retention wires wave E7 of docs/SPEC-ENTERPRISE.md (§16.2): the audit
@@ -310,7 +311,9 @@ func (h *HTTP) putRetentionPolicy(c *fiber.Ctx) error {
 		return badRequest(c, "value", fmt.Sprintf("must be between %d and %d", retention.MinDays, retention.MaxDays))
 	}
 	a := actorOf(c)
-	_, err := h.Retention.Store.SetOrgRetention(c.UserContext(), *req.Value, func(old int) domain.AuditEntry {
+	ctx, cancel := context.WithTimeout(c.UserContext(), sso.PolicyWriteTimeout)
+	defer cancel()
+	_, err := h.Retention.Store.SetOrgRetention(ctx, *req.Value, func(old int) domain.AuditEntry {
 		return h.Service.entry(a, retention.ActionPolicySet, nil, nil, map[string]any{
 			"key": retention.PolicyAuditRetention, "old": old, "new": *req.Value})
 	})

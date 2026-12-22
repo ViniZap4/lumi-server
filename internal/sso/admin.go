@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -254,7 +256,26 @@ func (s *Service) CreateProvider(ctx context.Context, a Actor, in ProviderInput)
 	return s.view(out), nil
 }
 
-// UpdateProvider changes a provider. Disabling it ends every session
+// apiToken reports an lpa_ token: no session, so no person, unlike the
+// terminal, which has no token at all.
+func (a Actor) apiToken() bool { return !a.IsSession && a.AdminTokenID != uuid.Nil }
+
+// changesWhoSignsIn reports a change to where the provider's identities
+// come from, or to who gets in through it and as whom. Whoever controls
+// that can sign in as every linked account.
+func changesWhoSignsIn(old, p ProviderRow) bool {
+	c, d := old.Config, p.Config
+	return old.Kind != p.Kind || old.Issuer != p.Issuer || old.DiscoveryURL != p.DiscoveryURL || old.ClientID != p.ClientID ||
+		c.Vendor != d.Vendor || c.StableSubject != d.StableSubject || !slices.Equal(c.ExchangeAudiences, d.ExchangeAudiences) ||
+		c.AllowAdminLogin != d.AllowAdminLogin || c.EmailLinking != d.EmailLinking || c.JITUnrestricted != d.JITUnrestricted ||
+		!sameFlag(c.TrustIdPMFA, d.TrustIdPMFA)
+}
+
+func sameFlag(a, b *bool) bool { return a == b || a != nil && b != nil && *a == *b }
+
+// UpdateProvider changes a provider. An API token cannot change who signs
+// in through one that has linked identities (ErrSessionRequired).
+// Disabling it ends every session
 // rooted in it, derived ones included (§9.8, T2, T28).
 func (s *Service) UpdateProvider(ctx context.Context, a Actor, id uuid.UUID, in ProviderInput) (ProviderView, error) {
 	if !s.opts.Secrets.Available() {
@@ -264,6 +285,7 @@ func (s *Service) UpdateProvider(ctx context.Context, a Actor, id uuid.UUID, in 
 	if err != nil {
 		return ProviderView{}, err
 	}
+	old := p
 	wasEnabled, oldSlug := p.Enabled, p.Slug
 	apply(&p, in)
 	if in.Kind != nil && p.Kind != "" {
@@ -272,8 +294,23 @@ func (s *Service) UpdateProvider(ctx context.Context, a Actor, id uuid.UUID, in 
 			return ProviderView{}, bad("kind cannot change")
 		}
 	}
-	if err := s.validate(&p); err != nil {
-		return ProviderView{}, err
+	// Only turning it off is always accepted, even for a row saved before
+	// a rule that would refuse it now.
+	off := old
+	off.Enabled = false
+	if in.ClientSecret != nil || !reflect.DeepEqual(off, p) {
+		if err := s.validate(&p); err != nil {
+			return ProviderView{}, err
+		}
+	}
+	if a.apiToken() && (in.ClientSecret != nil || changesWhoSignsIn(old, p)) {
+		n, err := s.store.CountIdentities(ctx, id)
+		if err != nil {
+			return ProviderView{}, err
+		}
+		if n > 0 {
+			return ProviderView{}, domain.ErrSessionRequired
+		}
 	}
 	if wasEnabled && !p.Enabled {
 		if err := s.lastProviderGuard(ctx, id); err != nil {
@@ -514,6 +551,8 @@ func normalisePolicy(key, value string) (string, error) {
 // password_login change, and opening registration, needs a step-up
 // (§15.2, SPEC-ADMIN §3.9); closing registration never does.
 func (s *Service) SetPolicy(ctx context.Context, a Actor, key, value string) (Policies, error) {
+	ctx, cancel := context.WithTimeout(ctx, PolicyWriteTimeout)
+	defer cancel()
 	value, err := normalisePolicy(key, value)
 	if err != nil {
 		return Policies{}, err
@@ -544,6 +583,9 @@ func (s *Service) SetPolicy(ctx context.Context, a Actor, key, value string) (Po
 	})
 	if err != nil {
 		return Policies{}, err
+	}
+	if key == PolicyPasswordLogin {
+		s.passwordLogin.written(value)
 	}
 	return s.policiesOf(set), nil
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/auth"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
 	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/members"
 )
 
 // PasswordChecker verifies the caller's password for step-up
@@ -101,6 +102,10 @@ func Fail(c *fiber.Ctx, err error) error {
 		return c.Status(coded.Status).JSON(body)
 	}
 	switch {
+	case errors.As(err, new(members.ErrOwnerProtection)):
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "owner_protected"})
+	case errors.As(err, new(members.ErrSoleAdminProtection)):
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "sole_admin"})
 	case errors.Is(err, domain.ErrNotFound):
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "not_found"})
 	case errors.Is(err, domain.ErrValidation):

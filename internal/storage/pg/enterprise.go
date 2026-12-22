@@ -769,8 +769,9 @@ ON CONFLICT (group_id, user_id) DO UPDATE SET role = EXCLUDED.role, manual = TRU
 
 // RemoveGroupMember removes a membership. The last owner of a group that
 // owns books stays unless force (§4.3). Books of the group the removed
-// user owned move to their next owner (§5.3) in the same transaction.
-func (s *EnterpriseStore) RemoveGroupMember(ctx context.Context, group, user uuid.UUID, force bool, actor *uuid.UUID, entries func(prev string, moved []access.OwnerTransfer) []domain.AuditEntry) ([]access.OwnerTransfer, error) {
+// user owned move to their next owner (§5.3) in the same transaction;
+// entries gives the audit rows or refuses, which undoes everything.
+func (s *EnterpriseStore) RemoveGroupMember(ctx context.Context, group, user uuid.UUID, force bool, actor *uuid.UUID, entries func(prev string, moved []access.OwnerTransfer) ([]domain.AuditEntry, error)) ([]access.OwnerTransfer, error) {
 	var moved []access.OwnerTransfer
 	err := s.tx(ctx, actor, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM groups WHERE id = $1 FOR UPDATE`, group); err != nil {
@@ -796,9 +797,20 @@ func (s *EnterpriseStore) RemoveGroupMember(ctx context.Context, group, user uui
 		if moved, err = moveOwnedBooks(ctx, tx, user, &group); err != nil {
 			return err
 		}
-		return auditAll(ctx, tx, entries(prev, moved))
+		es, err := entries(prev, moved)
+		if err != nil {
+			return err
+		}
+		return auditAll(ctx, tx, es)
 	})
 	return moved, err
+}
+
+// GroupOwnsBooks reports whether a group owns any book.
+func (s *EnterpriseStore) GroupOwnsBooks(ctx context.Context, group uuid.UUID) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM vaults WHERE owner_group_id = $1)`, group).Scan(&ok)
+	return ok, errMap(err)
 }
 
 // moveOwnedBooks moves the group books of group (or, with group nil, every
@@ -1085,33 +1097,6 @@ func (s *EnterpriseStore) SetReadOnly(ctx context.Context, vaultID uuid.UUID, re
 	})
 }
 
-// SetMember adds or re-roles a direct membership (org self-add, §7.3).
-// Returns the previous role id (nil when added).
-func (s *EnterpriseStore) SetMember(ctx context.Context, vaultID, userID, roleID uuid.UUID, actor *uuid.UUID, e domain.AuditEntry) (*uuid.UUID, error) {
-	var prev *uuid.UUID
-	err := s.tx(ctx, actor, func(tx pgx.Tx) error {
-		var p uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT role_id FROM vault_members WHERE vault_id = $1 AND user_id = $2 FOR UPDATE`, vaultID, userID).Scan(&p)
-		if err == nil {
-			prev = &p
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return errMap(err)
-		}
-		tag, err := tx.Exec(ctx, `
-INSERT INTO vault_members (vault_id, user_id, role_id, joined_at)
-SELECT $1, $2, r.id, NOW() FROM vault_roles r WHERE r.id = $3 AND r.vault_id = $1
-ON CONFLICT (vault_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id`, vaultID, userID, roleID)
-		if err != nil {
-			return fmt.Errorf("enterprise: set member: %w", errMap(err))
-		}
-		if tag.RowsAffected() == 0 {
-			return domain.ErrUnknownRole
-		}
-		return insertAudit(ctx, tx, e)
-	})
-	return prev, err
-}
-
 const (
 	mirrorHere = `EXISTS (SELECT 1 FROM vault_federations f WHERE f.vault_id = v.id
   AND f.role = 'follower' AND f.mode = 'mirror' AND f.promoted_at IS NULL)`
@@ -1176,7 +1161,7 @@ func (s *EnterpriseStore) ChangeBookMember(ctx context.Context, vaultID, userID 
 			_, err = tx.Exec(ctx, `UPDATE vault_members SET role_id = $3 WHERE vault_id = $1 AND user_id = $2`, vaultID, userID, *roleID)
 		default:
 			if err = tx.QueryRow(ctx, `INSERT INTO vault_members (vault_id, user_id, role_id, joined_at, invited_by)
-VALUES ($1, $2, $3, NOW(), $4) RETURNING joined_at`, vaultID, userID, *roleID, actor).Scan(&st.JoinedAt); err == nil {
+VALUES ($1, $2, $3, NOW(), NULLIF($4::uuid, $2::uuid)) RETURNING joined_at`, vaultID, userID, *roleID, actor).Scan(&st.JoinedAt); err == nil {
 				// The invite they had is answered.
 				_, err = tx.Exec(ctx, `DELETE FROM invites WHERE vault_id = $1 AND invitee_user_id = $2
   AND revoked_at IS NULL AND expires_at > NOW() AND use_count < max_uses`, vaultID, userID)

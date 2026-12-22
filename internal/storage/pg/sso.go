@@ -442,6 +442,12 @@ func (s *SSOStore) DeleteSessionsByRoot(ctx context.Context, method string) ([]u
 	return NewSessionStore(s.pool).DeleteSessionsByRoot(ctx, method)
 }
 
+func (s *SSOStore) CountIdentities(ctx context.Context, provider uuid.UUID) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM external_identities WHERE provider_id = $1`, provider).Scan(&n)
+	return n, errMap(err)
+}
+
 func (s *SSOStore) CountOnlySignIn(ctx context.Context, provider uuid.UUID) (int, error) {
 	var n int
 	err := s.pool.QueryRow(ctx, `

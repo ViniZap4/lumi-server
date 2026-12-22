@@ -23,6 +23,15 @@ const (
 	ReasonAdminMemberRemove = "admin_member_remove"
 )
 
+// Notice reasons to a book's Admins when someone gives access that may
+// reach themselves (SPEC-ENTERPRISE §6.1, §7.3).
+const (
+	ReasonSelfAdd     = "org_self_add"
+	ReasonGroupChange = "book_group_change"
+	ReasonGrantToOrg  = "grant_to_org"
+	ReasonGrantToOwn  = "grant_to_own_group"
+)
+
 // BookMember is a direct member after PutBookMember.
 type BookMember struct {
 	UserID                uuid.UUID

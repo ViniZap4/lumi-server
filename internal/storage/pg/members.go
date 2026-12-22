@@ -137,6 +137,50 @@ func (s *MemberStore) ChangeRole(ctx context.Context, vaultID, userID, newRoleID
 	})
 }
 
+// TransferOwner moves a book from its owner to a direct member, who gets
+// the seed Admin role, with the audit row, all under the book's lock: a
+// removal or a second transfer at the same time sees the result.
+func (s *MemberStore) TransferOwner(ctx context.Context, vaultID, from, to uuid.UUID, e domain.AuditEntry) (bool, error) {
+	promoted := false
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		b, err := lockBook(ctx, tx, vaultID)
+		if err != nil {
+			return err
+		}
+		if b.owner != from {
+			return fmt.Errorf("%w: only the owner can transfer ownership", domain.ErrForbidden)
+		}
+		cur, err := scanRole(tx.QueryRow(ctx, memberRoleSelect, vaultID, to))
+		if errors.Is(errMap(err), domain.ErrNotFound) {
+			return fmt.Errorf("%w: new owner must be a vault member", domain.ErrValidation)
+		} else if err != nil {
+			return errMap(err)
+		}
+		if _, err := tx.Exec(ctx, `SELECT set_config('lumi.actor_id', $1, true)`, from.String()); err != nil {
+			return errMap(err)
+		}
+		if !access.IsSeedAdmin(&cur) {
+			tag, err := tx.Exec(ctx, `UPDATE vault_members SET role_id = r.id FROM vault_roles r
+ WHERE vault_members.vault_id = $1 AND vault_members.user_id = $2 AND r.vault_id = $1 AND r.is_seed AND r.name = 'Admin'`, vaultID, to)
+			if err != nil {
+				return errMap(err)
+			}
+			if tag.RowsAffected() == 0 {
+				return errors.New("the book has no Admin role")
+			}
+			promoted = true
+		}
+		if _, err := tx.Exec(ctx, `UPDATE vaults SET owner_user_id = $2 WHERE id = $1`, vaultID, to); err != nil {
+			return errMap(err)
+		}
+		return insertAudit(ctx, tx, e)
+	})
+	if err != nil {
+		return false, fmt.Errorf("member store: transfer owner: %w", err)
+	}
+	return promoted, nil
+}
+
 func (s *MemberStore) Get(ctx context.Context, vaultID, userID uuid.UUID) (domain.Member, error) {
 	const q = `
 SELECT vault_id, user_id, role_id, joined_at

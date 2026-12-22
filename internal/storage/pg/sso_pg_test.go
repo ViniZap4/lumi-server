@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -799,5 +800,188 @@ func TestSSO_DeleteMappingKeepsOtherMappingsRows(t *testing.T) {
 	}
 	if _, _, _, ok := e.memberRow(t, g, s.UserID); ok {
 		t.Fatal("row kept after the last mapping went")
+	}
+}
+
+// TestProviders_TokenCannotTakeOverLinked: whoever controls a provider's
+// source of identities signs in as everyone linked through it, so an lpa_
+// token may only set those up before anyone is.
+func TestProviders_TokenCannotTakeOverLinked(t *testing.T) {
+	base := sso.Config{Vendor: "generic", JIT: true, JITUnrestricted: true}
+	e := newSSOEnv(t, "oidc", base)
+	token := sso.Actor{AdminTokenID: uuid.New()}
+	panel := sso.Actor{AdminTokenID: uuid.New(), IsSession: true}
+	with := func(f func(*sso.Config)) *sso.Config {
+		c := base
+		f(&c)
+		return &c
+	}
+	secret := e.idp.Secret
+	takeovers := map[string]sso.ProviderInput{
+		"issuer":             {Issuer: ptr("https://other.example")},
+		"discovery_url":      {DiscoveryURL: ptr("https://other.example/d")},
+		"client_id":          {ClientID: ptr("other")},
+		"client_secret":      {ClientSecret: &secret},
+		"vendor":             {Config: with(func(c *sso.Config) { c.Vendor = "entra" })},
+		"stable_subject":     {Config: with(func(c *sso.Config) { c.StableSubject = sso.StableSubjectSub })},
+		"exchange_audiences": {Config: with(func(c *sso.Config) { c.ExchangeAudiences = []string{"api"} })},
+		"allow_admin_login":  {Config: with(func(c *sso.Config) { c.AllowAdminLogin = true })},
+		"email_linking":      {Config: with(func(c *sso.Config) { c.EmailLinking = true })},
+		"jit_unrestricted":   {Config: with(func(c *sso.Config) { c.JIT, c.JITUnrestricted = false, false })},
+		"trust_idp_mfa":      {Config: with(func(c *sso.Config) { c.TrustIdPMFA = ptrB(true) })},
+	}
+	reset := func() {
+		t.Helper()
+		if _, err := e.svc.UpdateProvider(e.ctx, panel, e.prov.ID, sso.ProviderInput{
+			Issuer: ptr(e.idp.Issuer()), DiscoveryURL: ptr(""), ClientID: &e.idp.ClientID, ClientSecret: &secret, Config: &base, Enabled: ptrB(true)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, in := range takeovers {
+		if _, err := e.svc.UpdateProvider(e.ctx, token, e.prov.ID, in); err != nil {
+			t.Fatalf("%s with nobody linked: %v", name, err)
+		}
+		reset()
+	}
+	// A pending pre-link counts, like a confirmed link.
+	pending := e.localUser(t, "")
+	if _, err := e.svc.Prelink(e.ctx, sso.Actor{}, pending.ID, e.prov.ID, "pending-"+uuid.NewString()); err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string) {
+		t.Helper()
+		before, err := e.store.GetProvider(e.ctx, e.prov.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, in := range takeovers {
+			if _, err := e.svc.UpdateProvider(e.ctx, token, e.prov.ID, in); !errors.Is(err, domain.ErrSessionRequired) {
+				t.Fatalf("%s, %s: %v", when, name, err)
+			}
+		}
+		if after, _ := e.store.GetProvider(e.ctx, e.prov.ID); !reflect.DeepEqual(before, after) {
+			t.Fatalf("%s: a refused change was written", when)
+		}
+	}
+	check("pre-linked")
+	if _, err := e.pool.Exec(e.ctx, `DELETE FROM external_identities WHERE user_id = $1`, pending.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.session(t)
+	check("linked")
+	for name, in := range map[string]sso.ProviderInput{
+		"rename": {DisplayName: ptr("Acme 2")}, "same values": {Issuer: ptr(e.idp.Issuer()), ClientID: &e.idp.ClientID, Config: &base},
+		"off": {Enabled: ptrB(false)}, "on": {Enabled: ptrB(true)},
+	} {
+		if _, err := e.svc.UpdateProvider(e.ctx, token, e.prov.ID, in); err != nil {
+			t.Fatalf("lpa_ %s: %v", name, err)
+		}
+	}
+	for name, in := range takeovers {
+		if _, err := e.svc.UpdateProvider(e.ctx, panel, e.prov.ID, in); err != nil {
+			t.Fatalf("panel session, %s: %v", name, err)
+		}
+		reset()
+	}
+}
+
+// TestSSO_SameIssuerInheritsNobody: an account linked through one
+// provider is not reached through another that names the same issuer,
+// while the first exists or after it is deleted and made again.
+func TestSSO_SameIssuerInheritsNobody(t *testing.T) {
+	cfg := sso.Config{Vendor: "generic", JIT: true, JITUnrestricted: true}
+	e := newSSOEnv(t, "oidc", cfg)
+	victim := e.session(t).UserID
+	t.Cleanup(func() { _, _ = e.pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, victim) })
+	create := func(slug string) *ssoEnv {
+		t.Helper()
+		issuer, kind, secret := e.idp.Issuer(), "oidc", e.idp.Secret
+		p, err := e.svc.CreateProvider(e.ctx, sso.Actor{AdminTokenID: uuid.New()}, sso.ProviderInput{
+			Slug: &slug, DisplayName: ptr("Twin"), Kind: &kind, Issuer: &issuer, ClientID: &e.idp.ClientID,
+			ClientSecret: &secret, Config: &cfg, Enabled: ptrB(true),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = e.pool.Exec(context.Background(), `DELETE FROM users WHERE id IN (SELECT user_id FROM external_identities WHERE provider_id = $1)`, p.ID)
+			_, _ = e.pool.Exec(context.Background(), `DELETE FROM identity_providers WHERE id = $1`, p.ID)
+		})
+		out := *e
+		out.prov = p
+		return &out
+	}
+	twin := create("t" + uuid.NewString()[:8])
+	if frag, _ := twin.login(t); frag.Get("sso_error") != "sso_not_provisioned" || frag.Get("sso") != "" {
+		t.Fatalf("second provider: %v", frag)
+	}
+	if e.session(t).UserID != victim {
+		t.Fatal("the first provider lost its account")
+	}
+	if err := e.svc.DeleteProvider(e.ctx, sso.Actor{}, e.prov.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := twin.session(t).UserID; got == victim {
+		t.Fatal("the second provider inherited the account after the delete")
+	}
+	if err := e.svc.DeleteProvider(e.ctx, sso.Actor{}, twin.prov.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := create(e.prov.Slug).session(t).UserID; got == victim {
+		t.Fatal("the same slug and issuer inherited the account")
+	}
+}
+
+// TestProviders_StoredBeforeANewRule: a row the rules would refuse today
+// keeps loading and can be turned off, but no other save passes; its
+// allowed_tenants holds on every login.
+func TestProviders_StoredBeforeANewRule(t *testing.T) {
+	e := newSSOEnv(t, "oidc", sso.Config{Vendor: "generic", JIT: true, JITUnrestricted: true})
+	if _, err := e.pool.Exec(e.ctx, `UPDATE identity_providers SET config = '{"vendor":"generic","jit":true,"allowed_tenants":["11111111-1111-4111-8111-111111111111"]}' WHERE id = $1`, e.prov.ID); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := e.svc.GetProviderView(e.ctx, e.prov.ID); err != nil || !v.Enabled {
+		t.Fatalf("load: %+v %v", v, err)
+	}
+	if frag, _ := e.login(t); frag.Get("sso_error") == "" {
+		t.Fatalf("a token without an allowed tid signed in: %v", frag)
+	}
+	var se *sso.Error
+	if _, err := e.svc.UpdateProvider(e.ctx, sso.Actor{}, e.prov.ID, sso.ProviderInput{DisplayName: ptr("New")}); !errors.As(err, &se) || se.Code != "jit_needs_restriction" {
+		t.Fatalf("rename: %v", err)
+	}
+	if v, err := e.svc.UpdateProvider(e.ctx, sso.Actor{}, e.prov.ID, sso.ProviderInput{Enabled: ptrB(false)}); err != nil || v.Enabled {
+		t.Fatalf("turn off: %v", err)
+	}
+	if _, err := e.svc.UpdateProvider(e.ctx, sso.Actor{}, e.prov.ID, sso.ProviderInput{Enabled: ptrB(true)}); !errors.As(err, &se) || se.Code != "jit_needs_restriction" {
+		t.Fatalf("turn on again: %v", err)
+	}
+}
+
+// TestAdminStore_SetPasswordOrdinaryOnly: the refusal for a server admin
+// is part of the write.
+func TestAdminStore_SetPasswordOrdinaryOnly(t *testing.T) {
+	e := newSSOEnv(t, "oidc", sso.Config{})
+	st, u := NewAdminStore(e.pool), e.localUser(t, "")
+	set := func(id uuid.UUID, only bool) error {
+		return st.SetPassword(e.ctx, id, "$2a$04$x", only, domain.AuditEntry{Action: "admin.user.password_set"})
+	}
+	if _, err := e.pool.Exec(e.ctx, `UPDATE users SET server_admin = TRUE WHERE id = $1`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := set(u.ID, true); !errors.Is(err, domain.ErrSessionRequired) {
+		t.Fatalf("server admin: %v", err)
+	}
+	if err := set(uuid.New(), true); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("unknown: %v", err)
+	}
+	if err := set(u.ID, false); err != nil {
+		t.Fatalf("a person: %v", err)
+	}
+	if _, err := e.pool.Exec(e.ctx, `UPDATE users SET server_admin = FALSE WHERE id = $1`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := set(u.ID, true); err != nil {
+		t.Fatalf("ordinary: %v", err)
 	}
 }

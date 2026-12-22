@@ -3,6 +3,7 @@ package orgs
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -205,7 +206,28 @@ func (s *Service) PutGrant(ctx context.Context, a Actor, vaultID uuid.UUID, in G
 	if in.SubjectKind == "remote_group" && s.remoteChanged != nil {
 		s.remoteChanged(vaultID)
 	}
+	if reason := selfGrantReason(snap, a.UserID, in); reason != "" {
+		s.noticeBookAdmins(ctx, vaultID, a.UserID, reason)
+	}
 	return out, created, nil
+}
+
+// selfGrantReason is the notice of a grant that reaches the actor: to the
+// organization, or to a group they are in (a sub-group inherits its
+// parents' grants unless no_inherit). "" for any other grant.
+func selfGrantReason(snap *access.Snapshot, actor uuid.UUID, in GrantInput) string {
+	switch {
+	case in.SubjectKind == "org":
+		return ReasonGrantToOrg
+	case in.SubjectKind != "group" || in.SubjectID == nil:
+		return ""
+	}
+	for g := range snap.Memberships[actor] {
+		if g == *in.SubjectID || !in.NoInherit && slices.Contains(snap.Ancestors(g), *in.SubjectID) {
+			return ReasonGrantToOwn
+		}
+	}
+	return ""
 }
 
 // findGrant finds the existing grant of the input's subject.

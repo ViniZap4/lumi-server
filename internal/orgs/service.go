@@ -42,7 +42,6 @@ type Store interface {
 	PersonalBlocker(ctx context.Context, vaultID uuid.UUID) (string, error)
 	SetBookKind(ctx context.Context, vaultID uuid.UUID, kind string, group *uuid.UUID, actor *uuid.UUID, e domain.AuditEntry) error
 	SetReadOnly(ctx context.Context, vaultID uuid.UUID, readOnly bool, actor *uuid.UUID, e domain.AuditEntry) error
-	SetMember(ctx context.Context, vaultID, userID, roleID uuid.UUID, actor *uuid.UUID, e domain.AuditEntry) (*uuid.UUID, error)
 	ChangeBookMember(ctx context.Context, vaultID, userID uuid.UUID, roleID, actor *uuid.UUID, decide func(access.BookMemberState) (*domain.AuditEntry, error)) (access.BookMemberState, error)
 	BookNames(ctx context.Context, ids []uuid.UUID, user uuid.UUID, q, afterSlug string, afterID uuid.UUID, limit int) ([]access.BookName, bool, error)
 	UserDirectRoles(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]domain.Role, error)
@@ -406,7 +405,7 @@ func (s *Service) SelfAdd(ctx context.Context, a Actor, vaultID uuid.UUID, roleI
 	if a.UserID == uuid.Nil {
 		return invalid("actor", "self-add needs a user (an lps_ panel session)")
 	}
-	if s.isMirror(ctx, vaultID) {
+	if s.isMirror(ctx, vaultID) { // first, like every write on a mirror
 		return domain.ErrMirrorReadOnly
 	}
 	snap, err := s.resolver.Snapshot(ctx)
@@ -419,44 +418,51 @@ func (s *Service) SelfAdd(ctx context.Context, a Actor, vaultID uuid.UUID, roleI
 	if !isOrgAdmin(snap, a) {
 		return domain.ErrOrgForbidden
 	}
-	book, err := s.resolver.Book(ctx, vaultID)
-	if err != nil {
-		return err
-	}
-	if s.isMirror(ctx, vaultID) {
-		return domain.ErrMirrorReadOnly
-	}
-	if book.Kind != domain.KindGroup && book.Kind != domain.KindOrg {
-		return domain.ErrBookKind
-	}
-	if !a.StepUp {
-		return domain.ErrStepUpRequired
-	}
-	var role domain.Role
+	var target uuid.UUID // stays nil, no role's id, for an unknown name
 	switch {
 	case roleID != nil:
-		role, err = s.store.RoleByID(ctx, vaultID, *roleID)
+		target = *roleID
 	case roleName != "":
-		role, err = s.store.RoleByName(ctx, vaultID, roleName)
+		r, err := s.store.RoleByName(ctx, vaultID, roleName)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return err
+		}
+		target = r.ID
 	default:
 		return invalid("role", "required")
 	}
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.ErrUnknownRole
+	changed := false
+	if _, err := s.store.ChangeBookMember(ctx, vaultID, a.UserID, &target, a.ptr(), func(st access.BookMemberState) (*domain.AuditEntry, error) {
+		if err := bookTakesPeople(st); err != nil {
+			return nil, err
 		}
+		switch {
+		case st.Kind != domain.KindGroup && st.Kind != domain.KindOrg:
+			return nil, domain.ErrBookKind
+		case st.Target == nil:
+			return nil, domain.ErrUnknownRole
+		case st.Current != nil && st.Current.ID == st.Target.ID:
+			return nil, nil
+		}
+		if err := keepsAdmin(st, vaultID, a.UserID); err != nil {
+			return nil, err
+		}
+		if st.Archived {
+			return nil, domain.ErrVaultArchived
+		}
+		if !a.StepUp {
+			return nil, domain.ErrStepUpRequired
+		}
+		changed = true
+		e := audit(a, &vaultID, domain.ActionOrgSelfAdd, map[string]any{
+			"vault_id": vaultID, "user_id": a.UserID, "role_id": st.Target.ID, "role": st.Target.Name,
+		})
+		return &e, nil
+	}); err != nil {
 		return err
 	}
-	vid := vaultID
-	if _, err := s.store.SetMember(ctx, vaultID, a.UserID, role.ID, a.ptr(), audit(a, &vid, domain.ActionOrgSelfAdd, map[string]any{
-		"vault_id": vaultID, "user_id": a.UserID, "role_id": role.ID, "role": role.Name,
-	})); err != nil {
-		return err
-	}
-	s.resolver.InvalidateMember(vaultID, a.UserID)
-	s.noticeBookAdmins(ctx, vaultID, a.UserID, "org_self_add")
-	if s.notify != nil {
-		s.notify.AccessChanged(vaultID, a.UserID)
+	if changed {
+		s.memberChanged(ctx, vaultID, a.UserID, a.UserID, ReasonSelfAdd)
 	}
 	return nil
 }
@@ -837,6 +843,17 @@ func (s *Service) changeKind(ctx context.Context, a Actor, role domain.Role, v d
 			return false, err
 		}
 	}
+	// The owning group's owners and grants decide who reaches the book, so
+	// an admin who moves it is a person who just confirmed their password
+	// (§15.2). On the public route the actor is the book's own Admin.
+	if a.ServerAdmin && !sameGroup {
+		if a.UserID == uuid.Nil && a.AdminToken != nil { // an lpa_ token, not the terminal
+			return false, domain.ErrSessionRequired
+		}
+		if !a.StepUp {
+			return false, domain.ErrStepUpRequired
+		}
+	}
 	vid := v.ID
 	payload := map[string]any{"vault_id": v.ID, "from": from, "to": to}
 	if group != nil {
@@ -851,6 +868,9 @@ func (s *Service) changeKind(ctx context.Context, a Actor, role domain.Role, v d
 		}
 	}
 	s.resolver.InvalidateVault(v.ID)
+	if !sameGroup {
+		s.noticeBookAdmins(ctx, v.ID, a.UserID, ReasonGroupChange)
+	}
 	return true, nil
 }
 

@@ -16,21 +16,22 @@ import (
 // fakeStore is an in-memory Store. Tx methods append their audit entry
 // only when the change succeeds, like the real store's transaction.
 type fakeStore struct {
-	mu           sync.Mutex
-	tokens       map[uuid.UUID]*Token
-	digests      map[uuid.UUID][]byte
-	touches      int
-	users        map[uuid.UUID]*User
-	owned        map[uuid.UUID][]uuid.UUID
-	sessions     map[string]*Session
-	vaults       map[uuid.UUID]*Vault
-	feds         map[uuid.UUID]*Federation
-	members      map[uuid.UUID][]Member
-	roles        map[uuid.UUID][]Role
-	invites      map[string]*Invite
-	audit        []domain.AuditEntry
-	failAudit    bool
-	promoteState []byte
+	onSetPassword func() // runs just before the write
+	mu            sync.Mutex
+	tokens        map[uuid.UUID]*Token
+	digests       map[uuid.UUID][]byte
+	touches       int
+	users         map[uuid.UUID]*User
+	owned         map[uuid.UUID][]uuid.UUID
+	sessions      map[string]*Session
+	vaults        map[uuid.UUID]*Vault
+	feds          map[uuid.UUID]*Federation
+	members       map[uuid.UUID][]Member
+	roles         map[uuid.UUID][]Role
+	invites       map[string]*Invite
+	audit         []domain.AuditEntry
+	failAudit     bool
+	promoteState  []byte
 }
 
 func newFakeStore() *fakeStore {
@@ -260,12 +261,18 @@ func (f *fakeStore) endSessions(id uuid.UUID) {
 	}
 }
 
-func (f *fakeStore) SetPassword(_ context.Context, id uuid.UUID, _ string, e domain.AuditEntry) error {
+func (f *fakeStore) SetPassword(_ context.Context, id uuid.UUID, _ string, ordinaryOnly bool, e domain.AuditEntry) error {
+	if f.onSetPassword != nil {
+		f.onSetPassword()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	u, ok := f.users[id]
 	if !ok {
 		return domain.ErrNotFound
+	}
+	if ordinaryOnly && u.ServerAdmin {
+		return domain.ErrSessionRequired
 	}
 	if err := f.addAudit(e); err != nil {
 		return err

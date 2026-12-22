@@ -21,11 +21,13 @@ import (
 // validation failures so the handler can answer precisely.
 var ErrRecipientNotFound = fmt.Errorf("%w: recipient not found", domain.ErrValidation)
 
-// MemberDirectory extends the create-time MemberAdder with the lookups the
-// transfer flow needs. Implemented by *pg.MemberStore.
+// MemberDirectory extends the create-time MemberAdder with the ownership
+// transfer: under the book's lock, from must still be the owner
+// (domain.ErrForbidden) and to a direct member (domain.ErrValidation);
+// to gets the seed Admin role (promoted when they did not have it), the
+// ownership and the audit row together. Implemented by *pg.MemberStore.
 type MemberDirectory interface {
-	Get(ctx context.Context, vaultID, userID uuid.UUID) (domain.Member, error)
-	ChangeRole(ctx context.Context, vaultID, userID, newRoleID uuid.UUID) error
+	TransferOwner(ctx context.Context, vaultID, from, to uuid.UUID, e domain.AuditEntry) (promoted bool, err error)
 }
 
 // UserDirectory resolves share-a-copy recipients. Implemented by *pg.UserStore.
@@ -75,35 +77,21 @@ func (s *Service) TransferOwnership(ctx context.Context, vaultID, newOwner, acto
 		}
 	}
 
-	member, err := s.memberDir.Get(ctx, vaultID, newOwner)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Vault{}, fmt.Errorf("%w: new owner must be a vault member", domain.ErrValidation)
-		}
-		return domain.Vault{}, err
-	}
-	adminRole, err := s.roles.GetByName(ctx, vaultID, "Admin")
-	if err != nil {
-		return domain.Vault{}, fmt.Errorf("lookup admin role: %w", err)
-	}
-	if member.RoleID != adminRole.ID {
-		if err := s.memberDir.ChangeRole(ctx, vaultID, newOwner, adminRole.ID); err != nil {
-			return domain.Vault{}, fmt.Errorf("promote new owner: %w", err)
-		}
-	}
-	if err := s.repo.UpdateOwner(ctx, vaultID, newOwner); err != nil {
-		return domain.Vault{}, err
-	}
-
-	s.recordAudit(ctx, actor, vaultID, domain.ActionVaultTransfer, ip, ua, map[string]any{
+	promoted, err := s.memberDir.TransferOwner(ctx, vaultID, actor, newOwner, auditEntry(actor, vaultID, domain.ActionVaultTransfer, ip, ua, map[string]any{
 		"vault_id":  vaultID,
 		"owner_old": v.OwnerUserID,
 		"owner_new": newOwner,
-	})
+	}))
+	if err != nil {
+		return domain.Vault{}, err
+	}
 	v.OwnerUserID = newOwner
 	s.feedUpdated(vaultID, "owner")
-	if member.RoleID != adminRole.ID {
-		s.feedAccess(vaultID, newOwner) // promoted to Admin
+	if promoted {
+		s.feedAccess(vaultID, newOwner)
+		if s.controlNotify != nil {
+			s.controlNotify.ControlChanged(vaultID)
+		}
 	}
 	return v, nil
 }

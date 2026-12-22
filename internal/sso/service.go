@@ -95,6 +95,8 @@ type Service struct {
 	// rlProviderTest is the "test connection" budget per administrator.
 	rlProviderTest *auth.RateLimiter
 
+	// passwordLogin is what password_login falls back on when unreadable.
+	passwordLogin lastPolicy
 	// policyWarnAt throttles the unreadable-policy warning (unix time).
 	policyWarnAt atomic.Int64
 
@@ -174,6 +176,10 @@ func last4(sub string) string {
 // answer (registration: closed).
 const settingsTimeout = 2 * time.Second
 
+// PolicyWriteTimeout bounds a policy change from the admin API, its guard
+// and its wait for another writer included.
+const PolicyWriteTimeout = 5 * time.Second
+
 func (s *Service) setting(ctx context.Context, key string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, settingsTimeout)
 	defer cancel()
@@ -201,26 +207,66 @@ func sessionTTLOf(v string) time.Duration {
 // ReadPasswordLogin is password_login (default enabled) and whether it
 // could be read.
 func (s *Service) ReadPasswordLogin(ctx context.Context) (string, error) {
+	gen := s.passwordLogin.generation()
 	v, ok, err := s.setting(ctx, PolicyPasswordLogin)
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		return auth.PasswordEnabled, nil
+		v = auth.PasswordEnabled
 	}
+	s.passwordLogin.read(v, gen)
 	return v, nil
 }
 
 // PasswordLogin is password_login as enforced; auth reads it on every
-// login. When it cannot be read it is admin_only (fail closed): a stalled
-// database must not reopen a password login the policy closed, and server
-// admins keep their way in.
+// login. When it cannot be read it is admin_only, or disabled when that
+// was the last value read: a stalled database must not reopen a password
+// login the policy closed.
 func (s *Service) PasswordLogin(ctx context.Context) string {
 	v, err := s.ReadPasswordLogin(ctx)
 	if err != nil {
+		if s.passwordLogin.last() == auth.PasswordDisabled {
+			return auth.PasswordDisabled
+		}
 		return auth.PasswordAdminOnly
 	}
 	return v
+}
+
+// lastPolicy remembers the last value of a policy this process saw. A
+// read that began before a write never replaces what was written.
+type lastPolicy struct {
+	mu    sync.Mutex
+	value string
+	gen   uint64
+}
+
+func (l *lastPolicy) generation() uint64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.gen
+}
+
+func (l *lastPolicy) read(v string, gen uint64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.gen == gen {
+		l.value = v
+	}
+}
+
+func (l *lastPolicy) written(v string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.gen++
+	l.value = v
+}
+
+func (l *lastPolicy) last() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.value
 }
 
 // The server_settings keys of the policies. The values of
@@ -721,6 +767,10 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 	}
 	existing, ferr := s.store.FindIdentity(ctx, id.Issuer, id.Subject)
 	switch {
+	case ferr == nil && existing.ProviderID != p.ID:
+		// The link belongs to the provider it was made with: a second
+		// provider that names the same issuer inherits nobody.
+		return refuse(map[bool]string{true: "identity_in_use", false: "sso_not_provisioned"}[st.LinkUserID != nil], "linked_elsewhere")
 	case ferr == nil && existing.ConfirmedAt != nil:
 		userOf(existing.UserID)
 	case ferr == nil:

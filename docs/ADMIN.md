@@ -76,7 +76,7 @@ Todas sob `/admin/v1`.
 | `POST /session` | `{"username", "password"}` | sem token; `201` sessão de admin (acima); `401 mfa_required` com fator (abaixo) |
 | `POST /session/mfa` | `{"mfa_token", "method", "code"}` | sem token; `201` sessão de admin |
 | `POST /step-up` | `{"password", "method"?, "code"?}` | `200 {"expires_at"}`; só `lps_` |
-| `POST /users/{id}/mfa/reset` | `{"username"}` | `200 {"factors": n}`; encerra as sessões e avisa o usuário |
+| `POST /users/{id}/mfa/reset` | `{"username"}` | `200 {"factors": n}`; encerra as sessões e avisa o usuário; token `lpa_` não redefine o de um administrador do servidor (`403 session_required`) |
 | `DELETE /session` | — | `204`; encerra a sessão `lps_` da chamada; `409` com token `lpa_` |
 | `GET /tokens` | — | página de tokens e sessões de admin por criação |
 | `DELETE /tokens/{id}` | — | `204`; revoga (o próprio também, com efeito na próxima chamada); idempotente |
@@ -110,14 +110,14 @@ Contrato: `docs/SPEC-ENTERPRISE.md` (§3–§7, §15.1, §16.1). Sem organizaç�
 | `DELETE /groups/{id}` | — | `204`; `409 group_has_children` ou `409 group_owns_books`; step-up |
 | `POST /groups/{id}/parent` | `{"parent_id": id\|null}` | `204`; `409 group_cycle`, `409 group_depth`; step-up |
 | `GET /groups/{id}/members` | — | membros com `owner`, `maintainer` ou `member` |
-| `PUT /groups/{id}/members/{user}` | `{"role"}` | `204`; `409 last_group_owner` se o grupo é dono de livros e perderia o último dono; só sessão `lps_`; step-up para entrar você mesmo |
-| `DELETE /groups/{id}/members/{user}` | — | `204`; livros de grupo que a pessoa possuía passam ao dono mais antigo do grupo (`vault.owner_auto_transfer`) |
+| `PUT /groups/{id}/members/{user}` | `{"role"}` | `204`; `409 last_group_owner` se o grupo é dono de livros e perderia o último dono; só sessão `lps_`; step-up para entrar você mesmo e para tornar alguém dono de um grupo que é dono de livros |
+| `DELETE /groups/{id}/members/{user}` | — | `204`; livros de grupo que a pessoa possuía passam ao dono mais antigo do grupo (`vault.owner_auto_transfer`); step-up quando algum livro muda de dono |
 | `GET /users/{id}/groups` | — | grupos da conta, com papel e origem |
 | `GET /vaults/{id}/grants` | — | concessões do livro (`subject_kind` `group` ou `org`, papel, `no_inherit`) |
-| `PUT /vaults/{id}/grants` | `{"subject_kind", "subject_id"?, "role_id", "no_inherit"?}` | `200`/`201` concessão; livro pessoal `409 book_kind`; livro federado `409 federated`; espelho `403 mirror_read_only`; só sessão `lps_`; step-up quando o papel novo ou o atual é sensível |
+| `PUT /vaults/{id}/grants` | `{"subject_kind", "subject_id"?, "role_id", "no_inherit"?}` | `200`/`201` concessão; livro pessoal `409 book_kind`; livro federado `409 federated`; espelho `403 mirror_read_only`; só sessão `lps_`; step-up quando o papel novo ou o atual é sensível; conceder à organização inteira ou a um grupo seu avisa os administradores do livro |
 | `DELETE /vaults/{id}/grants/{grant}` | — | `204`; step-up quando o papel é sensível |
-| `POST /vaults/{id}/self-add` | `{"role"}` ou `{"role_id"}` | `204`; só com sessão `lps_` (é preciso uma pessoa); só livros de grupo ou da organização (`409 book_kind`); auditado (`org.self_add`) e avisado aos administradores do livro; step-up |
-| `PATCH /vaults/{id}` | `{"kind"?, "group_id"?, "read_only"?, "grant_role"?}` | o livro; troca de tipo segue §5.4 (para `personal` nunca daqui); `grant_role` é o papel semente da concessão ao grupo criada com a troca para livro de grupo; arquivar não é feito por aqui; step-up quando a concessão criada tem papel sensível |
+| `POST /vaults/{id}/self-add` | `{"role"}` ou `{"role_id"}` | `204`; só com sessão `lps_` (é preciso uma pessoa); só livros de grupo ou da organização (`409 book_kind`); auditado (`org.self_add`) e avisado aos administradores do livro; livro seguido de outro servidor `409 federated`; quem é dono do livro ou o único Admin não reduz o próprio papel (`409 owner_protected`, `409 sole_admin`); livro arquivado `423 vault_archived`; repetir o mesmo papel responde `204` sem gravar nada; step-up |
+| `PATCH /vaults/{id}` | `{"kind"?, "group_id"?, "read_only"?, "grant_role"?}` | o livro; troca de tipo segue §5.4 (para `personal` nunca daqui); `grant_role` é o papel semente da concessão ao grupo criada com a troca para livro de grupo; arquivar não é feito por aqui; trocar o grupo dono (ou passar o livro de um grupo para a organização e vice-versa) exige uma pessoa (`403 session_required` para token `lpa_`), pede step-up e avisa os administradores do livro; step-up também quando a concessão criada tem papel sensível |
 | `GET /access/matrix?user=\|group=\|vault=` | — | `{"items": [{"user", "vault", "level", "via", "ceilings"}]}` (`user` e `vault` são ids); exatamente um filtro |
 
 - Livro pessoal: `GET /vaults/{id}` mostra só metadados (tipo, dono, contagens zeradas de membros, concessões e federação) e `GET /vaults/{id}/members` lista só o dono. Notas, títulos e caminhos nunca aparecem.
@@ -133,7 +133,7 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §13 e §7.4. Sem fator cadastrado e sem pol
 - `POST /step-up {"password", "method"?, "code"?}` (só sessão `lps_`): marca a sessão por 5 min (`admin_tokens.step_up_at`). Com fator cadastrado, pede senha **e** fator (`401 mfa_required` sem código, `401 invalid_code`). 5 falhas em 10 min encerram a sessão. Token `lpa_` responde `409`. Auditoria `auth.step_up`.
 - `POST /users/{id}/mfa/reset {"username"}` (nome redigitado): `200 {"factors": n}`; apaga fatores e códigos de recuperação, encerra todas as sessões do usuário (app, derivadas e painel, com `session.ended`) e deixa um aviso que ele vê no próximo acesso (`GET /api/users/me/notices`, `kind: "mfa_reset"`). Sessão `lps_` precisa de step-up recente (`428 step_up_required`). Auditoria `auth.mfa.reset`.
 - Terminal (quebra-vidro): `lumi-server user mfa-reset <user>`, mesmo efeito, auditado pelo terminal.
-- As rotas de organização, grupos, concessões e pessoas nos livros também conferem a marca real da sessão `lps_`; quais pedem está em cada tabela. Token `lpa_` é criado no servidor e conta como step-up feito, mas não pode virar uma pessoa administradora: dar a marca `server_admin` ou trocar a senha de quem a tem responde `403 session_required` (use o painel ou o terminal).
+- As rotas de organização, grupos, concessões e pessoas nos livros também conferem a marca real da sessão `lps_`; quais pedem está em cada tabela. Token `lpa_` é criado no servidor e conta como step-up feito, mas não pode virar uma pessoa administradora: dar a marca `server_admin`, trocar a senha ou redefinir o MFA de quem a tem responde `403 session_required` (use o painel ou o terminal).
 
 ### Provedores de SSO e mapeamentos
 Contrato: `docs/SPEC-ENTERPRISE.md` §9, §10, §12 e §15.2. Provedores OIDC (`kind: "oidc"`) e GitHub (`kind: "github"`). O segredo do cliente nunca volta em resposta nenhuma (só `client_secret_set`) e guardar um exige `LUMI_SECRET_KEY` (`409 secret_key_missing`).
@@ -142,9 +142,9 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §9, §10, §12 e §15.2. Provedores OIDC (`
 |---|---|---|
 | `GET /providers`, `GET /providers/{id}` | — | os provedores; o de um só traz `only_sign_in_accounts`, quantas contas só entram por ele |
 | `POST /providers` | `{"slug", "display_name", "kind", "issuer", "client_id", "client_secret"?, "config"?, "enabled"?, …}` | `201` o provedor, com a `callback_url` a cadastrar no provedor; step-up |
-| `PATCH /providers/{id}` | os mesmos campos, menos `kind` | o provedor; ligar e desligar também passa por aqui (`enabled`); step-up |
+| `PATCH /providers/{id}` | os mesmos campos, menos `kind` | o provedor; ligar e desligar também passa por aqui (`enabled`); só desligar é sempre aceito; token `lpa_` tem limites depois do primeiro vínculo (abaixo); step-up |
 | `DELETE /providers/{id}` | — | `204`; `409 last_provider` quando contas ficariam sem como entrar; step-up |
-| `POST /providers/{id}/test` | — | `200 {"ok", "checks": [{"id", "ok", "code"}]}`; testa a conexão, sem step-up (abaixo) |
+| `POST /providers/{id}/test` | — | `200 {"ok", "checks": [{"id", "ok", "code"}]}`; testa a conexão, sem step-up (abaixo). `GET` na mesma rota responde sempre `405 method_not_allowed`: serve para o cliente saber que ela existe |
 | `GET /providers/{id}/mappings` | — | mapeamentos de valor do token para grupo |
 | `PUT /providers/{id}/mappings` | `{"claim"?, "value", "group_id"}` | `201` o mapeamento; `409 mapping_exists`; step-up |
 | `DELETE /providers/{id}/mappings/{m}` | — | `204`; step-up |
@@ -152,6 +152,9 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §9, §10, §12 e §15.2. Provedores OIDC (`
 | `DELETE /users/{id}/identities/{iid}` | — | `204`; step-up |
 
 - Step-up: sessão `lps_` sem `POST /step-up` nos últimos 5 minutos recebe `428 step_up_required`; token `lpa_` passa.
+- Token `lpa_` e contas vinculadas: enquanto ninguém está vinculado ao provedor, um script pode configurar tudo. Depois do primeiro vínculo (os pendentes contam), mudar por token o que decide quem entra e em qual conta responde `403 session_required`: `issuer`, `discovery_url`, `client_id`, `client_secret` e, em `config`, `vendor`, `stable_subject`, `exchange_audiences`, `allow_admin_login`, `email_linking`, `jit_unrestricted` e `trust_idp_mfa`. Reenviar os mesmos valores passa, menos `client_secret`, que sempre conta como mudança. Nome, `enabled` e mapeamentos continuam livres.
+- O vínculo é do provedor em que foi feito. Outro provedor com o mesmo `issuer` não entra nas contas do primeiro (`sso_not_provisioned`), e apagar um provedor apaga os vínculos: criar de novo com o mesmo `issuer` ou `slug` não os traz de volta.
+- `allowed_tenants` vale em todo login sempre que está preenchido. Como restrição para criar contas por SSO (`jit`), `allowed_tenants` só conta com `vendor: "entra"`, `hosted_domain` com `vendor: "google"` e `allowed_orgs` com `kind: "github"`; `allowed_email_domains` conta em todos. O diretório da Microsoft para contas pessoais é recusado (`422 tenant_not_allowed`). Um provedor gravado antes destas regras continua carregando e pode ser desligado; qualquer outra gravação precisa cumpri-las, e até lá ele não cria contas novas se a restrição dele já não conta.
 - Teste de conexão: busca o que um login busca, pelo mesmo cliente protegido (só https, endereço público ou dentro de `LUMI_SSO_ALLOWED_CIDRS`, sem redirecionamento, 5 s por busca), e funciona com o provedor desligado. As etapas são `discovery` (documento de descoberta), `issuer` (o emissor do documento é o configurado) e `jwks` (chaves de assinatura); no GitHub há só `discovery`, a raiz da API. Para na primeira falha: etapa que não rodou não aparece. Códigos: `unreachable`, `address_blocked`, `issuer_mismatch`, `invalid_document`, `no_keys`. Não prova o segredo do cliente e nunca devolve o que o provedor respondeu nem o endereço resolvido. Limite: 10 por minuto por administrador (`429`).
 
 ### Políticas de entrada e de cadastro
@@ -167,7 +170,8 @@ Não dependem de SSO, de organização nem de `LUMI_SECRET_KEY`. Ficam em `serve
 - Cadastro (`registration`): `open` deixa qualquer pessoa criar conta em `POST /api/auth/register`; com `invite-only` a rota responde `403 registration_closed`. O valor gravado aqui vence `LUMI_REGISTRATION`, que é só o padrão enquanto nada (ou um valor inválido) está gravado; `registration_source` diz qual dos dois vale. `GET /api/info` publica o valor em vigor.
 - `invite-only` não bloqueia convites, contas criadas pelo admin nem o SSO (a criação de conta por SSO é regra do provedor).
 - Step-up: abrir o cadastro (`open`) e qualquer mudança de `password_login` pedem, e só de sessão `lps_`, que precisa de `POST /step-up` nos últimos 5 minutos; token `lpa_` passa, como nas outras rotas com step-up. Fechar o cadastro nunca pede, para ser sempre rápido; `sso_session_ttl` também não.
-- Se `password_login` não puder ser lido em 2 s, só administradores do servidor entram com senha.
+- Se `password_login` não puder ser lido em 2 s, só administradores do servidor entram com senha; se o último valor lido era `disabled`, ninguém entra com senha.
+- Uma gravação de política que não termina em 5 s (banco parado ou outra gravação em andamento) é desfeita e responde `500`.
 - Se o banco não responde em 2 s, o cadastro é recusado e `/api/info` mostra `invite-only`, mesmo com `LUMI_REGISTRATION=open`.
 - Auditoria: `policy.set` com `key`, `old` (o valor que estava em vigor) e `new`, na mesma transação da mudança; pelo terminal, `cli.policy_set`.
 - Terminal: `lumi-server policy show` e `lumi-server policy set registration open|invite-only`, com efeito imediato no servidor no ar.

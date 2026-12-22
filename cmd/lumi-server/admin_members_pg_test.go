@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -275,43 +277,126 @@ func TestAdminMembers_OwnerAndSoleAdminProtected(t *testing.T) {
 	want(t, "demote bob", m.put(m.lps, vault, "bob", editor), 200, "")
 }
 
+// together runs the calls at the same time on a book: its row is held
+// until every one of them waits for it, then released.
+func (m *memEnv) together(vault string, calls ...func() entResp) []entResp {
+	m.t.Helper()
+	tx, err := m.pool.Begin(m.ctx)
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(m.ctx) }()
+	if _, err := tx.Exec(m.ctx, `SELECT 1 FROM vaults WHERE id = $1 FOR UPDATE`, vault); err != nil {
+		m.t.Fatal(err)
+	}
+	out := make([]entResp, len(calls))
+	var wg sync.WaitGroup
+	for i, c := range calls {
+		wg.Add(1)
+		early := make(chan struct{})
+		go func() { defer wg.Done(); out[i] = c(); close(early) }()
+		eventually(m.t, 20*time.Second, fmt.Sprintf("call %d waits for the book", i), func() bool {
+			select {
+			case <-early:
+				m.t.Fatalf("call %d did not wait for the book: %d %s", i, out[i].status, out[i].raw)
+			default:
+			}
+			var n int
+			_ = m.pool.QueryRow(m.ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n)
+			return n > i
+		})
+	}
+	if err := tx.Rollback(m.ctx); err != nil {
+		m.t.Fatal(err)
+	}
+	wg.Wait()
+	return out
+}
+
+// oneWins checks that exactly one of two calls passed.
+func oneWins(t *testing.T, what string, rs []entResp) {
+	t.Helper()
+	if (rs[0].status/100 == 2) == (rs[1].status/100 == 2) {
+		t.Fatalf("%s: %d %s / %d %s", what, rs[0].status, rs[0].raw, rs[1].status, rs[1].raw)
+	}
+}
+
 // TestAdminMembers_ConcurrentRemovalsKeepAnAdmin: two Admins removed at
 // the same time through the admin and the public route; one stays. The
-// owner's row is moved off Admin so only the lock protects the book.
+// owner holds a custom role with every capability instead of Admin, so
+// both calls are allowed and only the lock protects the book.
 func TestAdminMembers_ConcurrentRemovalsKeepAnAdmin(t *testing.T) {
 	m := newMemEnv(t)
-	for round := range 8 {
+	for round := range 2 {
 		vault := m.book("alice", map[string]any{})
 		admin, editor := m.roleID("alice", vault, "Admin"), m.roleID("alice", vault, "Editor")
 		m.addMember(vault, "bob", admin)
 		m.addMember(vault, "carol", admin)
-		m.exec(`UPDATE vault_members SET role_id = $1 WHERE vault_id = $2 AND user_id = $3`, editor, vault, m.id("alice"))
-		eventually(t, 5*time.Second, "bob and carol are Admins", func() bool {
-			return m.do("bob", "GET", "/api/vaults/"+vault, nil).status == 200 && m.do("carol", "GET", "/api/vaults/"+vault, nil).status == 200
-		})
-		public := func(actor, target string) entResp {
-			return m.do(actor, "DELETE", "/api/vaults/"+vault+"/members/"+m.id(target).String(), nil)
+		m.exec(`UPDATE vault_members SET role_id = $1 WHERE vault_id = $2 AND user_id = $3`, m.customRole(vault, "Tudo", `["*"]`), vault, m.id("alice"))
+		public := func(target string) entResp {
+			return m.do("alice", "DELETE", "/api/vaults/"+vault+"/members/"+m.id(target).String(), nil)
 		}
 		calls := []func() entResp{
 			func() entResp { return m.del(m.lps, vault, "bob") },
-			func() entResp { return public("alice", "carol") },
+			func() entResp { return public("carol") },
 		}
-		if round%2 == 1 {
-			calls[0] = func() entResp { return public("alice", "bob") }
+		if round == 1 {
+			calls[0] = func() entResp { return public("bob") }
 			calls[1] = func() entResp { return m.put(m.lps, vault, "carol", editor) }
 		}
-		done := make(chan entResp, 2)
-		for _, c := range calls {
-			go func() { done <- c() }()
+		rs := m.together(vault, calls...)
+		oneWins(t, fmt.Sprint("round ", round), rs)
+		if (m.direct(vault, "bob") == "Admin") == (m.direct(vault, "carol") == "Admin") {
+			t.Fatalf("round %d: bob %q, carol %q", round, m.direct(vault, "bob"), m.direct(vault, "carol"))
 		}
-		a, b := <-done, <-done
-		var admins int
-		if err := m.pool.QueryRow(m.ctx, `SELECT count(*) FROM vault_members m JOIN vault_roles r ON r.id = m.role_id WHERE m.vault_id = $1 AND r.is_seed AND r.name = 'Admin'`, vault).Scan(&admins); err != nil {
+	}
+}
+
+// TestVaults_TransferAgainstRemoval: ownership goes to someone who is
+// being removed at that moment; the owner always ends up as an Admin.
+func TestVaults_TransferAgainstRemoval(t *testing.T) {
+	m := newMemEnv(t)
+	for round := range 2 {
+		vault := m.book("alice", map[string]any{})
+		m.addMember(vault, "bob", m.roleID("alice", vault, "Editor"))
+		calls := []func() entResp{
+			func() entResp {
+				return m.do("alice", "POST", "/api/vaults/"+vault+"/transfer-ownership", map[string]string{"user_id": m.id("bob").String()})
+			},
+			func() entResp { return m.del(m.lps, vault, "bob") },
+		}
+		if round == 1 {
+			slices.Reverse(calls)
+		}
+		oneWins(t, fmt.Sprint("round ", round), m.together(vault, calls...))
+		var owner uuid.UUID
+		if err := m.pool.QueryRow(m.ctx, `SELECT owner_user_id FROM vaults WHERE id = $1`, vault).Scan(&owner); err != nil {
 			t.Fatal(err)
 		}
-		if admins != 1 {
-			t.Fatalf("round %d: %d admins left (%d %s, %d %s)", round, admins, a.status, a.raw, b.status, b.raw)
+		name := "alice"
+		if owner == m.id("bob") {
+			name = "bob"
 		}
+		if d := m.direct(vault, name); d != "Admin" {
+			t.Fatalf("round %d: the owner %s is %q", round, name, d)
+		}
+		if moved := contains(m.auditActions(vault), "vault.transfer"); moved != (name == "bob") {
+			t.Fatalf("round %d: transfer audited %v, owner %s", round, moved, name)
+		}
+	}
+	// Two transfers at once: the second is no longer the owner's.
+	vault := m.book("alice", map[string]any{})
+	editor := m.roleID("alice", vault, "Editor")
+	m.addMember(vault, "bob", editor)
+	m.addMember(vault, "carol", editor)
+	to := func(user string) func() entResp {
+		return func() entResp {
+			return m.do("alice", "POST", "/api/vaults/"+vault+"/transfer-ownership", map[string]string{"user_id": m.id(user).String()})
+		}
+	}
+	oneWins(t, "two transfers", m.together(vault, to("bob"), to("carol")))
+	if (m.direct(vault, "bob") == "Admin") == (m.direct(vault, "carol") == "Admin") {
+		t.Fatal("not exactly one new Admin")
 	}
 }
 
@@ -793,4 +878,177 @@ func TestAdminUserBooks_NoOrg(t *testing.T) {
 	if b["owner"] != true || b["level"] != "admin" || direct["name"] != "Admin" || compact(b["groups"]) != `[]` || b["org"] != nil || b["managed"] != true {
 		t.Fatalf("book: %s", compact(b))
 	}
+}
+
+// TestOrg_SelfAddKeepsOwnerAndSoleAdmin: self-add can lower one's own
+// role, so it keeps the guards of the member routes.
+func TestOrg_SelfAddKeepsOwnerAndSoleAdmin(t *testing.T) {
+	m := newMemEnv(t)
+	vault := m.book("owner", map[string]any{"kind": "org"})
+	m.stepUp("boss")
+	self := func(role string) entResp {
+		return m.admin(m.lps, "POST", "/admin/v1/vaults/"+vault+"/self-add", map[string]any{"role": role})
+	}
+	boss := func(role string) entResp {
+		return m.do("boss", "POST", "/api/org/books/"+vault+"/self-add", map[string]any{"role": role})
+	}
+	audits := func() int {
+		n := 0
+		for _, a := range m.auditActions(vault) {
+			if a == "org.self_add" {
+				n++
+			}
+		}
+		return n
+	}
+	want(t, "owner lowers itself", self("Viewer"), 409, "owner_protected")
+	want(t, "owner, same role", self("Admin"), 204, "")
+	if d := m.direct(vault, "owner"); d != "Admin" || audits() != 0 {
+		t.Fatalf("owner is %q, %d audits", d, audits())
+	}
+	want(t, "unknown role", self("Nope"), 422, "unknown_role")
+	for _, r := range []string{"Viewer", "Admin", "Viewer", "Admin"} {
+		want(t, "boss to "+r, boss(r), 204, "")
+	}
+	if audits() != 4 {
+		t.Fatalf("%d audits", audits())
+	}
+	m.exec(`DELETE FROM vault_members WHERE vault_id = $1 AND user_id = $2`, vault, m.id("owner"))
+	want(t, "owner comes back too low", self("Viewer"), 409, "owner_protected")
+	want(t, "only Admin lowers itself", boss("Viewer"), 409, "sole_admin")
+	want(t, "owner comes back", self("Admin"), 204, "")
+	var by *uuid.UUID
+	if err := m.pool.QueryRow(m.ctx, `SELECT invited_by FROM vault_members WHERE vault_id = $1 AND user_id = $2`, vault, m.id("owner")).Scan(&by); err != nil || by != nil {
+		t.Fatalf("invited_by %v %v", by, err)
+	}
+
+	m.exec(`UPDATE vaults SET archived_at = NOW() WHERE id = $1`, vault)
+	want(t, "archived", boss("Viewer"), 423, "vault_archived")
+	m.exec(`UPDATE vaults SET archived_at = NULL WHERE id = $1`, vault)
+	m.fed(vault, "follower", "replica", "active")
+	want(t, "follower", boss("Viewer"), 409, "federated")
+	if m.direct(vault, "boss") != "Admin" {
+		t.Fatal("a refused self-add changed the role")
+	}
+	std := m.book("alice", map[string]any{})
+	want(t, "standard book", m.admin(m.lps, "POST", "/admin/v1/vaults/"+std+"/self-add", map[string]any{"role": "Viewer"}), 409, "book_kind")
+}
+
+// TestAdmin_BookAccessThroughGroupsNeedsStepUp: every way a book's
+// access or ownership moves through a group asks for a fresh password.
+func TestAdmin_BookAccessThroughGroupsNeedsStepUp(t *testing.T) {
+	m := newMemEnv(t)
+	g, g2, empty := m.group("eng", nil), m.group("ops", nil), m.group("none", nil)
+	m.join(g, "alice", "owner")
+	m.join(g, "bob", "owner")
+	vault := m.book("alice", map[string]any{"kind": "group", "group_id": g})
+	member := func(g uuid.UUID, user string) string {
+		return "/admin/v1/groups/" + g.String() + "/members/" + m.id(user).String()
+	}
+	owner := map[string]any{"role": "owner"}
+	feed := m.sse("alice")
+	waitEvent(t, feed, 3*time.Second, func(s string) bool { return strings.HasPrefix(s, "hello") })
+
+	// Group owners. A group without books asks nothing.
+	want(t, "owner of an empty group", m.admin(m.fresh, "PUT", member(empty, "carol"), owner), 204, "")
+	want(t, "plain member", m.admin(m.fresh, "PUT", member(g, "carol"), map[string]any{"role": "member"}), 204, "")
+	want(t, "group owner", m.admin(m.fresh, "PUT", member(g, "carol"), owner), 428, "step_up_required")
+	want(t, "group owner, stepped up", m.admin(m.lps, "PUT", member(g, "carol"), owner), 204, "")
+	want(t, "group owner again", m.admin(m.fresh, "PUT", member(g, "carol"), owner), 204, "")
+	pub := "/api/groups/" + g.String() + "/members/"
+	want(t, "back to member", m.do("alice", "PUT", pub+m.id("carol").String(), map[string]any{"role": "member"}), 204, "")
+	want(t, "group owner, public", m.do("alice", "PUT", pub+m.id("carol").String(), owner), 428, "step_up_required")
+
+	// The owning group.
+	path := "/admin/v1/vaults/" + vault
+	move := func(to uuid.UUID, role string) map[string]any {
+		b := map[string]any{"kind": "group", "group_id": to}
+		if role != "" {
+			b["grant_role"] = role
+		}
+		return b
+	}
+	want(t, "move the book", m.admin(m.fresh, "PATCH", path, move(g2, "")), 428, "step_up_required")
+	want(t, "move the book, lpa_", m.admin(m.lpa, "PATCH", path, move(g2, "")), 403, "session_required")
+	want(t, "to the organization, lpa_", m.admin(m.lpa, "PATCH", path, map[string]any{"kind": "org"}), 403, "session_required")
+	want(t, "sensitive grant_role", m.admin(m.fresh, "PATCH", path, move(g2, "Admin")), 428, "step_up_required")
+	var now uuid.UUID
+	if err := m.pool.QueryRow(m.ctx, `SELECT owner_group_id FROM vaults WHERE id = $1`, vault).Scan(&now); err != nil || now != g {
+		t.Fatalf("a refused move happened: %v %v", now, err)
+	}
+	if r := m.admin(m.lps, "PATCH", path, move(g2, "Admin")); r.status/100 != 2 {
+		t.Fatalf("move, stepped up: %d %s", r.status, r.raw)
+	}
+	waitEvent(t, feed, 5*time.Second, func(s string) bool {
+		return strings.HasPrefix(s, "vault.access ") && strings.Contains(s, `"reason":"book_group_change"`) && strings.Contains(s, vault)
+	})
+	if r := m.admin(m.lps, "PATCH", path, move(g, "")); r.status/100 != 2 {
+		t.Fatalf("move back: %d %s", r.status, r.raw)
+	}
+
+	// Leaving a group that takes a book along.
+	want(t, "remove who owns nothing", m.admin(m.fresh, "DELETE", member(g, "carol"), nil), 204, "")
+	want(t, "remove the book's owner", m.admin(m.fresh, "DELETE", member(g, "alice"), nil), 428, "step_up_required")
+	want(t, "remove the book's owner, public", m.do("bob", "DELETE", pub+m.id("alice").String(), nil), 428, "step_up_required")
+	var rows int
+	if err := m.pool.QueryRow(m.ctx, `SELECT count(*) FROM group_members gm JOIN vaults v ON v.owner_user_id = gm.user_id WHERE gm.group_id = $1 AND v.id = $2`, g, vault).Scan(&rows); err != nil || rows != 1 {
+		t.Fatalf("a refused removal left %d rows (%v)", rows, err)
+	}
+	want(t, "remove the book's owner, stepped up", m.admin(m.lps, "DELETE", member(g, "alice"), nil), 204, "")
+}
+
+// TestGrants_SelfServingGrantsNotify: a grant to the organization or to a
+// group of the actor tells the book's other Admins.
+func TestGrants_SelfServingGrantsNotify(t *testing.T) {
+	m := newMemEnv(t)
+	top := m.group("top", nil)
+	mine, other := m.group("mine", &top), m.group("other", nil)
+	m.join(mine, "owner", "member")
+	m.join(other, "alice", "owner")
+	vault := m.book("alice", map[string]any{"kind": "group", "group_id": other})
+	viewer := m.roleID("alice", vault, "Viewer")
+	feed := m.sse("alice")
+	waitEvent(t, feed, 3*time.Second, func(s string) bool { return strings.HasPrefix(s, "hello") })
+	grant := func(body map[string]any) {
+		t.Helper()
+		body["role_id"] = viewer
+		if r := m.admin(m.lps, "PUT", "/admin/v1/vaults/"+vault+"/grants", body); r.status/100 != 2 {
+			t.Fatalf("grant: %d %s", r.status, r.raw)
+		}
+	}
+	notice := func(s string) bool {
+		return strings.HasPrefix(s, "vault.access ") && strings.Contains(s, `"reason":"grant_to_`)
+	}
+	third := m.group("third", nil)
+	grant(map[string]any{"subject_kind": "group", "subject_id": third})                   // not the actor's: silent
+	grant(map[string]any{"subject_kind": "group", "subject_id": top, "no_inherit": true}) // stops above it: silent
+	for _, c := range []struct {
+		body   map[string]any
+		reason string
+	}{
+		{map[string]any{"subject_kind": "group", "subject_id": mine}, "grant_to_own_group"},
+		{map[string]any{"subject_kind": "org"}, "grant_to_org"},
+		{map[string]any{"subject_kind": "group", "subject_id": top}, "grant_to_own_group"},
+	} {
+		grant(c.body)
+		if ev := waitEvent(t, feed, 5*time.Second, notice); !strings.Contains(ev, `"`+c.reason+`"`) {
+			t.Fatalf("%v: %s", c.body, ev)
+		}
+	}
+}
+
+// TestAdmin_TokenCannotResetServerAdminMFA: like the password.
+func TestAdmin_TokenCannotResetServerAdminMFA(t *testing.T) {
+	t.Setenv("LUMI_SECRET_KEY", testSecretKey)
+	m := newMemEnv(t)
+	m.enrolTOTP("alice")
+	m.exec(`UPDATE users SET server_admin = TRUE WHERE id = $1`, m.id("alice"))
+	path := "/admin/v1/users/" + m.id("alice").String() + "/mfa/reset"
+	body := map[string]string{"username": "alice"}
+	want(t, "server admin, lpa_", m.admin(m.lpa, "POST", path, body), 403, "session_required")
+	if r := m.login("alice"); r.str("token") != "" {
+		t.Fatalf("the second factor is gone: %s", r.raw)
+	}
+	m.exec(`UPDATE users SET server_admin = FALSE WHERE id = $1`, m.id("alice"))
+	want(t, "ordinary account, lpa_", m.admin(m.lpa, "POST", path, body), 200, "")
 }

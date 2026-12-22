@@ -148,6 +148,10 @@ func TestAdmin_TokenCannotBecomeServerAdmin(t *testing.T) {
 	alice.DisabledAt = &now
 	refused("disabled server admin's password", h.do(t, "POST", path(alice.ID, "password"), h.token, pw))
 	alice.DisabledAt = nil
+	// Promoted between the check and the write: the write itself refuses.
+	h.store.onSetPassword = func() { h.store.users[bob.ID].ServerAdmin = true }
+	refused("promoted meanwhile", h.do(t, "POST", path(bob.ID, "password"), h.token, pw))
+	h.store.onSetPassword, h.store.users[bob.ID].ServerAdmin = nil, false
 	h.login(t, "alice", "correct horse 9") // unchanged
 	if r := h.do(t, "POST", path(bob.ID, "password"), h.token, pw); r.status != 204 {
 		t.Fatalf("ordinary account: %d %s", r.status, r.body)
@@ -190,6 +194,13 @@ func TestAdmin_ProviderTestRoute(t *testing.T) {
 	}
 	if r := h.do(t, http.MethodPost, path, "", ""); r.status != 401 {
 		t.Fatalf("no token: %d", r.status)
+	}
+	// The panel asks with GET whether the route exists.
+	if r := h.do(t, http.MethodGet, path, sess, ""); r.status != 405 || r.json(t)["error"] != "method_not_allowed" || r.header.Get("Allow") != "POST" {
+		t.Fatalf("GET: %d %s", r.status, r.body)
+	}
+	if r := h.do(t, http.MethodGet, path, "", ""); r.status != 401 {
+		t.Fatalf("GET without token: %d", r.status)
 	}
 	st.p.Kind, st.p.Issuer = "github", idp.GitHubBase()
 	want(sess, `{"ok":true,"checks":[{"id":"discovery","ok":true,"code":null}]}`)

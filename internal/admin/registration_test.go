@@ -23,7 +23,8 @@ type fakeSettings struct {
 	rows  map[string]string
 	audit []domain.AuditEntry
 	fail  bool
-	hang  bool // every call blocks until its context ends
+	hang  bool          // every call blocks until its context ends
+	left  time.Duration // time the last write had to finish
 }
 
 func (f *fakeSettings) err(ctx context.Context) error {
@@ -60,6 +61,9 @@ func (f *fakeSettings) GetSettings(ctx context.Context, keys []string) (map[stri
 
 func (f *fakeSettings) SetSetting(ctx context.Context, key, value string, _ *uuid.UUID, keys []string,
 	entry func(map[string]string) (domain.AuditEntry, error)) (map[string]string, error) {
+	if d, ok := ctx.Deadline(); ok {
+		f.left = time.Until(d)
+	}
 	old, err := f.GetSettings(ctx, keys)
 	if err != nil {
 		return nil, err
@@ -208,6 +212,55 @@ func TestRegistration_StalledStoreFailsClosed(t *testing.T) {
 	}
 	if d := time.Since(start); d > 4*time.Second {
 		t.Fatalf("took %s", d)
+	}
+}
+
+// TestPasswordLogin_UnreadableNeverLooser: a store that cannot be read
+// keeps a disabled password login disabled, and is admin_only otherwise.
+func TestPasswordLogin_UnreadableNeverLooser(t *testing.T) {
+	ctx := context.Background()
+	st := &fakeSettings{rows: map[string]string{}, fail: true}
+	svc := sso.NewService(st, nil, nil, sso.Options{})
+	expect := func(what, want string) {
+		t.Helper()
+		if got := svc.PasswordLogin(ctx); got != want {
+			t.Fatalf("%s: %s, want %s", what, got, want)
+		}
+	}
+	expect("nothing read yet", auth.PasswordAdminOnly)
+	for _, last := range []string{auth.PasswordDisabled, auth.PasswordEnabled, auth.PasswordAdminOnly, auth.PasswordDisabled} {
+		st.fail, st.rows["password_login"] = false, last
+		expect("readable", last)
+		st.fail = true
+		want := auth.PasswordAdminOnly
+		if last == auth.PasswordDisabled {
+			want = last
+		}
+		expect("down after "+last, want)
+	}
+	st.fail, st.hang = false, true
+	expect("stalled after disabled", auth.PasswordDisabled)
+	// A change made here counts as the last value, without a read after it.
+	st.hang = false
+	if _, err := svc.SetPolicy(ctx, sso.Actor{StepUp: true}, "password_login", auth.PasswordEnabled); err != nil {
+		t.Fatal(err)
+	}
+	st.fail = true
+	expect("down after a change to enabled", auth.PasswordAdminOnly)
+}
+
+// TestPolicies_WritesHaveADeadline: a write that waits for the database
+// or for another writer ends.
+func TestPolicies_WritesHaveADeadline(t *testing.T) {
+	h, st, _ := newRegistrationHarness(t, auth.PolicyInviteOnly)
+	for _, c := range [][2]string{{"registration", "open"}, {"sso_session_ttl", "2h"}, {"password_login", "enabled"}} {
+		st.left = 0
+		if r := h.do(t, http.MethodPut, "/admin/v1/policies/"+c[0], h.token, `{"value":"`+c[1]+`"}`); r.status != 200 {
+			t.Fatalf("%s: %d %s", c[0], r.status, r.body)
+		}
+		if st.left <= 0 || st.left > sso.PolicyWriteTimeout {
+			t.Fatalf("%s: %s left", c[0], st.left)
+		}
 	}
 }
 

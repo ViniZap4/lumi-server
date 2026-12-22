@@ -186,6 +186,9 @@ func (s *Service) ResetMFA(ctx context.Context, a Actor, t Token, id uuid.UUID, 
 	if confirm != u.Username {
 		return 0, &InvalidError{Field: "username", Detail: "must re-type the user's username"}
 	}
+	if u.ServerAdmin && a.APIToken {
+		return 0, domain.ErrSessionRequired // like the password
+	}
 	// Sessions end first (with the audit row, in one transaction): if the
 	// reset then fails, the user is signed out and keeps their factors,
 	// never the reverse.

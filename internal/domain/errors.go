@@ -117,10 +117,12 @@ var (
 	ErrUnknownGroup     = &CodedError{Status: 422, Code: "unknown_group", Base: ErrValidation}
 	ErrUnknownRole      = &CodedError{Status: 422, Code: "unknown_role", Base: ErrValidation}
 	ErrStepUpRequired   = &CodedError{Status: 428, Code: "step_up_required", Base: ErrForbidden}
-	ErrSelfAction       = &CodedError{Status: 409, Code: "self_action", Base: ErrConflict}
-	ErrVaultArchived    = &CodedError{Status: 423, Code: "vault_archived", Base: ErrConflict}
-	ErrOrgForbidden     = &CodedError{Status: 403, Code: "forbidden", Base: ErrForbidden}
-	ErrReadOnlyBook     = &CodedError{Status: 403, Code: "read_only_book", Base: ErrForbidden}
+	// ErrSessionRequired: the change needs a person, not an API token.
+	ErrSessionRequired = &CodedError{Status: 403, Code: "session_required", Base: ErrForbidden}
+	ErrSelfAction      = &CodedError{Status: 409, Code: "self_action", Base: ErrConflict}
+	ErrVaultArchived   = &CodedError{Status: 423, Code: "vault_archived", Base: ErrConflict}
+	ErrOrgForbidden    = &CodedError{Status: 403, Code: "forbidden", Base: ErrForbidden}
+	ErrReadOnlyBook    = &CodedError{Status: 403, Code: "read_only_book", Base: ErrForbidden}
 )
 
 // Federation v2 refusals (docs/SPEC-ENTERPRISE.md §14, wave E6).

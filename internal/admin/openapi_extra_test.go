@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -30,7 +31,10 @@ func (s *sampleRetention) OrgRetentionDays(context.Context) (int, bool, error) {
 	return s.orgDays, s.hasOrg, nil
 }
 
-func (s *sampleRetention) SetOrgRetention(_ context.Context, days int, _ func(int) domain.AuditEntry) (int, error) {
+func (s *sampleRetention) SetOrgRetention(ctx context.Context, days int, _ func(int) domain.AuditEntry) (int, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		return 0, errors.New("a policy write without a deadline")
+	}
 	if !s.hasOrg {
 		return 0, domain.ErrNotFound
 	}

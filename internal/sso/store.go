@@ -220,6 +220,8 @@ type Store interface {
 
 	// DeleteSessionsByRoot ends every session rooted in method.
 	DeleteSessionsByRoot(ctx context.Context, method string) ([]uuid.UUID, error)
+	// CountIdentities counts a provider's links, pending ones included.
+	CountIdentities(ctx context.Context, provider uuid.UUID) (int, error)
 	// CountOnlySignIn counts accounts whose only sign-in is this provider.
 	CountOnlySignIn(ctx context.Context, provider uuid.UUID) (int, error)
 

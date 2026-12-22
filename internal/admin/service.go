@@ -58,6 +58,9 @@ type Actor struct {
 	TokenID   *uuid.UUID
 	TokenName string
 	IP        string
+	// APIToken: an lpa_ token, so no person (never the terminal). It may
+	// not take over a server admin's account.
+	APIToken bool
 }
 
 // CLI is the actor of the terminal subcommands.
@@ -362,7 +365,10 @@ type Store interface {
 	GetUserByUsername(ctx context.Context, username string) (User, error)
 	OwnedVaultIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
 	CreateUser(ctx context.Context, u domain.User, e domain.AuditEntry) error
-	SetPassword(ctx context.Context, id uuid.UUID, hash string, e domain.AuditEntry) error
+	// SetPassword refuses a server admin's account
+	// (domain.ErrSessionRequired) when ordinaryOnly, in the same statement
+	// that writes.
+	SetPassword(ctx context.Context, id uuid.UUID, hash string, ordinaryOnly bool, e domain.AuditEntry) error
 	SetDisabled(ctx context.Context, id uuid.UUID, disabled bool, e domain.AuditEntry) error
 	Unlock(ctx context.Context, id uuid.UUID, e domain.AuditEntry) error
 	// SetServerAdmin sets the flag with its audit row in one transaction.
@@ -833,7 +839,7 @@ func (s *Service) CreateUser(ctx context.Context, a Actor, username, password, d
 }
 
 // SetPassword replaces the password, clears the lockout and ends every
-// session of the user.
+// session of the user. An API token cannot do it to a server admin.
 func (s *Service) SetPassword(ctx context.Context, a Actor, id uuid.UUID, password string) error {
 	if err := ValidatePassword(password); err != nil {
 		return err
@@ -842,12 +848,15 @@ func (s *Service) SetPassword(ctx context.Context, a Actor, id uuid.UUID, passwo
 	if err != nil {
 		return err
 	}
+	if a.APIToken && u.ServerAdmin {
+		return domain.ErrSessionRequired
+	}
 	hash, err := s.Hasher.HashPassword(password)
 	if err != nil {
 		return err
 	}
 	e := s.entry(a, ActionUserPassword, &u.ID, nil, map[string]any{"username": u.Username})
-	if err := s.Store.SetPassword(ctx, id, hash, e); err != nil {
+	if err := s.Store.SetPassword(ctx, id, hash, a.APIToken, e); err != nil {
 		return err
 	}
 	s.endUserSessions(id)

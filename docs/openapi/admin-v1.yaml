@@ -487,7 +487,7 @@ paths:
       operationId: resetUserMFA
       tags: [users]
       summary: Remove every factor and recovery code of a user (username re-typed).
-      description: Ends every session of the user (app, derived and panel) and leaves the `mfa_reset` notice. An lps_ session needs a fresh `POST /admin/v1/step-up`. `404` when MFA is not configured on the server. Audited `auth.mfa.reset`.
+      description: An lpa_ token cannot reset a server admin (`403 session_required`). Ends every session of the user (app, derived and panel) and leaves the `mfa_reset` notice. An lps_ session needs a fresh `POST /admin/v1/step-up`. `404` when MFA is not configured on the server. Audited `auth.mfa.reset`.
       x-lumi-step-up: true
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody:
@@ -503,6 +503,14 @@ paths:
               schema: {type: object, required: [factors], properties: {factors: {type: integer, minimum: 0}}}
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: An `lpa_` token on a server admin.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: session_required}}}
         '404': {$ref: '#/components/responses/NotFound'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '428': {$ref: '#/components/responses/StepUpRequired'}
@@ -678,6 +686,7 @@ paths:
       tags: [vaults]
       x-lumi-step-up: true
       summary: Change a book's kind, group or read-only flag (SPEC-ENTERPRISE §5.4; never to personal from here).
+      description: A change of the owning group needs a person (an lps_ session, `403 session_required` for a token) with a fresh step-up, and is announced to the book's admins. A sensitive `grant_role` needs step-up too.
       requestBody:
         required: true
         content:
@@ -699,13 +708,13 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
-          description: Refused by the organization, or the book is a read-only mirror.
+          description: Refused by the organization, the book is a read-only mirror, or an `lpa_` token changing the owning group.
           content:
             application/json:
               schema:
                 allOf:
                   - {$ref: '#/components/schemas/Error'}
-                  - {properties: {error: {enum: [forbidden, mirror_read_only]}}}
+                  - {properties: {error: {enum: [forbidden, mirror_read_only, session_required]}}}
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
           description: Kind change refused.
@@ -945,7 +954,7 @@ paths:
       tags: [grants]
       x-lumi-step-up: true
       summary: Add the signed-in admin to a group or org book (audited `org.self_add`, the book's admins are told).
-      description: Only an lps_ session (`403 session_required` for a token). Exactly one of `role` (seed role name) or `role_id`.
+      description: Only an lps_ session (`403 session_required` for a token). Exactly one of `role` (seed role name) or `role_id`. The same role again is a `204` with nothing written. Step-up is asked last.
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody:
         required: true
@@ -970,7 +979,14 @@ paths:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [session_required, forbidden, mirror_read_only]}}}
         '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/BookKind'}
+        '409':
+          description: Not a group or org book, a book followed from another server, or a lower role for the book's owner or its only Admin.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {enum: [book_kind, federated, owner_protected, sole_admin]}}}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422':
           description: No organization or unknown role.
@@ -980,6 +996,14 @@ paths:
                 allOf:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {enum: [org_required, unknown_role]}}}
+        '423':
+          description: The book is archived.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: vault_archived}}}
         '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
@@ -2009,7 +2033,7 @@ paths:
       operationId: setGroupMember
       tags: [groups]
       x-lumi-step-up: true
-      summary: Add a member or change their role (lps_ session only; step-up when it adds the signed-in admin).
+      summary: Add a member or change their role (lps_ session only; step-up when it adds the signed-in admin or makes an owner of a group that owns books).
       requestBody:
         required: true
         content:
@@ -2044,7 +2068,8 @@ paths:
     delete:
       operationId: removeGroupMember
       tags: [groups]
-      summary: Remove a member (lps_ session only); group books they owned pass to the group's oldest owner.
+      x-lumi-step-up: true
+      summary: Remove a member (lps_ session only); group books they owned pass to the group's oldest owner (step-up when any does).
       responses:
         '204': {description: Removed.}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -2066,6 +2091,7 @@ paths:
                   - {$ref: '#/components/schemas/Error'}
                   - {properties: {error: {const: last_group_owner}}}
         '422': {$ref: '#/components/responses/OrgRequired'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/groups/{id}/parent:
@@ -2171,6 +2197,14 @@ paths:
       tags: [sso]
       x-lumi-step-up: true
       summary: Change a provider (`kind` cannot change). Lenient body.
+      description: >-
+        An lpa_ token gets `403 session_required` when the provider has linked
+        identities and the change touches `issuer`, `discovery_url`,
+        `client_id`, `client_secret`, or the config keys `vendor`,
+        `stable_subject`, `exchange_audiences`, `allow_admin_login`,
+        `email_linking`, `jit_unrestricted` or `trust_idp_mfa`. Unchanged
+        values are fine, except `client_secret`, which always counts as a
+        change.
       requestBody:
         required: true
         content:
@@ -2184,6 +2218,14 @@ paths:
               schema: {$ref: '#/components/schemas/Provider'}
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: An `lpa_` token changing who signs in through a provider that has linked identities.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: session_required}}}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/SSOConflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
@@ -2227,6 +2269,23 @@ paths:
               schema: {$ref: '#/components/schemas/ProviderTest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+    get:
+      operationId: probeProviderTest
+      tags: [sso]
+      summary: Always 405; tells a client that the test route exists (older servers answer 404).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '405':
+          description: Only POST runs a test (`Allow` says so).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: method_not_allowed}}}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/providers/{id}/mappings:
@@ -2736,13 +2795,13 @@ paths:
                   - properties: {error: {enum: [forbidden, mirror_read_only, session_required, agent_forbidden, mfa_enrolment_required]}}
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
-          description: The book is not a group or org book.
+          description: Not a group or org book, a book followed from another server, or a lower role for the book's owner or its only Admin.
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: '#/components/schemas/Error'
-                  - properties: {error: {enum: [book_kind, conflict]}}
+                  - properties: {error: {enum: [book_kind, federated, owner_protected, sole_admin, conflict]}}
         '422':
           description: No organization, or the role does not exist in the book.
           content:
@@ -2751,6 +2810,14 @@ paths:
                 allOf:
                   - $ref: '#/components/schemas/Error'
                   - properties: {error: {enum: [org_required, unknown_role]}}
+        '423':
+          description: The book is archived.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - {properties: {error: {const: vault_archived}}}
         '428': {$ref: '#/components/responses/PubStepUpResponse'}
         '500': {$ref: '#/components/responses/Internal'}
         '503': {$ref: '#/components/responses/PubTimeoutResponse'}
@@ -3140,7 +3207,8 @@ paths:
       description: >-
         Group owners and org admins. A self-join that raises the caller's
         own role (not already a group owner) needs step-up and notifies the
-        group owners and book Admins.
+        group owners and book Admins. Making an owner of a group that owns
+        books needs step-up too.
       x-lumi-step-up: true
       security: [{sessionToken: []}, {sessionBearer: []}]
       parameters:
@@ -3186,7 +3254,8 @@ paths:
       summary: Remove a member
       description: >-
         Group books the person owned move to the group's oldest owner
-        (vault.owner_auto_transfer).
+        (vault.owner_auto_transfer); a removal that moves one needs step-up.
+      x-lumi-step-up: true
       security: [{sessionToken: []}, {sessionBearer: []}]
       parameters:
         - {name: group, in: path, required: true, schema: {type: string, format: uuid}}
@@ -3213,6 +3282,7 @@ paths:
                   - $ref: '#/components/schemas/Error'
                   - properties: {error: {enum: [last_group_owner]}}
         '422': {$ref: '#/components/responses/PubOrgRequiredResponse'}
+        '428': {$ref: '#/components/responses/PubStepUpResponse'}
         '500': {$ref: '#/components/responses/Internal'}
         '503': {$ref: '#/components/responses/PubTimeoutResponse'}
 

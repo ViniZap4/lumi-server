@@ -28,7 +28,8 @@ type Store interface {
 	GroupMembers(ctx context.Context, id uuid.UUID) ([]access.GroupMemberRow, error)
 	UserGroups(ctx context.Context, userID uuid.UUID) ([]access.UserGroup, error)
 	SetGroupMember(ctx context.Context, group, user uuid.UUID, role string, force bool, actor *uuid.UUID, entries []domain.AuditEntry) (string, error)
-	RemoveGroupMember(ctx context.Context, group, user uuid.UUID, force bool, actor *uuid.UUID, entries func(prev string, moved []access.OwnerTransfer) []domain.AuditEntry) ([]access.OwnerTransfer, error)
+	RemoveGroupMember(ctx context.Context, group, user uuid.UUID, force bool, actor *uuid.UUID, entries func(prev string, moved []access.OwnerTransfer) ([]domain.AuditEntry, error)) ([]access.OwnerTransfer, error)
+	GroupOwnsBooks(ctx context.Context, group uuid.UUID) (bool, error)
 	GroupGrantBooks(ctx context.Context, group uuid.UUID, ancestors []uuid.UUID) ([]uuid.UUID, error)
 }
 
@@ -308,7 +309,8 @@ var roleRank = map[string]int{access.GroupMember: 1, access.GroupMaintainer: 2, 
 // SetMember adds a member or changes their role (§4.3): members by group
 // owners/maintainers and org admins; maintainer/owner roles by group
 // owners and org admins. An org admin adding or raising themselves is a
-// self-join: step-up, audit group.self_join, notices.
+// self-join: step-up, audit group.self_join, notices. Making anyone an
+// owner of a group that owns books needs step-up too.
 func (s *Service) SetMember(ctx context.Context, a orgs.Actor, group, user uuid.UUID, newRole string) error {
 	if _, ok := roleRank[newRole]; !ok {
 		return invalid("role", "owner, maintainer or member")
@@ -347,6 +349,14 @@ func (s *Service) SetMember(ctx context.Context, a orgs.Actor, group, user uuid.
 	if selfJoin && !a.StepUp {
 		return domain.ErrStepUpRequired
 	}
+	if newRole == access.GroupOwner && !a.StepUp {
+		// Owners of a group manage the books it owns.
+		if owns, err := s.store.GroupOwnsBooks(ctx, group); err != nil {
+			return err
+		} else if owns {
+			return domain.ErrStepUpRequired
+		}
+	}
 	payload := map[string]any{"group_id": group, "user_id": user, "role": newRole}
 	action := domain.ActionGroupMemberAdd
 	if cur != "" {
@@ -370,7 +380,8 @@ func (s *Service) SetMember(ctx context.Context, a orgs.Actor, group, user uuid.
 // RemoveMember removes a membership: the member themselves, group
 // owners, maintainers (members only) and org admins. The last owner of a
 // group that owns books stays unless an org admin removes them, in which
-// case the books move (§4.3, §5.3).
+// case the books move (§4.3, §5.3). A removal that moves a book needs
+// step-up.
 func (s *Service) RemoveMember(ctx context.Context, a orgs.Actor, group, user uuid.UUID) error {
 	snap, err := s.snapshot(ctx)
 	if err != nil {
@@ -394,7 +405,10 @@ func (s *Service) RemoveMember(ctx context.Context, a orgs.Actor, group, user uu
 	default:
 		return domain.ErrOrgForbidden
 	}
-	moved, err := s.store.RemoveGroupMember(ctx, group, user, admin, actorPtr(a), func(prev string, moved []access.OwnerTransfer) []domain.AuditEntry {
+	moved, err := s.store.RemoveGroupMember(ctx, group, user, admin, actorPtr(a), func(prev string, moved []access.OwnerTransfer) ([]domain.AuditEntry, error) {
+		if len(moved) > 0 && !a.StepUp {
+			return nil, domain.ErrStepUpRequired // someone else becomes a book's owner
+		}
 		out := []domain.AuditEntry{entry(a, domain.ActionGroupMemberRemove, map[string]any{"group_id": group, "user_id": user, "old_role": prev})}
 		for _, m := range moved {
 			e := entry(a, domain.ActionVaultOwnerAutoMove, map[string]any{
@@ -404,7 +418,7 @@ func (s *Service) RemoveMember(ctx context.Context, a orgs.Actor, group, user uu
 			e.VaultID = &vid
 			out = append(out, e)
 		}
-		return out
+		return out, nil
 	})
 	if err != nil {
 		return err

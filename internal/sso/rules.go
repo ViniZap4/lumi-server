@@ -40,16 +40,41 @@ type Provider struct {
 	JITUnrestricted     bool     `json:"jit_unrestricted,omitempty"`
 }
 
+// PersonalTenant is the Microsoft tenant that holds every personal
+// account (outlook.com, hotmail.com, ...): allowing it allows anyone.
+const PersonalTenant = "9188040d-6c67-4c5b-b112-36a304b66dad"
+
 // Restricted reports whether the provider limits who it signs in
-// (§9.1): a hosted domain, allowed tenants, allowed GitHub orgs or an
-// email domain allow-list.
+// (§9.1). A restriction counts only where the login can enforce it:
+// allowed tenants for vendor entra, a hosted domain for vendor google,
+// allowed orgs for kind github, and an email domain allow-list for all.
 func (p Provider) Restricted() bool {
-	return p.HostedDomain != "" || len(p.AllowedTenants) > 0 || len(p.AllowedOrgs) > 0 || len(p.AllowedEmailDomains) > 0
+	switch {
+	case len(p.AllowedEmailDomains) > 0:
+		return true
+	case p.Kind == "github":
+		return len(p.AllowedOrgs) > 0
+	case p.Vendor == "entra":
+		return len(p.AllowedTenants) > 0
+	case p.Vendor == "google":
+		return p.HostedDomain != ""
+	}
+	return false
 }
 
-// ValidateConfig is the save-time check of §9.1: JIT needs a restriction
-// or an explicit jit_unrestricted. Returns "" or an error code.
+// ValidateConfig is the save-time check of §9.1 and §9.6: Microsoft's
+// tenant for personal accounts is never allowed, and JIT needs a
+// restriction or an explicit jit_unrestricted. Returns "" or an error
+// code.
 func ValidateConfig(p Provider) string {
+	if strings.Contains(strings.ToLower(p.Issuer), PersonalTenant) {
+		return "tenant_not_allowed"
+	}
+	for _, t := range p.AllowedTenants {
+		if strings.EqualFold(strings.TrimSpace(t), PersonalTenant) {
+			return "tenant_not_allowed"
+		}
+	}
 	if p.JIT && !p.Restricted() && !p.JITUnrestricted {
 		return "jit_needs_restriction"
 	}
@@ -146,8 +171,11 @@ func ValidateIDToken(p Provider, tok Token, now int64, nonce string) string {
 	if sub := str(c["sub"]); sub == "" || len(sub) > MaxSubject {
 		return "bad_subject"
 	}
-	if strings.Contains(p.Issuer, "{tenantid}") && !contains(p.AllowedTenants, str(c["tid"])) {
-		return "tenant_not_allowed"
+	// Whenever allowed_tenants is set, and always for the issuer template.
+	if strings.Contains(p.Issuer, "{tenantid}") || len(p.AllowedTenants) > 0 {
+		if tid := str(c["tid"]); tid == "" || !contains(p.AllowedTenants, tid) {
+			return "tenant_not_allowed"
+		}
 	}
 	if p.HostedDomain != "" && str(c["hd"]) != p.HostedDomain {
 		return "hd_mismatch"

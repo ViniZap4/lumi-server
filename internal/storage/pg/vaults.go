@@ -151,20 +151,6 @@ func (s *VaultStore) UpdateEnterprise(ctx context.Context, id uuid.UUID, kind st
 	return nil
 }
 
-// UpdateOwner reassigns the vault owner. Callers enforce the actor-is-owner
-// and new-owner-is-member invariants; this is a bare write.
-func (s *VaultStore) UpdateOwner(ctx context.Context, id, newOwner uuid.UUID) error {
-	const q = `UPDATE vaults SET owner_user_id = $2 WHERE id = $1`
-	tag, err := s.pool.Exec(ctx, q, id, newOwner)
-	if err != nil {
-		return fmt.Errorf("vault store: update owner: %w", errMap(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("vault store: update owner: %w", domain.ErrNotFound)
-	}
-	return nil
-}
-
 // SetCopiedFrom records share-a-copy provenance on a freshly forked vault.
 func (s *VaultStore) SetCopiedFrom(ctx context.Context, id uuid.UUID, provenance []byte) error {
 	const q = `UPDATE vaults SET copied_from = $2 WHERE id = $1`

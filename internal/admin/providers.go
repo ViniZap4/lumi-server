@@ -26,6 +26,12 @@ func (h *HTTP) registerProviders(v1 fiber.Router) {
 	v1.Patch("/providers/:id", h.provUpdate)
 	v1.Delete("/providers/:id", h.provDelete)
 	v1.Post("/providers/:id/test", h.provTest)
+	// 405, not the catch-all's 404: a client can tell the route exists
+	// without running a test.
+	v1.Get("/providers/:id/test", func(c *fiber.Ctx) error {
+		c.Set(fiber.HeaderAllow, fiber.MethodPost)
+		return fiber.ErrMethodNotAllowed
+	})
 	v1.Get("/providers/:id/mappings", h.provMappings)
 	v1.Put("/providers/:id/mappings", h.provCreateMapping)
 	v1.Delete("/providers/:id/mappings/:m", h.provDeleteMapping)

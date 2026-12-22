@@ -73,18 +73,6 @@ func (f *fakeVaultRepo) UpdateName(_ context.Context, id uuid.UUID, name string)
 	return nil
 }
 
-func (f *fakeVaultRepo) UpdateOwner(_ context.Context, id, newOwner uuid.UUID) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	v, ok := f.rows[id]
-	if !ok {
-		return domain.ErrNotFound
-	}
-	v.OwnerUserID = newOwner
-	f.rows[id] = v
-	return nil
-}
-
 func (f *fakeVaultRepo) SetCopiedFrom(_ context.Context, id uuid.UUID, provenance []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -132,9 +120,11 @@ func (f *fakeRoles) GetByName(_ context.Context, vaultID uuid.UUID, name string)
 }
 
 type fakeMembers struct {
-	mu          sync.Mutex
-	members     map[string]domain.Member // key vaultID/userID
-	roleChanges []string
+	mu      sync.Mutex
+	members map[string]domain.Member // key vaultID/userID
+	repo    *fakeVaultRepo
+	roles   *fakeRoles
+	audit   *captureAudit
 }
 
 func newFakeMembers() *fakeMembers { return &fakeMembers{members: map[string]domain.Member{}} }
@@ -158,15 +148,24 @@ func (f *fakeMembers) Get(_ context.Context, vaultID, userID uuid.UUID) (domain.
 	return m, nil
 }
 
-func (f *fakeMembers) ChangeRole(_ context.Context, vaultID, userID, newRoleID uuid.UUID) error {
+func (f *fakeMembers) TransferOwner(ctx context.Context, vaultID, from, to uuid.UUID, e domain.AuditEntry) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	k := memberKey(vaultID, userID)
-	m := f.members[k]
-	m.RoleID = newRoleID
-	f.members[k] = m
-	f.roleChanges = append(f.roleChanges, k)
-	return nil
+	m, ok := f.members[memberKey(vaultID, to)]
+	if !ok {
+		return false, domain.ErrValidation
+	}
+	f.repo.mu.Lock()
+	defer f.repo.mu.Unlock()
+	v := f.repo.rows[vaultID]
+	if v.OwnerUserID != from {
+		return false, domain.ErrForbidden
+	}
+	admin := f.roles.adminByVault[vaultID].ID
+	promoted := m.RoleID != admin
+	m.RoleID, v.OwnerUserID = admin, to
+	f.members[memberKey(vaultID, to)], f.repo.rows[vaultID] = m, v
+	return promoted, f.audit.Record(ctx, e)
 }
 
 type fakeUsers struct {
@@ -246,6 +245,7 @@ func newOwnershipFixture(t *testing.T) *ownershipFixture {
 	users := &fakeUsers{byName: map[string]domain.User{}}
 	copier := &fakeCopier{}
 	rec := &captureAudit{}
+	members.repo, members.roles, members.audit = repo, roles, rec
 
 	svc := NewService(repo, roles, members, mgr, rec, fakeResolver{})
 	svc.SetOwnershipDeps(members, users, copier)
