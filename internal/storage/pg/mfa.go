@@ -17,10 +17,10 @@ import (
 // (docs/SPEC-ENTERPRISE.md §13, migration 0022). Seeds arrive sealed;
 // recovery codes arrive hashed: nothing here ever sees a secret in clear.
 type MFAStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewMFAStore(pool *pgxpool.Pool) *MFAStore { return &MFAStore{pool: pool} }
+func NewMFAStore(pool *pgxpool.Pool) *MFAStore { return &MFAStore{pool: db{pool}} }
 
 const mfaFactorCols = `id, user_id, kind, name, secret_enc, secret_key_id, last_step, confirmed_at, created_at, last_used_at`
 

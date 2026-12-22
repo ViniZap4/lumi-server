@@ -16,11 +16,11 @@ import (
 
 // MemberStore persists vault membership rows.
 type MemberStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewMemberStore(pool *pgxpool.Pool) *MemberStore {
-	return &MemberStore{pool: pool}
+	return &MemberStore{pool: db{pool}}
 }
 
 func (s *MemberStore) Add(ctx context.Context, m domain.Member) error {

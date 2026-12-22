@@ -14,10 +14,10 @@ import (
 // ParkedNoteStore keeps the unsent edits (a CRDT delta) of notes a follower hid
 // (federation.ParkStore, E6 §14.5). Read by no API surface.
 type ParkedNoteStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewParkedNoteStore(pool *pgxpool.Pool) *ParkedNoteStore { return &ParkedNoteStore{pool: pool} }
+func NewParkedNoteStore(pool *pgxpool.Pool) *ParkedNoteStore { return &ParkedNoteStore{pool: db{pool}} }
 
 // Park stores (or replaces) a note's history.
 func (s *ParkedNoteStore) Park(ctx context.Context, vaultID uuid.UUID, noteID, epoch string, state []byte) error {

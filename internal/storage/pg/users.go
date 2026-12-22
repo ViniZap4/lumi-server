@@ -15,12 +15,12 @@ import (
 
 // UserStore is the persistence boundary for users.
 type UserStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 // NewUserStore wires a UserStore against the supplied pool.
 func NewUserStore(pool *pgxpool.Pool) *UserStore {
-	return &UserStore{pool: pool}
+	return &UserStore{pool: db{pool}}
 }
 
 const userCols = `id, username, password_hash, display_name, created_at, disabled_at, failed_logins, locked_until, server_admin`

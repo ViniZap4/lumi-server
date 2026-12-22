@@ -16,10 +16,10 @@ import (
 // IssueIndexStore persists the issue index (migration 0018): the rows of
 // notes of an indexed kind and the vault seq the index is current to.
 type IssueIndexStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewIssueIndexStore(pool *pgxpool.Pool) *IssueIndexStore { return &IssueIndexStore{pool: pool} }
+func NewIssueIndexStore(pool *pgxpool.Pool) *IssueIndexStore { return &IssueIndexStore{pool: db{pool}} }
 
 // LoadIssueIndex returns a book's persisted rows and watermark. ok is
 // false when nothing usable is stored (no state, or another schema).

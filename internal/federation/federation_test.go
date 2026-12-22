@@ -106,6 +106,7 @@ func (f *fakeFedRepo) UpdateStatus(_ context.Context, id uuid.UUID, status strin
 }
 
 type fakeInviteRepo struct {
+	feds *fakeFedRepo // where Accept puts the link
 	rows map[string]domain.FederationInvite
 }
 
@@ -126,12 +127,20 @@ func (f *fakeInviteRepo) Get(_ context.Context, token string) (domain.Federation
 	return inv, nil
 }
 
-func (f *fakeInviteRepo) MarkUsed(_ context.Context, token string, at time.Time) error {
+func (f *fakeInviteRepo) Accept(ctx context.Context, token string, link domain.Federation, may func(context.Context) (bool, error)) error {
 	inv, ok := f.rows[token]
 	if !ok || inv.UsedAt != nil || inv.RevokedAt != nil {
-		return domain.ErrConflict
+		return domain.ErrForbidden
 	}
-	inv.UsedAt = &at
+	if ok, err := may(ctx); err != nil {
+		return err
+	} else if !ok {
+		return domain.ErrForbidden
+	}
+	if _, err := f.feds.Insert(ctx, link); err != nil {
+		return err
+	}
+	inv.UsedAt = &link.CreatedAt
 	f.rows[token] = inv
 	return nil
 }
@@ -253,10 +262,16 @@ type fedFixture struct {
 	vault   domain.Vault
 	// lost: the people who may no longer federate (InviterChecker).
 	lost map[uuid.UUID]bool
+	// losing: gone by the time the write asks again.
+	losing map[uuid.UUID]bool
 }
 
 func (fx *fedFixture) MayFederate(_ context.Context, _, user uuid.UUID, _ bool) (bool, error) {
 	return !fx.lost[user], nil
+}
+
+func (fx *fedFixture) StillMayFederate(_ context.Context, _, user uuid.UUID, _ bool) (bool, error) {
+	return !fx.lost[user] && !fx.losing[user], nil
 }
 
 // allOperators treats every user as a server operator (join tests).
@@ -273,6 +288,7 @@ func newFedFixture(t *testing.T, baseURL string) *fedFixture {
 		creator: &fakeCreator{},
 		audit:   &captureRecorder{},
 	}
+	fx.invites.feds = fx.feds
 	fx.vault = domain.Vault{ID: uuid.New(), Slug: "team", Name: "Team", OwnerUserID: uuid.New()}
 	fx.vaults = &fakeVaultLookup{rows: map[uuid.UUID]domain.Vault{fx.vault.ID: fx.vault}}
 

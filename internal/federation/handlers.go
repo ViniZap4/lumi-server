@@ -27,13 +27,16 @@ type Handlers struct {
 	// (no parsing, no lookup). Generous: behind a proxy every caller is
 	// one address, and the announcer retries a 429.
 	rotatePre *auth.RateLimiter
+	// acceptPre is the same for the accept, before any work.
+	acceptPre *auth.RateLimiter
 }
 
 func NewHandlers(svc *Service, resolver capguard.Resolver) *Handlers {
 	return &Handlers{svc: svc, resolver: resolver,
 		rotateByIP:  auth.NewRateLimiter(10, time.Minute, 10*time.Minute),
 		rotateByURL: auth.NewRateLimiter(20, time.Hour, 2*time.Hour),
-		rotatePre:   auth.NewRateLimiter(60, time.Minute, 10*time.Minute)}
+		rotatePre:   auth.NewRateLimiter(60, time.Minute, 10*time.Minute),
+		acceptPre:   auth.NewRateLimiter(60, time.Minute, 10*time.Minute)}
 }
 
 // RegisterPublic wires the unauthenticated server-to-server routes. It MUST
@@ -85,6 +88,9 @@ func (h *Handlers) identity(c *fiber.Ctx) error {
 }
 
 func (h *Handlers) accept(c *fiber.Ctx) error {
+	if !h.acceptPre.Allow(c.IP()) {
+		return c.Status(http.StatusTooManyRequests).JSON(fiber.Map{"error": "rate_limited"})
+	}
 	var req AcceptRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
@@ -365,7 +371,7 @@ func (h *Handlers) addFederatedMember(c *fiber.Ctx) error {
 	if req.RoleID == uuid.Nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "role_id_required"})
 	}
-	if err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, &req.RoleID); err != nil {
+	if _, err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, &req.RoleID); err != nil {
 		return mapErr(c, err)
 	}
 	if err := h.svc.AddFederatedMember(c.UserContext(), vid, req.MemberKey, req.RoleID, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
@@ -387,10 +393,11 @@ func (h *Handlers) changeFederatedMember(c *fiber.Ctx) error {
 	if req.RoleID == uuid.Nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "role_id_required"})
 	}
-	if err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, &req.RoleID); err != nil {
+	was, err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, &req.RoleID)
+	if err != nil {
 		return mapErr(c, err)
 	}
-	if err := h.svc.ChangeFederatedMemberRole(c.UserContext(), vid, req.MemberKey, req.RoleID, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
+	if err := h.svc.ChangeFederatedMemberRole(c.UserContext(), vid, req.MemberKey, req.RoleID, was, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
 		return mapErr(c, err)
 	}
 	return c.SendStatus(http.StatusNoContent)
@@ -406,10 +413,11 @@ func (h *Handlers) removeFederatedMember(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid_body"})
 	}
-	if err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, nil); err != nil {
+	was, err := h.svc.mayGrantFederated(c.UserContext(), h.resolver, vid, actor, req.MemberKey, nil)
+	if err != nil {
 		return mapErr(c, err)
 	}
-	if err := h.svc.RemoveFederatedMember(c.UserContext(), vid, req.MemberKey, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
+	if err := h.svc.RemoveFederatedMember(c.UserContext(), vid, req.MemberKey, was, actor, c.IP(), string(c.Request().Header.UserAgent())); err != nil {
 		return mapErr(c, err)
 	}
 	return c.SendStatus(http.StatusNoContent)

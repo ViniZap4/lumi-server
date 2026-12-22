@@ -21,11 +21,11 @@ import (
 // ever stored: deliveries hold state, status code, latency and an error
 // code only.
 type WebhookStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 // NewWebhookStore builds the store.
-func NewWebhookStore(pool *pgxpool.Pool) *WebhookStore { return &WebhookStore{pool: pool} }
+func NewWebhookStore(pool *pgxpool.Pool) *WebhookStore { return &WebhookStore{pool: db{pool}} }
 
 var _ webhooks.Store = (*WebhookStore)(nil)
 

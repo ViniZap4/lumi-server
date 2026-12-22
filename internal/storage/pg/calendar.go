@@ -16,10 +16,10 @@ import (
 // CalendarStore persists the dates layer (docs/SPEC-DATES.md; migration
 // 0017): `lpc_` calendar tokens and vaults.book_settings.
 type CalendarStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewCalendarStore(pool *pgxpool.Pool) *CalendarStore { return &CalendarStore{pool: pool} }
+func NewCalendarStore(pool *pgxpool.Pool) *CalendarStore { return &CalendarStore{pool: db{pool}} }
 
 const calendarTokenCols = `id, user_id, token_hash, prefix, name, books, created_at, last_used_at, revoked_at`
 

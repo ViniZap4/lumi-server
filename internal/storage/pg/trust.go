@@ -15,10 +15,10 @@ import (
 // TrustStore persists org trusts in peer servers (trusted_servers,
 // docs/SPEC-ENTERPRISE.md §14.2, migration 0028).
 type TrustStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewTrustStore(pool *pgxpool.Pool) *TrustStore { return &TrustStore{pool: pool} }
+func NewTrustStore(pool *pgxpool.Pool) *TrustStore { return &TrustStore{pool: db{pool}} }
 
 const trustSelect = `
 SELECT id, url, public_key, org_name, trust_level, ceiling, allowed_subjects, expires_at, expired_at,

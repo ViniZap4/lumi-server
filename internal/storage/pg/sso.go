@@ -18,10 +18,10 @@ import (
 // migration 0021). States, tickets and bindings are stored as hashes;
 // secrets arrive already sealed.
 type SSOStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewSSOStore(pool *pgxpool.Pool) *SSOStore { return &SSOStore{pool: pool} }
+func NewSSOStore(pool *pgxpool.Pool) *SSOStore { return &SSOStore{pool: db{pool}} }
 
 var _ sso.Store = (*SSOStore)(nil)
 
@@ -202,7 +202,7 @@ func (s *SSOStore) ConfirmIdentity(ctx context.Context, user, id uuid.UUID) erro
 }
 
 func (s *SSOStore) EndUserSessions(ctx context.Context, user uuid.UUID) error {
-	_, err := NewSessionStore(s.pool).DeleteSessionsForUser(ctx, user)
+	_, err := NewSessionStore(s.pool.Pool).DeleteSessionsForUser(ctx, user)
 	return err
 }
 
@@ -439,7 +439,7 @@ func (s *SSOStore) ClearMappingMarks(ctx context.Context, provider, group uuid.U
 }
 
 func (s *SSOStore) DeleteSessionsByRoot(ctx context.Context, method string) ([]uuid.UUID, error) {
-	return NewSessionStore(s.pool).DeleteSessionsByRoot(ctx, method)
+	return NewSessionStore(s.pool.Pool).DeleteSessionsByRoot(ctx, method)
 }
 
 func (s *SSOStore) CountIdentities(ctx context.Context, provider uuid.UUID) (int, error) {

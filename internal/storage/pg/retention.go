@@ -16,10 +16,10 @@ import (
 // RetentionStore holds the audit retention policy, its prune and the
 // access-history reads (docs/SPEC-ENTERPRISE.md §16.2, migration 0023).
 type RetentionStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewRetentionStore(pool *pgxpool.Pool) *RetentionStore { return &RetentionStore{pool: pool} }
+func NewRetentionStore(pool *pgxpool.Pool) *RetentionStore { return &RetentionStore{pool: db{pool}} }
 
 // retentionLock serialises prunes (two server replicas, or a prune and
 // a policy change).

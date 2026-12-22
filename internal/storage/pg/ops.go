@@ -19,10 +19,10 @@ import (
 // §12). Both are erased with the user and the vault (FK cascade) and, by
 // NoteStore.Delete, with any note they touched.
 type OpsStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewOpsStore(pool *pgxpool.Pool) *OpsStore { return &OpsStore{pool: pool} }
+func NewOpsStore(pool *pgxpool.Pool) *OpsStore { return &OpsStore{pool: db{pool}} }
 
 // ReserveOpRequest claims (user, key) for a running request. When the key
 // is free (or its record expired, or a previous run was abandoned while

@@ -17,10 +17,10 @@ import (
 // 0015): agent tokens, runs, confirmations, book ai_policy and the
 // consent ledger. Everything is erased with the user (FK cascade).
 type AgentStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewAgentStore(pool *pgxpool.Pool) *AgentStore { return &AgentStore{pool: pool} }
+func NewAgentStore(pool *pgxpool.Pool) *AgentStore { return &AgentStore{pool: db{pool}} }
 
 // ---- tokens -----------------------------------------------------------------
 

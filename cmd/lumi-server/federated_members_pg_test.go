@@ -1,6 +1,14 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/storage/pg"
+)
 
 // People of a peer server are given roles under the same rule as local
 // members: nobody hands out, changes or takes away more than they hold.
@@ -34,5 +42,34 @@ func TestFederatedMembers_NoEscalation(t *testing.T) {
 	}
 	if r := call("bob", "DELETE", bia, ""); r.status/100 != 2 {
 		t.Fatalf("bob removes what he holds: %d %s", r.status, r.raw)
+	}
+}
+
+// A2: the write holds only for the role the caller's right was checked
+// against: somebody raised in between is neither changed nor removed.
+func TestFederatedMembers_WriteCarriesTheCheckedRole(t *testing.T) {
+	m := newMemEnv(t)
+	book := m.book("alice", map[string]any{})
+	id := func(s string) uuid.UUID { return uuid.MustParse(s) }
+	viewer, editor, admin := id(m.roleID("alice", book, "Viewer")), id(m.roleID("alice", book, "Editor")), id(m.roleID("alice", book, "Admin"))
+	const ana = "ana@https://peer.test"
+	st := pg.NewFederatedMemberStore(m.pool)
+	if err := st.Add(m.ctx, id(book), ana, admin, m.id("alice")); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ChangeRole(m.ctx, id(book), ana, viewer, editor); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("change of a raised member: %v", err)
+	}
+	if err := st.Remove(m.ctx, id(book), ana, editor); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("removal of a raised member: %v", err)
+	}
+	if err := st.Remove(m.ctx, id(book), "nobody@https://peer.test", uuid.Nil); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("nobody: %v", err)
+	}
+	if err := st.ChangeRole(m.ctx, id(book), ana, viewer, admin); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Remove(m.ctx, id(book), ana, viewer); err != nil {
+		t.Fatal(err)
 	}
 }

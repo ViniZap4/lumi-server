@@ -89,8 +89,11 @@ type FederatedMember struct {
 
 type FederatedMemberRepo interface {
 	Add(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID uuid.UUID, addedBy uuid.UUID) error
-	ChangeRole(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID uuid.UUID) error
-	Remove(ctx context.Context, vaultID uuid.UUID, memberKey string) error
+	// ChangeRole and Remove act only while the member holds was, the role
+	// the caller's right was checked against; domain.ErrConflict when it is
+	// another one now.
+	ChangeRole(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID, was uuid.UUID) error
+	Remove(ctx context.Context, vaultID uuid.UUID, memberKey string, was uuid.UUID) error
 	ListForVault(ctx context.Context, vaultID uuid.UUID) ([]FederatedMember, error)
 }
 
@@ -410,38 +413,41 @@ func ValidateMemberKey(key string) error {
 // mayGrantFederated is the no-escalation rule of local members
 // (capguard.AuthorizeGrant) for a member of a peer server: the actor's own
 // role covers the one handed out (role, nil for a removal) and the one the
-// member has now.
-func (s *Service) mayGrantFederated(ctx context.Context, r capguard.Resolver, vaultID, actor uuid.UUID, memberKey string, role *uuid.UUID) error {
+// member has now. It answers that role (uuid.Nil for nobody), and the
+// write that follows holds only for it.
+func (s *Service) mayGrantFederated(ctx context.Context, r capguard.Resolver, vaultID, actor uuid.UUID, memberKey string, role *uuid.UUID) (uuid.UUID, error) {
 	if s.control == nil {
-		return errors.New("federation: control plane not wired")
+		return uuid.Nil, errors.New("federation: control plane not wired")
 	}
 	v, err := s.vaults.GetByID(ctx, vaultID)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
+	var was uuid.UUID
 	var roles []uuid.UUID
 	if role != nil {
 		roles = append(roles, *role)
 	}
 	now, err := s.control.FedMembers.ListForVault(ctx, vaultID)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	for _, m := range now {
 		if m.MemberKey == strings.TrimSpace(memberKey) {
-			roles = append(roles, m.RoleID)
+			was = m.RoleID
+			roles = append(roles, was)
 		}
 	}
 	for _, id := range roles {
 		target, err := s.control.Roles.Get(ctx, vaultID, id)
 		if err != nil {
-			return fmt.Errorf("%w: role does not belong to vault", domain.ErrValidation)
+			return uuid.Nil, fmt.Errorf("%w: role does not belong to vault", domain.ErrValidation)
 		}
 		if err := capguard.AuthorizeGrant(ctx, r, v, actor, target); err != nil {
-			return err
+			return uuid.Nil, err
 		}
 	}
-	return nil
+	return was, nil
 }
 
 func (s *Service) AddFederatedMember(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID, actor uuid.UUID, ip, ua string) error {
@@ -467,14 +473,14 @@ func (s *Service) AddFederatedMember(ctx context.Context, vaultID uuid.UUID, mem
 	return nil
 }
 
-func (s *Service) ChangeFederatedMemberRole(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID, actor uuid.UUID, ip, ua string) error {
+func (s *Service) ChangeFederatedMemberRole(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID, was, actor uuid.UUID, ip, ua string) error {
 	if s.control == nil {
 		return errors.New("federation: control plane not wired")
 	}
 	if _, err := s.control.Roles.Get(ctx, vaultID, roleID); err != nil {
 		return fmt.Errorf("%w: role does not belong to vault", domain.ErrValidation)
 	}
-	if err := s.control.FedMembers.ChangeRole(ctx, vaultID, strings.TrimSpace(memberKey), roleID); err != nil {
+	if err := s.control.FedMembers.ChangeRole(ctx, vaultID, strings.TrimSpace(memberKey), roleID, was); err != nil {
 		return err
 	}
 	s.recordAudit(ctx, &actor, vaultID, domain.ActionMemberRoleChange, ip, ua, map[string]any{
@@ -486,11 +492,11 @@ func (s *Service) ChangeFederatedMemberRole(ctx context.Context, vaultID uuid.UU
 	return nil
 }
 
-func (s *Service) RemoveFederatedMember(ctx context.Context, vaultID uuid.UUID, memberKey string, actor uuid.UUID, ip, ua string) error {
+func (s *Service) RemoveFederatedMember(ctx context.Context, vaultID uuid.UUID, memberKey string, was, actor uuid.UUID, ip, ua string) error {
 	if s.control == nil {
 		return errors.New("federation: control plane not wired")
 	}
-	if err := s.control.FedMembers.Remove(ctx, vaultID, strings.TrimSpace(memberKey)); err != nil {
+	if err := s.control.FedMembers.Remove(ctx, vaultID, strings.TrimSpace(memberKey), was); err != nil {
 		return err
 	}
 	s.recordAudit(ctx, &actor, vaultID, domain.ActionMemberRemove, ip, ua, map[string]any{
@@ -612,6 +618,15 @@ func (r *ControlResolver) Bind(svc *Service) {
 	r.baseURL = svc.baseURL
 	r.mu.Unlock()
 	svc.resolverCache = r.cache
+}
+
+// Forget drops what is cached about a book and about who belongs to which
+// group and organization, here and below: the next answer is the database's.
+func (r *ControlResolver) Forget(vaultID uuid.UUID) {
+	r.cache.invalidate(vaultID)
+	if b, ok := r.base.(interface{ InvalidateAll() }); ok {
+		b.InvalidateAll()
+	}
 }
 
 func (r *ControlResolver) service() (*Service, string) {

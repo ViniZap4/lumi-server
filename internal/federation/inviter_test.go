@@ -106,3 +106,40 @@ func TestCreateInvite_ExpiryIsCapped(t *testing.T) {
 		t.Fatalf("a shorter expiry changed: %s, want %s", got, soon)
 	}
 }
+
+// A1: the author is asked about again inside the write, so losing the book
+// after the first check refuses too, and nothing is stored.
+func TestAccept_AuthorLosesTheBookMeanwhile(t *testing.T) {
+	fx := newFedFixture(t, "https://home.example.com")
+	inv := fx.mintInvite(t, "")
+	req, _ := signedAccept(t, inv.Token, "https://follower.example.com")
+	fx.losing = map[uuid.UUID]bool{inv.InviterUserID: true}
+	if _, err := fx.svc.Accept(context.Background(), req); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("accept: %v", err)
+	}
+	if fx.invites.rows[inv.Token].UsedAt != nil || len(fx.feds.rows) != 0 {
+		t.Fatal("a refused accept left a used invite or a link")
+	}
+	fx.losing = nil
+	if _, err := fx.svc.Accept(context.Background(), req); err != nil {
+		t.Fatalf("the control: %v", err)
+	}
+}
+
+type countingRoles struct {
+	oneRole
+	forgot int
+}
+
+func (c *countingRoles) Forget(uuid.UUID) { c.forgot++ }
+
+func TestInviters_StillMayFederateSkipsTheCache(t *testing.T) {
+	r := &countingRoles{oneRole: oneRole{caps: []domain.Capability{domain.CapVaultFederate}}}
+	in := NewInviters(r, oneUser{})
+	if ok, err := in.MayFederate(context.Background(), uuid.New(), uuid.New(), false); !ok || err != nil || r.forgot != 0 {
+		t.Fatalf("%v %v, forgot %d", ok, err, r.forgot)
+	}
+	if ok, err := in.StillMayFederate(context.Background(), uuid.New(), uuid.New(), false); !ok || err != nil || r.forgot != 1 {
+		t.Fatalf("%v %v, forgot %d", ok, err, r.forgot)
+	}
+}

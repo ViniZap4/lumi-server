@@ -120,7 +120,7 @@ func errMap(err error) error {
 
 // runTx executes fn inside a transaction. Commits on success; rolls back
 // (best-effort) on any error or panic.
-func runTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) (err error) {
+func runTx(ctx context.Context, pool db, fn func(pgx.Tx) error) (err error) {
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("pg: begin tx: %w", err)

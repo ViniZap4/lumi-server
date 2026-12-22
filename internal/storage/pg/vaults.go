@@ -13,11 +13,11 @@ import (
 
 // VaultStore persists vault rows.
 type VaultStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewVaultStore(pool *pgxpool.Pool) *VaultStore {
-	return &VaultStore{pool: pool}
+	return &VaultStore{pool: db{pool}}
 }
 
 const vaultCols = `id, slug, name, created_by, owner_user_id, copied_from, created_at, kind, owner_group_id, read_only, archived_at`

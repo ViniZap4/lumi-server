@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -66,7 +67,13 @@ type FederationRepo interface {
 type InviteRepo interface {
 	Create(ctx context.Context, inv domain.FederationInvite) error
 	Get(ctx context.Context, token string) (domain.FederationInvite, error)
-	MarkUsed(ctx context.Context, token string, at time.Time) error
+	// Accept uses the invite and stores the link it makes, both or
+	// neither: may is asked while the invite, its book and its author's
+	// account are held, with a context that reads on the write's own
+	// connection. domain.ErrForbidden when the invite was used or
+	// revoked meanwhile or may says no, ErrConflict when the book already
+	// has a link with that peer.
+	Accept(ctx context.Context, token string, link domain.Federation, may func(context.Context) (bool, error)) error
 	Revoke(ctx context.Context, token string, at time.Time) error
 	ListForVault(ctx context.Context, vaultID uuid.UUID) ([]domain.FederationInvite, error)
 }
@@ -439,7 +446,26 @@ func (s *Service) RevokeInvite(ctx context.Context, vaultID uuid.UUID, token str
 // Accept validates a follower's signed handshake and records the federation.
 // Unauthenticated by design: the single-use high-entropy token authorises,
 // the Ed25519 signature binds the enrolled key to the request.
+//
+// It ends within acceptTimeout, waiting for a connection and for the book
+// included: nobody signs in to ask, so nobody may keep the pool waiting.
 func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse, error) {
+	bounded, cancel := context.WithTimeout(ctx, acceptTimeout)
+	defer cancel()
+	resp, err := s.accept(bounded, req)
+	if err != nil && errors.Is(bounded.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		return AcceptResponse{}, errAcceptBusy
+	}
+	return resp, err
+}
+
+// acceptTimeout bounds one accept; a variable for the tests.
+var acceptTimeout = 10 * time.Second
+
+var errAcceptBusy = &domain.CodedError{Status: http.StatusServiceUnavailable, Code: "unavailable",
+	Detail: "the server is busy; try the invite again"}
+
+func (s *Service) accept(ctx context.Context, req AcceptRequest) (AcceptResponse, error) {
 	ident, err := s.Identity()
 	if err != nil {
 		return AcceptResponse{}, err
@@ -489,14 +515,16 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse
 		return AcceptResponse{}, fmt.Errorf("%w: invite not usable", domain.ErrForbidden)
 	}
 	// An invite is worth what its author may still do (inviter.go). Before
-	// MarkUsed, and answered like an unknown token.
+	// it is used, answered like an unknown token, and asked again with the
+	// write.
 	if ok, err := s.inviterMay(ctx, inv); err != nil {
 		return AcceptResponse{}, err
 	} else if !ok {
 		return AcceptResponse{}, fmt.Errorf("%w: invite not usable", domain.ErrForbidden)
 	}
 	// The mode comes from home's own invite row, never from the joiner.
-	// Checked before MarkUsed so a refused follower does not burn it.
+	// Checked before the invite is used, so a refused follower does not
+	// burn it.
 	mode := inv.Mode
 	if mode == "" {
 		mode = ModeReplica
@@ -521,12 +549,6 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse
 	if err := s.keyPinned(ctx, followerURL, pubKey); err != nil {
 		return AcceptResponse{}, err
 	}
-	// MarkUsed is atomic (used_at IS NULL guard): concurrent accepts race
-	// safely, exactly one wins.
-	if err := s.invites.MarkUsed(ctx, req.Token, now.UTC()); err != nil {
-		return AcceptResponse{}, fmt.Errorf("%w: invite not usable", domain.ErrForbidden)
-	}
-
 	v, err := s.vaults.GetByID(ctx, inv.VaultID)
 	if err != nil {
 		return AcceptResponse{}, err
@@ -536,7 +558,10 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse
 		jurisdiction = &j
 	}
 	defer s.markPeersDirty()
-	if _, err := s.federations.Insert(ctx, domain.Federation{
+	// Concurrent accepts race safely, exactly one wins; so does an accept
+	// against the author losing the book.
+	err = s.invites.Accept(ctx, req.Token, domain.Federation{
+		ID:           uuid.New(),
 		VaultID:      v.ID,
 		Role:         "home",
 		PeerURL:      followerURL,
@@ -547,12 +572,17 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (AcceptResponse
 		Mode:         mode,
 		SeverPolicy:  policy,
 		Publish:      inv.Publish,
-	}); err != nil {
+	}, func(ctx context.Context) (bool, error) { return s.inviterStillMay(ctx, inv) })
+	if errors.Is(err, domain.ErrForbidden) {
+		return AcceptResponse{}, fmt.Errorf("%w: invite not usable", domain.ErrForbidden)
+	}
+	if err != nil {
 		return AcceptResponse{}, err
 	}
 	s.feedFederationChanged(v.ID)
 
-	s.recordAudit(ctx, nil, v.ID, domain.ActionFederationAccept, "", "", map[string]any{
+	// The link is made: its audit row does not depend on the time left.
+	s.recordAudit(context.WithoutCancel(ctx), nil, v.ID, domain.ActionFederationAccept, "", "", map[string]any{
 		"role":         "home",
 		"peer_url":     followerURL,
 		"jurisdiction": req.JurisdictionOpt,

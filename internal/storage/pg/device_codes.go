@@ -14,10 +14,10 @@ import (
 // DeviceCodeStore implements deviceflow.Store (docs/SPEC-ENTERPRISE.md
 // §11). Device and user codes are stored only as SHA-256.
 type DeviceCodeStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewDeviceCodeStore(pool *pgxpool.Pool) *DeviceCodeStore { return &DeviceCodeStore{pool: pool} }
+func NewDeviceCodeStore(pool *pgxpool.Pool) *DeviceCodeStore { return &DeviceCodeStore{pool: db{pool}} }
 
 var _ deviceflow.Store = (*DeviceCodeStore)(nil)
 

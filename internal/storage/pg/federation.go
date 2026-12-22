@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ViniZap4/lumi-server/internal/domain"
@@ -14,11 +16,11 @@ import (
 
 // ServerKeyStore persists the single Ed25519 keypair (v3 F1).
 type ServerKeyStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewServerKeyStore(pool *pgxpool.Pool) *ServerKeyStore {
-	return &ServerKeyStore{pool: pool}
+	return &ServerKeyStore{pool: db{pool}}
 }
 
 // Get returns the stored keypair, or domain.ErrNotFound before first boot.
@@ -45,11 +47,11 @@ ON CONFLICT (id) DO NOTHING`
 
 // FederationStore persists vault_federations rows.
 type FederationStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewFederationStore(pool *pgxpool.Pool) *FederationStore {
-	return &FederationStore{pool: pool}
+	return &FederationStore{pool: db{pool}}
 }
 
 const federationCols = `id, vault_id, role, peer_url, peer_pubkey, jurisdiction, status, last_acked_seq, created_at, revoked_at,
@@ -57,6 +59,12 @@ const federationCols = `id, vault_id, role, peer_url, peer_pubkey, jurisdiction,
   last_integrity_at, publish, sever_hidden_at, files`
 
 func (s *FederationStore) Insert(ctx context.Context, f domain.Federation) (domain.Federation, error) {
+	return insertFederation(ctx, s.pool, f)
+}
+
+func insertFederation(ctx context.Context, db interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}, f domain.Federation) (domain.Federation, error) {
 	const q = `
 INSERT INTO vault_federations (id, vault_id, role, peer_url, peer_pubkey, jurisdiction, status, created_at, mode, sever_policy, publish)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
@@ -72,7 +80,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
 	if f.SeverPolicy == "" {
 		f.SeverPolicy = "keep"
 	}
-	_, err := s.pool.Exec(ctx, q, f.ID, f.VaultID, f.Role, f.PeerURL, f.PeerPubKey, f.Jurisdiction, f.Status, f.CreatedAt, f.Mode, f.SeverPolicy, jsonbOrNil(f.Publish))
+	_, err := db.Exec(ctx, q, f.ID, f.VaultID, f.Role, f.PeerURL, f.PeerPubKey, f.Jurisdiction, f.Status, f.CreatedAt, f.Mode, f.SeverPolicy, jsonbOrNil(f.Publish))
 	if err != nil {
 		return domain.Federation{}, fmt.Errorf("federation store: insert: %w", errMap(err))
 	}
@@ -289,11 +297,11 @@ func (s *FederationStore) ListByPeer(ctx context.Context, peerURL string) ([]dom
 
 // FederationInviteStore persists federation_invites rows.
 type FederationInviteStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewFederationInviteStore(pool *pgxpool.Pool) *FederationInviteStore {
-	return &FederationInviteStore{pool: pool}
+	return &FederationInviteStore{pool: db{pool}}
 }
 
 const fedInviteCols = `token, vault_id, inviter_user_id, server_url_hint, expires_at, created_at, used_at, revoked_at, mode, sever_policy, publish`
@@ -331,16 +339,39 @@ func (s *FederationInviteStore) Get(ctx context.Context, token string) (domain.F
 	return inv, nil
 }
 
-// MarkUsed stamps used_at exactly once: a second concurrent accept loses,
-// and so does one that a revocation overtook.
-func (s *FederationInviteStore) MarkUsed(ctx context.Context, token string, at time.Time) error {
-	const q = `UPDATE federation_invites SET used_at = $2 WHERE token = $1 AND used_at IS NULL AND revoked_at IS NULL`
-	tag, err := s.pool.Exec(ctx, q, token, at)
+// Accept stamps used_at exactly once and stores the link, with one
+// instant: a second concurrent accept loses, and so does one that a
+// revocation overtook. The book and the author's account are held first, so
+// a removal, a role change or a transfer either is seen by may or waits.
+// may reads on this transaction's connection (withTx).
+func (s *FederationInviteStore) Accept(ctx context.Context, token string, link domain.Federation, may func(context.Context) (bool, error)) error {
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM vaults WHERE id = $1 FOR UPDATE`, link.VaultID); err != nil {
+			return errMap(err)
+		}
+		if _, err := tx.Exec(ctx, `
+SELECT 1 FROM users WHERE id = (SELECT inviter_user_id FROM federation_invites WHERE token = $1) FOR SHARE`, token); err != nil {
+			return errMap(err)
+		}
+		tag, err := tx.Exec(ctx, `
+UPDATE federation_invites SET used_at = $2
+ WHERE token = $1 AND vault_id = $3 AND used_at IS NULL AND revoked_at IS NULL`, token, link.CreatedAt, link.VaultID)
+		if err != nil {
+			return errMap(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return domain.ErrForbidden
+		}
+		if ok, err := may(withTx(ctx, tx)); err != nil {
+			return err
+		} else if !ok {
+			return domain.ErrForbidden
+		}
+		_, err = insertFederation(ctx, tx, link)
+		return err
+	})
 	if err != nil {
-		return fmt.Errorf("federation invite store: mark used: %w", errMap(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("federation invite store: mark used: %w", domain.ErrConflict)
+		return fmt.Errorf("federation invite store: accept: %w", err)
 	}
 	return nil
 }

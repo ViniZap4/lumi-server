@@ -16,9 +16,9 @@ import (
 type PublishSetting = domain.PublishSetting
 
 // PublishStore persists publish_settings.
-type PublishStore struct{ pool *pgxpool.Pool }
+type PublishStore struct{ pool db }
 
-func NewPublishStore(pool *pgxpool.Pool) *PublishStore { return &PublishStore{pool: pool} }
+func NewPublishStore(pool *pgxpool.Pool) *PublishStore { return &PublishStore{pool: db{pool}} }
 
 const publishCols = `vault_id, base_path, robots, enabled_at`
 

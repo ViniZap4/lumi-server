@@ -16,11 +16,11 @@ import (
 // AuditStore persists the audit log. Rows are retained after user erasure
 // (PII fields nullified instead) for forensic and compliance reasons.
 type AuditStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewAuditStore(pool *pgxpool.Pool) *AuditStore {
-	return &AuditStore{pool: pool}
+	return &AuditStore{pool: db{pool}}
 }
 
 // Record appends a single audit entry. Payload is opaque JSON.

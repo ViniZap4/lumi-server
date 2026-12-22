@@ -13,11 +13,11 @@ import (
 
 // ConsentStore is the append-only ledger of user ToS / Privacy acceptances.
 type ConsentStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewConsentStore(pool *pgxpool.Pool) *ConsentStore {
-	return &ConsentStore{pool: pool}
+	return &ConsentStore{pool: db{pool}}
 }
 
 // Record appends a consent entry.

@@ -16,10 +16,10 @@ import (
 // migration 0019; docs/SPEC-QUADRO-VIVO.md §10.2). It never stores
 // comment text.
 type CommentStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewCommentStore(pool *pgxpool.Pool) *CommentStore { return &CommentStore{pool: pool} }
+func NewCommentStore(pool *pgxpool.Pool) *CommentStore { return &CommentStore{pool: db{pool}} }
 
 const commentCols = `vault_id, note_id, comment_id, user_id, origin, created_at, edited_at, header_sha256, COALESCE(pseudonym, '')`
 

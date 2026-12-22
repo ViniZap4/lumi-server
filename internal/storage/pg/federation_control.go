@@ -14,11 +14,11 @@ import (
 
 // FederatedMemberStore persists cross-server member grants (home side, F3).
 type FederatedMemberStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewFederatedMemberStore(pool *pgxpool.Pool) *FederatedMemberStore {
-	return &FederatedMemberStore{pool: pool}
+	return &FederatedMemberStore{pool: db{pool}}
 }
 
 // FederatedMemberJoined resolves the role for control-state building and DTOs.
@@ -40,28 +40,41 @@ VALUES ($1, $2, $3, $4)`
 	return nil
 }
 
-func (s *FederatedMemberStore) ChangeRole(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID uuid.UUID) error {
-	const q = `UPDATE federated_vault_members SET role_id = $3 WHERE vault_id = $1 AND member_key = $2`
-	tag, err := s.pool.Exec(ctx, q, vaultID, memberKey, roleID)
+func (s *FederatedMemberStore) ChangeRole(ctx context.Context, vaultID uuid.UUID, memberKey string, roleID, was uuid.UUID) error {
+	const q = `UPDATE federated_vault_members SET role_id = $3 WHERE vault_id = $1 AND member_key = $2 AND role_id = $4`
+	tag, err := s.pool.Exec(ctx, q, vaultID, memberKey, roleID, was)
 	if err != nil {
 		return fmt.Errorf("federated member store: change role: %w", errMap(err))
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("federated member store: change role: %w", domain.ErrNotFound)
+		return fmt.Errorf("federated member store: change role: %w", s.missed(ctx, vaultID, memberKey))
 	}
 	return nil
 }
 
-func (s *FederatedMemberStore) Remove(ctx context.Context, vaultID uuid.UUID, memberKey string) error {
-	const q = `DELETE FROM federated_vault_members WHERE vault_id = $1 AND member_key = $2`
-	tag, err := s.pool.Exec(ctx, q, vaultID, memberKey)
+func (s *FederatedMemberStore) Remove(ctx context.Context, vaultID uuid.UUID, memberKey string, was uuid.UUID) error {
+	const q = `DELETE FROM federated_vault_members WHERE vault_id = $1 AND member_key = $2 AND role_id = $3`
+	tag, err := s.pool.Exec(ctx, q, vaultID, memberKey, was)
 	if err != nil {
 		return fmt.Errorf("federated member store: remove: %w", errMap(err))
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("federated member store: remove: %w", domain.ErrNotFound)
+		return fmt.Errorf("federated member store: remove: %w", s.missed(ctx, vaultID, memberKey))
 	}
 	return nil
+}
+
+// missed says why a write that names the member's role found no row: the
+// member has another role now (domain.ErrConflict), or is not there.
+func (s *FederatedMemberStore) missed(ctx context.Context, vaultID uuid.UUID, memberKey string) error {
+	var there bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM federated_vault_members WHERE vault_id = $1 AND member_key = $2)`, vaultID, memberKey).Scan(&there); err != nil {
+		return errMap(err)
+	}
+	if there {
+		return domain.ErrConflict
+	}
+	return domain.ErrNotFound
 }
 
 func (s *FederatedMemberStore) ListForVault(ctx context.Context, vaultID uuid.UUID) ([]FederatedMemberJoined, error) {
@@ -90,11 +103,11 @@ SELECT fm.vault_id, fm.member_key, fm.role_id, vr.name, fm.joined_at
 
 // ControlStateStore persists home's signed control-state document (F3).
 type ControlStateStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewControlStateStore(pool *pgxpool.Pool) *ControlStateStore {
-	return &ControlStateStore{pool: pool}
+	return &ControlStateStore{pool: db{pool}}
 }
 
 func (s *ControlStateStore) Get(ctx context.Context, vaultID uuid.UUID) (seq int64, state, sig []byte, err error) {
@@ -125,11 +138,11 @@ ON CONFLICT (vault_id) DO UPDATE
 
 // ReplicatedControlStore persists the follower-side verified control state.
 type ReplicatedControlStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewReplicatedControlStore(pool *pgxpool.Pool) *ReplicatedControlStore {
-	return &ReplicatedControlStore{pool: pool}
+	return &ReplicatedControlStore{pool: db{pool}}
 }
 
 func (s *ReplicatedControlStore) Get(ctx context.Context, vaultID uuid.UUID) (seq int64, state []byte, err error) {

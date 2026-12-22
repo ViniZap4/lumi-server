@@ -15,11 +15,11 @@ import (
 // Like SessionStore it only stores hashes: link codes as
 // auth.HashLinkCode and sessions by token_hash (= auth.SessionRef).
 type DeviceLinkStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewDeviceLinkStore(pool *pgxpool.Pool) *DeviceLinkStore {
-	return &DeviceLinkStore{pool: pool}
+	return &DeviceLinkStore{pool: db{pool}}
 }
 
 var _ auth.DeviceLinkStore = (*DeviceLinkStore)(nil)

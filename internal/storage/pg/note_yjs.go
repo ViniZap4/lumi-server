@@ -39,11 +39,11 @@ type NoteYjsUpdate struct {
 
 // NoteYjsStore persists CRDT snapshots and the update log.
 type NoteYjsStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewNoteYjsStore(pool *pgxpool.Pool) *NoteYjsStore {
-	return &NoteYjsStore{pool: pool}
+	return &NoteYjsStore{pool: db{pool}}
 }
 
 // GetSnapshot returns the most recent snapshot for (vault_id, note_id) or

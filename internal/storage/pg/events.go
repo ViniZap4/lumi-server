@@ -243,11 +243,11 @@ func dueContent() []string {
 // EventLog is the event log's own writer: the trailing content flush and
 // the user-erasure events.
 type EventLog struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 // NewEventLog builds the writer.
-func NewEventLog(pool *pgxpool.Pool) *EventLog { return &EventLog{pool: pool} }
+func NewEventLog(pool *pgxpool.Pool) *EventLog { return &EventLog{pool: db{pool}} }
 
 // FlushContent logs the trailing note.updated of every note whose
 // coalesce window ended with an unlogged bump: a burst of typing gives one

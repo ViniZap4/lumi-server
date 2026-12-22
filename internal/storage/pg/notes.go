@@ -22,11 +22,11 @@ import (
 // until commit and commit order equals seq order: a reader that saw head
 // H can never later find a commit with seq <= H appear.
 type NoteStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewNoteStore(pool *pgxpool.Pool) *NoteStore {
-	return &NoteStore{pool: pool}
+	return &NoteStore{pool: db{pool}}
 }
 
 const noteCols = `id, vault_id, path, title, created_at, updated_at, change_seq, crdt_epoch`

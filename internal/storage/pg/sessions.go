@@ -29,11 +29,11 @@ func hashSessionToken(token string) string {
 // being served. Returned domain.Session values carry the caller's raw
 // token back (never the stored hash).
 type SessionStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewSessionStore(pool *pgxpool.Pool) *SessionStore {
-	return &SessionStore{pool: pool}
+	return &SessionStore{pool: db{pool}}
 }
 
 // Create / CreateSession (alias) inserts a new session row.

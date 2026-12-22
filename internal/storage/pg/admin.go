@@ -19,10 +19,10 @@ import (
 // AdminStore is the persistence of the admin surface (docs/ADMIN.md). Every
 // mutation writes its audit row in the same transaction.
 type AdminStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewAdminStore(pool *pgxpool.Pool) *AdminStore { return &AdminStore{pool: pool} }
+func NewAdminStore(pool *pgxpool.Pool) *AdminStore { return &AdminStore{pool: db{pool}} }
 
 var _ admin.Store = (*AdminStore)(nil)
 

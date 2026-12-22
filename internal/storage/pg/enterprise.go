@@ -20,10 +20,10 @@ import (
 // one transaction with its audit row and stamps lumi.actor_id so the
 // access_history triggers name the actor.
 type EnterpriseStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewEnterpriseStore(pool *pgxpool.Pool) *EnterpriseStore { return &EnterpriseStore{pool: pool} }
+func NewEnterpriseStore(pool *pgxpool.Pool) *EnterpriseStore { return &EnterpriseStore{pool: db{pool}} }
 
 // groupTreeLock serialises every group tree edit (create, re-parent,
 // delete) so two concurrent re-parents cannot form a cycle (§4.2).

@@ -15,11 +15,11 @@ import (
 
 // InviteStore persists vault join tokens.
 type InviteStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewInviteStore(pool *pgxpool.Pool) *InviteStore {
-	return &InviteStore{pool: pool}
+	return &InviteStore{pool: db{pool}}
 }
 
 func (s *InviteStore) Create(ctx context.Context, i domain.Invite) error {

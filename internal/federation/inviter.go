@@ -20,6 +20,8 @@ const InviteTTLMax = 30 * 24 * time.Hour
 // for a publish mirror (the rule of creating the invite).
 type InviterChecker interface {
 	MayFederate(ctx context.Context, vaultID, userID uuid.UUID, publish bool) (bool, error)
+	// StillMayFederate is the same from the database, past every cache.
+	StillMayFederate(ctx context.Context, vaultID, userID uuid.UUID, publish bool) (bool, error)
 }
 
 type inviters struct {
@@ -55,6 +57,13 @@ func (i inviters) MayFederate(ctx context.Context, vaultID, userID uuid.UUID, pu
 		(!publish || role.Capabilities.Has(domain.CapVaultManage)), nil
 }
 
+func (i inviters) StillMayFederate(ctx context.Context, vaultID, userID uuid.UUID, publish bool) (bool, error) {
+	if c, ok := i.roles.(interface{ Forget(vaultID uuid.UUID) }); ok {
+		c.Forget(vaultID)
+	}
+	return i.MayFederate(ctx, vaultID, userID, publish)
+}
+
 // inviterMay re-checks an invite's author when it is accepted. The invite
 // hands a whole copy of the book to another server, so it must not outlive
 // the access of the person who made it, however that access ended.
@@ -63,4 +72,13 @@ func (s *Service) inviterMay(ctx context.Context, inv domain.FederationInvite) (
 		return false, nil
 	}
 	return s.inviters.MayFederate(ctx, inv.VaultID, inv.InviterUserID, UnmarshalPublish(inv.Publish) != nil)
+}
+
+// inviterStillMay asks again inside the write that uses the invite: the
+// author may have lost the book since inviterMay.
+func (s *Service) inviterStillMay(ctx context.Context, inv domain.FederationInvite) (bool, error) {
+	if s.inviters == nil {
+		return false, nil
+	}
+	return s.inviters.StillMayFederate(ctx, inv.VaultID, inv.InviterUserID, UnmarshalPublish(inv.Publish) != nil)
 }

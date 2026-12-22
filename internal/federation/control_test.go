@@ -108,24 +108,29 @@ func (m *memFedMembers) Add(_ context.Context, vaultID uuid.UUID, memberKey stri
 	return nil
 }
 
-func (m *memFedMembers) ChangeRole(_ context.Context, vaultID uuid.UUID, memberKey string, roleID uuid.UUID) error {
+func (m *memFedMembers) ChangeRole(_ context.Context, vaultID uuid.UUID, memberKey string, roleID, was uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r, ok := m.rows[fmKey(vaultID, memberKey)]
 	if !ok {
 		return domain.ErrNotFound
 	}
+	if r.RoleID != was {
+		return domain.ErrConflict
+	}
 	r.RoleID = roleID
 	m.rows[fmKey(vaultID, memberKey)] = r
 	return nil
 }
 
-func (m *memFedMembers) Remove(_ context.Context, vaultID uuid.UUID, memberKey string) error {
+func (m *memFedMembers) Remove(_ context.Context, vaultID uuid.UUID, memberKey string, was uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	k := fmKey(vaultID, memberKey)
-	if _, ok := m.rows[k]; !ok {
+	if r, ok := m.rows[k]; !ok {
 		return domain.ErrNotFound
+	} else if r.RoleID != was {
+		return domain.ErrConflict
 	}
 	delete(m.rows, k)
 	return nil
@@ -376,7 +381,7 @@ func TestControlResolver_ReplicatedGrantsAndRevocations(t *testing.T) {
 
 	// Home revokes bob; new state applies; the resolver cache must be
 	// invalidated by ApplyControlState so revocation is immediate.
-	if err := cf.fedMembers.Remove(context.Background(), cf.home.vault.ID, "bob@https://follower.example"); err != nil {
+	if err := cf.fedMembers.Remove(context.Background(), cf.home.vault.ID, "bob@https://follower.example", cf.editorRole.ID); err != nil {
 		t.Fatal(err)
 	}
 	state, sig, _, err = cf.home.svc.RebuildControlState(context.Background(), cf.home.vault.ID)
@@ -432,7 +437,7 @@ func TestFederatedMembers_ValidationAndAudit(t *testing.T) {
 		t.Fatalf("federated member add not audited")
 	}
 
-	if err := cf.home.svc.RemoveFederatedMember(context.Background(), cf.home.vault.ID, "bob@https://follower.example", actor, "", ""); err != nil {
+	if err := cf.home.svc.RemoveFederatedMember(context.Background(), cf.home.vault.ID, "bob@https://follower.example", cf.editorRole.ID, actor, "", ""); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	if !containsAction(cf.home.audit.actions(), domain.ActionMemberRemove) {

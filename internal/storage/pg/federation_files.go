@@ -18,11 +18,11 @@ import (
 // (docs/SPEC-ENTERPRISE.md §14.8.10, migration 0030): the per-link file
 // rows and the reference index of home's notes.
 type FederationFileStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewFederationFileStore(pool *pgxpool.Pool) *FederationFileStore {
-	return &FederationFileStore{pool: pool}
+	return &FederationFileStore{pool: db{pool}}
 }
 
 var _ federation.FileLinkStore = (*FederationFileStore)(nil)

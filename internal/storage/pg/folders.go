@@ -17,10 +17,10 @@ import (
 // FolderStore persists restricted folders (migration 0026,
 // docs/SPEC-ENTERPRISE.md §8) and performs note re-keys (§8.7).
 type FolderStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
-func NewFolderStore(pool *pgxpool.Pool) *FolderStore { return &FolderStore{pool: pool} }
+func NewFolderStore(pool *pgxpool.Pool) *FolderStore { return &FolderStore{pool: db{pool}} }
 
 // LoadRules reads every rule of a book with its ACL, ordered by prefix.
 func (s *FolderStore) LoadRules(ctx context.Context, vaultID uuid.UUID) ([]*folders.Rule, error) {

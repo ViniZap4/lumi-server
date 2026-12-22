@@ -15,11 +15,11 @@ import (
 
 // RoleStore persists per-vault roles. Capabilities are stored as JSONB.
 type RoleStore struct {
-	pool *pgxpool.Pool
+	pool db
 }
 
 func NewRoleStore(pool *pgxpool.Pool) *RoleStore {
-	return &RoleStore{pool: pool}
+	return &RoleStore{pool: db{pool}}
 }
 
 // Create inserts a custom (non-seed) role and returns the persisted row.
