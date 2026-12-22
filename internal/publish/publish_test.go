@@ -3,6 +3,7 @@ package publish
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -57,6 +58,9 @@ func (f fakeNotes) List(_ context.Context, vaultID uuid.UUID, limit, offset int)
 	}
 	if offset >= len(out) {
 		return nil, nil
+	}
+	if limit == 0 {
+		return out[offset:], nil
 	}
 	return out[offset:min(len(out), offset+limit)], nil
 }
@@ -282,4 +286,35 @@ func TestWindowLimiter(t *testing.T) {
 	if ok, _ := l.allow("k", t0.Add(time.Minute)); !ok {
 		t.Fatal("next window")
 	}
+}
+
+// The list is read at once: a note edited between two pages would be left out.
+func TestPublic_ListIsReadInOneStatement(t *testing.T) {
+	n := &countingNotes{}
+	svc := &Service{Notes: n}
+	b := Book{VaultID: uuid.New(), Policy: federation.PublishPolicy{Allowed: true, Scope: "all"}}
+	out, err := svc.List(context.Background(), b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.lists != 1 || len(out) != maxListed {
+		t.Fatalf("%d lists, %d notes", n.lists, len(out))
+	}
+}
+
+type countingNotes struct {
+	fakeNotes
+	lists int
+}
+
+func (c *countingNotes) List(_ context.Context, _ uuid.UUID, limit, offset int) ([]domain.Note, error) {
+	c.lists++
+	out := make([]domain.Note, maxListed+10)
+	for i := range out {
+		out[i] = domain.Note{ID: fmt.Sprint(i), Path: fmt.Sprint(i) + ".md"}
+	}
+	if limit > 0 {
+		return out[min(offset, len(out)):min(len(out), offset+limit)], nil
+	}
+	return out, nil
 }

@@ -15,9 +15,6 @@ import (
 	"github.com/ViniZap4/lumi-server/internal/folders"
 )
 
-// copyPageSize bounds each metadata page while walking the source vault.
-const copyPageSize = 200
-
 // CreateFromFederation inserts the metadata row for a note announced by a
 // federated peer (the file lands with the first mirrored update). Bumps
 // the local vault seq like any other create. Idempotent: an existing row
@@ -112,42 +109,57 @@ func (s *Service) CopyVaultNotes(ctx context.Context, srcVaultID, dstVaultID, ac
 	ctx = systemCtx(ctx)
 	rules := s.bookRules(ctx, srcVaultID)
 	copied := 0
-	for offset := 0; ; offset += copyPageSize {
-		batch, err := s.notes.ListForVault(ctx, srcVaultID, copyPageSize, offset)
-		if err != nil {
-			return copied, fmt.Errorf("copy: list notes: %w", err)
+	// One statement: a note edited between two pages would move to the front,
+	// past the reader, and be left out of the copy.
+	notes, err := s.notes.ListForVault(ctx, srcVaultID, 0, 0)
+	if err != nil {
+		return 0, fmt.Errorf("copy: list notes: %w", err)
+	}
+	for _, n := range notes {
+		if folders.UnderAny(rules, n.Path) {
+			continue
 		}
-		for _, n := range batch {
-			if folders.UnderAny(rules, n.Path) {
+		front, body, err := s.fs.ReadNote(src.Slug, n.Path)
+		if errors.Is(err, domain.ErrNotFound) {
+			// Moved or deleted since the list was made.
+			now, gerr := s.notes.Get(ctx, srcVaultID, n.ID)
+			if errors.Is(gerr, domain.ErrNotFound) {
 				continue
 			}
-			front, body, err := s.fs.ReadNote(src.Slug, n.Path)
-			if err != nil {
-				return copied, fmt.Errorf("copy: read %q: %w", n.Path, err)
+			if gerr != nil {
+				return copied, fmt.Errorf("copy: look up %q: %w", n.ID, gerr)
 			}
-			// The write below is our own: keep the FS watcher from
-			// bouncing it back into the CRDT as an "external" edit.
-			s.suppressFSEvent(dst.Slug, n.Path)
-			if err := s.fs.WriteNote(dst.Slug, n.Path, front, body); err != nil {
-				return copied, fmt.Errorf("copy: write %q: %w", n.Path, err)
-			}
-			row := n
-			row.VaultID = dstVaultID
-			// The copy is seeded from text: a new CRDT history, so a new
-			// epoch (never the source note's).
-			row.CRDTEpoch = domain.NewCRDTEpoch()
-			if err := s.upsertMeta(ctx, row); err != nil {
-				return copied, fmt.Errorf("copy: upsert %q: %w", n.ID, err)
-			}
-			if s.crdt != nil {
-				if _, err := s.crdt.InitFromTextEpoch(ctx, dstVaultID, n.ID, string(body), row.CRDTEpoch, actor, "vault-copy"); err != nil {
-					return copied, fmt.Errorf("copy: crdt init %q: %w", n.ID, err)
+			if now.Path != n.Path {
+				if folders.UnderAny(rules, now.Path) {
+					continue
 				}
+				n = now
+				front, body, err = s.fs.ReadNote(src.Slug, n.Path)
 			}
-			copied++
 		}
-		if len(batch) < copyPageSize {
-			return copied, nil
+		if err != nil {
+			return copied, fmt.Errorf("copy: read %q: %w", n.Path, err)
 		}
+		// The write below is our own: keep the FS watcher from
+		// bouncing it back into the CRDT as an "external" edit.
+		s.suppressFSEvent(dst.Slug, n.Path)
+		if err := s.fs.WriteNote(dst.Slug, n.Path, front, body); err != nil {
+			return copied, fmt.Errorf("copy: write %q: %w", n.Path, err)
+		}
+		row := n
+		row.VaultID = dstVaultID
+		// The copy is seeded from text: a new CRDT history, so a new
+		// epoch (never the source note's).
+		row.CRDTEpoch = domain.NewCRDTEpoch()
+		if err := s.upsertMeta(ctx, row); err != nil {
+			return copied, fmt.Errorf("copy: upsert %q: %w", n.ID, err)
+		}
+		if s.crdt != nil {
+			if _, err := s.crdt.InitFromTextEpoch(ctx, dstVaultID, n.ID, string(body), row.CRDTEpoch, actor, "vault-copy"); err != nil {
+				return copied, fmt.Errorf("copy: crdt init %q: %w", n.ID, err)
+			}
+		}
+		copied++
 	}
+	return copied, nil
 }

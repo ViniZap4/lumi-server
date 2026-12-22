@@ -46,7 +46,7 @@ func (s *AuditStore) ListForUser(
 SELECT id, user_id, vault_id, action, payload, host(ip), user_agent, created_at
   FROM audit_log
  WHERE user_id = $1
- ORDER BY created_at DESC
+ ORDER BY created_at DESC, id DESC
  LIMIT $2 OFFSET $3`
 	return s.queryEntries(ctx, q, userID, limitArg, offset)
 }
@@ -66,7 +66,7 @@ func (s *AuditStore) ListForVault(
 SELECT id, user_id, vault_id, action, payload, host(ip), user_agent, created_at
   FROM audit_log
  WHERE vault_id = $1
- ORDER BY created_at DESC
+ ORDER BY created_at DESC, id DESC
  LIMIT $2 OFFSET $3`
 	return s.queryEntries(ctx, q, vaultID, limitArg, offset)
 }

@@ -62,6 +62,7 @@ type Vaults interface {
 
 // Notes reads note rows and their on-disk content (*notes.Service).
 type Notes interface {
+	// List returns the notes newest first; a limit of 0 returns them all.
 	List(ctx context.Context, vaultID uuid.UUID, limit, offset int) ([]domain.Note, error)
 	GetContent(ctx context.Context, vaultID uuid.UUID, id string) (domain.Note, map[string]any, []byte, error)
 }
@@ -161,34 +162,29 @@ func summary(n domain.Note) NoteSummary {
 
 // List returns the book's published notes, sorted by path.
 func (s *Service) List(ctx context.Context, b Book) ([]NoteSummary, error) {
-	const page = 500
+	// One statement: a note edited between two pages would be left out.
+	notes, err := s.Notes.List(ctx, b.VaultID, 0, 0)
+	if err != nil {
+		return nil, err
+	}
 	out := []NoteSummary{}
-	for offset := 0; len(out) < maxListed; offset += page {
-		batch, err := s.Notes.List(ctx, b.VaultID, page, offset)
-		if err != nil {
-			return nil, err
-		}
-		for _, n := range batch {
-			var front map[string]any
-			if b.Policy.Scope == federation.PublishScopeFlagged {
-				_, f, _, err := s.Notes.GetContent(ctx, b.VaultID, n.ID)
-				if err != nil {
-					continue // no file yet: not served
-				}
-				front = f
-			}
-			if inScope(b.Policy, n, front) {
-				out = append(out, summary(n))
-			}
-		}
-		if len(batch) < page {
+	for _, n := range notes {
+		if len(out) == maxListed {
 			break
+		}
+		var front map[string]any
+		if b.Policy.Scope == federation.PublishScopeFlagged {
+			_, f, _, err := s.Notes.GetContent(ctx, b.VaultID, n.ID)
+			if err != nil {
+				continue // no file yet: not served
+			}
+			front = f
+		}
+		if inScope(b.Policy, n, front) {
+			out = append(out, summary(n))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	if len(out) > maxListed {
-		out = out[:maxListed]
-	}
 	return out, nil
 }
 

@@ -161,6 +161,9 @@ func (s *NoteStore) GetByPath(ctx context.Context, vaultID uuid.UUID, path strin
 	return s.scanOne(ctx, q, vaultID, path)
 }
 
+// ListForVault pages the book's notes, newest first. The id is the second
+// key: notes of one date (an imported folder) have no order without it, and
+// a page could repeat some and skip others.
 func (s *NoteStore) ListForVault(
 	ctx context.Context, vaultID uuid.UUID, limit, offset int,
 ) ([]domain.Note, error) {
@@ -177,7 +180,7 @@ func (s *NoteStore) ListForVault(
 	q := `SELECT ` + noteCols + `
   FROM notes
  WHERE vault_id = $1
- ORDER BY updated_at DESC
+ ORDER BY updated_at DESC, id
  LIMIT $2 OFFSET $3`
 	rows, err := s.pool.Query(ctx, q, vaultID, limitArg, offset)
 	if err != nil {

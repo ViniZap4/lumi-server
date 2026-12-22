@@ -152,7 +152,7 @@ func (f *fakeNoteRepo) ListForVault(_ context.Context, vaultID uuid.UUID, limit,
 		return nil, nil
 	}
 	end := offset + limit
-	if end > len(all) {
+	if end > len(all) || limit == 0 { // 0: all, as the store does
 		end = len(all)
 	}
 	return append([]domain.Note(nil), all[offset:end]...), nil
