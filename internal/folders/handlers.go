@@ -46,7 +46,9 @@ type RuleWrite struct {
 	// the write. Concurrent writers of one rule serialise on the lock and
 	// each sees the list the previous one committed (admin managers,
 	// §8.2).
-	Rebuild func(ctx context.Context, current []ACL) ([]ACL, error)
+	// It asks the database only through active, on the write's own
+	// connection, never through the pool.
+	Rebuild func(ctx context.Context, active ActiveUsers, current []ACL) ([]ACL, error)
 	// Check runs inside the transaction under the book's rule lock,
 	// before anything is written: it gets the book's rules as committed
 	// (id, prefix, fold; no allow-lists) and an error aborts the write.
@@ -55,6 +57,9 @@ type RuleWrite struct {
 	// LUMI-356).
 	Check func(ctx context.Context, rules []*Rule) error
 }
+
+// ActiveUsers filters user ids to those that exist and are not disabled.
+type ActiveUsers func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 
 // RuleMove is a rule's new prefix (folder rename).
 type RuleMove struct {
@@ -456,6 +461,11 @@ func (h *Handlers) parseACL(ctx context.Context, vaultID uuid.UUID, rows []ACLRo
 // above to the active users they name (the anti lock-out of §8.2 at
 // Write). Remote subjects are not local users and never count.
 func (h *Handlers) activeUsers(ctx context.Context, snap *access.Snapshot, acl []ACL, min Level) (map[uuid.UUID]bool, error) {
+	return h.activeUsersWith(ctx, h.store.ActiveUsers, snap, acl, min)
+}
+
+// activeUsersWith is activeUsers for a write that asks its own transaction.
+func (h *Handlers) activeUsersWith(ctx context.Context, active ActiveUsers, snap *access.Snapshot, acl []ACL, min Level) (map[uuid.UUID]bool, error) {
 	users := map[uuid.UUID]bool{}
 	for _, a := range acl {
 		if a.Level < min {
@@ -486,7 +496,7 @@ func (h *Handlers) activeUsers(ctx context.Context, snap *access.Snapshot, acl [
 	for u := range users {
 		ids = append(ids, u)
 	}
-	return h.store.ActiveUsers(ctx, ids)
+	return active(ctx, ids)
 }
 
 // delete — DELETE /api/vaults/:vault/folders/:id. A rule the caller

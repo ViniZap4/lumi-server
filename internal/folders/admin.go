@@ -253,20 +253,28 @@ func (h *Handlers) AdminAddManager(ctx context.Context, vaultID, ruleID uuid.UUI
 	// The manager check and the write run under the rule's row lock:
 	// two admins adding managers at once serialise, and the second sees
 	// the first one's manager (409 rule_has_managers), never a lost row.
+	// It asks only the transaction it runs in: one that waited for a second
+	// connection could hold up the whole pool. So the remote writers are
+	// looked up before it, and one added since counts as a manager.
+	remote, err := h.remoteWriters(ctx, vaultID, rule.ACL)
+	if err != nil {
+		return err
+	}
 	var stored []ACL
-	rebuild := func(ctx context.Context, current []ACL) ([]ACL, error) {
-		managers, err := h.activeUsers(ctx, snap, current, Write)
+	rebuild := func(ctx context.Context, active ActiveUsers, current []ACL) ([]ACL, error) {
+		managers, err := h.activeUsersWith(ctx, active, snap, current, Write)
 		if err != nil {
 			return nil, err
 		}
 		if len(managers) > 0 {
 			return nil, errRuleHasManager
 		}
-		if remote, err := h.remoteManaged(ctx, vaultID, current); err != nil || remote {
-			if err != nil {
-				return nil, err
+		for _, x := range current {
+			if key, ok := remoteWriter(x); ok {
+				if live, known := remote[key]; live || !known {
+					return nil, errRuleHasManager
+				}
 			}
-			return nil, errRuleHasManager
 		}
 		acl := make([]ACL, 0, len(current)+1)
 		found := false
@@ -313,37 +321,42 @@ func (h *Handlers) AdminAddManager(ctx context.Context, vaultID, ruleID uuid.UUI
 	return nil
 }
 
-// remoteManaged reports whether a remote write row of acl still manages
-// the rule (§8.2): a remote_user or remote_group writer counts while its
+// remoteWriter names a remote write row as RemoteManager does.
+func remoteWriter(a ACL) (key [2]string, ok bool) {
+	if a.Level < Write || a.SubjectRef == "" {
+		return key, false
+	}
+	switch a.SubjectKind {
+	case SubjectRemoteUser:
+		return [2]string{"user", a.SubjectRef}, true
+	case SubjectRemoteGroup:
+		return [2]string{"group", a.SubjectRef}, true
+	}
+	return key, false
+}
+
+// remoteWriters reports which remote write rows of acl still manage the
+// rule (§8.2): a remote_user or remote_group writer counts while its
 // server's trust is live and the book's link with that server is active.
 // On a severed link or a revoked, expired or narrowed trust it does not.
 // Without the federation wired no remote row can be live.
-func (h *Handlers) remoteManaged(ctx context.Context, vaultID uuid.UUID, acl []ACL) (bool, error) {
-	if h.RemoteManager == nil {
-		return false, nil
-	}
+func (h *Handlers) remoteWriters(ctx context.Context, vaultID uuid.UUID, acl []ACL) (map[[2]string]bool, error) {
+	out := map[[2]string]bool{}
 	for _, a := range acl {
-		if a.Level < Write || a.SubjectRef == "" {
+		key, ok := remoteWriter(a)
+		if !ok {
 			continue
 		}
-		kind := ""
-		switch a.SubjectKind {
-		case SubjectRemoteUser:
-			kind = "user"
-		case SubjectRemoteGroup:
-			kind = "group"
-		default:
-			continue
+		live := false
+		if h.RemoteManager != nil {
+			var err error
+			if live, err = h.RemoteManager(ctx, vaultID, key[0], key[1]); err != nil {
+				return nil, err
+			}
 		}
-		live, err := h.RemoteManager(ctx, vaultID, kind, a.SubjectRef)
-		if err != nil {
-			return false, err
-		}
-		if live {
-			return true, nil
-		}
+		out[key] = live
 	}
-	return false, nil
+	return out, nil
 }
 
 func (h *Handlers) afterAdminWrite(ctx context.Context, vaultID uuid.UUID, done []Rekeyed) {

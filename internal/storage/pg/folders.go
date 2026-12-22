@@ -119,7 +119,7 @@ RETURNING id`, w.VaultID, w.Prefix, fold, actor).Scan(&id)
 				if err != nil {
 					return err
 				}
-				if w.ACL, err = w.Rebuild(ctx, current); err != nil {
+				if w.ACL, err = w.Rebuild(ctx, activeUsersOn(tx), current); err != nil {
 					return err
 				}
 			}
@@ -247,11 +247,25 @@ func actorSetting(actor uuid.UUID) string {
 // ActiveUsers filters user ids to those that exist and are not disabled
 // (the anti lock-out of §8.2).
 func (s *FolderStore) ActiveUsers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return activeUsers(ctx, s.pool, ids)
+}
+
+// activeUsersOn is ActiveUsers inside tx, for a callback of its write: one
+// that asked the pool would hold a connection while waiting for another.
+func activeUsersOn(tx pgx.Tx) folders.ActiveUsers {
+	return func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+		return activeUsers(ctx, tx, ids)
+	}
+}
+
+func activeUsers(ctx context.Context, q interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	out := map[uuid.UUID]bool{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id FROM users WHERE id = ANY($1) AND disabled_at IS NULL`, ids)
+	rows, err := q.Query(ctx, `SELECT id FROM users WHERE id = ANY($1) AND disabled_at IS NULL`, ids)
 	if err != nil {
 		return nil, fmt.Errorf("folder store: active users: %w", errMap(err))
 	}
