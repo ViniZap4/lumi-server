@@ -432,7 +432,7 @@ func TestSSO_UnverifiedEmailNoOffer(t *testing.T) {
 	for _, ev := range []any{"true", false, nil} {
 		e.idp.Claims = map[string]any{"email": "bia@" + d, "email_verified": ev}
 		frag, _ := e.login(t)
-		if frag.Get("sso_error") != "sso_not_provisioned" {
+		if frag.Get("sso_error") != "sso_request_pending" || frag.Get("sso_pending") != "" {
 			t.Fatalf("email_verified=%v: %v", ev, frag)
 		}
 	}
@@ -444,7 +444,7 @@ func TestSSO_DomainNotAllowlistedNoOffer(t *testing.T) {
 	e.localUser(t, "caio@sub."+d)
 	e.idp.Claims = map[string]any{"email": "caio@sub." + d, "email_verified": true}
 	frag, _ := e.login(t)
-	if frag.Get("sso_error") != "sso_not_provisioned" {
+	if frag.Get("sso_error") != "sso_request_pending" || frag.Get("sso_pending") != "" {
 		t.Fatalf("%v", frag)
 	}
 }

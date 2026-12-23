@@ -45,6 +45,7 @@ func (h *HTTP) registerProviders(v1 fiber.Router) {
 	v1.Delete("/providers/:id/exchange-clients/:cid", h.exDelete)
 	v1.Post("/providers/:id/exchange-clients/:cid/keys", h.exKeyAdd)
 	v1.Delete("/providers/:id/exchange-clients/:cid/keys/:kid", h.exKeyRemove)
+	h.registerSSORequests(v1)
 	v1.Get("/policies", h.polGet)
 	v1.Put("/policies/:key", h.polSet)
 }

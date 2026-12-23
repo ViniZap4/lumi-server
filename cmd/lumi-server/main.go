@@ -1134,6 +1134,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		return nil, nil, nil, fmt.Errorf("sso: %w", err)
 	}
 	go ssoW.svc.SweepExchangeReplay(ctx)
+	go ssoW.svc.SweepAccessRequests(ctx)
 
 	registerRoutes(app, auth.Required(authSvc),
 		// Public (or self-guarding) /api routes. Auth handlers mix public

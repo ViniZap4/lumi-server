@@ -2246,6 +2246,129 @@ paths:
         '428': {$ref: '#/components/responses/StepUpRequired'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/sso/requests:
+    get:
+      operationId: listAccessRequests
+      tags: [sso]
+      summary: People who signed in through a provider and have no account, newest try first.
+      parameters:
+        - {name: state, in: query, schema: {enum: [pending, linking, blocked], default: pending}}
+        - {name: provider_id, in: query, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/Search'}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: cursor, in: query, description: The `next_cursor` of the previous page., schema: {type: string}}
+      responses:
+        '200':
+          description: A page of requests.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessRequestPage'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/sso/requests/{id}/approve:
+    post:
+      operationId: approveAccessRequest
+      tags: [sso]
+      x-lumi-step-up: true
+      summary: Create the account of a pending request.
+      description: >-
+        Never a server admin. `username` absent derives a free one. `group_ids` (at most 20) joins groups as a plain member and needs a panel session.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {username: {type: string}, group_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, required: [user], properties: {user: {$ref: '#/components/schemas/AccessUser'}}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/SessionRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/SSOInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/sso/requests/{id}/link:
+    post:
+      operationId: linkAccessRequest
+      tags: [sso]
+      x-lumi-step-up: true
+      summary: Link the identity of a pending request to an active account.
+      description: >-
+        The link waits 7 days for the user to confirm it from their own session, and ends their sessions now. If it expires or is refused the request is pending again. Needs a panel session.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [user_id], properties: {user_id: {type: string, format: uuid}}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, required: [user, link], properties: {user: {$ref: '#/components/schemas/AccessUser'}, link: {type: object, required: [expires_at], properties: {expires_at: {type: string, format: date-time}}}}}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/SessionRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/SSOConflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/SSOInvalid'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/sso/requests/{id}/block:
+    post:
+      operationId: blockAccessRequest
+      tags: [sso]
+      x-lumi-step-up: true
+      summary: Refuse the identity from now on, whatever the rules say.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Done.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/sso/requests/{id}/unblock:
+    post:
+      operationId: unblockAccessRequest
+      tags: [sso]
+      x-lumi-step-up: true
+      summary: Make a blocked request pending again.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Done.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /admin/v1/sso/requests/{id}:
+    delete:
+      operationId: deleteAccessRequest
+      tags: [sso]
+      x-lumi-step-up: true
+      summary: Forget a request; the next try records it again.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '204': {description: Done.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '428': {$ref: '#/components/responses/StepUpRequired'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '500': {$ref: '#/components/responses/Internal'}
   /admin/v1/providers/{id}/test:
     post:
       operationId: testProvider
@@ -3786,6 +3909,14 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/RetentionPolicy'}
+    SessionRequired:
+      description: An lpa_ token cannot do this; use a panel session.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Error'}
+              - {properties: {error: {const: session_required}}}
     SSOConflict:
       description: Single sign-on conflict.
       content:
@@ -3793,7 +3924,9 @@ components:
           schema:
             allOf:
               - {$ref: '#/components/schemas/Error'}
-              - {properties: {error: {enum: [secret_key_missing, slug_taken, last_provider, mapping_exists, identity_in_use, sso_admin_required, conflict]}}}
+              - {properties: {error: {enum: [secret_key_missing, slug_taken, last_provider, mapping_exists, identity_in_use, sso_admin_required, conflict,
+                  request_not_pending, provider_disabled, username_taken, username_reserved, username_exhausted,
+                  server_admin_links_itself, user_has_identity, user_disabled]}}}
     SSOInvalid:
       description: Single sign-on input refused; `detail` names the field.
       content:
@@ -3801,7 +3934,8 @@ components:
           schema:
             allOf:
               - {$ref: '#/components/schemas/Error'}
-              - {properties: {error: {const: invalid}}}
+              - {properties: {error: {enum: [invalid, rule_domain_invalid, rule_domain_duplicate, rule_action_invalid,
+                  rule_groups_need_create, too_many_rules, rules_need_tenants, unknown_group, unknown_user]}}}
 
     PubUnauthorizedResponse:
       description: No valid session.
@@ -4527,8 +4661,8 @@ components:
                 enum: [null, unreachable, address_blocked, issuer_mismatch, invalid_document, no_keys]
     Provider:
       type: object
-      required: [id, slug, display_name, kind, issuer, client_id, client_secret_set, scopes, config, enabled, status, callback_url,
-        created_at, updated_at]
+      required: [id, slug, display_name, kind, issuer, client_id, client_secret_set, scopes, config, enabled, icon, access_requests, rules,
+        status, callback_url, created_at, updated_at]
       properties:
         id: {type: string, format: uuid}
         slug: {type: string}
@@ -4541,6 +4675,9 @@ components:
         scopes: {type: [array, 'null'], items: {type: string}}
         config: {$ref: '#/components/schemas/ProviderConfig'}
         enabled: {type: boolean}
+        icon: {enum: [microsoft, google, github, generic]}
+        access_requests: {type: boolean, description: Record the people who sign in and have no account.}
+        rules: {$ref: '#/components/schemas/DomainRules'}
         status: {enum: [ok, secret_unavailable, disabled]}
         callback_url: {type: string}
         created_at: {type: string, format: date-time}
@@ -4558,6 +4695,84 @@ components:
         scopes: {type: array, items: {type: string}}
         config: {$ref: '#/components/schemas/ProviderConfig'}
         enabled: {type: boolean}
+        access_requests: {type: boolean, default: true}
+        rules: {$ref: '#/components/schemas/DomainRules'}
+    DomainRules:
+      type: object
+      required: [items]
+      description: >-
+        Who gets an account. The first item whose domain equals the
+        person's proven domain decides, otherwise `unmatched`. Without
+        items `config.jit` decides and `unmatched` has no effect. A write
+        replaces the whole.
+      properties:
+        unmatched: {enum: [ask, block], default: ask}
+        items:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [domain, action]
+            properties:
+              id: {type: string, format: uuid}
+              domain: {type: string, description: 'Exact, never its sub-domains; answered in ASCII (punycode).'}
+              action: {enum: [create, ask, block]}
+              group_ids: {type: array, maxItems: 20, description: Only with `create`., items: {type: string, format: uuid}}
+    AccessUser:
+      type: object
+      required: [id, username]
+      properties:
+        id: {type: string, format: uuid}
+        username: {type: string}
+    AccessRequestPage:
+      type: object
+      required: [items, next_cursor, pending_total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AccessRequest'}}
+        next_cursor: {type: [string, 'null']}
+        pending_total: {type: integer, description: 'Every pending request, whatever the filter.'}
+    AccessRequest:
+      type: object
+      description: Texts come from the identity provider; absent ones are empty.
+      required: [id, provider, email, email_verified, domain, name, suggested_username, subject_hint, attempts, first_seen_at,
+        last_seen_at, state, link, candidates]
+      properties:
+        id: {type: string, format: uuid}
+        provider:
+          type: object
+          required: [id, slug, display_name, icon]
+          properties:
+            id: {type: string, format: uuid}
+            slug: {type: string}
+            display_name: {type: string}
+            icon: {enum: [microsoft, google, github, generic]}
+        email: {type: string}
+        email_verified: {type: boolean}
+        domain: {type: string, description: 'The proven domain, empty when none.'}
+        name: {type: string}
+        suggested_username: {type: string}
+        subject_hint: {type: string, description: 'An ellipsis and the last 4 characters of the subject, e.g. `…9f3a`.'}
+        attempts: {type: integer}
+        first_seen_at: {type: string, format: date-time}
+        last_seen_at: {type: string, format: date-time}
+        state: {enum: [pending, linking, blocked]}
+        link:
+          type: [object, 'null']
+          required: [user, expires_at]
+          properties:
+            user: {$ref: '#/components/schemas/AccessUser'}
+            expires_at: {type: string, format: date-time}
+        candidates:
+          type: array
+          description: Active accounts with the same email, only when it is verified.
+          maxItems: 3
+          items:
+            type: object
+            required: [id, username, display_name]
+            properties:
+              id: {type: string, format: uuid}
+              username: {type: string}
+              display_name: {type: string}
     Mapping:
       type: object
       required: [id, claim, value, group_id, created_at]

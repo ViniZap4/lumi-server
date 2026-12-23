@@ -48,6 +48,10 @@ type ProviderRow struct {
 	CreatedBy    *uuid.UUID
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	// Who gets an account (access.go). Without Rules, jit decides.
+	AccessRequests bool
+	RulesUnmatched string // ask | block
+	Rules          []DomainRule
 }
 
 // rules is the provider as the reference rules read it.
@@ -107,6 +111,16 @@ type IdentityRow struct {
 	// StableSubject is the provider's stable subject (§9.12.4,
 	// "entra:<tid>:<oid>"), "" until an interactive login records it.
 	StableSubject string
+	// AdmittedDomain is set on an identity let in by an administrator or
+	// by a rule: the domain proven then, "" for none.
+	AdmittedDomain *string
+}
+
+// admits reports whether r may sign in although allowed_email_domains,
+// which jit relies on, does not name its domain (§9.6): an administrator
+// or a rule let it in, and its domain is still the one they saw.
+func (r IdentityRow) admits(proven string) bool {
+	return r.ConfirmedAt != nil && r.AdmittedDomain != nil && (*r.AdmittedDomain == "" || *r.AdmittedDomain == proven)
 }
 
 // LinkTicket is one sso_link_tickets row.
@@ -159,6 +173,10 @@ type NewUser struct {
 	DisplayName  string
 	Email        string // verified email or ""
 	OrgRole      string // member | guest | "" (org default)
+	// Groups are joined as a plain member.
+	Groups []uuid.UUID
+	// ProviderUpdatedAt is the provider as CreateJITUser's caller read it.
+	ProviderUpdatedAt time.Time
 }
 
 // Store is the persistence of single sign-on (*pg.SSOStore).
@@ -166,7 +184,9 @@ type Store interface {
 	ListProviders(ctx context.Context) ([]ProviderRow, error)
 	GetProvider(ctx context.Context, id uuid.UUID) (ProviderRow, error)
 	CreateProvider(ctx context.Context, p ProviderRow) (ProviderRow, error)
-	UpdateProvider(ctx context.Context, p ProviderRow) error
+	// UpdateProvider writes the row, and with rules replaces its domain
+	// rules (domain.ErrUnknownGroup when a group is gone).
+	UpdateProvider(ctx context.Context, p ProviderRow, rules bool) error
 	DeleteProvider(ctx context.Context, id uuid.UUID) error
 
 	// CreateState inserts a state unless maxLive live states exist
@@ -195,8 +215,15 @@ type Store interface {
 	UserInfo(ctx context.Context, id uuid.UUID) (UserInfo, error)
 	UsernameTaken(ctx context.Context, username string) (bool, error)
 	// CreateJITUser creates the account, records its SSO consent and
-	// links the identity in one transaction.
+	// links the identity in one transaction, which also ends the
+	// identity's access request. ErrRequestBlocked when that is blocked;
+	// ErrProviderChanged when the provider is not the one u was decided by.
 	CreateJITUser(ctx context.Context, u NewUser, id IdentityRow, consent domain.Consent) (domain.User, error)
+	// RecordFirstConsent records c unless the user has accepted before.
+	RecordFirstConsent(ctx context.Context, user uuid.UUID, c domain.Consent) error
+
+	RequestStore
+
 	// UserSignInMethods reports whether the user has a usable password
 	// and how many identities.
 	UserSignInMethods(ctx context.Context, user uuid.UUID) (passwordSet bool, identities int, err error)

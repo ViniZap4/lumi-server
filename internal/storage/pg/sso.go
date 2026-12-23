@@ -26,19 +26,28 @@ func NewSSOStore(pool *pgxpool.Pool) *SSOStore { return &SSOStore{pool: db{pool}
 var _ sso.Store = (*SSOStore)(nil)
 
 const providerCols = `id, slug, display_name, kind, issuer, COALESCE(discovery_url, ''), client_id,
-       client_secret_enc, COALESCE(secret_key_id, ''), scopes, config, enabled, created_by, created_at, updated_at`
+       client_secret_enc, COALESCE(secret_key_id, ''), scopes, config, enabled, created_by, created_at, updated_at,
+       access_requests, rules_unmatched,
+       (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'domain', r.domain, 'action', r.action, 'group_ids',
+                 (SELECT COALESCE(jsonb_agg(g.group_id ORDER BY g.group_id), '[]') FROM sso_domain_rule_groups g WHERE g.rule_id = r.id))
+               ORDER BY r.position)
+          FROM sso_domain_rules r WHERE r.provider_id = identity_providers.id)`
 
 func scanProvider(row pgx.Row) (sso.ProviderRow, error) {
 	var p sso.ProviderRow
-	var cfg []byte
+	var cfg, rules []byte
 	if err := row.Scan(&p.ID, &p.Slug, &p.DisplayName, &p.Kind, &p.Issuer, &p.DiscoveryURL, &p.ClientID,
-		&p.SecretEnc, &p.SecretKeyID, &p.Scopes, &cfg, &p.Enabled, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt); err != nil {
+		&p.SecretEnc, &p.SecretKeyID, &p.Scopes, &cfg, &p.Enabled, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
+		&p.AccessRequests, &p.RulesUnmatched, &rules); err != nil {
 		return sso.ProviderRow{}, errMap(err)
 	}
 	if len(cfg) > 0 {
 		if err := json.Unmarshal(cfg, &p.Config); err != nil {
 			return sso.ProviderRow{}, fmt.Errorf("sso store: provider config: %w", err)
 		}
+	}
+	if err := scanRules(rules, &p); err != nil {
+		return sso.ProviderRow{}, err
 	}
 	return p, nil
 }
@@ -73,32 +82,48 @@ func scopesOf(p sso.ProviderRow) []string {
 
 func (s *SSOStore) CreateProvider(ctx context.Context, p sso.ProviderRow) (sso.ProviderRow, error) {
 	cfg, _ := json.Marshal(p.Config)
-	return scanProvider(s.pool.QueryRow(ctx, `
+	var out sso.ProviderRow
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
 INSERT INTO identity_providers (id, slug, display_name, kind, issuer, discovery_url, client_id,
-                                client_secret_enc, secret_key_id, scopes, config, enabled, created_by)
-VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8, NULLIF($9, ''), $10, $11, $12, $13)
-RETURNING `+providerCols,
-		p.ID, p.Slug, p.DisplayName, p.Kind, p.Issuer, p.DiscoveryURL, p.ClientID,
-		p.SecretEnc, p.SecretKeyID, scopesOf(p), cfg, p.Enabled, p.CreatedBy))
+                                client_secret_enc, secret_key_id, scopes, config, enabled, created_by, access_requests, rules_unmatched)
+VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8, NULLIF($9, ''), $10, $11, $12, $13, $14, $15)`,
+			p.ID, p.Slug, p.DisplayName, p.Kind, p.Issuer, p.DiscoveryURL, p.ClientID,
+			p.SecretEnc, p.SecretKeyID, scopesOf(p), cfg, p.Enabled, p.CreatedBy, p.AccessRequests, p.RulesUnmatched)
+		if err != nil {
+			return errMap(err)
+		}
+		if err := writeRules(ctx, tx, p); err != nil {
+			return err
+		}
+		out, err = scanProvider(tx.QueryRow(ctx, `SELECT `+providerCols+` FROM identity_providers WHERE id = $1`, p.ID))
+		return err
+	})
+	return out, err
 }
 
-func (s *SSOStore) UpdateProvider(ctx context.Context, p sso.ProviderRow) error {
+func (s *SSOStore) UpdateProvider(ctx context.Context, p sso.ProviderRow, rules bool) error {
 	cfg, _ := json.Marshal(p.Config)
-	tag, err := s.pool.Exec(ctx, `
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
 UPDATE identity_providers
    SET slug = $2, display_name = $3, issuer = $4, discovery_url = NULLIF($5, ''), client_id = $6,
        client_secret_enc = $7, secret_key_id = NULLIF($8, ''), scopes = $9, config = $10, enabled = $11,
-       updated_at = NOW()
+       access_requests = $12, rules_unmatched = CASE WHEN $13::boolean THEN $14 ELSE rules_unmatched END, updated_at = NOW()
  WHERE id = $1`,
-		p.ID, p.Slug, p.DisplayName, p.Issuer, p.DiscoveryURL, p.ClientID, p.SecretEnc, p.SecretKeyID,
-		scopesOf(p), cfg, p.Enabled)
-	if err != nil {
-		return errMap(err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+			p.ID, p.Slug, p.DisplayName, p.Issuer, p.DiscoveryURL, p.ClientID, p.SecretEnc, p.SecretKeyID,
+			scopesOf(p), cfg, p.Enabled, p.AccessRequests, rules, p.RulesUnmatched)
+		if err != nil {
+			return errMap(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return domain.ErrNotFound
+		}
+		if !rules {
+			return nil
+		}
+		return writeRules(ctx, tx, p)
+	})
 }
 
 func (s *SSOStore) DeleteProvider(ctx context.Context, id uuid.UUID) error {
@@ -149,11 +174,11 @@ RETURNING state_hash, provider_id, audience, nonce, pkce_verifier_enc, browser_b
 	return st, nil
 }
 
-const identityCols = `id, user_id, provider_id, issuer, subject, linked_at, confirmed_at, last_login_at, COALESCE(stable_subject, '')`
+const identityCols = `id, user_id, provider_id, issuer, subject, linked_at, confirmed_at, last_login_at, COALESCE(stable_subject, ''), admitted_domain`
 
 func scanIdentity(row pgx.Row) (sso.IdentityRow, error) {
 	var r sso.IdentityRow
-	err := row.Scan(&r.ID, &r.UserID, &r.ProviderID, &r.Issuer, &r.Subject, &r.LinkedAt, &r.ConfirmedAt, &r.LastLoginAt, &r.StableSubject)
+	err := row.Scan(&r.ID, &r.UserID, &r.ProviderID, &r.Issuer, &r.Subject, &r.LinkedAt, &r.ConfirmedAt, &r.LastLoginAt, &r.StableSubject, &r.AdmittedDomain)
 	return r, errMap(err)
 }
 
@@ -178,11 +203,21 @@ func (s *SSOStore) IdentitiesOfUser(ctx context.Context, user uuid.UUID) ([]sso.
 	return out, rows.Err()
 }
 
+// LinkIdentity also ends the identity's pending access request: it is
+// somebody's now. A block stays, for when the link goes away.
 func (s *SSOStore) LinkIdentity(ctx context.Context, r sso.IdentityRow) error {
-	_, err := s.pool.Exec(ctx, `
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockIdentity(ctx, tx, r.Issuer, r.Subject); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
 INSERT INTO external_identities (user_id, provider_id, issuer, subject, confirmed_at, last_login_at)
-VALUES ($1, $2, $3, $4, $5, $6)`, r.UserID, r.ProviderID, r.Issuer, r.Subject, r.ConfirmedAt, r.LastLoginAt)
-	return errMap(err)
+VALUES ($1, $2, $3, $4, $5, $6)`, r.UserID, r.ProviderID, r.Issuer, r.Subject, r.ConfirmedAt, r.LastLoginAt); err != nil {
+			return errMap(err)
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM sso_access_requests WHERE issuer = $1 AND subject = $2 AND state <> 'blocked'`, r.Issuer, r.Subject)
+		return errMap(err)
+	})
 }
 
 func (s *SSOStore) TouchIdentity(ctx context.Context, id uuid.UUID) error {
@@ -191,14 +226,24 @@ func (s *SSOStore) TouchIdentity(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *SSOStore) ConfirmIdentity(ctx context.Context, user, id uuid.UUID) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE external_identities SET confirmed_at = NOW() WHERE id = $1 AND user_id = $2 AND confirmed_at IS NULL`, id, user)
-	if err != nil {
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockIdentityOf(ctx, tx, user, id); err != nil {
+			return err
+		}
+		// The link of an access request lasts 7 days, swept or not.
+		tag, err := tx.Exec(ctx, `
+UPDATE external_identities i SET confirmed_at = NOW()
+ WHERE i.id = $2 AND i.user_id = $3 AND i.confirmed_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM sso_access_requests r WHERE r.link_identity_id = i.id AND `+expiredLink+`)`, sso.RequestLinkTTL, id, user)
+		if err != nil {
+			return errMap(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return domain.ErrNotFound
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM sso_access_requests WHERE link_identity_id = $1`, id)
 		return errMap(err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+	})
 }
 
 func (s *SSOStore) EndUserSessions(ctx context.Context, user uuid.UUID) error {
@@ -207,14 +252,19 @@ func (s *SSOStore) EndUserSessions(ctx context.Context, user uuid.UUID) error {
 }
 
 func (s *SSOStore) DeleteIdentity(ctx context.Context, user, id uuid.UUID) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM external_identities WHERE id = $1 AND user_id = $2`, id, user)
-	if err != nil {
-		return errMap(err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockIdentityOf(ctx, tx, user, id); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM external_identities WHERE id = $1 AND user_id = $2`, id, user)
+		if err != nil {
+			return errMap(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return domain.ErrNotFound
+		}
+		return nil
+	})
 }
 
 func scanUserInfo(row pgx.Row) (sso.UserInfo, error) {
@@ -255,6 +305,27 @@ func (s *SSOStore) UsernameTaken(ctx context.Context, username string) (bool, er
 func (s *SSOStore) CreateJITUser(ctx context.Context, nu sso.NewUser, id sso.IdentityRow, c domain.Consent) (domain.User, error) {
 	u := domain.User{ID: uuid.New(), Username: nu.Username, PasswordHash: nu.PasswordHash, DisplayName: nu.DisplayName}
 	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockIdentity(ctx, tx, id.Issuer, id.Subject); err != nil {
+			return err
+		}
+		// Shared: neither disabled nor changed before we commit.
+		var same bool
+		if err := tx.QueryRow(ctx, `SELECT enabled AND updated_at = $2 FROM identity_providers WHERE id = $1 FOR SHARE`,
+			id.ProviderID, nu.ProviderUpdatedAt).Scan(&same); err != nil {
+			return errMap(err)
+		}
+		if !same {
+			return sso.ErrProviderChanged
+		}
+		// Blocked beats every rule and jit.
+		var blocked bool
+		if err := tx.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM sso_access_requests WHERE issuer = $1 AND subject = $2 AND state = 'blocked')`, id.Issuer, id.Subject).Scan(&blocked); err != nil {
+			return errMap(err)
+		}
+		if blocked {
+			return sso.ErrRequestBlocked
+		}
 		var email any
 		if nu.Email != "" {
 			email = nu.Email
@@ -265,16 +336,19 @@ VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::text IS NULL THEN NULL ELSE NOW() END,
 RETURNING created_at`, u.ID, u.Username, u.PasswordHash, u.DisplayName, email).Scan(&u.CreatedAt); err != nil {
 			return errMap(err)
 		}
-		if nu.OrgRole == "member" || nu.OrgRole == "guest" {
-			// The users trigger added the org default role; the
-			// provider's default wins (§10.3). Never owner/admin.
-			if _, err := tx.Exec(ctx, `UPDATE org_members SET role = $2 WHERE user_id = $1 AND role IN ('member', 'guest')`, u.ID, nu.OrgRole); err != nil {
-				return errMap(err)
-			}
+		if err := setNewOrgRole(ctx, tx, u.ID, nu.OrgRole); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `
-INSERT INTO external_identities (user_id, provider_id, issuer, subject, confirmed_at, last_login_at)
-VALUES ($1, $2, $3, $4, $5, $6)`, u.ID, id.ProviderID, id.Issuer, id.Subject, id.ConfirmedAt, id.LastLoginAt); err != nil {
+INSERT INTO external_identities (user_id, provider_id, issuer, subject, confirmed_at, last_login_at, admitted_domain)
+VALUES ($1, $2, $3, $4, $5, $6, $7)`, u.ID, id.ProviderID, id.Issuer, id.Subject, id.ConfirmedAt, id.LastLoginAt, id.AdmittedDomain); err != nil {
+			return errMap(err)
+		}
+		// A group deleted since the rule was read is skipped.
+		if _, err := joinGroups(ctx, tx, u.ID, nu.Groups, nil); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM sso_access_requests WHERE issuer = $1 AND subject = $2`, id.Issuer, id.Subject); err != nil {
 			return errMap(err)
 		}
 		var ip any

@@ -46,6 +46,10 @@ type ProviderInput struct {
 	Scopes       *[]string `json:"scopes"`
 	Config       *Config   `json:"config"`
 	Enabled      *bool     `json:"enabled"`
+	// AccessRequests and Rules decide who gets an account (access.go);
+	// Rules is replaced as a whole.
+	AccessRequests *bool       `json:"access_requests"`
+	Rules          *RulesInput `json:"rules"`
 }
 
 // ProviderView is a provider as the admin API shows it.
@@ -61,6 +65,9 @@ type ProviderView struct {
 	Scopes          []string  `json:"scopes"`
 	Config          Config    `json:"config"`
 	Enabled         bool      `json:"enabled"`
+	Icon            string    `json:"icon"`
+	AccessRequests  bool      `json:"access_requests"`
+	Rules           RulesView `json:"rules"`
 	Status          string    `json:"status"` // ok | secret_unavailable | disabled
 	CallbackURL     string    `json:"callback_url"`
 	CreatedAt       time.Time `json:"created_at"`
@@ -85,7 +92,7 @@ func (s *Service) view(p ProviderRow) ProviderView {
 	}
 	return ProviderView{ID: p.ID, Slug: p.Slug, DisplayName: p.DisplayName, Kind: p.Kind, Issuer: p.Issuer,
 		DiscoveryURL: p.DiscoveryURL, ClientID: p.ClientID, ClientSecretSet: p.SecretEnc != nil, Scopes: scopes,
-		Config: p.Config, Enabled: p.Enabled, Status: st, CallbackURL: s.redirectURI(p), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		Config: p.Config, Enabled: p.Enabled, Icon: p.icon(), AccessRequests: p.AccessRequests, Rules: p.rulesView(), Status: st, CallbackURL: s.redirectURI(p), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 }
 
 func (s *Service) ListProviderViews(ctx context.Context) ([]ProviderView, error) {
@@ -167,6 +174,14 @@ func (s *Service) validate(p *ProviderRow) error {
 	if code := ValidateConfig(p.rules()); code != "" {
 		return &Error{Status: http.StatusUnprocessableEntity, Code: code}
 	}
+	if len(p.Rules) > 0 && strings.TrimRight(p.Issuer, "/") == "https://accounts.google.com" && p.Config.Vendor != "google" {
+		// Only vendor google makes the rules ask for hd (PersonDomain).
+		return bad("config.vendor")
+	}
+	if len(p.Rules) > 0 && p.Kind == "oidc" && p.Config.Vendor == "entra" && len(p.Config.AllowedTenants) == 0 {
+		// Entra proves a domain only inside a known tenant.
+		return &Error{Status: http.StatusUnprocessableEntity, Code: "rules_need_tenants"}
+	}
 	if len(p.Scopes) > 16 {
 		return bad("scopes")
 	}
@@ -211,6 +226,9 @@ func apply(p *ProviderRow, in ProviderInput) {
 	if in.Enabled != nil {
 		p.Enabled = *in.Enabled
 	}
+	if in.AccessRequests != nil {
+		p.AccessRequests = *in.AccessRequests
+	}
 }
 
 func (s *Service) sealSecret(p *ProviderRow, secret *string) error {
@@ -237,8 +255,11 @@ func (s *Service) CreateProvider(ctx context.Context, a Actor, in ProviderInput)
 	if !s.opts.Secrets.Available() {
 		return ProviderView{}, fail(http.StatusConflict, "secret_key_missing")
 	}
-	p := ProviderRow{ID: uuid.New(), CreatedBy: a.UserID}
+	p := ProviderRow{ID: uuid.New(), CreatedBy: a.UserID, AccessRequests: true, RulesUnmatched: "ask"}
 	apply(&p, in)
+	if err := p.setRules(in.Rules); err != nil {
+		return ProviderView{}, err
+	}
 	if err := s.validate(&p); err != nil {
 		return ProviderView{}, err
 	}
@@ -252,7 +273,9 @@ func (s *Service) CreateProvider(ctx context.Context, a Actor, in ProviderInput)
 		}
 		return ProviderView{}, err
 	}
-	s.record(ctx, a.UserID, ActionIdPCreate, map[string]any{"provider": out.Slug, "kind": out.Kind, "enabled": out.Enabled, "admin_token": a.AdminTokenID.String()}, a.IP)
+	entry := map[string]any{"provider": out.Slug, "kind": out.Kind, "enabled": out.Enabled, "admin_token": a.AdminTokenID.String()}
+	auditRules(entry, ProviderRow{AccessRequests: true, RulesUnmatched: "ask"}, out)
+	s.record(ctx, a.UserID, ActionIdPCreate, entry, a.IP)
 	return s.view(out), nil
 }
 
@@ -288,6 +311,9 @@ func (s *Service) UpdateProvider(ctx context.Context, a Actor, id uuid.UUID, in 
 	old := p
 	wasEnabled, oldSlug := p.Enabled, p.Slug
 	apply(&p, in)
+	if err := p.setRules(in.Rules); err != nil {
+		return ProviderView{}, err
+	}
 	if in.Kind != nil && p.Kind != "" {
 		cur, _ := s.store.GetProvider(ctx, id)
 		if cur.Kind != p.Kind {
@@ -320,7 +346,7 @@ func (s *Service) UpdateProvider(ctx context.Context, a Actor, id uuid.UUID, in 
 	if err := s.sealSecret(&p, in.ClientSecret); err != nil {
 		return ProviderView{}, err
 	}
-	if err := s.store.UpdateProvider(ctx, p); err != nil {
+	if err := s.store.UpdateProvider(ctx, p, in.Rules != nil); err != nil {
 		if errors.Is(err, domain.ErrConflict) {
 			return ProviderView{}, fail(http.StatusConflict, "slug_taken")
 		}
@@ -335,8 +361,10 @@ func (s *Service) UpdateProvider(ctx context.Context, a Actor, id uuid.UUID, in 
 		pid := p.ID
 		ended += s.endExchange(ctx, ExchangeSessionFilter{Provider: &pid}, "provider_disabled", map[string]any{"provider": p.Slug})
 	}
-	s.record(ctx, a.UserID, ActionIdPUpdate, map[string]any{"provider": p.Slug, "enabled": p.Enabled,
-		"secret_changed": in.ClientSecret != nil, "sessions_ended": ended, "admin_token": a.AdminTokenID.String()}, a.IP)
+	entry := map[string]any{"provider": p.Slug, "enabled": p.Enabled,
+		"secret_changed": in.ClientSecret != nil, "sessions_ended": ended, "admin_token": a.AdminTokenID.String()}
+	auditRules(entry, old, p)
+	s.record(ctx, a.UserID, ActionIdPUpdate, entry, a.IP)
 	return s.view(p), nil
 }
 
@@ -652,7 +680,7 @@ func (s *Service) RotateSecrets(ctx context.Context) (int, error) {
 			return n, fmt.Errorf("provider %s: %w", p.Slug, err)
 		}
 		p.SecretEnc, p.SecretKeyID = enc, kid
-		if err := s.store.UpdateProvider(ctx, p); err != nil {
+		if err := s.store.UpdateProvider(ctx, p, false); err != nil {
 			return n, err
 		}
 		n++

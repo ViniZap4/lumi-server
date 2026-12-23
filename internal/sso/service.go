@@ -327,6 +327,8 @@ type PublicProvider struct {
 	Slug        string    `json:"slug"`
 	DisplayName string    `json:"display_name"`
 	Kind        string    `json:"kind"`
+	// Icon is microsoft, google, github or generic.
+	Icon string `json:"icon"`
 }
 
 // EnabledProviders lists enabled providers (none when the secret key is
@@ -344,7 +346,7 @@ func (s *Service) EnabledProviders(ctx context.Context) ([]PublicProvider, error
 	}
 	for _, p := range ps {
 		if p.Enabled && p.Kind != "saml" {
-			out = append(out, PublicProvider{ID: p.ID, Slug: p.Slug, DisplayName: p.DisplayName, Kind: p.Kind})
+			out = append(out, PublicProvider{ID: p.ID, Slug: p.Slug, DisplayName: p.DisplayName, Kind: p.Kind, Icon: p.icon()})
 		}
 	}
 	return out, nil
@@ -680,7 +682,7 @@ func (s *Service) identify(ctx context.Context, p ProviderRow, code, verifier, n
 		Issuer: str("iss"), Subject: str("sub"), Email: str("email"),
 		EmailVerified: claims["email_verified"], XmsEdov: claims["xms_edov"],
 		Name: str("name"), UsernameClaim: str(uc),
-		TID: str("tid"), OID: str("oid"),
+		TID: str("tid"), OID: str("oid"), Claims: claims,
 	}
 	id.AMR = amrClaim(claims["amr"])
 	gc := p.groupsClaim()
@@ -722,8 +724,41 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 	}
 	rules := p.rules()
 	verified := VerifiedEmail(rules, Identity{Email: id.Email, EmailVerified: id.EmailVerified, XmsEdov: id.XmsEdov})
+	proven := PersonDomain(rules, id.Claims).Domain
+	// admit is step 4 of §10.1: what happens to an identity nobody has.
+	admit := func(create func(groups []uuid.UUID, admitted *string) (string, error)) (string, error) {
+		a := Admit(rules, p.ruleSet(), p.AccessRequests, false, id.Claims)
+		switch {
+		case a.Outcome == "request":
+			return s.requestAccess(ctx, p, id, verified, proven, refuse)
+		case a.Outcome == "create" && len(p.Rules) > 0:
+			groups := []uuid.UUID{}
+			for _, g := range a.Groups {
+				groups = append(groups, uuid.MustParse(g))
+			}
+			return create(groups, &proven)
+		case a.Outcome == "create":
+			return create(nil, nil)
+		case len(p.Rules) > 0:
+			return refuse("sso_not_provisioned", "rule_block")
+		}
+		return refuse("sso_not_provisioned", "not_provisioned")
+	}
 	if !emailDomainOK(p, verified) {
-		return refuse("sso_not_provisioned", "email_domain")
+		row, err := s.store.FindIdentity(ctx, id.Issuer, id.Subject)
+		unknown := errors.Is(err, domain.ErrNotFound) && st.LinkUserID == nil
+		switch {
+		case err == nil && row.ProviderID == p.ID && row.admits(proven):
+			// An administrator or a rule let this identity in.
+		case unknown && len(p.Rules) > 0:
+			// The rules, not the list, decide about a new account.
+		case unknown:
+			return admit(func([]uuid.UUID, *string) (string, error) {
+				return refuse("sso_not_provisioned", "email_domain")
+			})
+		default:
+			return refuse("sso_not_provisioned", "email_domain")
+		}
 	}
 	mappings, err := s.store.ListMappings(ctx, p.ID)
 	if err != nil {
@@ -766,6 +801,14 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 		}
 	}
 	existing, ferr := s.store.FindIdentity(ctx, id.Issuer, id.Subject)
+	if ferr == nil && existing.ConfirmedAt == nil {
+		// A request's link that its user did not confirm in 7 days no
+		// longer holds the identity (§7.4).
+		if err := s.store.ExpireRequestLinks(ctx); err != nil {
+			return "", err
+		}
+		existing, ferr = s.store.FindIdentity(ctx, id.Issuer, id.Subject)
+	}
 	switch {
 	case ferr == nil && existing.ProviderID != p.ID:
 		// The link belongs to the provider it was made with: a second
@@ -808,6 +851,13 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 		if e := s.checkStableSubject(ctx, p, existing, id); e != nil {
 			return refuse(e.Code, e.Reason)
 		}
+		if existing.AdmittedDomain != nil && existing.LastLoginAt == nil {
+			// An administrator made the account; the person accepts the
+			// terms by signing in, as in JIT (§16.3).
+			if err := s.store.RecordFirstConsent(ctx, uid, s.consent(p, ip)); err != nil {
+				return "", err
+			}
+		}
 		_ = s.store.TouchIdentity(ctx, existing.ID)
 		if err := s.syncGroups(ctx, p, uid, id, mappings); err != nil {
 			return "", err
@@ -844,12 +894,18 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 			return "", err
 		}
 		return back("sso_error=link_confirm_required&sso_pending=" + ticket), nil
-	case "provision":
-		uid, err := s.provision(ctx, p, id, verified, ip)
+	case "identity_in_use":
+		return refuse("identity_in_use", "identity_in_use")
+	}
+	if !errors.Is(ferr, domain.ErrNotFound) {
+		return refuse("sso_not_provisioned", "not_provisioned") // a disabled account
+	}
+	return admit(func(groups []uuid.UUID, admitted *string) (string, error) {
+		uid, err := s.provision(ctx, p, id, verified, ip, groups, admitted)
 		if err != nil {
 			var e *Error
 			if errors.As(err, &e) {
-				return refuse(e.Code, e.Code)
+				return refuse(e.Code, nz(e.Reason, e.Code))
 			}
 			return "", err
 		}
@@ -862,10 +918,7 @@ func (s *Service) finish(ctx context.Context, p ProviderRow, st State, id identi
 			return "", err
 		}
 		return s.handoff(ctx, p, st, uid, id, ip)
-	case "identity_in_use":
-		return refuse("identity_in_use", "identity_in_use")
-	}
-	return refuse("sso_not_provisioned", "not_provisioned")
+	})
 }
 
 func (s *Service) handoff(ctx context.Context, p ProviderRow, st State, uid uuid.UUID, id identity, ip string) (string, error) {
@@ -913,34 +966,19 @@ func (s *Service) issueHandoff(ctx context.Context, p ProviderRow, uid uuid.UUID
 	return returnTo + "#sso=" + code, nil
 }
 
-// provision creates a just-in-time account (§10.3).
-func (s *Service) provision(ctx context.Context, p ProviderRow, id identity, verified, ip string) (uuid.UUID, error) {
+// provision creates a just-in-time account (§10.3) in groups, as a plain
+// member. admitted is the domain a rule let in (nil: plain JIT). An
+// identity an administrator blocked never gets one.
+func (s *Service) provision(ctx context.Context, p ProviderRow, id identity, verified, ip string, groups []uuid.UUID, admitted *string) (uuid.UUID, error) {
 	email := id.Email
 	if verified == "" {
 		email = ""
 	} else if us, err := s.store.ActiveUsersByEmail(ctx, verified); err == nil && len(us) > 0 {
 		email = "" // never attach, and never take an email another account holds
 	}
-	claims := Claims{UsernameClaim: id.UsernameClaim, Email: id.Email, Name: id.Name}
-	var taken []string
-	var username string
-	for i := 0; i <= MaxSuffix+1; i++ {
-		u, code := DeriveUsername(claims, taken)
-		if code != "" {
-			return uuid.Nil, fail(http.StatusConflict, code)
-		}
-		t, err := s.store.UsernameTaken(ctx, u)
-		if err != nil {
-			return uuid.Nil, err
-		}
-		if !t {
-			username = u
-			break
-		}
-		taken = append(taken, u)
-	}
-	if username == "" {
-		return uuid.Nil, fail(http.StatusConflict, "username_exhausted")
+	username, err := s.freeUsername(ctx, Claims{UsernameClaim: id.UsernameClaim, Email: id.Email, Name: id.Name})
+	if err != nil {
+		return uuid.Nil, err
 	}
 	pw, _ := randomToken(32)
 	hash, err := s.auth.HashPassword(pw)
@@ -953,9 +991,9 @@ func (s *Service) provision(ctx context.Context, p ProviderRow, id identity, ver
 	}
 	now := s.now().UTC()
 	u, err := s.store.CreateJITUser(ctx, NewUser{
-		Username: username, PasswordHash: hash, DisplayName: name, Email: email, OrgRole: p.Config.DefaultOrgRole,
-	}, IdentityRow{ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, ConfirmedAt: &now, LastLoginAt: &now},
-		domain.Consent{TosVersion: nz(s.opts.TosVersion, "sso:"+p.Slug), PrivacyVersion: nz(s.opts.PrivacyVersion, "sso:"+p.Slug), AcceptedAt: now, IP: strPtr(ip)})
+		Username: username, PasswordHash: hash, DisplayName: name, Email: email, OrgRole: p.Config.DefaultOrgRole, Groups: groups, ProviderUpdatedAt: p.UpdatedAt,
+	}, IdentityRow{ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, ConfirmedAt: &now, LastLoginAt: &now, AdmittedDomain: admitted},
+		s.consent(p, ip))
 	if errors.Is(err, domain.ErrConflict) {
 		return uuid.Nil, fail(http.StatusConflict, "identity_in_use")
 	}
@@ -963,8 +1001,37 @@ func (s *Service) provision(ctx context.Context, p ProviderRow, id identity, ver
 		return uuid.Nil, err
 	}
 	uid := u.ID
-	s.record(ctx, &uid, ActionProvision, map[string]any{"provider": p.Slug, "subject": last4(id.Subject), "username": u.Username}, ip)
+	entry := map[string]any{"provider": p.Slug, "subject": last4(id.Subject), "username": u.Username}
+	if admitted != nil {
+		entry["rule"], entry["groups"] = *admitted, groups
+	}
+	s.record(ctx, &uid, ActionProvision, entry, ip)
 	return u.ID, nil
+}
+
+// freeUsername derives a username nobody has (§10.3).
+func (s *Service) freeUsername(ctx context.Context, claims Claims) (string, error) {
+	var taken []string
+	for range MaxSuffix + 2 {
+		u, code := DeriveUsername(claims, taken)
+		if code != "" {
+			return "", fail(http.StatusConflict, code)
+		}
+		t, err := s.store.UsernameTaken(ctx, u)
+		if err != nil {
+			return "", err
+		}
+		if !t {
+			return u, nil
+		}
+		taken = append(taken, u)
+	}
+	return "", fail(http.StatusConflict, "username_exhausted")
+}
+
+func (s *Service) consent(p ProviderRow, ip string) domain.Consent {
+	return domain.Consent{TosVersion: nz(s.opts.TosVersion, "sso:"+p.Slug), PrivacyVersion: nz(s.opts.PrivacyVersion, "sso:"+p.Slug),
+		AcceptedAt: s.now().UTC(), IP: strPtr(ip)}
 }
 
 func strPtr(s string) *string {

@@ -157,6 +157,28 @@ Contrato: `docs/SPEC-ENTERPRISE.md` §9, §10, §12 e §15.2. Provedores OIDC (`
 - `allowed_tenants` vale em todo login sempre que está preenchido. Como restrição para criar contas por SSO (`jit`), `allowed_tenants` só conta com `vendor: "entra"`, `hosted_domain` com `vendor: "google"` e `allowed_orgs` com `kind: "github"`; `allowed_email_domains` conta em todos. O diretório da Microsoft para contas pessoais é recusado (`422 tenant_not_allowed`). Um provedor gravado antes destas regras continua carregando e pode ser desligado; qualquer outra gravação precisa cumpri-las, e até lá ele não cria contas novas se a restrição dele já não conta.
 - Teste de conexão: busca o que um login busca, pelo mesmo cliente protegido (só https, endereço público ou dentro de `LUMI_SSO_ALLOWED_CIDRS`, sem redirecionamento, 5 s por busca), e funciona com o provedor desligado. As etapas são `discovery` (documento de descoberta), `issuer` (o emissor do documento é o configurado) e `jwks` (chaves de assinatura); no GitHub há só `discovery`, a raiz da API. Para na primeira falha: etapa que não rodou não aparece. Códigos: `unreachable`, `address_blocked`, `issuer_mismatch`, `invalid_document`, `no_keys`. Não prova o segredo do cliente e nunca devolve o que o provedor respondeu nem o endereço resolvido. Limite: 10 por minuto por administrador (`429`).
 
+#### Quem ganha conta: regras por domínio e pedidos de acesso
+Contrato: `docs/SPEC-ENTERPRISE.md` §10.7. Vale mesmo com o cadastro público fechado.
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `GET /sso/requests?state=pending\|linking\|blocked&provider_id&q&limit&cursor` | — | `{"items", "next_cursor", "pending_total"}`: quem tentou entrar e não tem conta, a tentativa mais nova primeiro |
+| `POST /sso/requests/{id}/approve` | `{"username"?, "group_ids"?}` | `200 {"user"}`; cria a conta, nunca de administrador do servidor; step-up |
+| `POST /sso/requests/{id}/link` | `{"user_id"}` | `200 {"user", "link": {"expires_at"}}`; vínculo pendente com uma conta ativa; step-up |
+| `POST /sso/requests/{id}/block`, `…/unblock` | — | `204`; step-up |
+| `DELETE /sso/requests/{id}` | — | `204`; a próxima tentativa registra de novo; step-up |
+
+- Regras: `rules: {"unmatched": "ask"\|"block", "items": [{"domain", "action": "create"\|"ask"\|"block", "group_ids"?}]}` em `POST` e `PATCH /providers`, sempre a lista inteira. A primeira regra cujo domínio é igual ao da pessoa decide; subdomínio não conta. Se nenhuma serve, vale `unmatched`. Lista vazia: tudo como antes, quem decide é o `jit`, e `unmatched` não tem efeito. Até 200 regras, uma por domínio, e até 20 grupos por regra, só com `create`. O corpo dessas duas rotas pode ter até 256 KiB.
+- Recusas ao gravar (`422`): `rule_domain_invalid`, `rule_domain_duplicate`, `rule_action_invalid`, `rule_groups_need_create`, `too_many_rules`, `rules_need_tenants` (Microsoft com regras precisa de `allowed_tenants`) e `unknown_group`; `detail` diz o lugar, por exemplo `rules.items[3].domain`. Com regras e o emissor do Google, `config.vendor` precisa ser `google` (`422 invalid`).
+- O domínio só conta quando está provado: e-mail verificado; no Google, também `hd` igual ao domínio (ou `gmail.com`); na Microsoft, o nome de usuário serve quando o diretório está em `allowed_tenants` e a pessoa não é convidada dele. Sem prova, vale `unmatched`.
+- Com regras, a pessoa que entrou por uma delas, ou que você aprovou, não depende de `allowed_email_domains` nos próximos logins. Contas já vinculadas continuam dependendo.
+- Pedidos: com `access_requests` ligado (o padrão, também nos provedores que já existiam), a tentativa fica registrada e a pessoa vê que o pedido está em análise. Desligado, nada é registrado, nem pela ação `ask`, e a pessoa é recusada. A resposta a ela nunca diz se já existe conta com aquele e-mail.
+- Vincular não dá acesso na hora: a pessoa confirma na própria conta em até 7 dias e as sessões dela são encerradas. Enquanto isso o pedido fica em `linking`; se o prazo passa ou ela recusa, volta para `pending`. Não vale para administradores do servidor (`409 server_admin_links_itself`).
+- Bloqueado vence qualquer regra, `create` inclusive, e continua bloqueado depois de um vínculo desfeito. Não tira o acesso de uma conta já vinculada: para isso, desative a conta ou remova o vínculo.
+- Vincular, e aprovar com grupos, só com sessão do painel (`403 session_required` para token `lpa_`).
+- Limites e guarda: 500 pedidos pendentes por provedor (fila cheia recusa sem registrar, só auditoria); pendente some 30 dias depois da última tentativa; bloqueado perde e-mail, domínio e nome depois de 12 meses sem tentativa, e o bloqueio fica. Apagar o provedor apaga os pedidos dele.
+- Auditoria: `sso.request.approve`, `sso.request.link`, `sso.request.block`, `sso.request.unblock`, `sso.request.delete`; as recusas à pessoa ficam em `auth.sso.login_failed`, com o motivo em `reason`.
+
 ### Políticas de entrada e de cadastro
 Não dependem de SSO, de organização nem de `LUMI_SECRET_KEY`. Ficam em `server_settings` e valem na hora, sem reiniciar.
 

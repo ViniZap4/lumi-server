@@ -54,6 +54,9 @@ type identity struct {
 	// TID and OID are Entra's tenant and object ids (§9.12.4), "" when
 	// absent.
 	TID, OID string
+	// Claims are what the domain rules read (PersonDomain): the ID
+	// token's, or for GitHub the primary address. Never stored.
+	Claims map[string]any
 }
 
 func ghGet(ctx context.Context, c *http.Client, p ProviderRow, path, token string, v any) error {
@@ -99,6 +102,7 @@ func githubIdentity(ctx context.Context, c *http.Client, p ProviderRow, token st
 			}
 		}
 	}
+	id.Claims = map[string]any{"email": id.Email, "email_verified": id.EmailVerified}
 	if len(p.Config.AllowedOrgs) > 0 {
 		ok := false
 		for _, org := range p.Config.AllowedOrgs {

@@ -36,6 +36,9 @@ const (
 	// BodyLimit fits the largest admin body (user create with a 72-byte
 	// password and an 80-character display name) many times over.
 	BodyLimit = 16 << 10
+	// ProviderBodyLimit fits a provider with 200 domain rules, the only
+	// larger body; every other route keeps BodyLimit.
+	ProviderBodyLimit = 256 << 10
 
 	// Same timeouts as the public API.
 	ReadTimeout  = 30 * time.Second
@@ -105,7 +108,7 @@ func (h *HTTP) App() *fiber.App {
 	}
 	app := fiber.New(fiber.Config{
 		AppName:               h.AppName,
-		BodyLimit:             BodyLimit,
+		BodyLimit:             ProviderBodyLimit,
 		ReadTimeout:           ReadTimeout,
 		WriteTimeout:          WriteTimeout,
 		IdleTimeout:           IdleTimeout,
@@ -117,6 +120,7 @@ func (h *HTTP) App() *fiber.App {
 	app.Use(recover.New())
 	app.Use(securityHeaders)
 	app.Use(h.accessLog)
+	app.Use(bodyLimit)
 
 	app.Get("/admin/healthz", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok"})
@@ -176,6 +180,14 @@ func (h *HTTP) App() *fiber.App {
 }
 
 // ---- middleware ---------------------------------------------------------------
+
+// bodyLimit keeps BodyLimit on every route but the provider writes.
+func bodyLimit(c *fiber.Ctx) error {
+	if len(c.Request().Body()) > BodyLimit && !strings.HasPrefix(c.Path(), basePath+"/providers") {
+		return fiber.ErrRequestEntityTooLarge
+	}
+	return c.Next()
+}
 
 func securityHeaders(c *fiber.Ctx) error {
 	c.Set("X-Content-Type-Options", "nosniff")
@@ -438,14 +450,16 @@ func queryLimit(c *fiber.Ctx, def, max int) (int, error) {
 
 func encodeKey(k string) string { return base64.RawURLEncoding.EncodeToString([]byte(k)) }
 
-func decodeKey(c *fiber.Ctx) (string, error) {
-	raw := c.Query("after")
+func decodeKey(c *fiber.Ctx) (string, error) { return queryKey(c, "after") }
+
+func queryKey(c *fiber.Ctx, param string) (string, error) {
+	raw := c.Query(param)
 	if raw == "" {
 		return "", nil
 	}
 	b, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil || len(b) == 0 {
-		return "", badRequest(c, "after", "must be the next cursor of the previous page")
+		return "", badRequest(c, param, "must be the next cursor of the previous page")
 	}
 	return string(b), nil
 }
@@ -454,15 +468,17 @@ func encodeCursor(t time.Time, key string) string {
 	return encodeKey(t.UTC().Format(time.RFC3339Nano) + "|" + key)
 }
 
-func decodeCursor(c *fiber.Ctx) (*Cursor, error) {
-	k, err := decodeKey(c)
+func decodeCursor(c *fiber.Ctx) (*Cursor, error) { return queryCursor(c, "after") }
+
+func queryCursor(c *fiber.Ctx, param string) (*Cursor, error) {
+	k, err := queryKey(c, param)
 	if err != nil || k == "" {
 		return nil, err
 	}
 	ts, key, ok := strings.Cut(k, "|")
 	t, perr := time.Parse(time.RFC3339Nano, ts)
 	if !ok || perr != nil || key == "" {
-		return nil, badRequest(c, "after", "must be the next cursor of the previous page")
+		return nil, badRequest(c, param, "must be the next cursor of the previous page")
 	}
 	return &Cursor{Time: t, Key: key}, nil
 }
