@@ -47,9 +47,11 @@ func (s *server) scan(dst any, q string, args ...any) error {
 // and a mirror on the list keep the notes, under their new ids.
 func TestRestrictedFolderIsTakenBack(t *testing.T) { takenBack(t, "") }
 
-// TestRestrictedFolderIsTakenBack_HomeUpdatedAlone: every server ran a build
-// from before the fix when a folder was restricted, and only home is updated.
-// LUMI_IT_OLD_BINARY is that build.
+// TestRestrictedFolderIsTakenBack_HomeUpdatedAlone: every server ran an
+// earlier build when a folder was restricted, and only home is updated.
+// LUMI_IT_OLD_BINARY is that build: from before the fix (d411631) it leaves the
+// notes on the peers and the update takes them back, and a later one has taken
+// them back itself, which the update must not undo.
 func TestRestrictedFolderIsTakenBack_HomeUpdatedAlone(t *testing.T) {
 	old := os.Getenv("LUMI_IT_OLD_BINARY")
 	if old == "" {
@@ -270,9 +272,14 @@ func takenBack(t *testing.T, old string) {
 	there("at first", all, open, up, wide, moved, down, past)
 
 	if old != "" {
+		there("before the rule", all, before)
 		put("", "before")
 		time.Sleep(10 * time.Second)
-		there("before the update", []*server{replica, mirror, pub}, before[2:])
+		if rows(replica, before[2]) == 0 {
+			gone("the old build took them back", before)
+		} else {
+			there("before the update", outside, before[2:])
+		}
 		a.stop()
 		a.bin = ""
 		a.start(t)

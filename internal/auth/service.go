@@ -372,7 +372,7 @@ func (s *Service) verifyLogin(ctx context.Context, in LoginInput, failAction str
 	} else if !errors.Is(lookupErr, domain.ErrNotFound) {
 		_ = CheckPassword(s.dummyHash, in.Password)
 		fail(nil, "lookup_error")
-		return domain.User{}, domain.ErrInvalidCredentials
+		return domain.User{}, fmt.Errorf("auth: look up user: %w", lookupErr)
 	}
 
 	// A disabled account gets the same answer as a wrong password, after
@@ -454,6 +454,10 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 // confirmation flow).
 func (s *Service) CheckPassword(ctx context.Context, userID uuid.UUID, password string) error {
 	user, err := s.users.GetByID(ctx, userID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		// Not a wrong password: a step-up counts those and ends the session.
+		return fmt.Errorf("auth: check password: %w", err)
+	}
 	if err != nil {
 		_ = CheckPassword(s.dummyHash, password)
 		return domain.ErrInvalidCredentials
@@ -550,6 +554,12 @@ func (s *Service) validate(ctx context.Context, token string) (domain.Session, d
 	}
 
 	user, err := s.users.GetByID(ctx, sess.UserID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		// Not an answer about the session: ended here, a short failure of the
+		// database would sign the person out, and a client that is signed out
+		// erases its copy.
+		return domain.Session{}, domain.User{}, fmt.Errorf("auth: validate user: %w", err)
+	}
 	if err != nil || user.DisabledAt != nil {
 		_ = s.sessions.DeleteSession(ctx, token)
 		return domain.Session{}, domain.User{}, domain.ErrTokenInvalid

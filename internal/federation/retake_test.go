@@ -132,6 +132,23 @@ func TestFed_DeletedBeforeThePushIsTakenBack(t *testing.T) {
 	}
 }
 
+// A canvas from before ids in a folder were opaque: its id is its title, and
+// it went on under another one. Who never had it hears neither.
+func TestFed_OldCanvasIDInAFolderIsNotTold(t *testing.T) {
+	r := newRetake(t)
+	r.rule("RH/")
+	r.home.seedNote(t, r.vault, "demissao.canvas", "RH/Demissao.canvas", "Demissao", "{}")
+	s := r.link(peerA, SessionOptions{}, true)
+	newID := folders.OpaqueID() + ".canvas"
+	r.home.seedNote(t, r.vault, newID, "RH/deep/Demissao.canvas", "Demissao", "{}")
+	r.newID["demissao.canvas"] = newID
+	r.delete("demissao.canvas")
+	r.home.links.NoteDeleted(r.vault, "demissao.canvas")
+	if _, all := named(t, s); len(all) != 0 {
+		t.Errorf("the peer was told of %v", all)
+	}
+}
+
 // Nobody hears the id of a note they never had: one of a restricted folder
 // the link does not read, or any note on a link that was told nothing yet.
 func TestFed_DeleteNeverNamesANoteThePeerNeverHad(t *testing.T) {

@@ -339,8 +339,10 @@ func (s *Service) ApplyControlState(ctx context.Context, vaultID uuid.UUID, peer
 	if !s.verifyPeer(ctx, peerURL, fed.PeerPubKey, controlSigMessage(vaultID, stateJSON), sig) {
 		return 0, fmt.Errorf("%w: control state signature invalid", domain.ErrForbidden)
 	}
-	var doc ControlState
-	if err := json.Unmarshal(stateJSON, &doc); err != nil {
+	// One that names a folder this server could not enforce is not taken:
+	// the last good one stays, and the link ends.
+	doc, err := decodeControlState(stateJSON)
+	if err != nil {
 		return 0, fmt.Errorf("federation: control state parse: %w", err)
 	}
 	if doc.V != 1 || doc.VaultID != vaultID {
@@ -352,11 +354,27 @@ func (s *Service) ApplyControlState(ctx context.Context, vaultID uuid.UUID, peer
 		return 0, err
 	}
 	var prev ControlState
-	broken := len(prevJSON) > 0 && json.Unmarshal(prevJSON, &prev) != nil
+	broken := false
+	if len(prevJSON) > 0 {
+		var perr error
+		prev, perr = decodeControlState(prevJSON)
+		broken = perr != nil
+	}
 	// Home sends its document at every opening: the same one repairs a stored
 	// one that this server cannot read (loadEntry).
 	if doc.Seq < cur || doc.Seq == cur && !broken {
 		return cur, nil // stale replay — ack our real cursor
+	}
+	if broken {
+		// Decoding stops being reliable where the damage is: read the folders
+		// one by one, so that none is taken for "home never had it".
+		if prev.Folders, err = foldersOfDamaged(prevJSON); err != nil {
+			if s.links != nil {
+				s.links.deps.Log.Error().Err(err).Str("vault", vaultID.String()).Str("peer", peerURL).
+					Msg("federation: THIS BOOK STAYS CLOSED on this server until it is repaired: the stored document of home is damaged and does not say which folders were restricted; write the list again (docs/ADMIN.md, \"Livro fechado por documento danificado\")")
+			}
+			return 0, err
+		}
 	}
 	// Folders the new document drops stay enforced until a link settles
 	// them (held.go); recorded before the document itself.
@@ -789,8 +807,8 @@ func (svc *Service) loadEntry(ctx context.Context, vaultID uuid.UUID) (entry res
 	if err != nil {
 		return entry, fmt.Errorf("federation: replicated control state: %w", err)
 	}
-	var doc ControlState
-	if err := json.Unmarshal(stateJSON, &doc); err != nil {
+	doc, err := decodeControlState(stateJSON)
+	if err != nil {
 		return entry, fmt.Errorf("federation: replicated control state seq %d not understood: %w", seq, err)
 	}
 	held, err := svc.heldRulesOf(ctx, vaultID, &doc)

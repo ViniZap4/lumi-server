@@ -82,7 +82,11 @@ type Doc struct {
 // re-entrant). Calling it on the bare doc lets yrs serialise the root
 // allocation through its own internal txn, which is fine — we just
 // can't hold our own.
-func NewDoc() *Doc {
+func NewDoc() *Doc { return newDocWithID(randomClientID32()) }
+
+// newDocWithID is NewDoc for a client ID the caller chose: non-zero, at most
+// MaxClientID32, and never one that already authored other items of the note.
+func newDocWithID(id uint64) *Doc {
 	// Text offsets must be UTF-16 code units: that is what ApplyTextDiff
 	// computes (Yjs / JavaScript string semantics). yffi's default is
 	// Y_OFFSET_BYTES, under which any non-ASCII edit removes/inserts at
@@ -94,7 +98,7 @@ func NewDoc() *Doc {
 	// 32-bit client ID, never yrs' default 53-bit one: the Apple client
 	// (yswift 0.2.1 = yrs 0.18) aliases IDs >= 2^32 and re-sends the
 	// whole text under the aliases (see clientid.go).
-	opts.id = C.uint64_t(randomClientID32())
+	opts.id = C.uint64_t(id)
 	d := &Doc{ptr: C.ydoc_new_with_options(opts)}
 	if d.ptr == nil {
 		panic("crdt: ydoc_new returned NULL")
@@ -114,8 +118,9 @@ func NewDoc() *Doc {
 // state (a lib0 v1 update blob, e.g. the union of a snapshot and the
 // replayed update log) before returning. The caller owns the result and
 // must Close it.
-func LoadDoc(state []byte) (*Doc, error) {
-	d := NewDoc()
+func LoadDoc(state []byte) (*Doc, error) { return loadInto(NewDoc(), state) }
+
+func loadInto(d *Doc, state []byte) (*Doc, error) {
 	if len(state) == 0 {
 		return d, nil
 	}
@@ -418,6 +423,9 @@ func appendIDSet(out []byte, ds *C.YIdSet) []byte {
 func isEmptyUpdateV1(update []byte) bool {
 	return len(update) == 0 || (len(update) == 2 && update[0] == 0 && update[1] == 0)
 }
+
+// IsEmptyUpdate reports an update that carries nothing at all.
+func IsEmptyUpdate(update []byte) bool { return isEmptyUpdateV1(update) }
 
 // ---- Textual diff application ----------------------------------------------
 

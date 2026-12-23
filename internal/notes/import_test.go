@@ -350,21 +350,25 @@ func TestImport_ConcurrentIdenticalJobs(t *testing.T) {
 	}
 }
 
+// The real import and the dry run each stop at the limit, and neither uses up
+// the other's.
 func TestImport_RateLimit(t *testing.T) {
-	f := newImportFixture(t)
-	req := ImportRequest{Notes: []ImportEntry{ent("k", "a.md", "x")}}
-	got429 := false
-	for i := 0; i < importPerUserPerMinute+5 && !got429; i++ {
-		r := f.post(req, nil, "?dry_run=0")
-		if r.status == 429 {
-			got429 = true
-			if r.header.Get("Retry-After") == "" {
-				t.Error("429 without Retry-After")
+	for _, order := range [][]string{{"?dry_run=0", "?dry_run=1"}, {"?dry_run=1", "?dry_run=0"}} {
+		f := newImportFixture(t)
+		at := time.Now()
+		f.svc.now = func() time.Time { return at } // no refill while it counts
+		req := ImportRequest{Notes: []ImportEntry{ent("k", "a.md", "x")}}
+		for _, q := range order {
+			for i := range importPerUserPerMinute {
+				if r := f.post(req, nil, q); r.status != 200 {
+					t.Fatalf("%v, %s: request %d answered %d", order, q, i, r.status)
+				}
+			}
+			r := f.post(req, nil, q)
+			if r.status != 429 || r.header.Get("Retry-After") == "" {
+				t.Errorf("%v, %s: over the limit answered %d, Retry-After %q", order, q, r.status, r.header.Get("Retry-After"))
 			}
 		}
-	}
-	if !got429 {
-		t.Error("no 429 after exceeding the per-user budget")
 	}
 }
 

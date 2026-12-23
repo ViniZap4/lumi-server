@@ -178,6 +178,10 @@ func requireAgent(c *fiber.Ctx, svc *Service, token string) error {
 		return nil
 	}
 	user, err := svc.users.GetByID(c.UserContext(), uid)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		capguard.SetAgent(c, nil)
+		return mapValidateErr(c, err)
+	}
 	if err != nil || user.DisabledAt != nil {
 		capguard.SetAgent(c, nil)
 		return unauthorized(c)

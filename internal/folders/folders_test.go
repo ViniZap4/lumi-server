@@ -27,6 +27,9 @@ func TestOpaqueID(t *testing.T) {
 		}
 		seen[id] = true
 	}
+	if id := OpaqueID(); !IsOpaqueID(id+".canvas") || IsOpaqueID(id+".md") || IsOpaqueID("plano.canvas") {
+		t.Error("the id of a canvas")
+	}
 	if IsOpaqueID("hello") || IsOpaqueID("N0123456789abcdefghjkmnpqrs") {
 		t.Fatal("non-opaque accepted")
 	}

@@ -256,3 +256,138 @@ func TestLoginHTTPLockedContract(t *testing.T) {
 		t.Fatalf("unknown: %d", r2.StatusCode)
 	}
 }
+
+type usersAway struct {
+	*memRepo
+	err error
+}
+
+func (r *usersAway) GetByID(ctx context.Context, id uuid.UUID) (domain.User, error) {
+	if r.err != nil {
+		return domain.User{}, r.err
+	}
+	return r.memRepo.GetByID(ctx, id)
+}
+
+func (r *usersAway) GetByUsername(ctx context.Context, name string) (domain.User, error) {
+	if r.err != nil {
+		return domain.User{}, r.err
+	}
+	return r.memRepo.GetByUsername(ctx, name)
+}
+
+// A failed read of the account is not "this session is not valid": nobody is
+// signed out by it. An account that is gone does end its sessions.
+func TestValidate_FailedReadKeepsTheSession(t *testing.T) {
+	svc, repo, sess, _ := newLockoutService(t)
+	ctx := context.Background()
+	s, err := svc.Login(ctx, LoginInput{Username: "alice", Password: "correct horse 9", IP: "198.51.100.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	away := &usersAway{memRepo: repo, err: errors.New("connection refused")}
+	svc.users = away
+	if _, _, err := svc.Validate(ctx, s.Token); err == nil || errors.Is(err, domain.ErrTokenInvalid) {
+		t.Errorf("database away: %v", err)
+	}
+	away.err = nil
+	if _, _, err := svc.Validate(ctx, s.Token); err != nil {
+		t.Errorf("the session is gone after a short failure: %v", err)
+	}
+	away.err = domain.ErrNotFound
+	if _, _, err := svc.Validate(ctx, s.Token); !errors.Is(err, domain.ErrTokenInvalid) {
+		t.Errorf("an account that is gone: %v", err)
+	}
+	if _, err := sess.GetSession(ctx, s.Token); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("its session is still there: %v", err)
+	}
+}
+
+// A failure does not help an account that was disabled: the next answer ends
+// its session.
+func TestValidate_DisabledRightAfterAFailedRead(t *testing.T) {
+	svc, repo, sess, _ := newLockoutService(t)
+	ctx := context.Background()
+	s, err := svc.Login(ctx, LoginInput{Username: "alice", Password: "correct horse 9", IP: "198.51.100.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	away := &usersAway{memRepo: repo, err: errors.New("connection refused")}
+	svc.users = away
+	app := fiber.New()
+	app.Get("/x", Required(svc), func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	ask := func() int {
+		req := httptest.NewRequest("GET", "/x", nil)
+		req.Header.Set(HeaderToken, s.Token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode
+	}
+	if got := ask(); got != 500 {
+		t.Errorf("database away: %d", got)
+	}
+	now := time.Now()
+	repo.users[s.UserID].DisabledAt = &now
+	away.err = nil
+	if got := ask(); got != 401 {
+		t.Errorf("a disabled account: %d", got)
+	}
+	if _, err := sess.GetSession(ctx, s.Token); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("its session is still there: %v", err)
+	}
+}
+
+// Nor is it a wrong password: a step-up counts those.
+func TestPassword_FailedReadIsNotAWrongPassword(t *testing.T) {
+	svc, repo, _, _ := newLockoutService(t)
+	ctx := context.Background()
+	u, err := repo.GetByUsername(ctx, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	away := &usersAway{memRepo: repo, err: errors.New("connection refused")}
+	svc.users = away
+	if err := svc.CheckPassword(ctx, u.ID, "correct horse 9"); err == nil || errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Errorf("check: %v", err)
+	}
+	if _, err := svc.Login(ctx, LoginInput{Username: "alice", Password: "correct horse 9", IP: "198.51.100.1"}); err == nil || errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Errorf("login: %v", err)
+	}
+	away.err = domain.ErrNotFound
+	if err := svc.CheckPassword(ctx, u.ID, "correct horse 9"); !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Errorf("an account that is gone: %v", err)
+	}
+}
+
+type gateFor uuid.UUID
+
+func (g gateFor) Begin(*fiber.Ctx, string) (uuid.UUID, bool) { return uuid.UUID(g), true }
+func (gateFor) End(*fiber.Ctx)                               {}
+
+// Nor is an agent's token refused by it.
+func TestAgent_FailedReadOfTheOwnerIsNot401(t *testing.T) {
+	svc, repo, _, _ := newLockoutService(t)
+	u, err := repo.GetByUsername(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	away := &usersAway{memRepo: repo}
+	svc.users = away
+	svc.SetAgentGate(gateFor(u.ID))
+	app := fiber.New()
+	app.Get("/x", Required(svc), func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	for _, tc := range []struct {
+		err  error
+		want int
+	}{{nil, 200}, {errors.New("connection refused"), 500}, {domain.ErrNotFound, 401}} {
+		away.err = tc.err
+		req := httptest.NewRequest("GET", "/x", nil)
+		req.Header.Set("Authorization", "Bearer lpk_x")
+		resp, err := app.Test(req)
+		if err != nil || resp.StatusCode != tc.want {
+			t.Errorf("%v: %v %v, want %d", tc.err, resp, err, tc.want)
+		}
+	}
+}

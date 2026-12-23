@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/google/uuid"
@@ -60,6 +61,82 @@ func (s *Service) loadHeld(ctx context.Context, vaultID uuid.UUID) ([]ControlFol
 	var out []ControlFolder
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
+	}
+	return out, usablePrefixes(out)
+}
+
+// decodeControlState decodes a document of home. A folder whose prefix cannot
+// be used is damage like any other: skipped, it would be open.
+func decodeControlState(raw []byte) (ControlState, error) {
+	var doc *ControlState
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return ControlState{}, err
+	}
+	if doc == nil {
+		return ControlState{}, errors.New("not an object")
+	}
+	return *doc, usablePrefixes(doc.Folders)
+}
+
+func usablePrefixes(list []ControlFolder) error {
+	for i, f := range list {
+		if _, ok := folderFold(f.Prefix); !ok {
+			return fmt.Errorf("the prefix of folder %d is not valid", i+1)
+		}
+	}
+	return nil
+}
+
+// lastRules are the folders of home's last document and those still held: what
+// a replica whose link ended has to give up.
+func (s *Service) lastRules(ctx context.Context, vaultID uuid.UUID, stateJSON []byte) ([]*folders.Rule, error) {
+	doc, err := decodeControlState(stateJSON)
+	if err != nil {
+		return nil, err
+	}
+	held, err := s.heldRulesOf(ctx, vaultID, &doc)
+	if err != nil {
+		return nil, err
+	}
+	return append(compileFolders(vaultID, &doc), held...), nil
+}
+
+// foldersOfDamaged reads the restricted folders out of a stored document that
+// cannot be decoded as a whole. It answers only when it can name every one of
+// them: a folder left out here would open once home's next document is taken.
+// An allow-list that cannot be read lets nobody in.
+func foldersOfDamaged(raw []byte) ([]ControlFolder, error) {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("federation: damaged control state: %w", err)
+	}
+	if doc == nil {
+		return nil, errors.New("federation: damaged control state: not an object")
+	}
+	list, ok := doc["folders"]
+	if !ok {
+		return nil, nil // home leaves the list out when it is empty
+	}
+	var items []struct {
+		Prefix *string         `json:"prefix"`
+		ACL    json.RawMessage `json:"acl"`
+	}
+	if err := json.Unmarshal(list, &items); err != nil {
+		return nil, fmt.Errorf("federation: damaged control state: folders: %w", err)
+	}
+	out := make([]ControlFolder, 0, len(items))
+	for i, it := range items {
+		if it.Prefix == nil {
+			return nil, fmt.Errorf("federation: damaged control state: folder %d has no prefix", i+1)
+		}
+		if _, ok := folderFold(*it.Prefix); !ok {
+			return nil, fmt.Errorf("federation: damaged control state: the prefix of folder %d is not valid", i+1)
+		}
+		f := ControlFolder{Prefix: *it.Prefix}
+		if json.Unmarshal(it.ACL, &f.ACL) != nil {
+			f.ACL = nil
+		}
+		out = append(out, f)
 	}
 	return out, nil
 }

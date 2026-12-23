@@ -166,6 +166,7 @@ type ticketEnv struct {
 
 	mu     sync.Mutex
 	tokens map[string]uuid.UUID
+	away   atomic.Bool // the database does not answer
 }
 
 func (e *ticketEnv) logout(token string) {
@@ -187,6 +188,9 @@ func startTicketServer(t *testing.T, tokens map[string]uuid.UUID, res stubResolv
 	hub := NewHub(crdt.NewRegistry(newMemRepo()))
 	t.Cleanup(hub.Close)
 	authn := func(_ context.Context, tok string) (uuid.UUID, error) {
+		if env.away.Load() {
+			return uuid.Nil, errors.New("connection refused")
+		}
 		if uid, ok := env.lookup(tok); ok {
 			return uid, nil
 		}
@@ -486,5 +490,36 @@ func TestTicket_LegacyQueryTokenStillAccepted(t *testing.T) {
 	}
 	if m, _ := DecodeMessage(msg); m.Type != MessageSync || m.SyncSub != SyncStep1 {
 		t.Fatalf("first frame %+v", m)
+	}
+}
+
+// The database does not answer between giving a ticket and using it: the
+// client may try again. 4401 is final, clients sign out on it.
+func TestTicket_DatabaseAwayIsNotAVerdict(t *testing.T) {
+	user := uuid.New()
+	env := startTicketServer(t, map[string]uuid.UUID{"s": user},
+		stubResolver{user: {domain.CapNoteRead, domain.CapNoteEdit}}, map[string]bool{"n": true})
+	status, tk := env.mint(t, "s", "n")
+	if status != 201 {
+		t.Fatalf("mint: %d", status)
+	}
+	env.away.Store(true)
+	for name, query := range map[string]string{"ticket": "ticket=" + tk.Ticket, "token": "token=s"} {
+		conn, _, err := (&fws.Dialer{HandshakeTimeout: 2 * time.Second}).Dial(
+			env.base+"/api/vaults/"+env.vault.String()+"/notes/n/sync?"+query, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		_, _, err = conn.ReadMessage()
+		_ = conn.Close()
+		if !fws.IsCloseError(err, fws.CloseInternalServerErr) {
+			t.Errorf("%s: %v, want 1011", name, err)
+		}
+	}
+	env.away.Store(false)
+	status, tk = env.mint(t, "s", "n")
+	if status != 201 || env.dialTicket(t, "n", tk.Ticket, nil) != 0 {
+		t.Errorf("not open afterwards: %d", status)
 	}
 }

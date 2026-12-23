@@ -338,6 +338,19 @@ type NoteTombstone struct {
 	NewID   string
 }
 
+// RetiredID says where the note of an id that no longer names it is
+// (docs/SPEC-ENTERPRISE.md §8.7).
+type RetiredID struct {
+	// Paths is where it is now, or the last path it had ("" = unknown). An
+	// id that left more than one note has more than one.
+	Paths []string
+	// Hidden: home took a note with this id from this server, and did not say
+	// more.
+	Hidden bool
+	// At is when the id last left a note (zero: not known).
+	At time.Time
+}
+
 // NoteChanges is one page of a vault's change log: notes whose ChangeSeq
 // and tombstones whose Seq lie in (after, head], merged in seq order.
 // More reports that the page was cut at the limit; the caller continues
@@ -432,7 +445,10 @@ const (
 	ActionImportBatch        = "import.batch" // a batch import ran (counts only; docs/SPEC-LIVROS-SERVIDORES.md §2.4)
 	ActionFederationInvite   = "federation.invite"
 	ActionFederationAccept   = "federation.accept"
-	ActionFederationRevoke   = "federation.revoke"
+	// ActionFederationRetiredID: a server that has the book from here made a
+	// note under an id another note left (docs/SPEC-ENTERPRISE.md §8.7).
+	ActionFederationRetiredID = "federation.retired_id"
+	ActionFederationRevoke    = "federation.revoke"
 	// ActionFederationPeerDenied: home refused a write a follower relayed
 	// (the link's users lack the capability in home's control state).
 	ActionFederationPeerDenied = "federation.peer_denied"

@@ -223,7 +223,7 @@ func TestAdminAgainstPostgres(t *testing.T) {
 	sawDelete := false
 	for _, x := range aud["entries"].([]any) {
 		e := x.(map[string]any)
-		p := e["payload"].(map[string]any)
+		p, _ := e["payload"].(map[string]any) // other tests write rows without one
 		if p["username"] == bob {
 			t.Fatalf("erased username left in audit: %v", e)
 		}

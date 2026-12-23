@@ -116,13 +116,13 @@ func TestTrustStore_RoundTripAndHiddenTombstone(t *testing.T) {
 	if _, err := notes.DeleteHidden(ctx, v.ID, "lost"); err != nil {
 		t.Fatal(err)
 	}
-	if r := notes.LastTombstoneReason(ctx, v.ID, "gone"); r != "deleted" {
+	if r, err := notes.LastTombstoneReason(ctx, v.ID, "gone"); err != nil || r != "deleted" {
 		t.Fatalf("delete reason %q", r)
 	}
-	if r := notes.LastTombstoneReason(ctx, v.ID, "lost"); r != "hidden" {
+	if r, err := notes.LastTombstoneReason(ctx, v.ID, "lost"); err != nil || r != "hidden" {
 		t.Fatalf("hide reason %q", r)
 	}
-	if r := notes.LastTombstoneReason(ctx, v.ID, "never"); r != "" {
+	if r, err := notes.LastTombstoneReason(ctx, v.ID, "never"); err != nil || r != "" {
 		t.Fatalf("no tombstone reason %q", r)
 	}
 	if p, ok := notes.LastTombstonePath(ctx, v.ID, "lost"); !ok || p != "lost.md" {

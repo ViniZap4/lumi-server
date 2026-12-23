@@ -48,6 +48,7 @@ type GitHubUser struct {
 	Verified bool
 	Orgs     map[string]string // org -> membership state
 	Teams    []string          // "org/team-slug"
+	NoTeams  bool              // the teams request fails
 }
 
 // FakeIdP is one fake provider.
@@ -159,6 +160,10 @@ func (f *FakeIdP) serve(w http.ResponseWriter, r *http.Request) {
 	case "/gh/api/v3/user/emails":
 		f.ghAuth(w, r, []map[string]any{{"email": f.GitHub.Email, "primary": true, "verified": f.GitHub.Verified}})
 	case "/gh/api/v3/user/teams":
+		if f.GitHub.NoTeams {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		var out []map[string]any
 		for _, t := range f.GitHub.Teams {
 			org, slug, _ := strings.Cut(t, "/")

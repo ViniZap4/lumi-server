@@ -6,15 +6,19 @@ import (
 	"fmt"
 	"io"
 	"net/http/httptest"
+	"net/url"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/rs/zerolog"
 
 	"github.com/ViniZap4/lumi-server/internal/admin"
+	"github.com/ViniZap4/lumi-server/internal/crdt"
 	"github.com/ViniZap4/lumi-server/internal/folders"
+	"github.com/ViniZap4/lumi-server/internal/notes"
 	"github.com/ViniZap4/lumi-server/internal/storage/pg"
 )
 
@@ -30,6 +34,7 @@ type folderBook struct {
 	pub    string // a visible note at the root
 	hidden string // the opaque id of RH/Secret.md
 	rule   string
+	keys   int
 }
 
 const tinyPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -369,13 +374,17 @@ func TestFolderACL_HiddenEqualsMissing(t *testing.T) {
 	}
 }
 
-// The hidden note took an opaque id, so a title-derived id is free for
-// everyone: bob's "Secret" is "secret", never "secret-2".
+// The hidden note took an opaque id. The title-derived id it had while it was
+// open is not given out again: "secret-2" tells bob only what his /changes
+// tells him. A title that was only ever used inside the folder tells nothing.
 func TestFolderACL_NoIDCollisionOracle(t *testing.T) {
 	fb := newFolderBook(t)
 	r := fb.e.do("bob", "POST", fb.url("/notes"), map[string]any{"title": "Secret", "body": "mine\n"})
-	if r.status != 201 || r.str("id") != "secret" {
+	if r.status != 201 || r.str("id") != "secret-2" {
 		t.Fatalf("bob's Secret: %d %v", r.status, r.body)
+	}
+	if ch := fb.e.do("bob", "GET", fb.url("/changes?after=0"), nil); !strings.Contains(ch.raw, `"id":"secret"`) {
+		t.Fatalf("bob cannot know of the id: %s", ch.raw)
 	}
 	// A note created inside the folder gets an opaque id at once.
 	cr := fb.e.do("carol", "POST", fb.url("/ops"), map[string]any{"ops": []any{
@@ -385,6 +394,9 @@ func TestFolderACL_NoIDCollisionOracle(t *testing.T) {
 	}
 	if id := fb.idOf("carol", "RH/Plano.md"); !folders.IsOpaqueID(id) {
 		t.Fatalf("created under a rule with id %q", id)
+	}
+	if r := fb.e.do("bob", "POST", fb.url("/notes"), map[string]any{"title": "Plano", "body": "p\n"}); r.str("id") != "plano" {
+		t.Fatalf("bob's Plano: %d %v", r.status, r.body)
 	}
 	// A move into the folder re-keys; bob's /changes says hidden, carol's
 	// says rekeyed with the new id.
@@ -811,6 +823,497 @@ func TestFolderACL_ImportOpaqueIDCollision(t *testing.T) {
 	}
 }
 
+// §8.7: a file kept from before its note went into a restricted folder still
+// has the old id and the text. Importing it does not open the text again, under
+// any policy, and says neither the folder nor the new id.
+func TestFolderACL_ImportOfRetiredID(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	put := func(user, policy, path, content string, dry bool) entResp {
+		t.Helper()
+		return e.do(user, "POST", fb.url("/import"), map[string]any{"on_conflict": policy, "dry_run": dry, "notes": []any{
+			map[string]any{"key": user + policy + path, "path": path, "content": content}}})
+	}
+	old := "---\nid: secret\ntitle: Secret\n---\n\nsalario zebra 9999\n"
+	refused := func(what string, r entResp) {
+		t.Helper()
+		if r.status != 200 || !strings.Contains(r.raw, `"error":"id_retired"`) || !strings.Contains(r.raw, `"status":"skipped"`) {
+			t.Errorf("%s: %d %s", what, r.status, r.raw)
+		}
+		for _, s := range []string{"RH/", fb.hidden, "zebra"} {
+			if strings.Contains(r.raw, s) {
+				t.Errorf("%s: the answer has %q: %s", what, s, r.raw)
+			}
+		}
+	}
+	for _, policy := range []string{"keep_both", "skip", "overwrite"} {
+		refused("bob, "+policy, put("bob", policy, "secret.md", old, false))
+		refused("bob, another path, "+policy, put("bob", policy, "Docs/secret.md", old, false))
+		// The path belongs to another note: no copy beside it either.
+		refused("bob, taken path, "+policy, put("bob", policy, "pub.md", old, false))
+	}
+	refused("dry run", put("bob", "keep_both", "secret.md", old, true))
+	refused("carol, who sees the note", put("carol", "keep_both", "secret.md", old, false))
+	refused("no id in the file", put("bob", "keep_both", "secret.md", "salario zebra 9999\n", false))
+	if r := e.do("bob", "GET", fb.url("/notes?limit=200"), nil); strings.Contains(strings.ToLower(r.raw), "secret") {
+		t.Fatalf("bob sees it: %s", r.raw)
+	}
+
+	// A deleted note says nothing of a folder: imported, as before.
+	r := e.do("bob", "POST", fb.url("/notes"), map[string]any{"title": "Gone", "body": "x\n"})
+	e.do("bob", "DELETE", fb.url("/notes/"+r.str("id")), nil)
+	if r := put("bob", "keep_both", "gone.md", "---\nid: gone\n---\n\nx\n", false); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("deleted note: %s", r.raw)
+	}
+	if r := e.do("carol", "PATCH", fb.url("/notes/"+fb.hidden), map[string]any{"title": "Secret 2"}); r.status != 200 {
+		t.Fatalf("rename: %d %s", r.status, r.raw)
+	}
+	refused("after a rename in the folder", put("bob", "keep_both", "secret.md", old, false))
+	if r := e.do("carol", "DELETE", fb.url("/notes/"+fb.hidden), nil); r.status/100 != 2 {
+		t.Fatalf("delete: %d %s", r.status, r.raw)
+	}
+	refused("after the note was deleted there", put("bob", "keep_both", "secret.md", old, false))
+}
+
+// A file made after the id left is another note: it comes in under an id of
+// its own. What cannot be shown to be later is refused.
+func TestFolderACL_ImportOfNewFileWithRetiredID(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	n := 0
+	put := func(path, content string) entResp {
+		n++
+		return e.do("bob", "POST", fb.url("/import"), map[string]any{"notes": []any{
+			map[string]any{"key": fmt.Sprint("k", n), "path": path, "content": content}}})
+	}
+	at := func(created string) string {
+		return "---\nid: secret\ntitle: Mine\ncreated_at: " + created + "\n---\n\nmine\n"
+	}
+	now := time.Now()
+	for what, content := range map[string]string{
+		"made before":   at(now.Add(-time.Hour).Format(time.RFC3339)),
+		"in the future": at(now.Add(time.Hour).Format(time.RFC3339)),
+		"a date alone":  at(now.UTC().Format("2006-01-02")),
+		"no time zone":  at(now.UTC().Format("2006-01-02T15:04:05")),
+		"no created_at": "---\nid: secret\n---\n\nmine\n",
+		"no header":     "mine\n",
+		"in the text":   "---\nid: secret\n---\ncreated_at: " + now.Format(time.RFC3339) + "\n",
+		"not a time":    at("yesterday"),
+	} {
+		if r := put("secret.md", content); !strings.Contains(r.raw, `"error":"id_retired"`) {
+			t.Errorf("%s: %s", what, r.raw)
+		}
+	}
+	// created_at has whole seconds: put the end of the old id behind it.
+	e.exec(`UPDATE note_tombstones SET deleted_at = NOW() - interval '1 minute' WHERE vault_id = $1`, fb.vault)
+	mine := at(time.Now().Format(time.RFC3339))
+	if r := put("secret.md", mine); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("a new note: %s", r.raw)
+	}
+	id := fb.idOf("bob", "secret.md")
+	if id != "secret-2" {
+		t.Fatalf("id %q", id)
+	}
+	if c := e.do("bob", "GET", fb.url("/notes/"+id+"/content"), nil); !strings.Contains(c.raw, "mine") || strings.Contains(c.raw, `"id":"secret"`) {
+		t.Fatalf("content: %s", c.raw)
+	}
+	if r := put("secret.md", mine); !strings.Contains(r.raw, `"exists"`) {
+		t.Fatalf("the same file again: %s", r.raw)
+	}
+	// /ops gives the retired id to nobody either.
+	if r := e.do("bob", "POST", fb.url("/ops"), map[string]any{"ops": []any{
+		map[string]any{"op": "note.create", "args": map[string]any{"path": "Docs/Secret.md"}}}}); r.status != 200 {
+		t.Fatalf("ops: %d %s", r.status, r.raw)
+	}
+	if id := fb.idOf("bob", "Docs/Secret.md"); id != "secret-3" {
+		t.Fatalf("note.create: id %q", id)
+	}
+}
+
+// A server that has the book from another one knows only that home took the
+// note away (a hide, §14.5): an old file is not imported there, where it would
+// go back to home as a new note.
+func TestFolderACL_ImportOfHiddenIDOnFollower(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	vault, err := uuid.Parse(fb.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.NewNoteStore(e.pool).DeleteHidden(e.ctx, vault, fb.pub); err != nil {
+		t.Fatal(err)
+	}
+	content := "---\nid: " + fb.pub + "\ntitle: Pub\n---\n\npublic text\n"
+	r := e.do("bob", "POST", fb.url("/import"), map[string]any{"notes": []any{
+		map[string]any{"key": "k", "path": "old.md", "content": content}}})
+	if !strings.Contains(r.raw, `"error":"id_retired"`) {
+		t.Fatalf("import: %d %s", r.status, r.raw)
+	}
+	if r := e.do("bob", "POST", fb.url("/notes"), map[string]any{"title": "Pub", "body": "x\n"}); r.str("id") == fb.pub {
+		t.Fatalf("the id was given out again: %s", r.raw)
+	}
+	// The path it had here may be restricted: what a new note and an import
+	// show of such an id, /changes shows too, without the path.
+	e.exec(`INSERT INTO notes (id, vault_id, path, title) VALUES ('folha', $1, 'RH/Folha.md', 'Folha')`, fb.vault)
+	store := pg.NewNoteStore(e.pool)
+	if _, err := store.DeleteHidden(e.ctx, vault, "folha"); err != nil {
+		t.Fatal(err)
+	}
+	if r := e.do("bob", "GET", fb.url("/changes?after=0"), nil); !strings.Contains(r.raw, `"id":"folha"`) || strings.Contains(r.raw, "RH/") {
+		t.Fatalf("changes: %s", r.raw)
+	}
+	fb.wantRetired("restricted old path", fb.importOne("bob", "keep_both", false, "folha.md", "f\n"))
+	// A hide counts after a later delete of another note with the id, and not
+	// for a note that home gave back.
+	e.exec(`INSERT INTO notes (id, vault_id, path) VALUES ('folha', $1, 'folha.md')`, fb.vault)
+	if _, err := store.Delete(e.ctx, vault, "folha"); err != nil {
+		t.Fatal(err)
+	}
+	fb.wantRetired("an older hide", fb.importOne("bob", "keep_both", false, "folha.md", "f\n"))
+	e.exec(`INSERT INTO notes (id, vault_id, path, crdt_epoch)
+	        SELECT note_id, vault_id, 'volta.md', crdt_epoch FROM note_tombstones WHERE vault_id = $1 AND note_id = $2`, fb.vault, fb.pub)
+	if _, ok, err := store.RetiredID(e.ctx, vault, fb.pub); err != nil || ok {
+		t.Fatalf("a note that came back: %v %v", ok, err)
+	}
+}
+
+// importOne posts one file; every call has its own key.
+func (fb *folderBook) importOne(user, policy string, dry bool, path, content string) entResp {
+	fb.keys++
+	return fb.e.do(user, "POST", fb.url("/import"), map[string]any{"on_conflict": policy, "dry_run": dry, "notes": []any{
+		map[string]any{"key": fmt.Sprint("one-", fb.keys), "path": path, "content": content}}})
+}
+
+func (fb *folderBook) wantRetired(what string, r entResp) {
+	fb.e.t.Helper()
+	if r.status != 200 || !strings.Contains(r.raw, `"error":"id_retired"`) || strings.Contains(r.raw, "RH/") || strings.Contains(r.raw, fb.hidden) {
+		fb.e.t.Errorf("%s: %d %s", what, r.status, r.raw)
+	}
+}
+
+// An id was given out again before it was kept back: an open note has it now.
+// The old file is still the first note's, not a conflict with the second.
+func TestFolderACL_ImportOfRetiredIDInUse(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	var slug string
+	if err := e.pool.QueryRow(e.ctx, `SELECT slug FROM vaults WHERE id = $1`, fb.vault).Scan(&slug); err != nil {
+		t.Fatal(err)
+	}
+	mine := "---\nid: secret\ntitle: Mine\n---\n\nmine\n"
+	if err := e.fsMgr.WriteNoteRaw(slug, "secret.md", []byte(mine)); err != nil {
+		t.Fatal(err)
+	}
+	e.exec(`INSERT INTO notes (id, vault_id, path, title) VALUES ('secret', $1, 'secret.md', 'Mine')`, fb.vault)
+
+	old := "---\nid: secret\ntitle: Secret\n---\n\nsalario zebra 9999\n"
+	for _, policy := range []string{"keep_both", "skip", "overwrite"} {
+		for _, dry := range []bool{true, false} {
+			for _, path := range []string{"secret.md", "Docs/secret.md"} {
+				fb.wantRetired(fmt.Sprint(policy, " dry=", dry, " ", path), fb.importOne("bob", policy, dry, path, old))
+			}
+		}
+	}
+	if got, err := e.fsMgr.ReadNoteRaw(slug, "secret.md"); err != nil || string(got) != mine {
+		t.Fatalf("the open note changed: %v %q", err, got)
+	}
+	if r := e.do("bob", "GET", fb.url("/notes?limit=200"), nil); strings.Contains(r.raw, "importado") {
+		t.Fatalf("a copy was made: %s", r.raw)
+	}
+	if r := fb.importOne("bob", "keep_both", false, "secret.md", mine); !strings.Contains(r.raw, `"exists"`) {
+		t.Fatalf("the open note's own file: %s", r.raw)
+	}
+	// A file made since is an ordinary conflict.
+	e.exec(`UPDATE note_tombstones SET deleted_at = NOW() - interval '1 minute' WHERE vault_id = $1`, fb.vault)
+	later := "---\nid: secret\ncreated_at: " + time.Now().Format(time.RFC3339) + "\n---\n\nmine, edited\n"
+	if r := fb.importOne("bob", "skip", false, "secret.md", later); !strings.Contains(r.raw, `"status":"conflict"`) {
+		t.Fatalf("a later file: %s", r.raw)
+	}
+}
+
+// A file that names no id is known by its path, whatever the id was.
+func TestFolderACL_ImportOfOldPathWithoutID(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	for _, path := range []string{"Docs/Geral.md", "RH/Geral.md"} {
+		if r := e.do("carol", "PATCH", fb.url("/notes/"+fb.pub), map[string]any{"path": path}); r.status != 200 {
+			t.Fatalf("move: %d %s", r.status, r.raw)
+		}
+	}
+	for _, policy := range []string{"keep_both", "skip", "overwrite"} {
+		fb.wantRetired(policy, fb.importOne("bob", policy, false, "Docs/Geral.md", "public text\n"))
+	}
+	if r := fb.importOne("bob", "keep_both", false, "Docs/Outro.md", "text\n"); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("another path: %s", r.raw)
+	}
+}
+
+// A canvas that moved into the folder got a new id (§8.7): its old file is an
+// old copy, also when the canvas was deleted there. The answer is the one of a
+// note.
+func TestFolderACL_ImportOfMovedCanvas(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	board := `{"nodes":[{"id":"a","type":"text","text":"zebra","x":0,"y":0,"width":1,"height":1}],"edges":[]}`
+	if r := fb.importOne("carol", "keep_both", false, "Quadro.canvas", board); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("create: %s", r.raw)
+	}
+	moved := e.do("carol", "PATCH", fb.url("/notes/"+fb.idOf("carol", "Quadro.canvas")), map[string]any{"path": "RH/Quadro.canvas"})
+	if moved.status != 200 || !folders.IsOpaqueID(moved.str("id")) {
+		t.Fatalf("move: %d %s", moved.status, moved.raw)
+	}
+	try := func(when string) {
+		t.Helper()
+		for _, user := range []string{"bob", "carol"} {
+			for _, policy := range []string{"keep_both", "skip", "overwrite"} {
+				fb.wantRetired(when+", "+user+", "+policy, fb.importOne(user, policy, false, "Quadro.canvas", board))
+				fb.wantRetired(when+", dry, "+user+", "+policy, fb.importOne(user, policy, true, "Quadro.canvas", board))
+			}
+		}
+	}
+	try("moved")
+	if r := e.do("carol", "DELETE", fb.url("/notes/"+moved.str("id")), nil); r.status/100 != 2 {
+		t.Fatalf("delete: %d %s", r.status, r.raw)
+	}
+	try("deleted there")
+	if r := fb.importOne("bob", "keep_both", false, "Outro.canvas", board); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("another canvas: %s", r.raw)
+	}
+}
+
+// Who may write in the folder may put an old copy back into it: nothing opens.
+func TestFolderACL_ImportOfOldCopyIntoItsFolder(t *testing.T) {
+	fb := newFolderBook(t)
+	old := "---\nid: secret\ntitle: Secret\n---\n\nsalario zebra 9999, old\n"
+	if r := fb.importOne("carol", "keep_both", false, "RH/Antigo.md", old); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("carol: %s", r.raw)
+	}
+	if id := fb.idOf("carol", "RH/Antigo.md"); !folders.IsOpaqueID(id) {
+		t.Fatalf("id %q", id)
+	}
+	if r := fb.importOne("bob", "keep_both", false, "RH/Antigo2.md", old); !strings.Contains(r.raw, `"error":"folder_denied"`) {
+		t.Fatalf("bob: %s", r.raw)
+	}
+	// Another restricted folder has other readers.
+	fb.hiddenSub(t)
+	fb.wantRetired("another folder", fb.importOne("carol", "keep_both", false, "Docs/Pessoal/Antigo.md", old))
+}
+
+// A note made in the restricted folder by /ops or by import is open nowhere:
+// not in the lists, /changes, the audit log or the ids others get, before and
+// after it is deleted.
+func TestFolderACL_CreateInFolderIsNeverOpen(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	var ids []string
+	board := `{"nodes":[{"id":"a","type":"text","text":"zebra","x":0,"y":0,"width":1,"height":1}],"edges":[]}`
+	for _, p := range []string{"RH/Demissao-ops.md", "RH/Demissao-ops.canvas", "RH/Demissao-imp.md", "RH/Demissao-imp.canvas"} {
+		canvas := strings.HasSuffix(p, ".canvas")
+		if strings.Contains(p, "-imp") {
+			text := "zebra\n"
+			if canvas {
+				text = board
+			}
+			if r := fb.importOne("carol", "keep_both", false, p, text); !strings.Contains(r.raw, `"created"`) {
+				t.Fatalf("%s: %d %s", p, r.status, r.raw)
+			}
+			if canvas { // the same file again is the same canvas
+				if r := fb.importOne("carol", "keep_both", false, p, text); !strings.Contains(r.raw, `"exists"`) {
+					t.Errorf("%s again: %d %s", p, r.status, r.raw)
+				}
+			}
+		} else {
+			args := map[string]any{"path": p}
+			if canvas {
+				args["kind"] = "canvas"
+			}
+			if r := e.do("carol", "POST", fb.url("/ops"), map[string]any{"ops": []any{map[string]any{"op": "note.create", "args": args}}}); r.status != 200 {
+				t.Fatalf("%s: %d %s", p, r.status, r.raw)
+			}
+		}
+		id := fb.idOf("carol", p)
+		if !folders.IsOpaqueID(id) || strings.HasSuffix(id, ".canvas") != canvas {
+			t.Errorf("%s has the id %q", p, id)
+		}
+		ids = append(ids, id)
+	}
+	// What everyone sees, in each of the answers below.
+	if r := e.do("alice", "POST", fb.url("/notes"), map[string]any{"title": "Mural aberto"}); r.status != 201 || r.str("id") != "mural-aberto" {
+		t.Fatalf("open note: %d %s", r.status, r.raw)
+	}
+
+	closed := func(when string) {
+		t.Helper()
+		for user, paths := range map[string][]string{
+			"bob":  {"/notes?limit=200", "/changes?after=0"},
+			"boss": {"/notes?limit=200", "/changes?after=0", "/audit?limit=200"}, // bob may not read the audit log
+		} {
+			for _, path := range paths {
+				r := e.do(user, "GET", fb.url(path), nil)
+				if r.status != 200 || !strings.Contains(r.raw, "mural-aberto") {
+					t.Errorf("%s, %s %s shows nothing: %d %s", when, user, path, r.status, r.raw)
+				}
+				low := strings.ToLower(r.raw)
+				if strings.Contains(low, "demissao") || strings.Contains(low, "zebra") {
+					t.Errorf("%s, %s %s: %s", when, user, path, r.raw)
+				}
+				for _, id := range ids {
+					if strings.Contains(r.raw, id) {
+						t.Errorf("%s, %s %s has the id %s", when, user, path, id)
+					}
+				}
+			}
+		}
+	}
+	closed("made")
+	for _, id := range ids {
+		if r := e.do("carol", "DELETE", fb.url("/notes/"+id), nil); r.status/100 != 2 {
+			t.Fatalf("delete %s: %d %s", id, r.status, r.raw)
+		}
+	}
+	closed("deleted")
+}
+
+// An imported canvas opens, in an open subfolder as in a restricted one.
+func TestImportedCanvasInASubfolderOpens(t *testing.T) {
+	fb := newFolderBook(t)
+	for _, path := range []string{"boards/x.canvas", "RH/boards/x.canvas"} {
+		if r := fb.importOne("carol", "keep_both", false, path, `{"nodes":[],"edges":[]}`); !strings.Contains(r.raw, `"created"`) {
+			t.Fatalf("%s: %d %s", path, r.status, r.raw)
+		}
+		id := fb.idOf("carol", path)
+		if !folders.IsOpaqueID(id) || !strings.HasSuffix(id, ".canvas") {
+			t.Errorf("%s has the id %q: a new x.canvas at the root of a local copy is taken for it", path, id)
+		}
+		if r := fb.e.do("carol", "GET", fb.url("/notes/"+id+"/content"), nil); r.status != 200 || !strings.Contains(r.raw, "nodes") {
+			t.Errorf("%s, id %q: content %d %s", path, id, r.status, r.raw)
+		}
+		if r := fb.e.do("carol", "POST", fb.url("/notes/"+id+"/ws-ticket"), map[string]any{"mode": "edit"}); r.status != 201 || r.str("ticket") == "" {
+			t.Errorf("%s, id %q: ticket %d %s", path, id, r.status, r.raw)
+		}
+	}
+}
+
+// Canvases that an earlier server imported have their path as id. A start gives
+// each a new one: they open with their text, who may read them hears of the new
+// id, who may not hears nothing, and a second start finds nothing to do.
+func TestRepairCanvasIDs(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	const board = `{"nodes":[{"id":"a","type":"text","text":"zebra","x":0,"y":0,"width":1,"height":1}],"edges":[]}`
+	paths := []string{"boards/x.canvas", "Mais/x.canvas", "RH/Demissao.canvas"}
+	undo := ""
+	for _, p := range paths {
+		from := p
+		if p == "Mais/x.canvas" {
+			from = "Mais/antes.canvas"
+		}
+		if r := fb.importOne("carol", "keep_both", false, from, board); !strings.Contains(r.raw, `"created"`) {
+			t.Fatalf("%s: %d %s", p, r.status, r.raw)
+		}
+		if from != p {
+			r := e.do("carol", "POST", fb.url("/ops"), map[string]any{"ops": []any{map[string]any{"op": "note.move", "args": map[string]any{"path": from, "to": p}}}})
+			if undo = r.str("changeset_id"); r.status != 200 || undo == "" {
+				t.Fatalf("move: %d %s", r.status, r.raw)
+			}
+		}
+		// What the earlier server wrote: the path as id, no trace of another.
+		if err := pg.NewFolderStore(e.pool).RekeyCanvas(e.ctx, uuid.MustParse(fb.vault), fb.idOf("carol", p), p); err != nil {
+			t.Fatal(err)
+		}
+		e.exec(`DELETE FROM note_tombstones WHERE vault_id = $1 AND new_id = $2`, fb.vault, p)
+		if r := e.do("carol", "GET", fb.url("/notes/"+url.PathEscape(p)+"/content"), nil); r.status == 200 {
+			t.Fatalf("%s opens as it is: no repair is needed", p)
+		}
+	}
+	if got := fb.repairCanvasIDs(); got != len(paths) {
+		t.Fatalf("%d repaired", got)
+	}
+	for _, p := range paths {
+		id := fb.idOf("carol", p)
+		if !folders.IsOpaqueID(strings.TrimSuffix(id, ".canvas")) {
+			t.Errorf("%s has the id %q", p, id)
+		}
+		if r := e.do("carol", "GET", fb.url("/notes/"+id+"/content"), nil); r.status != 200 || !strings.Contains(r.raw, "zebra") {
+			t.Errorf("%s: content %d %s", p, r.status, r.raw)
+		}
+		if r := e.do("carol", "GET", fb.url("/notes/"+id+"/snapshot"), nil); r.status != 200 {
+			t.Errorf("%s: snapshot %d %s", p, r.status, r.raw)
+		}
+		if r := e.do("carol", "POST", fb.url("/notes/"+id+"/ws-ticket"), map[string]any{"mode": "edit"}); r.status != 201 {
+			t.Errorf("%s: ticket %d %s", p, r.status, r.raw)
+		}
+	}
+	ch := e.do("bob", "GET", fb.url("/changes?after=0"), nil)
+	if ch.status != 200 || !strings.Contains(ch.raw, `"boards/x.canvas"`) || !strings.Contains(ch.raw, fb.idOf("bob", "boards/x.canvas")) {
+		t.Errorf("bob does not hear of the new id: %d %s", ch.status, ch.raw)
+	}
+	if strings.Contains(ch.raw, "Demissao") || strings.Contains(ch.raw, fb.idOf("carol", "RH/Demissao.canvas")) {
+		t.Errorf("bob hears of the hidden one: %s", ch.raw)
+	}
+	if got := fb.repairCanvasIDs(); got != 0 {
+		t.Errorf("again: %d repaired", got)
+	}
+	// What was done before the repair can still be undone.
+	moved := fb.idOf("carol", "Mais/x.canvas")
+	if r := e.do("carol", "POST", "/api/changesets/"+undo+"/revert", map[string]any{}); r.status != 200 {
+		t.Fatalf("undo: %d %s", r.status, r.raw)
+	}
+	if got := fb.idOf("carol", "Mais/antes.canvas"); got != moved {
+		t.Errorf("undone on %s, want %s", got, moved)
+	}
+}
+
+// repairCanvasIDs is what a start does.
+func (fb *folderBook) repairCanvasIDs() int {
+	fb.e.t.Helper()
+	n, err := notes.RepairCanvasIDs(fb.e.ctx, pg.NewFolderStore(fb.e.pool))
+	if err != nil {
+		fb.e.t.Fatal(err)
+	}
+	return n
+}
+
+// A canvas made in the folder, or imported or moved into it, takes no title
+// from others: theirs is not "-2".
+func TestFolderACL_CanvasInFolderTakesNoTitle(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	if r := e.do("carol", "POST", fb.url("/ops"), map[string]any{"ops": []any{
+		map[string]any{"op": "note.create", "args": map[string]any{"path": "RH/Demissao.canvas", "kind": "canvas"}}}}); r.status != 200 {
+		t.Fatalf("ops: %d %s", r.status, r.raw)
+	}
+	if r := fb.importOne("carol", "keep_both", false, "RH/Ferias.canvas", `{"nodes":[],"edges":[]}`); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("import: %d %s", r.status, r.raw)
+	}
+	for title, want := range map[string]string{"Demissao": "demissao.canvas", "Ferias": "ferias.canvas"} {
+		if r := e.do("bob", "POST", fb.url("/notes"), map[string]any{"title": title, "kind": "canvas"}); r.status != 201 || r.str("id") != want {
+			t.Errorf("bob's %s: %d %s", title, r.status, r.raw)
+		}
+	}
+
+	// A move: bob had it, and hears that it is gone, no more.
+	r := e.do("carol", "POST", fb.url("/notes"), map[string]any{"title": "Quadro", "kind": "canvas"})
+	if r.status != 201 {
+		t.Fatalf("post: %d %s", r.status, r.raw)
+	}
+	was := r.str("id")
+	if r = e.do("carol", "PATCH", fb.url("/notes/"+was), map[string]any{"path": "RH/Plano novo.canvas"}); r.status != 200 {
+		t.Fatalf("move: %d %s", r.status, r.raw)
+	}
+	now := r.str("id")
+	if !folders.IsOpaqueID(now) || !strings.HasSuffix(now, ".canvas") || now != fb.idOf("carol", "RH/Plano novo.canvas") {
+		t.Fatalf("moved: id %q", now)
+	}
+	if r := e.do("carol", "GET", fb.url("/notes/"+now+"/content"), nil); r.status != 200 {
+		t.Errorf("carol: %d %s", r.status, r.raw)
+	}
+	ch := e.do("bob", "GET", fb.url("/changes?after=0"), nil)
+	if ch.status != 200 || !strings.Contains(ch.raw, was) || strings.Contains(ch.raw, now) || strings.Contains(ch.raw, "Plano novo") {
+		t.Errorf("bob's changes: %d %s", ch.status, ch.raw)
+	}
+}
+
 // hiddenSub gives carol a restricted Docs/Pessoal/ (bob cannot see it)
 // holding Folha.md.
 func (fb *folderBook) hiddenSub(t *testing.T) {
@@ -922,5 +1425,140 @@ func TestRevocation_MoveInCloseCodes(t *testing.T) {
 	}
 	if code, _ := wsClose(carolConn, 5*time.Second); code != 4404 {
 		t.Fatalf("carol (keeps it): %d", code)
+	}
+}
+
+// A note and a canvas that /ops moved into the folder have another id since
+// (§8.7). What the changeset keeps names that one: it can be undone, the undo
+// can be undone, and so on.
+func TestFolderACL_RevertOfOpsMoveIntoFolder(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	board := `{"nodes":[{"id":"a","type":"text","text":"zebra","x":0,"y":0,"width":1,"height":1}],"edges":[]}`
+	if r := fb.importOne("alice", "keep_both", false, "Docs/Quadro.canvas", board); !strings.Contains(r.raw, `"created"`) {
+		t.Fatalf("canvas: %s", r.raw)
+	}
+	for path, text := range map[string]string{"Docs/Alvo.md": "alvo\n", "Docs/Texto.md": "zebra, [a](<Alvo.md>)\n", "Docs/Sem link.md": "zebra\n"} {
+		if r := fb.importOne("alice", "keep_both", false, path, text); !strings.Contains(r.raw, `"created"`) {
+			t.Fatalf("%s: %s", path, r.raw)
+		}
+	}
+	for _, name := range []string{"Quadro.canvas", "Texto.md", "Sem link.md"} {
+		from, to := "Docs/"+name, "RH/"+name
+		r := e.do("alice", "POST", fb.url("/ops"), map[string]any{"ops": []any{map[string]any{"op": "note.move", "args": map[string]any{"path": from, "to": to}}}})
+		if r.status != 200 {
+			t.Fatalf("%s: %d %s", name, r.status, r.raw)
+		}
+		if a := e.do("boss", "GET", fb.url("/audit?limit=200"), nil); a.status != 200 || strings.Contains(a.raw, fb.idOf("alice", to)) {
+			t.Errorf("%s: who may not see the folder reads the new id in the audit log: %d", name, a.status)
+		}
+		set := r.str("changeset_id")
+		for i, at := range []string{from, to, from} {
+			r := e.do("alice", "POST", "/api/changesets/"+set+"/revert", map[string]any{})
+			if r.status != 200 {
+				t.Fatalf("%s, undo %d: %d %s", name, i, r.status, r.raw)
+			}
+			set = r.str("changeset_id")
+			if at == to {
+				if a := e.do("boss", "GET", fb.url("/audit?limit=200"), nil); a.status != 200 || strings.Contains(a.raw, fb.idOf("alice", to)) {
+					t.Errorf("%s, undo %d: the new id is in the audit log of who may not see the folder: %d", name, i, a.status)
+				}
+			}
+			if c := e.do("alice", "GET", fb.url("/notes/"+fb.idOf("alice", at)+"/content"), nil); c.status != 200 || !strings.Contains(c.raw, "zebra") {
+				t.Errorf("%s, undo %d: %d %s", name, i, c.status, c.raw)
+			}
+		}
+	}
+}
+
+// A canvas whose id was its path got a new id at a start. Its old file is an
+// old copy of a hidden canvas, wherever the canvas was re-keyed, before the
+// move into the folder or when it was there already; also on a server that only
+// heard that home took it away. The path is free again: nothing else says so.
+func TestFolderACL_ImportOfRepairedCanvasNowHidden(t *testing.T) {
+	const board = `{"nodes":[{"id":"a","type":"text","text":"zebra","x":0,"y":0,"width":1,"height":1}],"edges":[]}`
+	const old = "boards/Demissao.canvas"
+	for name, hide := range map[string]func(t *testing.T, fb *folderBook){
+		"repaired, then moved in": func(t *testing.T, fb *folderBook) {
+			fb.repairCanvasIDs()
+			fb.moveNote(t, old, "RH/Demissao.canvas")
+		},
+		"repaired, moved in the open, then moved in": func(t *testing.T, fb *folderBook) {
+			fb.repairCanvasIDs()
+			fb.moveNote(t, old, "Mais/D.canvas")
+			fb.moveNote(t, "Mais/D.canvas", "RH/Demissao.canvas")
+		},
+		"moved in by the earlier server, then repaired": func(t *testing.T, fb *folderBook) {
+			fb.e.exec(`UPDATE notes SET path = 'RH/Demissao.canvas' WHERE vault_id = $1 AND id = $2`, fb.vault, old)
+			fb.repairCanvasIDs()
+		},
+		"repaired, then taken away by home": func(t *testing.T, fb *folderBook) {
+			fb.repairCanvasIDs()
+			if _, err := pg.NewNoteStore(fb.e.pool).DeleteHidden(fb.e.ctx, uuid.MustParse(fb.vault), fb.idOf("bob", old)); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fb := newFolderBook(t)
+			if r := fb.importOne("carol", "keep_both", false, old, board); !strings.Contains(r.raw, `"created"`) {
+				t.Fatalf("create: %s", r.raw)
+			}
+			// What the earlier server wrote: the path as id.
+			if err := pg.NewFolderStore(fb.e.pool).RekeyCanvas(fb.e.ctx, uuid.MustParse(fb.vault), fb.idOf("carol", old), old); err != nil {
+				t.Fatal(err)
+			}
+			fb.e.exec(`DELETE FROM note_tombstones WHERE vault_id = $1 AND new_id = $2`, fb.vault, old)
+			hide(t, fb)
+			for _, policy := range []string{"keep_both", "skip", "overwrite"} {
+				for _, dry := range []bool{true, false} {
+					fb.wantRetired(fmt.Sprint(policy, " dry=", dry), fb.importOne("bob", policy, dry, old, board))
+				}
+			}
+			if r := fb.e.do("bob", "GET", fb.url("/notes?limit=200"), nil); r.status != 200 || strings.Contains(r.raw, "Demissao") {
+				t.Errorf("bob's notes: %d %s", r.status, r.raw)
+			}
+		})
+	}
+}
+
+func (fb *folderBook) moveNote(t *testing.T, from, to string) {
+	t.Helper()
+	if r := fb.e.do("carol", "PATCH", fb.url("/notes/"+fb.idOf("carol", from)), map[string]any{"path": to}); r.status != 200 {
+		t.Fatalf("%s to %s: %d %s", from, to, r.status, r.raw)
+	}
+}
+
+// A repeated /diff finds its first run also when that was folded into a
+// snapshot since, its log rows are gone and the note was read from the database
+// again.
+func TestDiffRepeatedAfterCompaction(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	snap := e.do("bob", "GET", fb.url("/notes/"+fb.pub+"/snapshot"), nil)
+	if snap.status != 200 {
+		t.Fatalf("snapshot: %d %s", snap.status, snap.raw)
+	}
+	send := func() entResp {
+		return e.do("bob", "POST", fb.url("/notes/"+fb.pub+"/diff"), map[string]any{"text": "public X text\n", "base_state": snap.str("state"), "origin": "tui"})
+	}
+	if r := send(); r.status != 200 || r.str("text") != "public X text\n" {
+		t.Fatalf("first: %d %s", r.status, r.raw)
+	}
+	vault := uuid.MustParse(fb.vault)
+	reg := crdt.NewRegistry(crdtRepoAdapter{pg.NewNoteYjsStore(e.pool)}) // not the server's: nothing in memory
+	doc, err := reg.LoadDoc(e.ctx, vault, fb.pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doc.Close()
+	if stats, done, err := reg.MaybeCompact(e.ctx, vault, fb.pub, doc, true); err != nil || !done || stats.Count != 0 {
+		t.Fatalf("compaction: %+v %v %v", stats, done, err)
+	}
+	if r := send(); r.status != 200 || r.str("text") != "public X text\n" {
+		t.Fatalf("repeat: %d %s", r.status, r.raw)
+	}
+	if r := e.do("bob", "GET", fb.url("/notes/"+fb.pub+"/content"), nil); !strings.Contains(r.raw, "public X text") || strings.Contains(r.raw, "X X") {
+		t.Fatalf("content: %s", r.raw)
 	}
 }

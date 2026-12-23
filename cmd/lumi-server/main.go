@@ -526,6 +526,10 @@ func runServer() int {
 	}
 	defer pool.Close()
 
+	if err := pg.CheckSchemaFloor(rootCtx, pool, migrationsDir()); err != nil {
+		zlog.Error().Err(err).Msg("this server cannot run on this database")
+		return exitMigrate
+	}
 	if cfg.autoMigrate {
 		zlog.Info().Msg("LUMI_AUTO_MIGRATE=true: applying migrations")
 		if err := pg.Migrate(rootCtx, cfg.databaseURL, migrationsDir()); err != nil {
@@ -697,6 +701,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	}
 
 	notesSvc := notes.NewService(noteStore, vaultStore, fsMgr, auditStore, fedResolver, crdtRegistry, fsWatcher)
+	notesSvc.SetLogger(zlog)
 	notesSvc.SetHeadPublisher(broker)
 	// Operations executor (docs/SPEC-OPS.md §10): idempotency records and
 	// changesets live in Postgres; expired ones are purged hourly.
@@ -825,6 +830,7 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 		TombstoneReason:  noteStore.LastTombstoneReason,
 		TombstonePath:    noteStore.LastTombstonePath,
 		TombstoneRekeyed: noteStore.LastTombstoneRekeyed,
+		NotesByEpoch:     noteStore.NotesByEpoch,
 		// Until E6 restricted notes cross no link (§14.5).
 		FolderRules: folderSvc.Rules,
 		// G1: frontmatter (tags, created_at, …) over frameNoteMeta2.
@@ -985,6 +991,11 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	usersSvc.SetControlNotifier(federationSvc)
 	usersSvc.SetFederationLister(fedStore)
 
+	if n, err := notes.RepairCanvasIDs(ctx, folderStore); err != nil {
+		zlog.Error().Err(err).Int("repaired", n).Msg("some canvases keep an id that cannot be opened; tried again at the next start")
+	} else if n > 0 {
+		zlog.Info().Int("canvases", n).Msg("canvases imported into a folder got ids that can be opened")
+	}
 	if err := relayManager.Start(ctx); err != nil {
 		zlog.Warn().Err(err).Msg("federation: relay manager start")
 	}
@@ -1250,6 +1261,10 @@ const (
 	tombstoneRetention = 30 * 24 * time.Hour
 	tombstonePruneTick = 6 * time.Hour
 )
+
+// The service looks for these by type: without them a retired id would be
+// given out again and nothing would say so.
+var _ notes.RetiredIDs = (*pg.NoteStore)(nil)
 
 func pruneTombstones(ctx context.Context, zlog zerolog.Logger, store *pg.NoteStore) {
 	t := time.NewTicker(tombstonePruneTick)
@@ -1577,9 +1592,18 @@ func migrateCmd(args []string) int {
 
 	switch args[0] {
 	case "up":
-		if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		if err := checkFloor(cfg.databaseURL); err != nil {
 			fmt.Fprintf(os.Stderr, "migrate up: %v\n", err)
 			return exitMigrate
+		}
+		ahead, err := pg.MigrateUp(m, migrationsDir())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "migrate up: %v\n", err)
+			return exitMigrate
+		}
+		if ahead > 0 {
+			fmt.Printf("migrate up: the database is at version %d, newer than this server's files; left as it is\n", ahead)
+			return exitOK
 		}
 		fmt.Println("migrate up: ok")
 		return exitOK
@@ -1615,6 +1639,18 @@ func migrateCmd(args []string) int {
 		fmt.Fprintf(os.Stderr, "migrate: unknown subcommand %q\n", args[0])
 		return exitUsage
 	}
+}
+
+// checkFloor is pg.CheckSchemaFloor for a command without a pool.
+func checkFloor(databaseURL string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := pg.New(ctx, databaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return pg.CheckSchemaFloor(ctx, pool, migrationsDir())
 }
 
 func migrationsDir() string {

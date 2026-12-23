@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
@@ -139,7 +141,7 @@ type RelayDeps struct {
 	DropParked func(ctx context.Context, vaultID uuid.UUID, noteID string) error
 	// TombstoneReason (follower) reports the reason of a note id's latest
 	// tombstone ("" when none); a "hidden" one is not an offline delete.
-	TombstoneReason func(ctx context.Context, vaultID uuid.UUID, noteID string) string
+	TombstoneReason func(ctx context.Context, vaultID uuid.UUID, noteID string) (string, error)
 	// TombstonePath (home) reports the path a deleted note had, so its
 	// delete reaches only links that carried it (§8.6/§8.7: a restricted
 	// note's id never reaches a peer that never held it).
@@ -147,6 +149,10 @@ type RelayDeps struct {
 	// TombstoneRekeyed (home) reports the id a note went on under, when its
 	// latest tombstone is a re-key (§8.7).
 	TombstoneRekeyed func(ctx context.Context, vaultID uuid.UUID, noteID string) (newID string, ok bool)
+	// NotesByEpoch (home) reports the live notes (id and path) that have a
+	// CRDT history: a re-key keeps the history, so a peer's old copy is known
+	// by it after the tombstone was pruned. nil: not looked for.
+	NotesByEpoch func(ctx context.Context, vaultID uuid.UUID, epoch string) ([]domain.Note, error)
 	// Frontmatter / ApplyFrontmatter replicate frontmatter (G1) over
 	// frameNoteMeta2 to v2 peers. nil disables (sending resp. applying).
 	Frontmatter      FrontmatterFunc
@@ -417,15 +423,23 @@ func (l *Links) NoteCreated(vaultID uuid.UUID, noteID, path, title string) {
 	// The announce carries our epoch so the peer's row names the same
 	// CRDT history as the state that follows (protocol §12).
 	meta := NoteMeta{ID: noteID, Path: path, Title: title}
-	if n, err := l.deps.Notes.Get(l.rootCtx, vaultID, noteID); err == nil {
-		meta.Epoch = n.CRDTEpoch
+	n, rowErr := l.deps.Notes.Get(l.rootCtx, vaultID, noteID)
+	if errors.Is(rowErr, domain.ErrNotFound) {
+		return // deleted since, and that is told by itself
 	}
+	meta.Epoch = n.CRDTEpoch
 	announce := EncodeNoteAnnounce(meta)
 	update := EncodeNoteSync(noteID, wsync.EncodeSyncUpdate(state))
 	meta2 := l.meta2Frame(vaultID, meta)
 	for _, s := range sessions {
 		if s.publish != nil {
 			s.publishSync(noteID, false)
+			continue
+		}
+		if rowErr != nil {
+			// Without our epoch the peer would give its row one of its own,
+			// and the two would never be known for one history.
+			s.drop(noteID, "note not readable", rowErr)
 			continue
 		}
 		if ok, err := s.mayHaveAt(noteID, path); err != nil {
@@ -606,7 +620,7 @@ func (l *Links) fanDelete(vaultID uuid.UUID, noteID string, except *Session) {
 	}
 	if l.deps.TombstoneRekeyed != nil {
 		newID, _ = l.deps.TombstoneRekeyed(l.rootCtx, vaultID, noteID)
-		open = newID != "" && !folders.IsOpaqueID(noteID)
+		open = newID != "" && onlyEverOpen(noteID)
 	}
 	for _, s := range sessions {
 		if s == except {
@@ -640,11 +654,19 @@ func (l *Links) fanDelete(vaultID uuid.UUID, noteID string, except *Session) {
 	}
 }
 
+// onlyEverOpen reports an id that named a note only outside every restricted
+// folder. Not a canvas: it can be in one under an id made of its title (a rule
+// was made over it, or it came there before such ids were opaque), so its last
+// path decides who had it.
+func onlyEverOpen(noteID string) bool {
+	return !folders.IsOpaqueID(noteID) && !domain.IsCanvasPath(noteID)
+}
+
 // wasOpen reports a note that was re-keyed away from a title-derived id:
 // such an id only ever named a note outside every restricted folder, so each
 // reader of the book had it and may be told of its end (§8.7).
 func (l *Links) wasOpen(ctx context.Context, vaultID uuid.UUID, noteID string) bool {
-	if folders.IsOpaqueID(noteID) || l.deps.TombstoneRekeyed == nil {
+	if !onlyEverOpen(noteID) || l.deps.TombstoneRekeyed == nil {
 		return false
 	}
 	_, ok := l.deps.TombstoneRekeyed(ctx, vaultID, noteID)
@@ -1363,7 +1385,12 @@ func (s *Session) handleFrame(f Frame) error {
 		s.opened.Store(true)
 		s.flushHeld()
 		for _, m := range f.Manifest {
-			if s.deletedOffline(m) {
+			gone, err := s.deletedOffline(m)
+			if err != nil {
+				s.drop(m.ID, "tombstone not readable", err)
+				return err
+			}
+			if gone {
 				// G2: deleted here while the link was down. Tell home
 				// (it authorizes, G3) instead of recreating it locally.
 				s.send(EncodeNoteDelete(m.ID))
@@ -1398,22 +1425,42 @@ func (s *Session) handleFrame(f Frame) error {
 
 	case frameNoteAnnounce:
 		if s.role == "home" {
+			// Before any lookup: an id the store cannot take is one bad
+			// frame, not a failed read that ends the link each time.
+			if err := validateNoteID(f.Note.ID); err != nil {
+				return err
+			}
 			if _, err := s.deps.Notes.Get(s.ctx, s.vaultID, f.Note.ID); err != nil {
 				if !errors.Is(err, domain.ErrNotFound) {
+					s.drop(f.Note.ID, "note not readable", err)
 					return err
 				}
 				// G2: a follower that was offline while home deleted the
 				// note re-announces it. Same history as the one home
 				// ended: answer with the delete instead of recreating it.
-				if s.deletedHere(f.Note) {
+				gone, newID, err := s.deletedHere(f.Note)
+				if err != nil {
+					// An error alone is only logged: the link has to end, and
+					// the next one asks again.
+					s.drop(f.Note.ID, "tombstone not readable", err)
+					return err
+				}
+				if gone && newID != "" {
+					s.deps.Log.Warn().Str("peer", s.peerURL).Str("vault", s.vaultID.String()).Str("note", f.Note.ID).
+						Msg("federation: refused an old copy of a note that is in a restricted folder or was in one")
+					s.sendGone(f.Note.ID, newID)
+					return nil
+				}
+				if gone {
 					s.deps.Log.Info().Str("peer", s.peerURL).Str("note", f.Note.ID).
 						Msg("federation: refused to resurrect a deleted note")
-					s.sendGone(f.Note.ID)
+					s.sendGone(f.Note.ID, newID)
 					return nil
 				}
 				if !s.authorize(domain.CapNoteCreate, f, f.Note.ID) {
 					return nil
 				}
+				s.noteRetiredID(f.Note.ID)
 				s.markCreatedHere(f.Note.ID)
 			}
 		} else {
@@ -1581,50 +1628,103 @@ func (s *Session) handleMeta2(f Frame) error {
 
 // ---- tombstone-aware reconciliation (G2) ------------------------------------------
 
-// lastTombstone wraps deps.Tombstone (nil-safe, errors = no tombstone).
-func (s *Session) lastTombstone(noteID string) (string, bool) {
+// lastTombstone wraps deps.Tombstone (nil-safe). A failed read is an error,
+// never "no tombstone": the note would come back open.
+func (s *Session) lastTombstone(noteID string) (epoch string, found bool, err error) {
 	if s.deps.Tombstone == nil {
-		return "", false
+		return "", false, nil
 	}
-	epoch, found, err := s.deps.Tombstone(s.ctx, s.vaultID, noteID)
-	if err != nil {
-		s.deps.Log.Warn().Err(err).Str("note", noteID).Msg("federation: tombstone lookup")
-		return "", false
+	if epoch, found, err = s.deps.Tombstone(s.ctx, s.vaultID, noteID); err != nil {
+		return "", false, fmt.Errorf("federation: tombstone of %q: %w", noteID, err)
 	}
-	return epoch, found
+	return epoch, found, nil
 }
 
 // deletedHere (home side) reports whether an announced note is one this
-// server deleted: a tombstone of the same history. A tombstone or an
-// announce without an epoch (written before epochs were tracked) counts
-// as the same history: refusing a resurrection beats losing an erasure.
-func (s *Session) deletedHere(m NoteMeta) bool {
-	epoch, found := s.lastTombstone(m.ID)
-	if !found {
-		return false
+// server ended: a tombstone of the same history, or that history in a live
+// note whose text the announced one would open (livesOn, newID): the tombstone
+// of a re-key is pruned, the history stays. A tombstone or an announce without
+// an epoch (written before epochs were tracked) counts as the same history:
+// refusing a resurrection beats losing an erasure.
+func (s *Session) deletedHere(m NoteMeta) (gone bool, newID string, err error) {
+	epoch, found, err := s.lastTombstone(m.ID)
+	if err != nil {
+		return false, "", err
 	}
-	return epoch == "" || m.Epoch == "" || epoch == m.Epoch
+	if found && (epoch == "" || m.Epoch == "" || epoch == m.Epoch) {
+		return true, "", nil
+	}
+	newID, err = s.livesOn(m)
+	return newID != "", newID, err
+}
+
+// livesOn is the other id under which home has the history a peer names, when
+// taking the peer's note would open that text: the live note is under a rule
+// that does not cover the peer's path, or it took an opaque id and the peer
+// has it under a title-derived one. The other way round, the peer moved the
+// note into a folder while the link was down, and its edits come with it: ""
+// then, and home takes the note.
+//
+// A limit: a note that was moved from one restricted folder to another on the
+// follower, while the link was down, is refused as well when the second one
+// has other readers by a rule of its own. Home's place for it stands, and what
+// was written on the follower meanwhile is lost.
+func (s *Session) livesOn(m NoteMeta) (string, error) {
+	if s.deps.NotesByEpoch == nil || m.Epoch == "" {
+		return "", nil
+	}
+	live, err := s.deps.NotesByEpoch(s.ctx, s.vaultID, m.Epoch)
+	if err != nil {
+		return "", fmt.Errorf("federation: notes by epoch: %w", err)
+	}
+	if len(live) == 0 {
+		return "", nil
+	}
+	// Not s.links.rules: its answer to a failed read, one rule over
+	// everything, covers the peer's path too, and the text would open.
+	rules, err := s.links.openingRules(s.vaultID)
+	if err != nil {
+		return "", fmt.Errorf("federation: folder rules: %w", err)
+	}
+	for _, n := range live {
+		if n.ID == m.ID {
+			continue
+		}
+		if folders.IsOpaqueID(n.ID) && !folders.IsOpaqueID(m.ID) || slices.ContainsFunc(rules, func(r *folders.Rule) bool {
+			return r.Matches(n.Path) && !r.Matches(m.Path)
+		}) {
+			return n.ID, nil
+		}
+	}
+	return "", nil
 }
 
 // deletedOffline (follower side) reports whether a note home still lists
 // was deleted here, in the very history home holds. Only an exact epoch
 // match counts: home may have recreated the id since.
-func (s *Session) deletedOffline(m NoteMeta) bool {
-	if s.role != "follower" || m.Epoch == "" {
-		return false
+func (s *Session) deletedOffline(m NoteMeta) (bool, error) {
+	if s.role != "follower" || m.Epoch == "" || validateNoteID(m.ID) != nil {
+		return false, nil // ensureNote refuses the id
 	}
 	if _, err := s.deps.Notes.Get(s.ctx, s.vaultID, m.ID); err == nil {
-		return false
+		return false, nil
+	} else if !errors.Is(err, domain.ErrNotFound) {
+		return false, err
 	}
-	epoch, found := s.lastTombstone(m.ID)
-	if found && s.deps.TombstoneReason != nil {
+	epoch, found, err := s.lastTombstone(m.ID)
+	if err != nil || !found || epoch != m.Epoch {
+		return false, err
+	}
+	if s.deps.TombstoneReason != nil {
 		// A note home hid from this link (§14.5) was not deleted here:
 		// never send that back as an erasure.
-		if r := s.deps.TombstoneReason(s.ctx, s.vaultID, m.ID); r != "" && r != "deleted" {
-			return false
+		r, err := s.deps.TombstoneReason(s.ctx, s.vaultID, m.ID)
+		if err != nil {
+			return false, fmt.Errorf("federation: tombstone reason of %q: %w", m.ID, err)
 		}
+		return r == "" || r == "deleted", nil
 	}
-	return found && epoch == m.Epoch
+	return true, nil
 }
 
 // reannounce sends the peer home's copy of a note (metadata + full state)
@@ -1937,7 +2037,7 @@ func (s *Session) ensureNote(m NoteMeta) error {
 }
 
 func validateNoteID(id string) error {
-	if id == "" || len(id) > 256 || strings.ContainsAny(id, "/\\") || strings.HasPrefix(id, ".") {
+	if id == "" || len(id) > 256 || strings.ContainsAny(id, "/\\\x00") || strings.HasPrefix(id, ".") || !utf8.ValidString(id) {
 		return fmt.Errorf("%w: invalid note id %q", domain.ErrValidation, id)
 	}
 	return nil
@@ -1976,6 +2076,25 @@ func (l *Links) rules(vaultID uuid.UUID) []*folders.Rule {
 		return []*folders.Rule{{PrefixFold: ""}}
 	}
 	return rs
+}
+
+// noteRetiredID records that a peer makes a note under an id another note
+// left. Home cannot tell a new note from an old copy that got a new history
+// on a server older than this rule: it takes the note, and says so.
+func (s *Session) noteRetiredID(noteID string) {
+	if s.deps.TombstoneRekeyed == nil {
+		return
+	}
+	if _, ok := s.deps.TombstoneRekeyed(s.ctx, s.vaultID, noteID); !ok {
+		return
+	}
+	s.deps.Log.Warn().Str("peer", s.peerURL).Str("vault", s.vaultID.String()).Str("note", noteID).
+		Msg("federation: a peer made a note under a retired id")
+	if s.deps.Audit != nil {
+		s.deps.Audit(s.ctx, s.vaultID, domain.ActionFederationRetiredID, map[string]any{
+			"peer_url": s.peerURL, "note_id": noteID,
+		})
+	}
 }
 
 // restrictedPath reports a path under any rule of the book.
@@ -2447,9 +2566,23 @@ func (s *Session) hideStale(m NoteMeta) {
 		// Gone here: re-keyed by the rule, or deleted since. The peer is
 		// told only what it shows it had, the same history, or an id
 		// every reader of the book had; any other name gets no answer.
-		epoch, found := s.lastTombstone(m.ID)
-		if found && (epoch != "" && epoch == m.Epoch || s.deletedHere(m) && s.links.wasOpen(s.ctx, s.vaultID, m.ID)) {
-			s.sendGone(m.ID)
+		epoch, found, err := s.lastTombstone(m.ID)
+		if err != nil {
+			s.drop(m.ID, "tombstone not readable", err)
+			return
+		}
+		same := epoch != "" && epoch == m.Epoch
+		if found && (same || (epoch == "" || m.Epoch == "") && s.links.wasOpen(s.ctx, s.vaultID, m.ID)) {
+			s.sendGone(m.ID, "")
+			return
+		}
+		newID, err := s.livesOn(m)
+		if err != nil {
+			s.drop(m.ID, "note not readable", err)
+			return
+		}
+		if newID != "" {
+			s.sendGone(m.ID, newID)
 		}
 		return
 	}
@@ -2465,7 +2598,8 @@ func (s *Session) hideStale(m NoteMeta) {
 // sendGone answers a peer that still names a note home ended with the
 // delete, and with the note under its new id when it was re-keyed and the
 // peer may read it: the peer had no room for it at the same path before.
-func (s *Session) sendGone(id string) {
+// newID "": its tombstone says.
+func (s *Session) sendGone(id, newID string) {
 	if s.publish != nil {
 		// What a public mirror may have is decided by its scope, and the new
 		// id is told by publishSync alone.
@@ -2474,8 +2608,7 @@ func (s *Session) sendGone(id string) {
 		s.restoreLive(id)
 		return
 	}
-	var newID string
-	if s.deps.TombstoneRekeyed != nil {
+	if newID == "" && s.deps.TombstoneRekeyed != nil {
 		newID, _ = s.deps.TombstoneRekeyed(s.ctx, s.vaultID, id)
 	}
 	s.takeBack(id, newID != "")

@@ -187,8 +187,12 @@ func (s *Service) RevertChangeset(ctx context.Context, id string, caller OpsCall
 			}
 		} else {
 			okCount++
-			rs.touch(e.NoteID)
-			rs.csOps = append(rs.csOps, csOp{Op: "changeset.revert", NoteID: e.NoteID, Path: e.Path, Reverts: cs.ID})
+			id := e.NoteID
+			if entry != nil {
+				id = entry.NoteID
+			}
+			rs.touch(id)
+			rs.csOps = append(rs.csOps, csOp{Op: "changeset.revert", NoteID: id, Path: e.Path, Reverts: cs.ID})
 			if entry != nil {
 				rs.entries = append(rs.entries, *entry)
 			}
@@ -353,6 +357,7 @@ func (s *Service) revertMove(ctx context.Context, rs *runState, n domain.Note, e
 	if entry == nil {
 		entry = &csEntry{NoteID: n.ID, Epoch: n.CRDTEpoch, Batches: [][]csEdit{}}
 	}
-	entry.Path, entry.MovedFrom = moved.Path, e.Path
+	// Back into a restricted folder is another id again (§8.7).
+	entry.NoteID, entry.Path, entry.MovedFrom = moved.ID, moved.Path, e.Path
 	return *r, entry, nil
 }

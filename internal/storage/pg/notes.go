@@ -204,12 +204,15 @@ func (s *NoteStore) DeleteHidden(ctx context.Context, vaultID uuid.UUID, id stri
 
 // LastTombstoneReason is the reason of a note id's latest tombstone, ""
 // when none.
-func (s *NoteStore) LastTombstoneReason(ctx context.Context, vaultID uuid.UUID, id string) string {
+func (s *NoteStore) LastTombstoneReason(ctx context.Context, vaultID uuid.UUID, id string) (string, error) {
 	var reason string
-	_ = s.pool.QueryRow(ctx, `
+	err := s.pool.QueryRow(ctx, `
 SELECT reason FROM note_tombstones WHERE vault_id = $1 AND note_id = $2
  ORDER BY seq DESC LIMIT 1`, vaultID, id).Scan(&reason)
-	return reason
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("note store: last tombstone reason: %w", errMap(err))
+	}
+	return reason, nil
 }
 
 func (s *NoteStore) deleteWithReason(ctx context.Context, vaultID uuid.UUID, id, reason string) (int64, error) {
@@ -284,6 +287,107 @@ SELECT COALESCE(new_id, '') FROM note_tombstones
  WHERE vault_id = $1 AND note_id = $2
  ORDER BY seq DESC LIMIT 1`, vaultID, id).Scan(&newID)
 	return newID, err == nil && newID != ""
+}
+
+// retiredSQL follows the tombstones that match a condition on t to where
+// their notes are. A note may have been re-keyed more than once. A hidden
+// note that was given back (same id, same history) did not leave.
+func retiredSQL(cond string) string {
+	return `
+WITH RECURSIVE gone AS (
+  SELECT t.new_id, t.deleted_at FROM note_tombstones t
+   WHERE t.vault_id = $1 AND ` + cond + `
+     AND (t.new_id IS NOT NULL OR t.reason = 'hidden' AND NOT EXISTS (
+           SELECT 1 FROM notes n WHERE n.vault_id = t.vault_id AND n.id = t.note_id AND n.crdt_epoch = t.crdt_epoch))),
+went(id) AS (
+  SELECT new_id FROM gone WHERE new_id IS NOT NULL
+  UNION
+  SELECT t.new_id FROM went w JOIN note_tombstones t ON t.vault_id = $1 AND t.note_id = w.id AND t.new_id IS NOT NULL)
+SELECT ARRAY(
+         SELECT COALESCE(
+                  (SELECT n.path FROM notes n WHERE n.vault_id = $1 AND n.id = w.id),
+                  (SELECT t.old_path FROM note_tombstones t WHERE t.vault_id = $1 AND t.note_id = w.id ORDER BY t.seq DESC LIMIT 1), '')
+           FROM went w
+          WHERE NOT EXISTS (SELECT 1 FROM note_tombstones t WHERE t.vault_id = $1 AND t.note_id = w.id AND t.new_id IS NOT NULL)),
+       EXISTS (SELECT 1 FROM gone WHERE new_id IS NULL),
+       (SELECT max(deleted_at) FROM gone)`
+}
+
+func (s *NoteStore) retired(ctx context.Context, cond string, vaultID uuid.UUID, arg string) (r domain.RetiredID, ok bool, err error) {
+	var at *time.Time
+	if err := s.pool.QueryRow(ctx, retiredSQL(cond), vaultID, arg).Scan(&r.Paths, &r.Hidden, &at); err != nil {
+		return domain.RetiredID{}, false, fmt.Errorf("note store: retired id: %w", errMap(err))
+	}
+	if at == nil {
+		return domain.RetiredID{}, false, nil
+	}
+	r.At = *at
+	return r, true, nil
+}
+
+// RetiredID follows an id that left a note to where that note is; ok is false
+// for any other id. It knows what the tombstones know (they are pruned).
+func (s *NoteStore) RetiredID(ctx context.Context, vaultID uuid.UUID, id string) (domain.RetiredID, bool, error) {
+	return s.retired(ctx, `t.note_id = $2`, vaultID, id)
+}
+
+// RetiredPath is RetiredID for the notes that were at path when their id left.
+func (s *NoteStore) RetiredPath(ctx context.Context, vaultID uuid.UUID, path string) (domain.RetiredID, bool, error) {
+	return s.retired(ctx, `t.old_path = $2`, vaultID, path)
+}
+
+// RetiredPaths returns those of paths that RetiredPath may know. old_path has
+// no index: a batch asks once.
+func (s *NoteStore) RetiredPaths(ctx context.Context, vaultID uuid.UUID, paths []string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT DISTINCT old_path FROM note_tombstones
+ WHERE vault_id = $1 AND old_path = ANY($2) AND (new_id IS NOT NULL OR reason = 'hidden')`, vaultID, paths)
+	if err != nil {
+		return nil, fmt.Errorf("note store: retired paths: %w", errMap(err))
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("note store: retired paths: %w", errMap(err))
+	}
+	return out, nil
+}
+
+// LastPath is where the note of an id is, or was when it was deleted; ok is
+// false when neither is known.
+func (s *NoteStore) LastPath(ctx context.Context, vaultID uuid.UUID, id string) (string, bool, error) {
+	var path *string
+	err := s.pool.QueryRow(ctx, `
+SELECT COALESCE(
+  (SELECT path FROM notes WHERE vault_id = $1 AND id = $2),
+  (SELECT old_path FROM note_tombstones WHERE vault_id = $1 AND note_id = $2 ORDER BY seq DESC LIMIT 1))`,
+		vaultID, id).Scan(&path)
+	if err != nil {
+		return "", false, fmt.Errorf("note store: last path: %w", errMap(err))
+	}
+	if path == nil {
+		return "", false, nil
+	}
+	return *path, true, nil
+}
+
+// NotesByEpoch returns the live notes that have a CRDT history (id and path).
+// A re-key keeps the history (§8.7), so it knows a note under its old id after
+// the tombstone is gone. More than one: two servers re-keyed the note while
+// the link between them was down.
+func (s *NoteStore) NotesByEpoch(ctx context.Context, vaultID uuid.UUID, epoch string) ([]domain.Note, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, path FROM notes WHERE vault_id = $1 AND crdt_epoch = $2 ORDER BY id`, vaultID, epoch)
+	if err != nil {
+		return nil, fmt.Errorf("note store: notes by epoch: %w", errMap(err))
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Note, error) {
+		n := domain.Note{VaultID: vaultID, CRDTEpoch: epoch}
+		err := row.Scan(&n.ID, &n.Path)
+		return n, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("note store: notes by epoch: %w", errMap(err))
+	}
+	return out, nil
 }
 
 // LastTombstone reports the most recent tombstone of a note id: the epoch

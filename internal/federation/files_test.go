@@ -808,20 +808,22 @@ func TestFederation_AttachmentRuleCreatedRemovesBeforeControl(t *testing.T) {
 		t.Fatal("open file not sent")
 	}
 	// A rule is created over the folder; the peer is not on it.
+	opening := len(p.all()) // has a document of its own
 	created.Store(true)
 	home.links.PushControl(home.vault, nil, nil)
-	p.waitFile("fileRemove hidden", func(f FileFrame) bool {
-		return f.Type == frameFileRemove && f.Path == "Docs/plano.png" && f.Reason == removeHidden
-	})
 	rmAt, docAt := -1, -1
-	for i, f := range p.all() {
-		if f.File != nil && f.File.Type == frameFileRemove && rmAt < 0 {
-			rmAt = i
+	waitFor(t, "the new document", func() bool {
+		rmAt, docAt = -1, -1
+		for i, f := range p.all() {
+			if f.File != nil && f.File.Type == frameFileRemove && f.File.Path == "Docs/plano.png" && f.File.Reason == removeHidden && rmAt < 0 {
+				rmAt = i
+			}
+			if f.Type == frameControlState && i >= opening && docAt < 0 {
+				docAt = i
+			}
 		}
-		if f.Type == frameControlState {
-			docAt = i
-		}
-	}
+		return docAt >= 0
+	})
 	if rmAt < 0 || docAt < rmAt {
 		t.Fatalf("fileRemove at %d, new document at %d: the remove must come first", rmAt, docAt)
 	}

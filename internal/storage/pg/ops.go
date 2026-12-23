@@ -1,6 +1,7 @@
 package pg
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -183,6 +184,90 @@ func eraseNoteOpsTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, noteID st
 	}
 	_, err := tx.Exec(ctx, `DELETE FROM op_requests WHERE vault_id = $1 AND note_ids @> ARRAY[$2]::text[]`, vaultID, noteID)
 	return err
+}
+
+// renameNoteOpsTx puts newID in the place of oldID in the changesets and the
+// idempotency records of a book: only where a note is named (note_id, and id in
+// an answer), never in a path or a text that happens to be the same. The note
+// of an op in an answer is what the caller wrote, and stays: as a path it still
+// finds the note.
+func renameNoteOpsTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID, oldID, newID string) error {
+	list := func(column string) string {
+		return `(SELECT COALESCE(jsonb_agg(CASE WHEN e.v ->> 'note_id' = $2 THEN jsonb_set(e.v, '{note_id}', to_jsonb($3::text)) ELSE e.v END ORDER BY e.i), '[]'::jsonb)
+          FROM jsonb_array_elements(` + column + `) WITH ORDINALITY AS e(v, i))`
+	}
+	if _, err := tx.Exec(ctx, `
+UPDATE changesets SET
+  note_ids = array_replace(note_ids, $2::text, $3::text),
+  ops      = CASE WHEN jsonb_typeof(ops) = 'array' THEN `+list(`ops`)+` ELSE ops END,
+  inverse  = CASE WHEN jsonb_typeof(inverse -> 'entries') = 'array'
+                  THEN jsonb_set(inverse, '{entries}', `+list(`inverse -> 'entries'`)+`) ELSE inverse END
+ WHERE vault_id = $1 AND note_ids @> ARRAY[$2]::text[]`, vaultID, oldID, newID); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `
+SELECT user_id, idempotency_key, response FROM op_requests
+ WHERE vault_id = $1 AND note_ids @> ARRAY[$2]::text[] FOR UPDATE`, vaultID, oldID)
+	if err != nil {
+		return err
+	}
+	type request struct {
+		user     uuid.UUID
+		key      string
+		response []byte
+	}
+	requests, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (r request, err error) {
+		err = row.Scan(&r.user, &r.key, &r.response)
+		return r, err
+	})
+	if err != nil {
+		return err
+	}
+	for _, r := range requests {
+		answer, err := renameNoteInAnswer(r.response, oldID, newID)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+UPDATE op_requests SET response = $3, note_ids = array_replace(note_ids, $4::text, $5::text)
+ WHERE user_id = $1 AND idempotency_key = $2`, r.user, r.key, answer, oldID, newID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renameNoteInAnswer replaces the fields id and note_id that are oldID. A nil
+// answer (a request still running) stays nil.
+func renameNoteInAnswer(raw []byte, oldID, newID string) ([]byte, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber() // 53 bits are not enough for every number of an answer
+	var answer any
+	if err := dec.Decode(&answer); err != nil {
+		return nil, err
+	}
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case []any:
+			for _, x := range v {
+				walk(x)
+			}
+		case map[string]any:
+			for k, x := range v {
+				if x == any(oldID) && (k == "id" || k == "note_id") {
+					v[k] = newID
+					continue
+				}
+				walk(x)
+			}
+		}
+	}
+	walk(answer)
+	return json.Marshal(answer)
 }
 
 // RunNoteIDs lists the distinct notes an agent run has already written

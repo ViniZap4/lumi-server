@@ -39,6 +39,11 @@ const (
 	codeInternal            = "internal"
 	codeUnsupportedModel    = ops.ErrUnsupportedModel
 	codeCRDTUnavailable     = "crdt_unavailable"
+	// codeUnavailable: this note was not created, the server is busy with the
+	// book (errCreateBusy). A POST, or an entry of an import, may be sent
+	// again as it is. A call with several steps may have applied the ones
+	// before: applied_steps says how many.
+	codeUnavailable = "unavailable"
 	// codeFolderDenied: a write to a path below write level for the
 	// caller (docs/SPEC-ENTERPRISE.md §8.5).
 	codeFolderDenied = "folder_denied"
@@ -66,7 +71,7 @@ func opStatus(code string) int {
 		return http.StatusForbidden
 	case codeRateLimited:
 		return http.StatusTooManyRequests
-	case codeCRDTUnavailable:
+	case codeCRDTUnavailable, codeUnavailable:
 		return http.StatusServiceUnavailable
 	}
 	return http.StatusInternalServerError
@@ -78,6 +83,8 @@ func opMessagePT(code string) string {
 		return m
 	}
 	switch code {
+	case codeUnavailable:
+		return "O servidor está ocupado com este livro. Tente de novo."
 	case codeFolderDenied:
 		return "Você não pode escrever nesta pasta."
 	case codeFolderDeclassify:

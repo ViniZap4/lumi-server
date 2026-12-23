@@ -637,13 +637,16 @@ func ValidSecret(secret string) bool {
 }
 
 // Resolve returns the live token for a secret (revoked or unknown →
-// domain.ErrNotFound).
+// domain.ErrNotFound). Any other error is a read that failed.
 func (s *Service) Resolve(ctx context.Context, secret string) (domain.CalendarToken, error) {
 	if !ValidSecret(secret) {
 		return domain.CalendarToken{}, domain.ErrNotFound
 	}
 	t, err := s.store.CalendarTokenByHash(ctx, HashToken(secret))
-	if err != nil || t.RevokedAt != nil {
+	if err != nil {
+		return domain.CalendarToken{}, err
+	}
+	if t.RevokedAt != nil {
 		return domain.CalendarToken{}, domain.ErrNotFound
 	}
 	return t, nil

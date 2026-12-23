@@ -332,7 +332,7 @@ type RequestStore interface {
 // requestAccess records that an identity nobody has asked to come in. The
 // answer never says whether an account with that email exists.
 func (s *Service) requestAccess(ctx context.Context, p ProviderRow, id identity, verified, proven string, refuse func(code, reason string) (string, error)) (string, error) {
-	r := AccessRequest{ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, Domain: proven, Name: cleanText(id.Name, maxRequestName)}
+	r := AccessRequest{ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, Domain: proven, Name: PersonName(cleanText(id.Name, maxRequestName))}
 	email := id.Email
 	if email == "" && proven != "" {
 		email = str(id.Claims["preferred_username"]) // Entra: where the domain came from
@@ -456,7 +456,7 @@ func (s *Service) ListAccessRequests(ctx context.Context, f RequestFilter) (Requ
 	}
 	for i, r := range rows {
 		v := RequestView{ID: r.ID, Provider: provs[r.ProviderID], Email: r.Email, EmailVerified: r.EmailVerified, Domain: r.Domain,
-			Name: r.Name, SuggestedUsername: names[i], SubjectHint: last4(r.Subject), Attempts: r.Attempts,
+			Name: PersonName(r.Name), SuggestedUsername: names[i], SubjectHint: last4(r.Subject), Attempts: r.Attempts,
 			FirstSeenAt: r.FirstSeenAt, LastSeenAt: r.LastSeenAt, State: r.State, Link: r.Link, Candidates: r.Candidates}
 		if v.Candidates == nil {
 			v.Candidates = []UserRef{}
@@ -466,6 +466,26 @@ func (s *Service) ListAccessRequests(ctx context.Context, f RequestFilter) (Requ
 	return out, nil
 }
 
+// PersonName is a provider's `name` as others may see it: some providers send
+// the address there, and then only its local part is shown.
+func PersonName(name string) string {
+	name = strings.TrimSpace(name)
+	if local := localName(name); local != strings.ToLower(name) {
+		return strings.TrimSpace(local)
+	}
+	return name
+}
+
+// usernameClaims is what a request's username is derived from. An earlier
+// server stored a suggestion made of the whole address: then the address is
+// read again.
+func (r AccessRequest) usernameClaims() Claims {
+	if strings.Contains(r.Email, "@") && r.SuggestedUsername == NormalizeUsername(r.Email) {
+		return Claims{Email: r.Email, Name: r.Name}
+	}
+	return Claims{UsernameClaim: r.SuggestedUsername}
+}
+
 // suggest is the username each request would get now, "" when none is
 // free. At most two queries: the bases, then the suffixes of the ones
 // taken.
@@ -473,7 +493,7 @@ func (s *Service) suggest(ctx context.Context, rows []AccessRequest) ([]string, 
 	out := make([]string, len(rows))
 	for i, r := range rows {
 		if r.SuggestedUsername != "" { // "": forgotten (BlockedRequestTTL)
-			out[i], _ = DeriveUsername(Claims{UsernameClaim: r.SuggestedUsername}, nil)
+			out[i], _ = DeriveUsername(r.usernameClaims(), nil)
 		}
 	}
 	taken, err := s.store.TakenUsernames(ctx, out)
@@ -543,10 +563,7 @@ func (s *Service) ApproveAccessRequest(ctx context.Context, a Actor, id uuid.UUI
 	}
 	username = strings.TrimSpace(username)
 	switch {
-	case username == "":
-		if username, err = s.freeUsername(ctx, Claims{UsernameClaim: r.SuggestedUsername}); err != nil {
-			return UserName{}, err
-		}
+	case username == "": // derived below
 	case len(username) < 2 || NormalizeUsername(username) != username:
 		return UserName{}, bad("username")
 	case contains(Reserved, username):
@@ -560,7 +577,16 @@ func (s *Service) ApproveAccessRequest(ctx context.Context, a Actor, id uuid.UUI
 	if err != nil {
 		return UserName{}, err
 	}
-	u, err := s.store.ApproveRequest(ctx, d, NewUser{Username: username, PasswordHash: hash, OrgRole: p.Config.DefaultOrgRole, Groups: groups})
+	var u UserInfo
+	create := func(username string) (err error) {
+		u, err = s.store.ApproveRequest(ctx, d, NewUser{Username: username, PasswordHash: hash, OrgRole: p.Config.DefaultOrgRole, Groups: groups})
+		return err
+	}
+	if username == "" {
+		err = s.withFreeUsername(ctx, r.usernameClaims(), create)
+	} else {
+		err = create(username)
+	}
 	if err != nil {
 		return UserName{}, err
 	}

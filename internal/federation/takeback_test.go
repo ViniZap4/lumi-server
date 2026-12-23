@@ -120,6 +120,26 @@ func TestFed_UnreadableNoteIsNotDeleted(t *testing.T) {
 	}
 }
 
+// A new note is never announced without its epoch: a read that fails closes the
+// link, and the next opening names it.
+func TestFed_NewNoteIsNotToldWithoutItsEpoch(t *testing.T) {
+	for name, fail := range map[string]error{"failed read": errors.New("db down"), "deleted since": domain.ErrNotFound} {
+		t.Run(name, func(t *testing.T) {
+			r := newRetake(t)
+			s := r.link(peerA, SessionOptions{}, true)
+			r.home.seedEpoch(t, r.vault, "pay", "text", "e-1")
+			r.home.links.deps.Notes = failingNotes{r.home.links.deps.Notes, func(string) error { return fail }}
+			r.home.links.NoteCreated(r.vault, "pay", "pay.md", "pay")
+			if fs := drain(t, s); len(fs) != 0 {
+				t.Errorf("sent %d frames", len(fs))
+			}
+			if ended := s.ended(); ended == errors.Is(fail, domain.ErrNotFound) {
+				t.Errorf("the link ended: %v", ended)
+			}
+		})
+	}
+}
+
 // A public mirror that names the old id of a re-keyed note learns nothing of
 // a note outside its scope.
 func TestPublish_GoneNoteNamesNoOther(t *testing.T) {

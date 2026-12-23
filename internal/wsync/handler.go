@@ -398,6 +398,10 @@ func (h *Handler) redeemTicket(c *fiber.Ctx, ticket string, vaultID uuid.UUID, v
 	// The minting session must still be live and still belong to the
 	// bound user (logout between mint and upgrade invalidates).
 	uid, err := h.authenticate(ctx, b.Session)
+	if err != nil && !saysNo(err) {
+		// The ticket is spent; the client gets another one when it retries.
+		return "", uuid.Nil, &rejection{code: websocket.CloseInternalServerErr, reason: "auth_unavailable"}
+	}
 	if err != nil || uid != b.UserID {
 		return "", uuid.Nil, invalid
 	}
@@ -405,6 +409,9 @@ func (h *Handler) redeemTicket(c *fiber.Ctx, ticket string, vaultID uuid.UUID, v
 	// confused request: refuse rather than guess whose socket this is.
 	if hdr := headerToken(c); hdr != "" {
 		other, err := h.authenticate(ctx, hdr)
+		if err != nil && !saysNo(err) {
+			return "", uuid.Nil, &rejection{code: websocket.CloseInternalServerErr, reason: "auth_unavailable"}
+		}
 		if err != nil || other != b.UserID {
 			return "", uuid.Nil, invalid
 		}
@@ -472,9 +479,23 @@ func (h *Handler) authorizeTokenOnly(ctx context.Context, token string) (uuid.UU
 		if errors.Is(err, domain.ErrTokenExpired) {
 			return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "token_expired"}
 		}
+		if !saysNo(err) {
+			return uuid.Nil, &rejection{code: websocket.CloseInternalServerErr, reason: "auth_unavailable"}
+		}
 		return uuid.Nil, &rejection{code: CloseUnauthorized, reason: "unauthorized"}
 	}
 	return uid, nil
+}
+
+// saysNo reports that err is an answer about the credential. Any other error
+// (the database did not answer) is none: 4401 is final, clients sign out on it.
+func saysNo(err error) bool {
+	for _, no := range []error{domain.ErrTokenExpired, domain.ErrTokenInvalid, domain.ErrUnauthorized, domain.ErrNotFound, domain.ErrForbidden} {
+		if errors.Is(err, no) {
+			return true
+		}
+	}
+	return false
 }
 
 // ticketResponse is the 201 body of POST .../ws-ticket.

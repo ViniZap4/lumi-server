@@ -66,7 +66,7 @@ func (l *Links) fanHide(vaultID uuid.UUID, noteID string, except *Session) {
 		path, known = l.deps.TombstonePath(l.rootCtx, vaultID, noteID)
 	}
 	restricted := len(l.rules(vaultID)) > 0
-	open := !folders.IsOpaqueID(noteID) // it was outside every rule once
+	open := onlyEverOpen(noteID)
 	for _, s := range l.contentSessionsFor(vaultID) {
 		switch {
 		case s == except || s.role != "home":

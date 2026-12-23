@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf16"
 
 	"github.com/google/uuid"
@@ -184,5 +185,39 @@ func BenchmarkHubApplyPlanned(b *testing.B) {
 		if _, err := hub.ApplyPlanned(context.Background(), v, "n", moveFirstLineToEnd, ApplyOptions{Origin: "op:bench"}); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+// While HoldText runs, an edit of the note waits; it lands afterwards.
+func TestHoldText_EditsWait(t *testing.T) {
+	reg := crdt.NewRegistry(newMemRepo())
+	hub := NewHub(reg, WithMirrorDebounce(0))
+	defer hub.Close()
+	ctx, v := context.Background(), uuid.New()
+	seedNote(t, reg, v, "n", "one")
+	done := make(chan error, 1)
+	err := hub.HoldText(ctx, v, "n", func(text string) error {
+		go func() {
+			_, err := hub.ApplyText(ctx, v, "n", text+"!", nil, ApplyOptions{Origin: "web"})
+			done <- err
+		}()
+		time.Sleep(100 * time.Millisecond)
+		return hub.View(ctx, v, "n", func(d *crdt.Doc) error { // reading is allowed
+			if now, err := d.Text(); err != nil || text != "one" || now != text {
+				t.Errorf("text %q, then %q, %v", text, now, err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if text, err := reg.LoadDoc(ctx, v, "n"); err != nil {
+		t.Fatal(err)
+	} else if now, _ := text.Text(); now != "one!" {
+		t.Errorf("after: %q", now)
 	}
 }

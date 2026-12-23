@@ -321,7 +321,7 @@ INSERT INTO users (id, username, password_hash, display_name, email, email_verif
 SELECT $1, $2, $3, $4, e.email, CASE WHEN e.email IS NOT NULL THEN NOW() END, FALSE
   FROM (SELECT CASE WHEN $6::boolean AND $5::text <> '' AND NOT EXISTS (
           SELECT 1 FROM users WHERE lower(email) = lower($5::text) AND disabled_at IS NULL) THEN $5::text END AS email) e`,
-			u.ID, nu.Username, nu.PasswordHash, r.Name, r.Email, r.EmailVerified)
+			u.ID, nu.Username, nu.PasswordHash, sso.PersonName(r.Name), r.Email, r.EmailVerified)
 		if violated(err, "users_username_key") {
 			return sso.ErrUsernameTaken
 		}
@@ -497,12 +497,15 @@ SELECT i.user_id, i.id FROM external_identities i JOIN sso_access_requests r ON 
 	return nil
 }
 
+// forgetPerson keeps the identity of a request and nothing else about it.
+const forgetPerson = `email = '', email_verified = FALSE, domain = '', name = '', suggested_username = ''`
+
 func (s *SSOStore) SweepRequests(ctx context.Context) error {
 	if _, err := s.pool.Exec(ctx, `DELETE FROM sso_access_requests WHERE `+expiredRequest, sso.PendingRequestTTL); err != nil {
 		return errMap(err)
 	}
 	_, err := s.pool.Exec(ctx, `
-UPDATE sso_access_requests SET email = '', email_verified = FALSE, domain = '', name = '', suggested_username = ''
+UPDATE sso_access_requests SET `+forgetPerson+`
  WHERE state = 'blocked' AND last_seen_at < NOW() - $1::interval AND (email <> '' OR domain <> '' OR name <> '' OR suggested_username <> '')`, sso.BlockedRequestTTL)
 	return errMap(err)
 }

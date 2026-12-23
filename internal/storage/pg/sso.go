@@ -204,7 +204,8 @@ func (s *SSOStore) IdentitiesOfUser(ctx context.Context, user uuid.UUID) ([]sso.
 }
 
 // LinkIdentity also ends the identity's pending access request: it is
-// somebody's now. A block stays, for when the link goes away.
+// somebody's now. A block stays, for when the link goes away, but only the
+// identity: who the person is, is known from the account.
 func (s *SSOStore) LinkIdentity(ctx context.Context, r sso.IdentityRow) error {
 	return runTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := lockIdentity(ctx, tx, r.Issuer, r.Subject); err != nil {
@@ -215,7 +216,10 @@ INSERT INTO external_identities (user_id, provider_id, issuer, subject, confirme
 VALUES ($1, $2, $3, $4, $5, $6)`, r.UserID, r.ProviderID, r.Issuer, r.Subject, r.ConfirmedAt, r.LastLoginAt); err != nil {
 			return errMap(err)
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM sso_access_requests WHERE issuer = $1 AND subject = $2 AND state <> 'blocked'`, r.Issuer, r.Subject)
+		if _, err := tx.Exec(ctx, `DELETE FROM sso_access_requests WHERE issuer = $1 AND subject = $2 AND state <> 'blocked'`, r.Issuer, r.Subject); err != nil {
+			return errMap(err)
+		}
+		_, err := tx.Exec(ctx, `UPDATE sso_access_requests SET `+forgetPerson+` WHERE issuer = $1 AND subject = $2`, r.Issuer, r.Subject)
 		return errMap(err)
 	})
 }
@@ -333,7 +337,9 @@ SELECT EXISTS (SELECT 1 FROM sso_access_requests WHERE issuer = $1 AND subject =
 		if err := tx.QueryRow(ctx, `
 INSERT INTO users (id, username, password_hash, display_name, email, email_verified_at, password_set)
 VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::text IS NULL THEN NULL ELSE NOW() END, FALSE)
-RETURNING created_at`, u.ID, u.Username, u.PasswordHash, u.DisplayName, email).Scan(&u.CreatedAt); err != nil {
+RETURNING created_at`, u.ID, u.Username, u.PasswordHash, u.DisplayName, email).Scan(&u.CreatedAt); violated(err, "users_username_key") {
+			return sso.ErrUsernameTaken
+		} else if err != nil {
 			return errMap(err)
 		}
 		if err := setNewOrgRole(ctx, tx, u.ID, nu.OrgRole); err != nil {

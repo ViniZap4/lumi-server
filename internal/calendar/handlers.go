@@ -252,8 +252,11 @@ func (h *Handlers) feed(c *fiber.Ctx) error {
 	}
 	secret := strings.TrimSuffix(file, ".ics")
 	t, err := h.svc.Resolve(c.UserContext(), secret)
-	if err != nil {
+	if errors.Is(err, domain.ErrNotFound) {
 		return h.fail(c, http.StatusNotFound, "not_found")
+	}
+	if err != nil { // a 404 makes a calendar app forget the feed
+		return h.fail(c, http.StatusServiceUnavailable, "unavailable")
 	}
 	if ok, wait := h.tokRL.allow(t.ID.String(), now); !ok {
 		return h.limited(c, wait)

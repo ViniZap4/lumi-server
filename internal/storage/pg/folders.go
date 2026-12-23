@@ -306,6 +306,66 @@ func (s *FolderStore) RekeyNote(ctx context.Context, vaultID uuid.UUID, oldID, n
 	return seq, nil
 }
 
+// CanvasesWithPathID returns the canvases of every book whose id has a "/"
+// (notes.Service.RepairCanvasIDs).
+func (s *FolderStore) CanvasesWithPathID(ctx context.Context) ([]domain.Note, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT vault_id, id, path, title FROM notes
+ WHERE strpos(id, '/') > 0 AND path LIKE '%.canvas' ORDER BY vault_id, id`)
+	if err != nil {
+		return nil, fmt.Errorf("folder store: canvas ids: %w", errMap(err))
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (n domain.Note, err error) {
+		err = row.Scan(&n.VaultID, &n.ID, &n.Path, &n.Title)
+		return n, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("folder store: canvas ids: %w", errMap(err))
+	}
+	return out, nil
+}
+
+// RekeyCanvas is RekeyNote for a canvas whose id was its path
+// (notes.RepairCanvasIDs). Its text did not change and no reader loses it, so
+// the undo history and the answers kept for repeated requests stay, under the
+// new id. ErrNotFound: there is no note of that id, and nothing was changed.
+func (s *FolderStore) RekeyCanvas(ctx context.Context, vaultID uuid.UUID, oldID, newID string) error {
+	err := runTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// The head first, as every write of a note does: another start that
+		// repairs the same book waits here, and then finds nothing.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM vault_heads WHERE vault_id = $1 FOR UPDATE`, vaultID); err != nil {
+			return err
+		}
+		before, err := rulesSnapshotTx(ctx, tx, vaultID)
+		if err != nil {
+			return err
+		}
+		var path string
+		if err := tx.QueryRow(ctx, `SELECT path FROM notes WHERE vault_id = $1 AND id = $2`, vaultID, oldID).Scan(&path); err != nil {
+			return errMap(err)
+		}
+		// First: rekeyTx erases what still names the old id.
+		if err := renameNoteOpsTx(ctx, tx, vaultID, oldID, newID); err != nil {
+			return err
+		}
+		seq, err := rekeyTx(ctx, tx, vaultID, oldID, newID, "rekeyed", "", before)
+		if err != nil || folders.UnderAny(before, path) {
+			return err
+		}
+		// Who follows the events heard that the old id ended, and is never
+		// told a new one: into a restricted folder it is secret. Here it is not.
+		return logEventTx(ctx, tx, domain.BookEvent{VaultID: vaultID, Type: domain.EventNoteCreated, NoteID: newID,
+			PathAt: path, Kind: domain.NoteKindCanvas, ChangeSeq: seq})
+	})
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.ErrNotFound
+		}
+		return fmt.Errorf("folder store: rekey canvas: %w", errMap(err))
+	}
+	return nil
+}
+
 // rekeyTx is RekeyNote inside a caller's transaction.
 //
 // before are the book's rules as they were when the transaction started:
@@ -399,7 +459,7 @@ func rulesSnapshotTx(ctx context.Context, tx pgx.Tx, vaultID uuid.UUID) ([]*fold
 var rekeyFault func(i int) error
 
 // rekeyUnderTx re-keys, inside tx, every note under prefix whose id is
-// still title-derived (§8.7). Canvases keep their path ids.
+// still title-derived (§8.7). Canvases keep theirs, a file name or opaque.
 //
 // A note under the new rule that keeps its id (already opaque, or a
 // canvas) leaves the outsiders' view without a re-key: when it was

@@ -104,9 +104,11 @@ func TestLeaveEmitsValidAwarenessRemoval(t *testing.T) {
 		t.Fatalf("relay = %x", msg)
 	}
 	// The observer re-broadcasts the same state (y-websocket does); that
-	// must not steal ownership.
+	// must not steal ownership, and is news to nobody.
 	room.handleAwareness(mustHex(t, goldenState), observer)
-	<-leaver.Out
+	if len(leaver.Out) != 0 {
+		t.Fatalf("sent back: %x", <-leaver.Out)
+	}
 
 	hub.Leave(room, leaver)
 	select {

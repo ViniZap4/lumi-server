@@ -271,7 +271,7 @@ func TestFed_ManifestPageLosesAFile(t *testing.T) {
 // Home's side of it, for a peer that keeps the pages as they came: the last
 // word on a file lost between the pages is its removal.
 func TestFed_ManifestIsFollowedByWhatItLost(t *testing.T) {
-	_, _, s, opened := slowOpening(t, 1)
+	home, _, s, opened := slowOpening(t, 1)
 	drain := func() {
 		for len(s.sendCh) > 0 {
 			<-s.sendCh
@@ -292,6 +292,16 @@ func TestFed_ManifestIsFollowedByWhatItLost(t *testing.T) {
 		delete(s.fs.announced, path)
 		s.fs.mu.Unlock()
 	}
+	// From here the set is this test's own, and the store knows nothing of it:
+	// the recompute that the fixture's writes scheduled would take all of it
+	// back, more frames than the queue holds.
+	g := home.links.fileState()
+	g.recMu.Lock()
+	if at := g.recTimer[home.vault]; at == nil || !at.Stop() {
+		time.Sleep(50 * time.Millisecond) // it may be running
+	}
+	g.recTimer[home.vault] = time.NewTimer(time.Hour) // nothing is scheduled while there is one
+	g.recMu.Unlock()
 	s.fs.announced = map[string]announcedFile{}
 	var metas []FileMeta
 	for i := range fileMaxManifestPage + 1 {
@@ -357,7 +367,9 @@ func TestFed_ManifestIsFollowedByWhatItLost(t *testing.T) {
 			}
 		}
 	}
-	if told != fileMaxCorrections+1 || announced != 1 {
+	// The one that came between the last page and the look at what it does not
+	// have is told as well; no other is.
+	if told-announced != fileMaxCorrections || announced < 1 || announced > 2 {
 		t.Errorf("%d new files told, %d of them after the manifest", told, announced)
 	}
 }

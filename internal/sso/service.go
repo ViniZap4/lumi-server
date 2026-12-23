@@ -976,24 +976,24 @@ func (s *Service) provision(ctx context.Context, p ProviderRow, id identity, ver
 	} else if us, err := s.store.ActiveUsersByEmail(ctx, verified); err == nil && len(us) > 0 {
 		email = "" // never attach, and never take an email another account holds
 	}
-	username, err := s.freeUsername(ctx, Claims{UsernameClaim: id.UsernameClaim, Email: id.Email, Name: id.Name})
-	if err != nil {
-		return uuid.Nil, err
-	}
 	pw, _ := randomToken(32)
 	hash, err := s.auth.HashPassword(pw)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	name := strings.TrimSpace(id.Name)
+	name := PersonName(id.Name)
 	if len([]rune(name)) > 80 {
 		name = string([]rune(name)[:80])
 	}
 	now := s.now().UTC()
-	u, err := s.store.CreateJITUser(ctx, NewUser{
-		Username: username, PasswordHash: hash, DisplayName: name, Email: email, OrgRole: p.Config.DefaultOrgRole, Groups: groups, ProviderUpdatedAt: p.UpdatedAt,
-	}, IdentityRow{ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, ConfirmedAt: &now, LastLoginAt: &now, AdmittedDomain: admitted},
-		s.consent(p, ip))
+	var u domain.User
+	err = s.withFreeUsername(ctx, Claims{UsernameClaim: id.UsernameClaim, Email: id.Email, Name: id.Name}, func(username string) (err error) {
+		u, err = s.store.CreateJITUser(ctx, NewUser{
+			Username: username, PasswordHash: hash, DisplayName: name, Email: email, OrgRole: p.Config.DefaultOrgRole, Groups: groups, ProviderUpdatedAt: p.UpdatedAt,
+		}, IdentityRow{ProviderID: p.ID, Issuer: id.Issuer, Subject: id.Subject, ConfirmedAt: &now, LastLoginAt: &now, AdmittedDomain: admitted},
+			s.consent(p, ip))
+		return err
+	})
 	if errors.Is(err, domain.ErrConflict) {
 		return uuid.Nil, fail(http.StatusConflict, "identity_in_use")
 	}
@@ -1009,13 +1009,32 @@ func (s *Service) provision(ctx context.Context, p ProviderRow, id identity, ver
 	return u.ID, nil
 }
 
-// freeUsername derives a username nobody has (§10.3).
+// usernameTries bounds withFreeUsername. Each failed try means that somebody
+// else got an account in that moment.
+const usernameTries = 20
+
+// withFreeUsername calls create with a derived username until no other new
+// account took that name first (create answers ErrUsernameTaken).
+func (s *Service) withFreeUsername(ctx context.Context, claims Claims, create func(username string) error) error {
+	for try := 1; ; try++ {
+		username, err := s.freeUsername(ctx, claims)
+		if err != nil {
+			return err
+		}
+		if err := create(username); !errors.Is(err, ErrUsernameTaken) || try == usernameTries {
+			return err
+		}
+	}
+}
+
+// freeUsername derives a username nobody has (§10.3). When every numbered
+// name is taken it ends in random digits instead.
 func (s *Service) freeUsername(ctx context.Context, claims Claims) (string, error) {
 	var taken []string
 	for range MaxSuffix + 2 {
 		u, code := DeriveUsername(claims, taken)
 		if code != "" {
-			return "", fail(http.StatusConflict, code)
+			break
 		}
 		t, err := s.store.UsernameTaken(ctx, u)
 		if err != nil {
@@ -1026,7 +1045,12 @@ func (s *Service) freeUsername(ctx context.Context, claims Claims) (string, erro
 		}
 		taken = append(taken, u)
 	}
-	return "", fail(http.StatusConflict, "username_exhausted")
+	const digits = 8
+	stem, _ := DeriveUsername(claims, nil)
+	if len(stem) > MaxUsername-1-digits {
+		stem = strings.Trim(stem[:MaxUsername-1-digits], "-._")
+	}
+	return stem + "-" + strings.ReplaceAll(uuid.NewString(), "-", "")[:digits], nil
 }
 
 func (s *Service) consent(p ProviderRow, ip string) domain.Consent {

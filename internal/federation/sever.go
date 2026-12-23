@@ -2,7 +2,6 @@ package federation
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -41,12 +40,15 @@ func (s *Service) hideSevered(ctx context.Context, vaultID uuid.UUID) (hidden, f
 			Msg("federation: severed replica: cannot read home's document; restricted notes NOT hidden yet, will retry")
 		return 0, 1
 	}
-	var doc ControlState
-	if json.Unmarshal(stateJSON, &doc) != nil {
-		return 0, 0
+	// Held folders (held.go) too: no link will settle them any more. Without
+	// both lists nothing is hidden yet: "none" would leave restricted notes,
+	// and "all" would erase the whole copy.
+	rules, err := s.lastRules(ctx, vaultID, stateJSON)
+	if err != nil {
+		log.Error().Err(err).Str("vault", vaultID.String()).
+			Msg("federation: severed replica: home's document or the held folders are damaged or not readable; restricted notes NOT hidden yet, will retry")
+		return 0, 1
 	}
-	// Held folders (held.go) too: no link will settle them any more.
-	rules := append(compileFolders(vaultID, &doc), s.heldRules(ctx, vaultID, &doc)...)
 	if len(rules) == 0 {
 		return 0, 0
 	}

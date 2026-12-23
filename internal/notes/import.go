@@ -12,6 +12,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -88,6 +89,16 @@ type ImportConflict struct {
 	OtherPath   string `json:"other_path"`
 }
 
+// MarshalJSON writes null for an id that is not chosen yet: a dry run, and the
+// other note is one of the same batch.
+func (c ImportConflict) MarshalJSON() ([]byte, error) {
+	type plain ImportConflict
+	return json.Marshal(struct {
+		plain
+		OtherNoteID *string `json:"other_note_id"`
+	}{plain(c), ptr(c.OtherNoteID)})
+}
+
 // ImportResult is one entry's outcome, in request order.
 type ImportResult struct {
 	Key      string          `json:"key"`
@@ -103,6 +114,19 @@ type ImportResult struct {
 	// row carries now instead (the file text is untouched).
 	Clamped bool   `json:"clamped,omitempty"`
 	Error   string `json:"error,omitempty"`
+}
+
+// MarshalJSON writes null for the id of a note that would have a random one
+// (a dry run): there is none before the note is made.
+func (r ImportResult) MarshalJSON() ([]byte, error) {
+	type plain ImportResult
+	if r.NoteID != "" || r.Error != "" {
+		return json.Marshal(plain(r))
+	}
+	return json.Marshal(struct {
+		plain
+		NoteID *string `json:"note_id"`
+	}{plain: plain(r)})
 }
 
 // ImportResponse is the 200 body.
@@ -139,14 +163,23 @@ type importSvc struct {
 	once  sync.Once
 	user  *opsLimiter
 	vault *opsLimiter
+	// dry runs have budgets of their own, as large: a check of a whole
+	// folder, then its import, is one job and not twice the limit.
+	dryUser  *opsLimiter
+	dryVault *opsLimiter
 }
 
-func (s *Service) importLimiters() (*opsLimiter, *opsLimiter) {
+func (s *Service) importLimiters(dry bool) (user, vault *opsLimiter) {
 	s.imp.once.Do(func() {
 		clock := func() time.Time { return s.now() }
 		s.imp.user = newOpsLimiter(importPerUserPerMinute, clock)
 		s.imp.vault = newOpsLimiter(importPerVaultPerMinute, clock)
+		s.imp.dryUser = newOpsLimiter(importPerUserPerMinute, clock)
+		s.imp.dryVault = newOpsLimiter(importPerVaultPerMinute, clock)
 	})
+	if dry {
+		return s.imp.dryUser, s.imp.dryVault
+	}
 	return s.imp.user, s.imp.vault
 }
 
@@ -172,9 +205,10 @@ type parsedImport struct {
 	mtime   time.Time
 }
 
-// pathDerivedID is the id of a note whose frontmatter carries none: a
-// canvas is its book-relative path, a markdown note the slug of its path
-// without extension ("a/b c.md" -> "a-b-c").
+// pathDerivedID is the id of a note whose frontmatter carries none: the slug
+// of its path without extension ("a/b c.md" -> "a-b-c"). For a canvas it is
+// the path, the id that imports gave once: no new canvas gets it (newNoteID),
+// it only finds what became of an old one (wentAway).
 func pathDerivedID(p string) string {
 	if domain.IsCanvasPath(p) {
 		return p
@@ -343,6 +377,11 @@ type importRun struct {
 	byID   map[string]*known
 	byPath map[string]*known
 	keys   map[string]string // key -> request hash, within this batch
+	opaque map[string]bool   // ids a dry run made up: the real run makes others
+
+	paths     []string        // of all entries
+	gonePaths map[string]bool // those a retired note was at (nil: not read yet)
+	busy      bool            // an entry gave up waiting (lockCreate): so do the rest
 
 	maxSeq int64
 	counts map[string]int
@@ -440,6 +479,10 @@ func (r *importRun) entry(e ImportEntry) ImportResult {
 	}
 	r.keys[e.Key] = hash
 
+	if r.busy {
+		return fail(ImportSkipped, codeUnavailable) // no second wait
+	}
+
 	store := r.s.idemStore()
 	reserved := false
 	idem := "import:" + e.Key
@@ -468,7 +511,7 @@ func (r *importRun) entry(e ImportEntry) ImportResult {
 		reserved = true
 	}
 
-	res = r.decide(e, p, res)
+	res = r.decideAlone(e, p, res)
 
 	if reserved {
 		if res.Status == ImportCreated || res.Status == ImportUpdated {
@@ -489,6 +532,21 @@ func (s *Service) idemStore() OpsStore {
 	return s.ops.store
 }
 
+// decideAlone is decide with the book's other creates held (lockCreate), one
+// entry at a time. A dry run writes nothing and holds nobody.
+func (r *importRun) decideAlone(e ImportEntry, p parsedImport, res ImportResult) ImportResult {
+	if !r.dry {
+		unlock, err := r.s.lockCreate(r.ctx, r.v.ID)
+		if err != nil {
+			r.busy = true
+			res.Status, res.Error = ImportSkipped, codeUnavailable
+			return res
+		}
+		defer unlock()
+	}
+	return r.decide(e, p, res)
+}
+
 // decide finds the entry's relation to the book and acts on it.
 func (r *importRun) decide(e ImportEntry, p parsedImport, res ImportResult) ImportResult {
 	fail := func(status, code string) ImportResult {
@@ -501,20 +559,53 @@ func (r *importRun) decide(e ImportEntry, p parsedImport, res ImportResult) Impo
 	}
 	sha := normSHA(e.Content)
 
-	byID, err := r.lookupID(id)
+	// A canvas file names no id, and the ids of canvases are made of their
+	// names alone: only its path tells which one it is.
+	canvas := p.kind == domain.NoteKindCanvas
+	var byID *known
+	if !canvas {
+		var err error
+		if byID, err = r.lookupID(id); err != nil {
+			return fail(ImportSkipped, "internal")
+		}
+	}
+	if byID != nil && byID.path == e.Path && r.same(byID, sha) {
+		res.Status, res.NoteID, res.Epoch = ImportExists, byID.id, ptr(byID.epoch)
+		return res
+	}
+	// Also when a note has the id now: it was given out again once, and the
+	// file may still be the first note's.
+	was, idGone, err := r.wentAway(e, p, id)
 	if err != nil {
 		return fail(ImportSkipped, "internal")
+	}
+	if r.oldCopy(e, p, was) {
+		return fail(ImportSkipped, codeIDRetired)
+	}
+	if idGone && byID == nil && !canvas {
+		// Another note: the file as it is, under an id of its own.
+		there, err := r.lookupPath(e.Path)
+		if err != nil {
+			return fail(ImportSkipped, "internal")
+		}
+		if there != nil && (r.same(there, sha) || r.sameAfterIDRewrite(there, e.Content, p)) { // imported before
+			res.Status, res.NoteID, res.Epoch = ImportExists, there.id, ptr(there.epoch)
+			return res
+		}
+		if id, err = r.freshID(e.Path); err != nil {
+			return fail(ImportSkipped, "internal")
+		}
+		if p.id != "" {
+			var ok bool
+			if e.Content, ok = rewriteFrontID(e.Content, id); !ok {
+				return fail(ImportInvalid, "id_rewrite_failed")
+			}
+			p.id, sha = id, normSHA(e.Content)
+		}
 	}
 	var conflict *ImportConflict
 	var target *known
 	switch {
-	case byID != nil && byID.path == e.Path:
-		if r.same(byID, sha) {
-			res.Status, res.NoteID, res.Epoch = ImportExists, byID.id, ptr(byID.epoch)
-			return res
-		}
-		conflict = &ImportConflict{Kind: "id", OtherNoteID: byID.id, OtherPath: byID.path}
-		target = byID
 	case byID != nil:
 		conflict = &ImportConflict{Kind: "id", OtherNoteID: byID.id, OtherPath: byID.path}
 		target = byID
@@ -522,6 +613,10 @@ func (r *importRun) decide(e ImportEntry, p parsedImport, res ImportResult) Impo
 		byPath, err := r.lookupPath(e.Path)
 		if err != nil {
 			return fail(ImportSkipped, "internal")
+		}
+		if byPath != nil && canvas && r.same(byPath, sha) { // imported before
+			res.Status, res.NoteID, res.Epoch = ImportExists, byPath.id, ptr(byPath.epoch)
+			return res
 		}
 		if byPath != nil {
 			conflict = &ImportConflict{Kind: "path", OtherNoteID: byPath.id, OtherPath: byPath.path}
@@ -589,7 +684,7 @@ func (r *importRun) keepBoth(e ImportEntry, p parsedImport, id string, c *Import
 	newID, content := id, e.Content
 	if c.Kind == "id" {
 		var err error
-		if newID, err = r.freshID(newPath, p.kind); err != nil {
+		if newID, err = r.freshID(newPath); err != nil {
 			return fail(ImportSkipped, "internal")
 		}
 		if p.id != "" {
@@ -598,8 +693,6 @@ func (r *importRun) keepBoth(e ImportEntry, p parsedImport, id string, c *Import
 				return fail(ImportInvalid, "id_rewrite_failed")
 			}
 		}
-	} else if p.kind == domain.NoteKindCanvas {
-		newID = newPath // a canvas is its path
 	}
 	res.Resolution = ImportKeepBoth
 	return r.create(e, p, newID, newPath, content, normSHA(content), res)
@@ -615,11 +708,8 @@ func (r *importRun) sameAfterIDRewrite(k *known, content string, p parsedImport)
 	return ok && r.same(k, normSHA(rewritten))
 }
 
-// freshID returns a free id for a note written at path.
-func (r *importRun) freshID(path, kind string) (string, error) {
-	if kind == domain.NoteKindCanvas {
-		return path, nil
-	}
+// freshID returns a free id for a markdown note written at path.
+func (r *importRun) freshID(path string) (string, error) {
 	base := slugifyTitle(strings.TrimSuffix(path, domain.NoteExtMarkdown))
 	for i := 1; i <= 50; i++ {
 		cand := base
@@ -630,7 +720,12 @@ func (r *importRun) freshID(path, kind string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if k == nil {
+		if k != nil {
+			continue
+		}
+		if _, retired, err := r.s.retiredID(r.ctx, r.v.ID, cand); err != nil {
+			return "", err
+		} else if !retired {
 			return cand, nil
 		}
 	}
@@ -647,13 +742,142 @@ func (r *importRun) idTakenUnseen(id string) bool {
 	return err == nil
 }
 
+// codeIDRetired: the file may be an old copy of a note that is no longer
+// where the file has it. The answer says nothing of a folder or of the new
+// id, and is the same for who can see the note there. Of a title-derived id
+// GET /changes tells every reader as much. Not of a canvas that is in the
+// folder under an id made of its path or title (a rule was made over it, or it
+// came there before such ids were opaque): /changes does not list it, so here
+// the answer says more, to someone who has the file.
+const codeIDRetired = "id_retired"
+
+// RetiredIDs is the store side of the ids and paths that notes left
+// (*pg.NoteStore).
+type RetiredIDs interface {
+	RetiredID(ctx context.Context, vaultID uuid.UUID, id string) (domain.RetiredID, bool, error)
+	RetiredPath(ctx context.Context, vaultID uuid.UUID, path string) (domain.RetiredID, bool, error)
+	RetiredPaths(ctx context.Context, vaultID uuid.UUID, paths []string) ([]string, error)
+	LastPath(ctx context.Context, vaultID uuid.UUID, id string) (string, bool, error)
+}
+
+// retiredID reports an id whose note went on under another one (§8.7). No new
+// note takes it: files and clients that still have it mean the old note.
+func (s *Service) retiredID(ctx context.Context, vaultID uuid.UUID, id string) (domain.RetiredID, bool, error) {
+	store, ok := s.rawNotes.(RetiredIDs)
+	if !ok {
+		return domain.RetiredID{}, false, nil
+	}
+	return store.RetiredID(ctx, vaultID, id)
+}
+
+// wentAway says where the notes are that a file can be an old copy of: by its
+// id, and by its path when it names no id, which a canvas never does. A canvas
+// imported by an earlier server has its first path as id, which it kept when it
+// moved: the note of that id counts too. (At the root another canvas of the
+// same name can have that id. Its folder decides then, and a file may be
+// refused that is no copy of it.) idGone: the id is retired.
+func (r *importRun) wentAway(e ImportEntry, p parsedImport, id string) (was domain.RetiredID, idGone bool, err error) {
+	store, ok := r.s.rawNotes.(RetiredIDs)
+	if !ok {
+		return was, false, nil
+	}
+	if was, idGone, err = store.RetiredID(r.ctx, r.v.ID, id); err != nil {
+		return was, false, err
+	}
+	if p.kind == domain.NoteKindCanvas {
+		path, ok, err := store.LastPath(r.ctx, r.v.ID, id)
+		if ok {
+			was.Paths = append(was.Paths, path)
+		}
+		if err != nil {
+			return was, idGone, err
+		}
+	}
+	if p.id != "" {
+		return was, idGone, nil
+	}
+	if r.gonePaths == nil {
+		gone, err := store.RetiredPaths(r.ctx, r.v.ID, r.paths)
+		if err != nil {
+			return was, idGone, err
+		}
+		r.gonePaths = make(map[string]bool, len(gone))
+		for _, path := range gone {
+			r.gonePaths[path] = true
+		}
+	}
+	if r.gonePaths[e.Path] {
+		more, _, err := store.RetiredPath(r.ctx, r.v.ID, e.Path)
+		if err != nil {
+			return was, idGone, err
+		}
+		was.Paths = append(was.Paths, more.Paths...)
+		was.Hidden = was.Hidden || more.Hidden
+		if more.At.After(was.At) {
+			was.At = more.At
+		}
+	}
+	return was, idGone, nil
+}
+
+// oldCopy reports that a file may have the text of a note that is now in a
+// restricted folder: as a new note, or in one, the text would be open again
+// for the whole book. Only a file that says itself that it was made after the
+// id left is another note. A file for the same restricted folder opens
+// nothing (the caller may write there, see entry).
+func (r *importRun) oldCopy(e ImportEntry, p parsedImport, was domain.RetiredID) bool {
+	if !was.Hidden && len(was.Paths) == 0 {
+		return false
+	}
+	if at, ok := createdExactly(e.Content); ok && p.hasTime[0] && !was.At.IsZero() && at.After(was.At) && !at.After(r.now) {
+		return false
+	}
+	if was.Hidden {
+		return true
+	}
+	rules := r.s.bookRules(r.ctx, r.v.ID)
+	return slices.ContainsFunc(was.Paths, func(path string) bool {
+		return slices.ContainsFunc(rules, func(rule *folders.Rule) bool {
+			if path == "" || rule.PrefixFold == "" { // where, or which rules, is not known
+				return true
+			}
+			return rule.Matches(path) && !rule.Matches(e.Path)
+		})
+	})
+}
+
+// createdExactly reads created_at from the header's own line, with its time
+// zone: a date alone, or a time without a zone, can be read as hours later
+// than it was.
+func createdExactly(content string) (time.Time, bool) {
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	if lines[0] != "---" {
+		return time.Time{}, false
+	}
+	for _, line := range lines[1:] {
+		if line == "---" {
+			break
+		}
+		if v, ok := strings.CutPrefix(line, "created_at:"); ok {
+			at, err := time.Parse(time.RFC3339, strings.Trim(strings.TrimSpace(v), `"'`))
+			return at, err == nil
+		}
+	}
+	return time.Time{}, false
+}
+
 // create writes a new note (a new CRDT history).
 func (r *importRun) create(e ImportEntry, p parsedImport, id, path, content, sha string, res ImportResult) ImportResult {
 	res.Status, res.NoteID, res.Path = ImportCreated, id, path
 	created, updated, clamped := p.rowTimes(r.now)
 	res.Clamped = clamped
 	if p.kind == domain.NoteKindCanvas {
-		id, res.NoteID = path, path
+		var err error
+		if id, err = r.s.newNoteID(r.ctx, r.v.ID, path); err != nil {
+			res.Status, res.Error, res.NoteID, res.Resolution = ImportSkipped, "internal", "", ""
+			return res
+		}
+		res.NoteID = id
 	} else if r.s.needsOpaqueID(r.ctx, r.v.ID, path) || r.idTakenUnseen(id) {
 		// Inside a restricted folder, or the id belongs to a note the
 		// caller cannot see (an opaque id named in the file): a fresh
@@ -670,6 +894,12 @@ func (r *importRun) create(e ImportEntry, p parsedImport, id, path, content, sha
 		}
 	}
 	if r.dry {
+		if folders.IsOpaqueID(id) && id != p.id {
+			if r.opaque == nil {
+				r.opaque = map[string]bool{}
+			}
+			r.opaque[id] = true
+		}
 		r.track(&known{id: id, path: path, sha: sha})
 		return res
 	}
@@ -685,9 +915,13 @@ func (r *importRun) create(e ImportEntry, p parsedImport, id, path, content, sha
 	}
 	seq, err := s.notes.Upsert(r.ctx, note)
 	if err != nil {
-		s.suppressFSEvent(r.v.Slug, path)
-		_ = s.fs.DeleteNote(r.v.Slug, path)
+		s.dropCreatedFile(r.ctx, r.v, path)
 		res.Status, res.Error, res.NoteID, res.Resolution = ImportSkipped, "internal", "", ""
+		if errors.Is(err, folders.ErrFolderDenied) {
+			// The id came to belong to a hidden note since decide looked:
+			// the same answer.
+			res.Error = codeIDRetired
+		}
 		return res
 	}
 	r.maxSeq = max(r.maxSeq, seq)
@@ -700,11 +934,10 @@ func (r *importRun) create(e ImportEntry, p parsedImport, id, path, content, sha
 	if s.crdt != nil {
 		s.dropLiveDoc(r.v.ID, id)
 		if _, err := s.crdt.InitFromTextEpoch(r.ctx, r.v.ID, id, body, note.CRDTEpoch, r.caller.UserID, "snapshot-init"); err != nil {
-			if dseq, derr := s.notes.Delete(r.ctx, r.v.ID, id); derr == nil {
+			if dseq, derr := s.notes.Delete(context.WithoutCancel(r.ctx), r.v.ID, id); derr == nil {
 				r.maxSeq = max(r.maxSeq, dseq)
 			}
-			s.suppressFSEvent(r.v.Slug, path)
-			_ = s.fs.DeleteNote(r.v.Slug, path)
+			s.dropCreatedFile(r.ctx, r.v, path)
 			res.Status, res.Error, res.NoteID, res.Resolution = ImportSkipped, "seed_failed", "", ""
 			return res
 		}
@@ -746,6 +979,12 @@ func (r *importRun) overwrite(e ImportEntry, p parsedImport, t *known, sha strin
 	prev, err := s.notes.Get(r.ctx, r.v.ID, t.id)
 	if err != nil {
 		res.Status, res.Error, res.Resolution = ImportSkipped, "internal", ""
+		return res
+	}
+	if prev.Path != t.path {
+		// Moved since it was found (a move does not take the lock): the file
+		// at t.path is another note's by now, or nobody's.
+		res.Status, res.Error, res.Resolution = ImportSkipped, codeUnavailable, ""
 		return res
 	}
 	body := p.body
@@ -812,17 +1051,17 @@ func (s *Service) Import(ctx context.Context, vaultID uuid.UUID, caller ImportCa
 		}
 		return ImportResponse{}, &ImportError{Status: http.StatusInternalServerError, Code: "internal", Message: "vault lookup failed"}
 	}
-	if !req.DryRun {
-		ul, vl := s.importLimiters()
-		n := len(req.Notes)
-		uk, vk := caller.UserID.String(), vaultID.String()
-		if ok, wait := ul.take(uk, n); !ok {
-			return ImportResponse{}, &ImportError{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "too many imports", RetryAfter: wait}
-		}
-		if ok, wait := vl.take(vk, n); !ok {
-			ul.refund(uk, n)
-			return ImportResponse{}, &ImportError{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "too many imports", RetryAfter: wait}
-		}
+	// A dry run too: it reads as much, and it answers what the book has at a
+	// path or under an id.
+	ul, vl := s.importLimiters(req.DryRun)
+	n := len(req.Notes)
+	uk, vk := caller.UserID.String(), vaultID.String()
+	if ok, wait := ul.take(uk, n); !ok {
+		return ImportResponse{}, &ImportError{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "too many imports", RetryAfter: wait}
+	}
+	if ok, wait := vl.take(vk, n); !ok {
+		ul.refund(uk, n)
+		return ImportResponse{}, &ImportError{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "too many imports", RetryAfter: wait}
 	}
 
 	mu := s.importLock(vaultID)
@@ -836,7 +1075,16 @@ func (s *Service) Import(ctx context.Context, vaultID uuid.UUID, caller ImportCa
 	}
 	out := ImportResponse{Job: req.Job, DryRun: req.DryRun, Results: make([]ImportResult, 0, len(req.Notes))}
 	for _, e := range req.Notes {
+		r.paths = append(r.paths, e.Path)
+	}
+	for _, e := range req.Notes {
 		res := r.entry(e)
+		if r.opaque[res.NoteID] {
+			res.NoteID = ""
+		}
+		if c := res.Conflict; c != nil && r.opaque[c.OtherNoteID] {
+			c.OtherNoteID = ""
+		}
 		r.counts[res.Status]++
 		out.Results = append(out.Results, res)
 	}

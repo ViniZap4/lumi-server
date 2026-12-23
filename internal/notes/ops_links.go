@@ -14,6 +14,8 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -315,6 +317,147 @@ func titleMeta(n domain.Note) map[string]any {
 	return map[string]any{"title": n.Title}
 }
 
+// textHolder is the hub's lock on a note's text (*wsync.Hub).
+type textHolder interface {
+	HoldText(ctx context.Context, vaultID uuid.UUID, noteID string, fn func(text string) error) error
+}
+
+var errLeftInFolder = errors.New("the note was changed where the op moved it")
+
+// moveBack undoes the move of a step whose other half failed with cause, and
+// returns the step's error. It is the server's own move: who may put a note
+// into a restricted folder may not always take one out, and the note would
+// stay there after a failed op. An id it got on the way in stays (the old one
+// is retired).
+//
+// Only the note as the step knows it goes back. What someone wrote into it
+// meanwhile was written in the folder, and would be open outside it: then the
+// note stays where it is. front is its frontmatter from before the move.
+//
+// When it cannot go back, whatever the reason, the answer is stale_address:
+// the note is no longer where the op names it.
+//
+// Two gaps are left. The lock holds the text only: a change of frontmatter, or
+// a move by someone else, between the check and the move is not seen. And a
+// note that goes back into a restricted folder gets another id, which cannot
+// be done under the lock: text written between the check and the move goes
+// into that folder with it.
+func (rs *runState) moveBack(ctx context.Context, moved domain.Note, st ops.Step, base string, front map[string]any, byPath map[string]domain.Note, cause error) error {
+	s, sys := rs.s, systemCtx(ctx)
+	mine := func(text string) error {
+		if after, err := ops.ApplyWire(base, st.Edits); text != base && (err != nil || text != after) {
+			return errLeftInFolder
+		}
+		n, err := s.notes.Get(sys, rs.vaultID, moved.ID)
+		if err != nil {
+			return err
+		}
+		if n.Path != moved.Path || n.CRDTEpoch != moved.CRDTEpoch || !sameFront(front, s.frontOf(sys, rs.vaultID, n), st.Meta) {
+			return errLeftInFolder
+		}
+		return nil
+	}
+	var back domain.Note
+	move := func(keepID bool) (err error) {
+		to := st.Note
+		back, err = s.Update(sys, rs.vaultID, moved.ID, UpdateInput{Path: &to, Actor: rs.caller.UserID, IP: rs.caller.IP, UA: rs.caller.UA, keepID: keepID})
+		return err
+	}
+	h, ok := s.docs.(textHolder)
+	var err error
+	if !ok {
+		err = errors.New("no lock on the note's text")
+	} else if s.movesIntoRule(sys, rs.vaultID, moved.Path, st.Note) {
+		// Back into a folder it came from: another id again, which ends the
+		// room and so cannot be done under its lock.
+		if err = h.HoldText(ctx, rs.vaultID, moved.ID, mine); err == nil {
+			err = move(false)
+		}
+	} else {
+		err = h.HoldText(ctx, rs.vaultID, moved.ID, func(text string) error {
+			if err := mine(text); err != nil {
+				return err
+			}
+			return move(true)
+		})
+	}
+	if err != nil {
+		// Without the errors' own words: they can hold a hidden path.
+		s.log.Warn().Str("vault_id", rs.vaultID.String()).Str("note_id", moved.ID).
+			Bool("changed_meanwhile", errors.Is(err, errLeftInFolder)).
+			AnErr("cause", innermost(cause)).Err(innermost(err)).
+			Msg("notes: a failed op could not put the note it moved back")
+		return newOpError(ops.ErrStaleAddress, nil)
+	}
+	delete(byPath, moved.Path)
+	byPath[st.Note] = back
+	return cause
+}
+
+// innermost is the error that err wraps last, without the words around it.
+func innermost(err error) error {
+	for {
+		next := errors.Unwrap(err)
+		if next == nil {
+			return err
+		}
+		err = next
+	}
+}
+
+// frontOf reads a note's frontmatter; nil when it has none or cannot be read.
+func (s *Service) frontOf(ctx context.Context, vaultID uuid.UUID, n domain.Note) map[string]any {
+	v, err := s.vaults.GetByID(ctx, vaultID)
+	if err != nil {
+		return nil
+	}
+	front, _, err := s.fs.ReadNote(v.Slug, n.Path)
+	if err != nil {
+		return nil
+	}
+	return front
+}
+
+// sameFront reports that now is before, but for what the server itself writes
+// and what the step's own patch may have written.
+func sameFront(before, now map[string]any, patch *ops.MetaPatch) bool {
+	keys := map[string]bool{}
+	for k := range before {
+		keys[k] = true
+	}
+	for k := range now {
+		keys[k] = true
+	}
+	delete(keys, "id")
+	delete(keys, "updated_at")
+	for k := range keys {
+		was, had := before[k]
+		is, has := now[k]
+		if had == has && reflect.DeepEqual(jsonValue(was), jsonValue(is)) {
+			continue
+		}
+		if patch != nil {
+			if to, ok := patch.Set[k]; ok && has && reflect.DeepEqual(jsonValue(to), jsonValue(is)) {
+				continue
+			}
+			if !has && slices.Contains(patch.Unset, k) {
+				continue
+			}
+		}
+		return false
+	}
+	return true
+}
+
+// jsonValue makes values from YAML and from a plan comparable.
+func jsonValue(v any) string {
+	b, err := json.Marshal(yamlToJSON(v))
+	if err != nil {
+		return fmt.Sprintf("%#v", v)
+	}
+	return string(b)
+}
+
 // applyMoveStep runs a note.move step: the file moves (the ordinary
 // rename path: feed, federation, audit note.move), then the note's own
 // link rewrites apply. A failed rewrite moves the file back.
@@ -330,11 +473,14 @@ func (rs *runState) applyMoveStep(ctx context.Context, st ops.Step, byPath map[s
 	} else if cur != base {
 		return csEntry{}, errStepBase
 	}
+	front := s.frontOf(ctx, rs.vaultID, n)
 	to := st.MoveTo
 	moved, err := s.Update(ctx, rs.vaultID, n.ID, UpdateInput{Path: &to, Actor: rs.caller.UserID, IP: rs.caller.IP, UA: rs.caller.UA})
 	if err != nil {
 		return csEntry{}, err
 	}
+	// From here on moved.ID: a move into a restricted folder gave the note
+	// another id (docs/SPEC-ENTERPRISE.md §8.7), and n.ID names nothing.
 	delete(byPath, st.Note)
 	byPath[moved.Path] = moved
 	if len(st.Edits) > 0 {
@@ -343,28 +489,18 @@ func (rs *runState) applyMoveStep(ctx context.Context, st ops.Step, byPath map[s
 		running[moved.Path] = base
 		entry, err := rs.applyStep(ctx, inner, byPath, running)
 		if err != nil {
-			back := st.Note
-			if _, berr := s.Update(ctx, rs.vaultID, n.ID, UpdateInput{Path: &back, Actor: rs.caller.UserID, IP: rs.caller.IP, UA: rs.caller.UA}); berr == nil {
-				delete(byPath, moved.Path)
-				byPath[st.Note] = n
-			}
-			return csEntry{}, err
+			return csEntry{}, rs.moveBack(ctx, moved, st, base, front, byPath, err)
 		}
 		entry.MovedFrom = st.Note
 		return entry, nil
 	}
-	entry := csEntry{NoteID: n.ID, Path: moved.Path, MovedFrom: st.Note, Epoch: moved.CRDTEpoch, Batches: [][]csEdit{}}
+	entry := csEntry{NoteID: moved.ID, Path: moved.Path, MovedFrom: st.Note, Epoch: moved.CRDTEpoch, Batches: [][]csEdit{}}
 	if st.Meta != nil {
 		// a frontmatter-only move (aliases of a moved project, cycle or
 		// release): the patch rides with the move, and an empty batch makes
 		// the revert take the frontmatter path
-		if err := s.applyMetaPatch(ctx, rs.vaultID, n.ID, st.Meta, rs.caller); err != nil {
-			back := st.Note
-			if _, berr := s.Update(ctx, rs.vaultID, n.ID, UpdateInput{Path: &back, Actor: rs.caller.UserID, IP: rs.caller.IP, UA: rs.caller.UA}); berr == nil {
-				delete(byPath, moved.Path)
-				byPath[st.Note] = n
-			}
-			return csEntry{}, err
+		if err := s.applyMetaPatch(ctx, rs.vaultID, moved.ID, st.Meta, rs.caller); err != nil {
+			return csEntry{}, rs.moveBack(ctx, moved, st, base, front, byPath, err)
 		}
 		entry.MetaInverse = st.MetaInverse
 		entry.Batches = [][]csEdit{{}}

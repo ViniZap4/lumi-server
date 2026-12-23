@@ -29,6 +29,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/rs/zerolog"
 
 	"github.com/ViniZap4/lumi-server/internal/audit"
 	"github.com/ViniZap4/lumi-server/internal/capguard"
@@ -94,20 +95,24 @@ func (nopSilencer) SkipNext(string) {}
 type Service struct {
 	// notes filters by the request's restricted-folder view
 	// (folder_filter.go); rawNotes is the unfiltered repository.
-	notes     NoteRepo
-	rawNotes  NoteRepo
-	vaults    VaultLookup
-	fs        *fs.Manager
-	audit     audit.Recorder
-	resolver  capguard.Resolver
-	crdt      *crdt.Registry
-	docs      LiveDocs
-	silencer  FSEventSilencer
-	fedNotify FederationNotifier
-	heads     HeadPublisher
-	now       func() time.Time
+	notes      NoteRepo
+	rawNotes   NoteRepo
+	creates    sync.Map // vault id -> chan struct{} (lockCreate)
+	createWait time.Duration
+	vaults     VaultLookup
+	fs         *fs.Manager
+	audit      audit.Recorder
+	resolver   capguard.Resolver
+	crdt       *crdt.Registry
+	docs       LiveDocs
+	silencer   FSEventSilencer
+	fedNotify  FederationNotifier
+	heads      HeadPublisher
+	now        func() time.Time
 
 	mirrorCheck func(ctx context.Context, vaultID uuid.UUID) bool
+
+	log zerolog.Logger
 
 	// ops is the operations executor (SetOps); nil = disabled.
 	ops *opsDeps
@@ -233,17 +238,22 @@ func NewService(
 		silencer = nopSilencer{}
 	}
 	return &Service{
-		notes:    viewRepo{inner: notes},
-		rawNotes: notes,
-		vaults:   vaults,
-		fs:       fsMgr,
-		audit:    a,
-		resolver: resolver,
-		crdt:     crdtReg,
-		silencer: silencer,
-		now:      time.Now,
+		notes:      viewRepo{inner: notes},
+		rawNotes:   notes,
+		vaults:     vaults,
+		fs:         fsMgr,
+		audit:      a,
+		resolver:   resolver,
+		crdt:       crdtReg,
+		log:        zerolog.Nop(),
+		silencer:   silencer,
+		now:        time.Now,
+		createWait: createWait,
 	}
 }
+
+// SetLogger wires the server log.
+func (s *Service) SetLogger(l zerolog.Logger) { s.log = l }
 
 // FederationNotifier hears about note lifecycle changes the registry
 // persist hook can't see (creation seeds via InitFromText; deletion drops
@@ -415,6 +425,11 @@ type UpdateInput struct {
 	Actor   uuid.UUID
 	IP      string
 	UA      string
+
+	// keepID: the caller holds the lock on the note's text. A move that
+	// gives the note another id ends its room, which waits for that lock:
+	// it is refused (errLeftInFolder) before anything changes.
+	keepID bool
 }
 
 // ---- Service: Create -------------------------------------------------------
@@ -425,9 +440,11 @@ type UpdateInput struct {
 //
 // ID rule (docs/CRDT-CLIENT-PROTOCOL.md §13): a markdown note's id is the
 // slug ([a-z0-9-]) and its path "<id>.md"; a canvas's id is
-// "<slug>.canvas" and its path the same. Slugs never contain a dot, so
-// the two id spaces are disjoint: "a.md" and "a.canvas" are the distinct
-// ids "a" and "a.canvas". Ids never change afterwards (moves keep them).
+// "<slug>.canvas" and its path the same. Create writes at the root of the
+// book; for a canvas made elsewhere, see newNoteID. Slugs never contain a
+// dot, so the two id spaces are disjoint: "a.md" and "a.canvas" are the
+// distinct ids "a" and "a.canvas". Moves keep the id, but for one into a
+// restricted folder (docs/SPEC-ENTERPRISE.md §8.7).
 //
 // Conflict policy: if the derived ID (or its path) is already taken, an
 // integer suffix is appended to the slug (`hello`, `hello-2`, `hello-3`,
@@ -469,6 +486,11 @@ func (s *Service) Create(ctx context.Context, vaultID uuid.UUID, in CreateInput)
 		return domain.Note{}, err
 	}
 
+	unlock, err := s.lockCreate(ctx, vaultID)
+	if err != nil {
+		return domain.Note{}, err
+	}
+	defer unlock()
 	base := slugifyTitle(title)
 	id, relPath, err := s.allocateNoteID(ctx, vaultID, base, kind)
 	if err != nil {
@@ -512,7 +534,7 @@ func (s *Service) Create(ctx context.Context, vaultID uuid.UUID, in CreateInput)
 	seq, err := s.notes.Upsert(ctx, note)
 	if err != nil {
 		// Roll back the on-disk file so we don't leave orphans.
-		_ = s.fs.DeleteNote(v.Slug, relPath)
+		s.dropCreatedFile(ctx, v, relPath)
 		return domain.Note{}, err
 	}
 
@@ -527,12 +549,12 @@ func (s *Service) Create(ctx context.Context, vaultID uuid.UUID, in CreateInput)
 		if _, err := s.crdt.InitFromTextEpoch(ctx, vaultID, id, in.Body, note.CRDTEpoch, in.Actor, "snapshot-init"); err != nil {
 			// The row's seq may already be visible to a reader, so the
 			// rollback is a real (tombstoned) delete.
-			_ = s.deleteMeta(ctx, vaultID, id)
-			s.suppressFSEvent(v.Slug, relPath)
-			_ = s.fs.DeleteNote(v.Slug, relPath)
+			_ = s.deleteMeta(context.WithoutCancel(ctx), vaultID, id)
+			s.dropCreatedFile(ctx, v, relPath)
 			return domain.Note{}, fmt.Errorf("seed crdt: %w", err)
 		}
 	}
+	unlock()
 	// Re-read: if a concurrent first load seeded the note from the file
 	// before us, the row carries that seed's epoch (and seq).
 	if fresh, err := s.notes.Get(ctx, vaultID, id); err == nil {
@@ -611,6 +633,11 @@ func (s *Service) allocateNoteID(ctx context.Context, vaultID uuid.UUID, base, k
 			continue
 		} else if !errors.Is(err, domain.ErrNotFound) {
 			return "", "", err
+		}
+		if _, retired, err := s.retiredID(ctx, vaultID, id); err != nil {
+			return "", "", err
+		} else if retired {
+			continue
 		}
 		return id, relPath, nil
 	}
@@ -702,7 +729,7 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 		}
 	}
 
-	moved := false
+	moved, intoRule := false, false
 	newPath := n.Path
 	if in.Path != nil {
 		cleaned, err := validateNoteRelPath(*in.Path)
@@ -727,6 +754,12 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 				return domain.Note{}, fmt.Errorf("%w: path %q already exists", domain.ErrConflict, cleaned)
 			} else if !errors.Is(err, domain.ErrNotFound) {
 				return domain.Note{}, err
+			}
+			// Asked once: the rules can change, or fail to be read, between
+			// two answers.
+			intoRule = s.folders.Move != nil && s.movesIntoRule(ctx, vaultID, n.Path, cleaned)
+			if intoRule && in.keepID {
+				return domain.Note{}, errLeftInFolder
 			}
 			// A move fires events on BOTH the source (Rename) and the
 			// destination (Create); silence both.
@@ -821,8 +854,8 @@ func (s *Service) Update(ctx context.Context, vaultID uuid.UUID, id string, in U
 	// transaction as the move (§8.7): no crash leaves it there under a
 	// title-derived id.
 	rekeyed := ""
-	if moved && s.movesIntoRule(ctx, vaultID, n.Path, newPath) && s.folders.Move != nil {
-		nid := folders.OpaqueID()
+	if intoRule {
+		nid := opaqueIDAt(newPath)
 		s.dropRekeyed(ctx, vaultID, id, newPath)
 		head, err := s.folders.Move(ctx, vaultID, in.Actor, nil, []folders.NoteMove{{
 			ID: id, From: n.Path, To: newPath, Title: newTitle, NewID: nid,
@@ -1143,10 +1176,13 @@ func (s *Service) ApplyDiff(
 	var res wsync.ApplyResult
 	switch {
 	case len(in.BaseState) > 0:
-		tw, err := crdt.ThreeWayUpdate(in.BaseState, in.Text)
-		if err != nil {
-			return SnapshotResult{}, err
-		}
+		// The same request twice (the reply was lost, or the disk write
+		// failed after the commit) is one edit. The author is part of
+		// what makes it the same: two people who make the same change
+		// from the same base made two edits, as in any other client.
+		scope := vaultID.String() + "/" + id + "/" + actor.String()
+		opts.Recommit = true
+		var tw crdt.ThreeWayResult
 		// The base must be a version this doc descends from, otherwise
 		// the derived ops reference items the server never saw and
 		// would sit as a pending update forever.
@@ -1158,6 +1194,9 @@ func (s *Service) ApplyDiff(
 			}
 			cur, err := crdt.DecodeStateVector(raw)
 			if err != nil {
+				return err
+			}
+			if tw, err = crdt.ThreeWayUpdateRepeatable(scope, in.BaseState, in.Text, doc); err != nil {
 				return err
 			}
 			covered = cur.Covers(tw.BaseSV)
@@ -1223,8 +1262,10 @@ func (s *Service) ApplyUpdate(
 func (s *Service) finishCRDTWrite(ctx context.Context, vaultID uuid.UUID, n domain.Note, res wsync.ApplyResult, originKind string, actor uuid.UUID, ip, ua string) (SnapshotResult, error) {
 	if res.MirrorErr != nil {
 		// The CRDT change is persisted and broadcast; the file is behind.
-		// Surface it so the client knows; a retry is an idempotent no-op
-		// for the CRDT and re-runs the mirror on the next change.
+		// Surface it so the client knows. The same /diff again adds no
+		// text and runs the mirror again (ApplyOptions.Recommit); the same
+		// raw update adds none either, and the file follows with the next
+		// change.
 		return SnapshotResult{}, fmt.Errorf("crdt fs mirror: %w", res.MirrorErr)
 	}
 	if res.Changed {
@@ -2004,6 +2045,8 @@ func yamlToJSON(v any) any {
 
 func mapErr(c *fiber.Ctx, err error) error {
 	switch {
+	case errors.Is(err, errCreateBusy):
+		return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{"error": codeUnavailable})
 	case errors.Is(err, domain.ErrNotFound):
 		return c.Status(http.StatusNotFound).JSON(fiber.Map{"error": "not_found"})
 	case errors.Is(err, domain.ErrValidation):

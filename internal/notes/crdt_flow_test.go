@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ type memYjs struct {
 	updates   map[string][]crdt.UpdateRow
 	next      int64
 	upsertErr error
+	appendErr error
 	// notes, when set, plays the notes table for SeedSnapshot's epoch
 	// stamp (the pg store does both in one transaction).
 	notes *fakeNoteRepo
@@ -74,6 +76,9 @@ func (m *memYjs) SeedSnapshot(_ context.Context, v uuid.UUID, n string, st []byt
 func (m *memYjs) AppendUpdate(_ context.Context, v uuid.UUID, n string, u []byte, _ uuid.UUID, o string) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.appendErr != nil {
+		return 0, m.appendErr
+	}
 	m.next++
 	m.updates[yk(v, n)] = append(m.updates[yk(v, n)], crdt.UpdateRow{ID: m.next, Update: u, OriginKind: o})
 	return m.next, nil
@@ -106,6 +111,8 @@ type crdtFixture struct {
 	yjs   *memYjs
 	fsm   *fs.Manager
 	vault domain.Vault
+	// mirrorFails makes every write of a note's file fail.
+	mirrorFails atomic.Bool
 }
 
 func newCRDTFixture(t *testing.T) *crdtFixture {
@@ -131,11 +138,18 @@ func newCRDTFixture(t *testing.T) *crdtFixture {
 	svc := NewService(repo,
 		&fakeVaultLookup{byID: map[uuid.UUID]domain.Vault{vault.ID: vault}},
 		mgr, nil, fakeCopyResolver{}, reg, nil)
-	hub := wsync.NewHub(reg, wsync.WithFSMirror(svc.WriteBodyFromCRDT), wsync.WithMirrorDebounce(20*time.Millisecond))
+	f := &crdtFixture{svc: svc, reg: reg, yjs: yjs, fsm: mgr, vault: vault}
+	hub := wsync.NewHub(reg, wsync.WithFSMirror(func(ctx context.Context, v uuid.UUID, id, text string) error {
+		if f.mirrorFails.Load() {
+			return errors.New("disk is full")
+		}
+		return svc.WriteBodyFromCRDT(ctx, v, id, text)
+	}), wsync.WithMirrorDebounce(20*time.Millisecond))
 	t.Cleanup(hub.Close)
 	svc.SetLiveDocs(hub)
 	reg.SetInitSource(svc.CRDTInitBody)
-	return &crdtFixture{svc: svc, hub: hub, reg: reg, yjs: yjs, fsm: mgr, vault: vault}
+	f.hub = hub
+	return f
 }
 
 func (f *crdtFixture) diskBody(t *testing.T, n domain.Note) string {

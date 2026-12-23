@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ViniZap4/lumi-server/internal/domain"
+	"github.com/ViniZap4/lumi-server/internal/folders"
 )
 
 // The lumi-spec import vectors (spec/vectors/books-servers) run through
@@ -123,6 +126,10 @@ func TestImport_SpecVectors(t *testing.T) {
 							case wv == "<set>":
 								if s, ok := gv.(string); !ok || s == "" {
 									t.Errorf("%s result %d: %s = %v, want a set value (%v)", at, j, k, gv, got.Results[j])
+								}
+							case wv == "<opaque>":
+								if s, _ := gv.(string); !folders.IsOpaqueID(s) || domain.IsCanvasPath(s) != domain.IsCanvasPath(st.Request.Notes[j].Path) {
+									t.Errorf("%s result %d: %s = %v, want an opaque id (%v)", at, j, k, gv, got.Results[j])
 								}
 							case !jsonEq(gv, wv):
 								t.Errorf("%s result %d: %s = %v, want %v (%v)", at, j, k, gv, wv, got.Results[j])

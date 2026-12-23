@@ -355,16 +355,27 @@ type Claims struct {
 	Name          string `json:"name,omitempty"`
 }
 
+// localName is the part of a candidate that may become a username (§10.3).
+// Everybody sees a username, so an address gives only what comes before its
+// first "@". Entra names a guest <address at home>#EXT#@<tenant>, with "_"
+// for the "@": the part before the last "_" is the guest's.
+func localName(s string) string {
+	s, _, _ = strings.Cut(strings.ToLower(s), "@")
+	if guest, _, ok := strings.Cut(s, "#ext#"); ok {
+		s = guest
+		if i := strings.LastIndex(s, "_"); i >= 0 {
+			s = s[:i]
+		}
+	}
+	return s
+}
+
 // DeriveUsername is §10.3: the first usable candidate, then suffixes.
 // It returns "" and "username_exhausted" when no name is free.
 func DeriveUsername(c Claims, taken []string) (string, string) {
-	local := c.Email
-	if at := strings.LastIndex(local, "@"); at >= 0 {
-		local = local[:at]
-	}
 	base := ""
-	for _, cand := range []string{c.UsernameClaim, local, c.Name, "user"} {
-		if n := NormalizeUsername(cand); len(n) >= 2 {
+	for _, cand := range []string{c.UsernameClaim, c.Email, c.Name, "user"} {
+		if n := NormalizeUsername(localName(cand)); len(n) >= 2 {
 			base = n
 			break
 		}

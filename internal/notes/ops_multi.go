@@ -435,6 +435,8 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 				code = oe.Code
 			case errors.Is(err, errStepBase):
 				code = ops.ErrStaleAddress
+			case errors.Is(err, errCreateBusy):
+				code = codeUnavailable
 			case errors.Is(err, domain.ErrConflict):
 				code = ops.ErrConflict
 			case errors.Is(err, domain.ErrNotFound):
@@ -538,7 +540,7 @@ func (rs *runState) applyStep(ctx context.Context, st ops.Step, byPath map[strin
 }
 
 // createForOp creates an empty note at relPath for a create step: the id
-// is the slug of the file name (canvas: slug + ".canvas"), the
+// is the slug of the file name (canvas: see newNoteID), the
 // frontmatter is meta (external mode) plus the server's id, title and
 // timestamps. The body is then written by the step's edits with the op
 // origin, so the creation is in the changeset.
@@ -550,6 +552,11 @@ func (s *Service) createForOp(ctx context.Context, vaultID uuid.UUID, relPath, k
 	if err := requireWrite(ctx, vaultID, cleaned); err != nil {
 		return domain.Note{}, newOpError(codeFolderDenied, nil)
 	}
+	unlock, err := s.lockCreate(ctx, vaultID)
+	if err != nil {
+		return domain.Note{}, err
+	}
+	defer unlock()
 	if _, err := s.rawNotes.GetByPath(ctx, vaultID, cleaned); err == nil {
 		return domain.Note{}, newOpError(ops.ErrConflict, map[string]any{"path": cleaned})
 	} else if !errors.Is(err, domain.ErrNotFound) {
@@ -560,30 +567,9 @@ func (s *Service) createForOp(ctx context.Context, vaultID uuid.UUID, relPath, k
 		return domain.Note{}, err
 	}
 	noteKind := domain.NoteKindOf(cleaned)
-	base := slugifyTitle(domain.NoteStem(cleaned))
-	id := ""
-	if s.needsOpaqueID(ctx, vaultID, cleaned) {
-		// Inside a restricted folder: an opaque id, so title-derived ids
-		// never collide with hidden notes (§8.7).
-		id = folders.OpaqueID()
-	}
-	for i := 0; i < 50 && id == ""; i++ {
-		stem := base
-		if i > 0 {
-			stem = fmt.Sprintf("%s-%d", base, i+1)
-		}
-		cand := stem
-		if noteKind == domain.NoteKindCanvas {
-			cand = stem + domain.NoteExtCanvas
-		}
-		if _, err := s.rawNotes.Get(ctx, vaultID, cand); errors.Is(err, domain.ErrNotFound) {
-			id = cand
-		} else if err != nil {
-			return domain.Note{}, err
-		}
-	}
-	if id == "" {
-		return domain.Note{}, fmt.Errorf("%w: too many id collisions for %q", domain.ErrConflict, base)
+	id, err := s.newNoteID(ctx, vaultID, cleaned)
+	if err != nil {
+		return domain.Note{}, err
 	}
 	title := domain.NoteStem(cleaned)
 	now := s.now().UTC()
@@ -611,18 +597,18 @@ func (s *Service) createForOp(ctx context.Context, vaultID uuid.UUID, relPath, k
 	note := domain.Note{ID: id, VaultID: vaultID, Path: cleaned, Title: title, CreatedAt: now, UpdatedAt: now, CRDTEpoch: domain.NewCRDTEpoch()}
 	seq, err := s.notes.Upsert(ctx, note)
 	if err != nil {
-		_ = s.fs.DeleteNote(v.Slug, cleaned)
+		s.dropCreatedFile(ctx, v, cleaned)
 		return domain.Note{}, err
 	}
 	if s.crdt != nil {
 		s.dropLiveDoc(vaultID, id)
 		if _, err := s.crdt.InitFromTextEpoch(ctx, vaultID, id, "", note.CRDTEpoch, caller.UserID, "snapshot-init"); err != nil {
-			_ = s.deleteMeta(ctx, vaultID, id)
-			s.suppressFSEvent(v.Slug, cleaned)
-			_ = s.fs.DeleteNote(v.Slug, cleaned)
+			_ = s.deleteMeta(context.WithoutCancel(ctx), vaultID, id)
+			s.dropCreatedFile(ctx, v, cleaned)
 			return domain.Note{}, fmt.Errorf("seed crdt: %w", err)
 		}
 	}
+	unlock()
 	if fresh, err := s.notes.Get(ctx, vaultID, id); err == nil {
 		note = fresh
 		seq = max(seq, fresh.ChangeSeq)

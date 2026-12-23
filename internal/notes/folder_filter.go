@@ -13,6 +13,7 @@ package notes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -154,7 +155,11 @@ func (r viewRepo) Changes(ctx context.Context, vaultID uuid.UUID, after int64, l
 		}
 		for _, t := range page.Deleted {
 			cursor = max(cursor, t.Seq)
-			if t2, ok := r.tombstoneFor(ctx, v, vaultID, t); ok {
+			t2, ok, err := r.tombstoneFor(ctx, v, vaultID, t)
+			if err != nil {
+				return domain.NoteChanges{}, err
+			}
+			if ok {
 				out.Deleted = append(out.Deleted, t2)
 			}
 		}
@@ -176,28 +181,34 @@ func (r viewRepo) Changes(ctx context.Context, vaultID uuid.UUID, after int64, l
 // tombstoneFor decides what one tombstone says to the caller (§8.8):
 // absent when the caller could not see the note's path; a re-key is
 // "rekeyed" (with new_id) when the caller sees the note under its new id,
-// "hidden" otherwise.
-func (r viewRepo) tombstoneFor(ctx context.Context, v *folders.View, vaultID uuid.UUID, t domain.NoteTombstone) (domain.NoteTombstone, bool) {
+// "hidden" otherwise. A note that could not be read is neither: a client
+// erases what is hidden from it.
+func (r viewRepo) tombstoneFor(ctx context.Context, v *folders.View, vaultID uuid.UUID, t domain.NoteTombstone) (domain.NoteTombstone, bool, error) {
 	if t.Reason == "" {
 		t.Reason = "deleted"
 	}
-	// A re-key of a title-derived id is told to every reader: such an id
+	// The end of a title-derived id is told to every reader: such an id
 	// was never under a rule, so every member of the book could know it
-	// (a rule created over existing notes keeps their path). An opaque
-	// old id is told only to readers of its old path.
-	known := t.Reason == "rekeyed" && !folders.IsOpaqueID(t.ID)
+	// (a rule created over existing notes keeps their path, and so does a
+	// note home hid from this server). It is also what a new note and an
+	// import show, which never take the id again. An opaque old id, and a
+	// canvas id, which is a path, are told only to readers of the old path.
+	known := (t.Reason == "rekeyed" || t.Reason == "hidden") && !folders.IsOpaqueID(t.ID) && !domain.IsCanvasPath(t.ID)
 	if !known && t.OldPath != "" && !v.Visible(t.OldPath) {
-		return t, false
+		return t, false, nil
 	}
 	if t.NewID != "" {
 		n, err := r.inner.Get(ctx, vaultID, t.NewID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return t, false, err
+		}
 		if err == nil && v.Visible(n.Path) {
 			t.Reason = "rekeyed"
 		} else {
 			t.Reason, t.NewID = "hidden", ""
 		}
 	}
-	return t, true
+	return t, true, nil
 }
 
 // systemCtx strips the caller's view: shared indexes are built over the
@@ -266,21 +277,18 @@ func ruleKey(rules []*folders.Rule, path string) string {
 }
 
 // needsOpaqueID reports a path under any rule of the book (§8.7).
-// A canvas keeps its path as its id (its id is its file name); only a
-// writer of the folder can create one there, so it is no oracle.
+//
+// A canvas is no exception when it is made in the folder, moved or imported
+// into it. One that a new rule is made over keeps its id, as do those that
+// were there before: when that id is made of the title, a canvas of the same
+// title elsewhere gets "-2", which tells that the title exists.
 func (s *Service) needsOpaqueID(ctx context.Context, vaultID uuid.UUID, path string) bool {
-	if domain.IsCanvasPath(path) {
-		return false
-	}
 	return ruleKey(s.bookRules(ctx, vaultID), path) != ""
 }
 
 // movesIntoRule reports a move that enters a rule the note was not
-// under (it takes an opaque id, §8.7). Canvases keep their path ids.
+// under (it takes an opaque id, §8.7).
 func (s *Service) movesIntoRule(ctx context.Context, vaultID uuid.UUID, oldPath, newPath string) bool {
-	if domain.IsCanvasPath(newPath) {
-		return false
-	}
 	rules := s.bookRules(ctx, vaultID)
 	nk := ruleKey(rules, newPath)
 	return nk != "" && nk != ruleKey(rules, oldPath)

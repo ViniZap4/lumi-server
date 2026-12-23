@@ -392,8 +392,10 @@ func OpaqueID() string {
 
 var opaqueEnc = base32.NewEncoding(crockford).WithPadding(base32.NoPadding)
 
-// IsOpaqueID reports an id of OpaqueID's shape.
+// IsOpaqueID reports an id of OpaqueID's shape, or that of a canvas
+// (OpaqueID + ".canvas").
 func IsOpaqueID(id string) bool {
+	id = strings.TrimSuffix(id, domain.NoteExtCanvas)
 	if len(id) != 27 || id[0] != 'n' {
 		return false
 	}

@@ -795,3 +795,22 @@ func TestSettingsOverviewEnsuresTheNote(t *testing.T) {
 		t.Fatalf("enabling: %d", o.calls)
 	}
 }
+
+type tokensAway struct{ *memStore }
+
+func (tokensAway) CalendarTokenByHash(context.Context, string) (domain.CalendarToken, error) {
+	return domain.CalendarToken{}, errors.New("connection refused")
+}
+
+// A failed read is not a revoked address: a calendar app may drop the feed.
+func TestResolve_FailedReadIsNotNotFound(t *testing.T) {
+	f := newFixture(t)
+	secret, _, err := f.svc.Create(context.Background(), f.user, "x", []uuid.UUID{f.bookA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.store = tokensAway{newMemStore()}
+	if _, err := f.svc.Resolve(context.Background(), secret); err == nil || errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("resolve: %v", err)
+	}
+}

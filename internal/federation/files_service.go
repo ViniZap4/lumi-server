@@ -2,7 +2,6 @@ package federation
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -61,9 +60,8 @@ func (s *Service) purgeSeveredFiles(ctx context.Context, vaultID uuid.UUID) (pur
 		case err != nil:
 			return 0, 1 // unknown folders: purge nothing yet, retried
 		default:
-			var doc ControlState
-			if json.Unmarshal(stateJSON, &doc) == nil {
-				rules = append(compileFolders(vaultID, &doc), s.heldRules(ctx, vaultID, &doc)...)
+			if rules, err = s.lastRules(ctx, vaultID, stateJSON); err != nil {
+				return 0, 1 // the same: which files are restricted is not known
 			}
 		}
 	}

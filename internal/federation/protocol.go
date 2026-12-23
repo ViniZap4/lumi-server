@@ -3,6 +3,8 @@ package federation
 import (
 	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 )
 
 // F2 relay frames. One WebSocket per (vault, peer link); frames multiplex
@@ -228,6 +230,12 @@ func readEpoch(buf []byte) (string, int, error) {
 	}
 	if len(e) > maxNoteEpochBytes {
 		return "", 0, fmt.Errorf("%w: note epoch too long", errFrameTooLarge)
+	}
+	if strings.ContainsRune(e, 0) || !utf8.ValidString(e) {
+		// No server writes such an epoch, and the store cannot even look for
+		// it: "not known" (as from a peer without epochs), and not an error,
+		// which would end the link again each time the peer names the note.
+		return "", n, nil
 	}
 	return e, n, nil
 }

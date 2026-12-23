@@ -221,12 +221,11 @@ func (s *Service) RenameFolder(ctx context.Context, vaultID uuid.UUID, in folder
 		m := folders.NoteMove{ID: n.ID, From: n.Path, To: dst, Title: n.Title}
 		if domain.IsCanvasPath(dst) {
 			m.Title = domain.NoteStem(dst)
-		} else {
-			for id := range aft {
-				if !before[id] {
-					m.NewID = folders.OpaqueID() // enters a rule
-					break
-				}
+		}
+		for id := range aft {
+			if !before[id] {
+				m.NewID = opaqueIDAt(dst) // enters a rule
+				break
 			}
 		}
 		moves = append(moves, m)

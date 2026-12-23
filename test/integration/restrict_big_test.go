@@ -273,8 +273,9 @@ func (b *bigBook) file(s *server, id string) string {
 }
 
 // TestReusedIDDuringARekey: while the old ids of a new rule are being taken
-// back, new open notes take them. They reach the peers with their own text
-// only, and stay, at home too after the links reopen.
+// back, new open notes with the same titles are made. They take ids of their
+// own, reach the peers with their own text only, and stay, at home too after
+// the links reopen.
 func TestReusedIDDuringARekey(t *testing.T) {
 	const n = 400
 	b := newBigBook(t, "reuse")
@@ -312,7 +313,7 @@ func TestReusedIDDuringARekey(t *testing.T) {
 		}
 		b.home.mustDo(http.MethodPost, "/api/vaults/"+b.vault+"/notes", map[string]any{
 			"title": fmt.Sprintf("Pay %d", i), "body": "new words\n"}, http.StatusCreated, &made)
-		if made.ID != fmt.Sprintf("pay-%d", i) {
+		if made.ID != fmt.Sprintf("pay-%d-2", i) {
 			t.Fatalf("note %d: %s", i, made.ID)
 		}
 		ids = append(ids, made.ID)

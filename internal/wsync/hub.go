@@ -105,6 +105,12 @@ type ApplyOptions struct {
 	// change, read under the room lock). Off by default: encoding the
 	// whole doc is wasted work on hot paths (relay, live edits).
 	WantState bool
+	// Recommit commits, broadcasts and mirrors the update also when the doc
+	// has it already. For a request that may be a repeat: its first run may
+	// have failed after the doc took the change, at the commit or at the
+	// disk mirror, and "nothing changed" would then report as saved what is
+	// not. An empty update stays a no-op.
+	Recommit bool
 }
 
 // ApplyResult reports the outcome of a mutation on the authoritative doc.
@@ -196,6 +202,9 @@ type Room struct {
 	// awareness register (presence.go)
 	awMu sync.Mutex
 	aw   map[uint64]*awEntry
+	// gone are the clients that left lately, in two halves: the older one is
+	// forgotten when the newer one is full (retireLocked).
+	gone, goneOld map[uint64]awGone
 
 	mirrorTimer *time.Timer
 	mirrorGen   uint64
@@ -776,6 +785,28 @@ func (h *Hub) View(ctx context.Context, vaultID uuid.UUID, noteID string, fn fun
 	return fn(room.doc)
 }
 
+// HoldText runs fn with the note's current text while nobody can change it:
+// what fn decides from the text still holds when it returns. fn may read the
+// note (View), and must neither write its text nor end its history (DropNote):
+// both wait for the lock that is held here.
+func (h *Hub) HoldText(ctx context.Context, vaultID uuid.UUID, noteID string, fn func(text string) error) error {
+	room, err := h.acquire(ctx, vaultID, noteID)
+	if err != nil {
+		return err
+	}
+	defer h.release(room, false)
+	room.opMu.Lock()
+	defer room.opMu.Unlock()
+	if room.evicted.Load() {
+		return errRoomEvicted
+	}
+	text, err := room.doc.Text()
+	if err != nil {
+		return err
+	}
+	return fn(text)
+}
+
 // ApplyPlanned computes a change from the note's current text with plan
 // and applies the resulting ranged edits (crdt.Edit, UTF-16 offsets) to
 // the authoritative doc in one yrs transaction, under the room's op lock
@@ -878,7 +909,7 @@ func (r *Room) applyUpdate(update []byte, origin *Subscriber, opts ApplyOptions)
 			return nil, err
 		}
 		changed, err := r.doc.ApplyUpdateChanged(update)
-		if err != nil || !changed {
+		if err != nil || (!changed && (!opts.Recommit || crdt.IsEmptyUpdate(update))) {
 			return nil, err
 		}
 		return update, nil

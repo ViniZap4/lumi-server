@@ -130,6 +130,10 @@ func githubIdentity(ctx context.Context, c *http.Client, p ProviderRow, token st
 				id.Groups = append(id.Groups, t.Org.Login+"/"+t.Slug)
 			}
 		}
+	} else {
+		// Unknown, not none: with mappings the sign-in is refused, else it
+		// would take the person out of every mapped group.
+		id.Overage = true
 	}
 	return id, "", nil
 }

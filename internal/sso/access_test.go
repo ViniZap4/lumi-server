@@ -159,3 +159,28 @@ func TestSSO_ProviderIcon(t *testing.T) {
 		}
 	}
 }
+
+func TestPersonName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Ana Lima": "Ana Lima", " Ana ": "Ana", "Ana@Example.com": "ana", "@example.com": "", "": "",
+		"ana_example.com#EXT#@tenant.example": "ana", "ana_example.com#EXT#": "ana", "Ana #1": "Ana #1",
+	} {
+		if got := PersonName(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestStoredSuggestionMadeOfTheAddress(t *testing.T) {
+	for _, c := range []struct{ email, stored, want string }{
+		{"ana@example.com", "ana-example.com", "ana"},
+		{"Ana.Lima@Example.com", "ana.lima-example.com", "ana.lima"},
+		{"ana@example.com", "analima", "analima"},                                                          // from the username claim
+		{"ana@a-very-long-name.example.com", NormalizeUsername("ana@a-very-long-name.example.com"), "ana"}, // was cut
+		{"", "ana", "ana"},
+	} {
+		if got, _ := DeriveUsername(AccessRequest{Email: c.email, SuggestedUsername: c.stored}.usernameClaims(), nil); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}

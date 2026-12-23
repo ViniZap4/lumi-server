@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -880,6 +882,11 @@ func TestSSO_BlockSurvivesALink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Only the identity is kept (LGPD: the account knows the rest).
+	if row, err := e.store.GetRequest(e.ctx, r.ID); err != nil || row.State != "blocked" || row.Subject != sub || row.Issuer != e.idp.Issuer() ||
+		row.Email != "" || row.EmailVerified || row.Domain != "" || row.Name != "" || row.SuggestedUsername != "" {
+		t.Fatalf("%+v %v", row, err)
+	}
 	if err := e.store.DeleteIdentity(e.ctx, u.ID, iid); err != nil {
 		t.Fatal(err)
 	}
@@ -1003,8 +1010,10 @@ func TestSSO_RulesAgainstGroupDeletion(t *testing.T) {
 		go save(h, g)
 		go func() {
 			defer wg.Done()
-			if _, err := e.pool.Exec(e.ctx, `DELETE FROM groups WHERE id = ANY($1::uuid[])`, []uuid.UUID{h, g}); err != nil {
-				t.Errorf("delete: %v", err)
+			for _, id := range []uuid.UUID{h, g} {
+				if _, err := e.pool.Exec(e.ctx, `DELETE FROM groups WHERE id = $1`, id); err != nil {
+					t.Errorf("delete: %v", err)
+				}
 			}
 		}()
 		wg.Wait()
@@ -1041,5 +1050,159 @@ func TestSSO_GoogleIssuerWithRulesNeedsVendor(t *testing.T) {
 				t.Fatalf("%s %s rules=%v: %v", issuer, c.vendor, c.rules != nil, err)
 			}
 		}
+	}
+}
+
+// Nobody's address is shown to the other people of the server: not in the
+// username, nor in the name when the provider sends the address there. Also for
+// a request that an earlier server stored with a name made of the address.
+func TestSSO_AddressIsNotShown(t *testing.T) {
+	admin := func(e *ssoEnv) sso.Actor { id := e.localUser(t, "").ID; return sso.Actor{UserID: &id, IsSession: true} }
+	hidden := func(t *testing.T, e *ssoEnv, id uuid.UUID, want string) {
+		t.Helper()
+		u, err := e.users.GetByID(e.ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(u.Username, want) || strings.Contains(u.Username, "example") || u.DisplayName != want {
+			t.Errorf("username %q, name %q, want %q", u.Username, u.DisplayName, want)
+		}
+	}
+	t.Run("provisioned", func(t *testing.T) {
+		cfg := generic()
+		cfg.JIT, cfg.AllowedEmailDomains = true, []string{"example.com"}
+		e := newSSOEnv(t, "oidc", cfg)
+		local := "p" + uuid.NewString()[:8]
+		e.is(newSub(), local+"@example.com")
+		e.idp.Claims["preferred_username"], e.idp.Claims["name"] = local+"@example.com", local+"@example.com"
+		hidden(t, e, e.session(t).UserID, local)
+	})
+	t.Run("requested", func(t *testing.T) {
+		e := newSSOEnv(t, "oidc", generic())
+		local := "r" + uuid.NewString()[:8]
+		e.is(newSub(), local+"@example.com")
+		e.idp.Claims["preferred_username"], e.idp.Claims["name"] = local+"@example.com", local+"@example.com"
+		e.want(t, "first try", "sso_request_pending")
+		r := e.one(t, "pending")
+		if r.SuggestedUsername != local || r.Name != local {
+			t.Errorf("%+v", r)
+		}
+		u, err := e.svc.ApproveAccessRequest(e.ctx, admin(e), r.ID, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hidden(t, e, u.ID, local)
+	})
+	t.Run("stored by an earlier server", func(t *testing.T) {
+		e := newSSOEnv(t, "oidc", generic())
+		local := "s" + uuid.NewString()[:8]
+		e.exec(t, `INSERT INTO sso_access_requests (provider_id, issuer, subject, email, name, suggested_username, last_seen_at)
+		  VALUES ($1, 'i', $2, $3, $3, $4, NOW())`, e.prov.ID, uuid.NewString(), local+"@example.com", local+"-example.com")
+		r := e.one(t, "pending")
+		if r.SuggestedUsername != local || r.Name != local {
+			t.Errorf("%+v", r)
+		}
+		u, err := e.svc.ApproveAccessRequest(e.ctx, admin(e), r.ID, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hidden(t, e, u.ID, local)
+	})
+}
+
+// racedStore runs before ahead of every new sign-in account.
+type racedStore struct {
+	*SSOStore
+	before func(username string)
+}
+
+func (s racedStore) CreateJITUser(ctx context.Context, nu sso.NewUser, id sso.IdentityRow, c domain.Consent) (domain.User, error) {
+	s.before(nu.Username)
+	return s.SSOStore.CreateJITUser(ctx, nu, id, c)
+}
+
+// People whose addresses begin alike sign in at the same moment, or are let in
+// together: each gets an account, and a name of their own.
+func TestSSO_SameNameAtOnce(t *testing.T) {
+	const people = 4
+	atOnce := func(t *testing.T, do func(i int) error) {
+		t.Helper()
+		errs := make(chan error, people)
+		start := make(chan struct{})
+		for i := range people {
+			go func() { <-start; errs <- do(i) }()
+		}
+		close(start)
+		for range people {
+			if err := <-errs; err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	names := func(t *testing.T, e *ssoEnv, local string) {
+		t.Helper()
+		var got []string
+		if err := e.pool.QueryRow(e.ctx, `SELECT array_agg(u.username ORDER BY u.username) FROM users u JOIN external_identities i ON i.user_id = u.id WHERE i.provider_id = $1`, e.prov.ID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{local, local + "-2", local + "-3", local + "-4"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("names %q, want %q", got, want)
+		}
+	}
+	t.Run("sign-in", func(t *testing.T) {
+		cfg := generic()
+		cfg.JIT, cfg.AllowedEmailDomains = true, []string{"example.com"}
+		e := newSSOEnv(t, "oidc", cfg)
+		local := "t" + uuid.NewString()[:8]
+		p, err := e.store.GetProvider(e.ctx, e.prov.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now().UTC()
+		// Between finding a free name and taking it, somebody else signs in.
+		others := 0
+		e.serviceOn(racedStore{SSOStore: e.store, before: func(name string) {
+			if others++; others < people {
+				if _, err := e.store.CreateJITUser(e.ctx, sso.NewUser{Username: name, PasswordHash: "x", ProviderUpdatedAt: p.UpdatedAt},
+					sso.IdentityRow{ProviderID: p.ID, Issuer: e.idp.Issuer(), Subject: newSub(), ConfirmedAt: &now}, domain.Consent{TosVersion: "1", PrivacyVersion: "1"}); err != nil {
+					t.Error(err)
+				}
+			}
+		}})
+		e.is(newSub(), local+"@example.com")
+		e.session(t)
+		names(t, e, local)
+	})
+	t.Run("approved", func(t *testing.T) {
+		e := newSSOEnv(t, "oidc", generic())
+		local := "a" + uuid.NewString()[:8]
+		for range people {
+			e.is(newSub(), local+"@example.com")
+			e.want(t, "first try", "sso_request_pending")
+		}
+		actor, all := e.admin(t), e.list(t, "pending").Items
+		atOnce(t, func(i int) error {
+			_, err := e.svc.ApproveAccessRequest(e.ctx, actor, all[i].ID, "", nil)
+			return err
+		})
+		names(t, e, local)
+	})
+}
+
+// The numbered names are all taken: the person still gets in.
+func TestSSO_NumberedNamesAllTaken(t *testing.T) {
+	cfg := generic()
+	cfg.JIT, cfg.AllowedEmailDomains = true, []string{"example.com"}
+	e := newSSOEnv(t, "oidc", cfg)
+	local := "a-long-first-name-" + uuid.NewString()[:8] // 26 bytes
+	e.exec(t, `INSERT INTO users (username, password_hash) SELECT $1 || CASE WHEN n = 1 THEN '' ELSE '-' || n END, 'x' FROM generate_series(1, 50) n`, local)
+	t.Cleanup(func() { _, _ = e.pool.Exec(e.ctx, `DELETE FROM users WHERE username LIKE $1 || '%'`, local) })
+	e.is(newSub(), local+"@example.com")
+	u, err := e.users.GetByID(e.ctx, e.session(t).UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`^a-long-first-name-[0-9a-f]+-[0-9a-f]{8}$`).MatchString(u.Username) || len(u.Username) > sso.MaxUsername {
+		t.Errorf("username %q", u.Username)
 	}
 }

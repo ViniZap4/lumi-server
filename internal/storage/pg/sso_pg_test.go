@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,7 @@ type ssoEnv struct {
 	prov    sso.ProviderView
 	users   *UserStore
 	secrets *sso.Secrets
+	opts    sso.Options
 }
 
 func ssoPool(t *testing.T) *pgxpool.Pool {
@@ -78,11 +80,12 @@ func newSSOEnv(t *testing.T, kind string, cfg sso.Config) *ssoEnv {
 	_, _ = rand.Read(k)
 	secrets, _ := sso.NewSecrets(k, nil)
 	store := NewSSOStore(pool)
-	svc := sso.NewService(store, authSvc, NewAuditStore(pool), sso.Options{
+	opts := sso.Options{
 		PublicBaseURL: "https://lumi-api.example", AllowedOrigins: []string{"https://lumi.example"},
 		Net:     sso.NetPolicy{AllowedCIDRs: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}, RootCAs: idp.Pool()},
 		Secrets: secrets, Logger: log, GraphBaseURL: idp.GraphBase(),
-	})
+	}
+	svc := sso.NewService(store, authSvc, NewAuditStore(pool), opts)
 	authSvc.SetPasswordPolicy(svc.PasswordLogin)
 	issuer := idp.Issuer()
 	if kind == "github" {
@@ -103,7 +106,12 @@ func newSSOEnv(t *testing.T, kind string, cfg sso.Config) *ssoEnv {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM identity_providers WHERE id = $1`, p.ID)
 		_, _ = pool.Exec(context.Background(), `DELETE FROM server_settings`)
 	})
-	return &ssoEnv{ctx: ctx, pool: pool, store: store, auth: authSvc, svc: svc, idp: idp, logs: logs, prov: p, users: users, secrets: secrets}
+	return &ssoEnv{ctx: ctx, pool: pool, store: store, auth: authSvc, svc: svc, idp: idp, logs: logs, prov: p, users: users, secrets: secrets, opts: opts}
+}
+
+// serviceOn puts the service on another store.
+func (e *ssoEnv) serviceOn(store sso.Store) {
+	e.svc = sso.NewService(store, e.auth, NewAuditStore(e.pool), e.opts)
 }
 
 func ptr(s string) *string { return &s }
@@ -228,7 +236,7 @@ func TestSSO_AcceptanceFakeIdP(t *testing.T) {
 		t.Fatalf("sso session longer than sso_session_ttl: %v", s.ExpiresAt)
 	}
 	u, err := e.users.GetByID(e.ctx, s.UserID)
-	if err != nil || u.Username != "maria.souza-"+strings.ReplaceAll(d, ".", ".") || u.ServerAdmin {
+	if err != nil || !regexp.MustCompile(`^maria\.souza(-\d+)?$`).MatchString(u.Username) || u.ServerAdmin {
 		t.Fatalf("user: %+v %v", u, err)
 	}
 	var email string
@@ -720,6 +728,15 @@ func TestSSO_GitHubAdapter(t *testing.T) {
 	if _, _, _, ok := e.memberRow(t, g, s.UserID); !ok {
 		t.Fatal("team mapping missing")
 	}
+	// Teams that could not be read are not "no teams".
+	e.idp.GitHub.NoTeams = true
+	if frag, _ := e.login(t); frag.Get("sso_error") != "sso_groups_unavailable" {
+		t.Fatalf("teams not read: %v", frag)
+	}
+	if _, _, _, ok := e.memberRow(t, g, s.UserID); !ok {
+		t.Fatal("a failed read of the teams took the person out of the group")
+	}
+	e.idp.GitHub.NoTeams = false
 	e.idp.GitHub.Orgs = map[string]string{"acme": "pending"}
 	if frag, _ := e.login(t); frag.Get("sso_error") != "org_not_allowed" {
 		t.Fatalf("left the org: %v", frag)
