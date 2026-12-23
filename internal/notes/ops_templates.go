@@ -44,10 +44,11 @@ var templateOps = map[string]bool{
 }
 
 // templatePaths lists the template notes a multi-note op may read: the
-// candidates of its `template` argument, of the daily template and of
-// every rule's template (the planner picks the rule), or, for
-// template.list, the notes under the templates folder.
-func (rs *runState) templatePaths(op string, raw json.RawMessage, byPath map[string]domain.Note, all []string) []string {
+// candidates of its `template` argument and, with configured, of the daily
+// template and of every rule's template (the planner picks the rule), or,
+// for template.list, the notes under the templates folder. Without
+// configured the templateGuard chooses the settings' template.
+func (rs *runState) templatePaths(op string, raw json.RawMessage, byPath map[string]domain.Note, all []string, configured bool) []string {
 	if !templateOps[op] {
 		return nil
 	}
@@ -75,7 +76,9 @@ func (rs *runState) templatePaths(op string, raw json.RawMessage, byPath map[str
 		return out
 	}
 	args := []string{a.Template}
-	if op == "daily.open" && rs.daily != nil {
+	if !configured {
+		// nothing from the settings
+	} else if op == "daily.open" && rs.daily != nil {
 		args = append(args, rs.daily.Template)
 	} else {
 		for _, r := range rs.rules {
@@ -105,7 +108,9 @@ func (rs *runState) templatePaths(op string, raw json.RawMessage, byPath map[str
 
 // loadInsertTemplates reads the template of every template.insert of a
 // group (before planning: planning runs under the room lock). A missing
-// template stays nil and the planner answers not_found.
+// template stays nil and the planner answers not_found. The caller names
+// the template here, so the templateGuard has no say: it is read, or not,
+// under the caller's own rights.
 func (rs *runState) loadInsertTemplates(ctx context.Context, group []checkedOp, base ops.Ctx) {
 	for _, c := range group {
 		if c.call.Op != "template.insert" {

@@ -169,10 +169,10 @@ func mintsKey(c checkedOp) bool {
 // projectsInput is the planner input of an index or migrate flow: the
 // index rows (v, read-locked), every path of the book, and the notes whose
 // text the op also needs (returned as `need`, read by the caller like any
-// multi op's notes). pre are notes a pre-pass already chose (relocation).
+// multi op's notes; configured: with the templates of the settings). pre are notes a pre-pass already chose (relocation).
 // The rows are the index's own map: a caller that adds text to a note
 // copies it first (view.copyNotes).
-func (rs *runState) projectsInput(ctx context.Context, c checkedOp, flow projectsFlow, v *issueView, all []domain.Note, byPath map[string]domain.Note, pre []string) (ops.MultiIn, []string, *OpError) {
+func (rs *runState) projectsInput(ctx context.Context, c checkedOp, flow projectsFlow, v *issueView, all []domain.Note, byPath map[string]domain.Note, pre []string, configured bool) (ops.MultiIn, []string, *OpError) {
 	in := ops.MultiIn{Notes: v.Notes, Paths: v.Paths}
 	need := append([]string(nil), pre...)
 	switch {
@@ -254,9 +254,9 @@ func (rs *runState) projectsInput(ctx context.Context, c checkedOp, flow project
 				break
 			}
 		}
-		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, v.Paths)...)
+		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, v.Paths, configured)...)
 	case templateOps[c.call.Op]:
-		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, v.Paths)...)
+		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, v.Paths, configured)...)
 	}
 	return in, need, nil
 }

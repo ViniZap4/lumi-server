@@ -268,10 +268,15 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 			return false
 		}
 	}
+	guard, err := rs.newTemplateGuard(ctx, c.call.Op, c.call.Args)
+	if err != nil {
+		rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+		return false
+	}
 	copied := flow == flowMigrate
 	if flow != flowLegacy {
 		var oe *OpError
-		if in, need, oe = rs.projectsInput(ctx, c, flow, view, all, byPath, pre); oe != nil {
+		if in, need, oe = rs.projectsInput(ctx, c, flow, view, all, byPath, pre, guard == nil); oe != nil {
 			rs.fail(c.idx, c.call, oe)
 			return false
 		}
@@ -284,26 +289,24 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		}
 	} else {
 		need = multiNeededPaths(c.call.Op, c.call.Args, paths)
-		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, paths)...)
+		need = append(need, rs.templatePaths(c.call.Op, c.call.Args, byPath, paths, guard == nil)...)
 	}
 	if len(need) > limit {
 		rs.fail(c.idx, c.call, newOpError(ops.ErrInvalidArgs, map[string]any{"reason": fmt.Sprintf("the op would read more than %d notes", limit)}))
 		return false
 	}
-	for _, p := range need {
+	load := func(p string) error {
 		n, ok := byPath[p]
 		if !ok {
-			continue
+			return nil
 		}
 		front, err := s.noteFront(ctx, rs.vaultID, n)
 		if err != nil {
-			rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
-			return false
+			return err
 		}
 		text, _, cur, err := s.readText(ctx, rs.vaultID, n.ID)
 		if err != nil {
-			rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
-			return false
+			return err
 		}
 		if view != nil && !copied {
 			// the rows are the index's own: text goes in a private copy
@@ -315,9 +318,48 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 		}
 		in.Notes[p] = nin
 		epochs[p] = cur.CRDTEpoch
+		return nil
+	}
+	for _, p := range need {
+		if err := load(p); err != nil {
+			rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+			return false
+		}
 	}
 	pctx.Seed = rs.seed(c.idx)
-	out, oe := runMultiPlanner(c.call.Op, in, args, pctx)
+	plan, skipped, dest := true, false, ""
+	var out *ops.MultiOutput
+	var oe *ops.OpError
+	if guard != nil {
+		// Where does the note go? Planned without the settings' templates;
+		// a plan that fails or creates nothing is the answer as it is.
+		out, oe = runMultiPlanner(c.call.Op, in, args, withoutTemplates(pctx))
+		if oe == nil {
+			dest = createdPath(out)
+		}
+		if plan = dest != ""; plan {
+			var tpl string
+			pctx, tpl, skipped = guard.decide(pctx, dest, byPath, in.Notes)
+			if tpl != "" {
+				if err := load(tpl); err != nil {
+					rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+					return false
+				}
+				need = append(need, tpl)
+			}
+			if view != nil {
+				in.Notes = guard.projectRules(pctx, dest, in.Notes)
+			}
+		}
+	}
+	if plan {
+		out, oe = runMultiPlanner(c.call.Op, in, args, pctx)
+	}
+	if oe == nil && dest != "" && createdPath(out) != dest {
+		// The template was allowed for dest, not for where the note goes.
+		rs.fail(c.idx, c.call, newOpError(codeInternal, nil))
+		return false
+	}
 	if oe != nil {
 		rs.fail(c.idx, c.call, fromPlanError(oe))
 		return false
@@ -354,6 +396,10 @@ func (rs *runState) execMultiOnce(ctx context.Context, c checkedOp) bool {
 	}
 	for _, p := range need {
 		loaded[p] = true
+	}
+	if res, ok := out.Result.(map[string]any); ok && skipped && res["template"] == nil {
+		// a template of the settings was left out: said without its path
+		res["template_skipped"] = true
 	}
 	result := OpResult{OK: true, Op: c.call.Op, Result: out.Result}
 	withEdits := rs.req.DryRun || rs.req.IncludeEdits
