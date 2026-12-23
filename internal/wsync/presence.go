@@ -224,10 +224,7 @@ func (r *Room) queryAwareness(to *Subscriber) {
 	if len(entries) == 0 {
 		return
 	}
-	select {
-	case to.Out <- EncodeAwareness(EncodeAwarenessUpdate(entries)):
-	default:
-	}
+	to.push(EncodeAwareness(EncodeAwarenessUpdate(entries)))
 }
 
 // broadcastPresenceLeave retires the departed subscriber's awareness

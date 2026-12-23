@@ -45,13 +45,13 @@ var keepaliveAwareness = EncodeAwareness([]byte{0})
 // awareness frame. Legacy JSON-presence clients get the ping only: they
 // cannot decode a lib0 awareness frame.
 func writeKeepalive(c *websocket.Conn, sub *Subscriber, data bool) error {
-	if err := c.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)); err != nil {
+	if err := c.WriteControl(websocket.PingMessage, nil, writeTimeout.deadline()); err != nil {
 		return err
 	}
 	if !data || sub.aw.dialect.Load() == dialectLegacyJSON {
 		return nil
 	}
-	return c.WriteMessage(websocket.BinaryMessage, keepaliveAwareness)
+	return writeData(c, keepaliveAwareness, nil)
 }
 
 // MaxFrameBytes is the per-frame hard cap. fasthttp/websocket's
@@ -633,6 +633,7 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 
 	// Cap memory growth from a hostile peer. Default is unlimited.
 	c.SetReadLimit(MaxFrameBytes)
+	limitSocketBuffer(c)
 
 	// Per-user concurrent connection cap. Enforced inside handleConn
 	// (after the upgrade succeeded) so the slot lifecycle is bracketed
@@ -656,7 +657,7 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 
 	// Send our state vector so the client knows what it needs to ship.
 	if sv, err := room.Doc().StateVectorV1(); err == nil {
-		_ = c.WriteMessage(websocket.BinaryMessage, EncodeSyncStep1(sv))
+		_ = writeData(c, EncodeSyncStep1(sv), nil)
 	}
 
 	// Writer pump: ranges over sub.Out, exits on sub.Done. Errors on the
@@ -665,6 +666,7 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)
+		defer sub.CloseSubscriber() // a socket that takes nothing more ends
 		var tick <-chan time.Time
 		if KeepaliveInterval > 0 {
 			t := time.NewTicker(KeepaliveInterval)
@@ -678,7 +680,7 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 				if !ok {
 					return
 				}
-				if err := c.WriteMessage(websocket.BinaryMessage, msg); err != nil {
+				if err := sendQueued(c, room, sub, msg); err != nil {
 					_ = c.Close()
 					return
 				}
@@ -697,14 +699,15 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 
 	// Shutdown propagation: when the subscriber's Done channel is
 	// closed (either because Leave was called or because the hub is
-	// tearing down via evict→CloseSubscriber), force the connection
-	// shut. Without this the reader loop below stays blocked on
-	// c.ReadMessage forever — leaking a goroutine per never-disconnecting
-	// client across a server shutdown.
+	// tearing down via evict→CloseSubscriber), end the read within
+	// closeGrace (c.Close alone does not, see alive). Without this the
+	// reader loop below stays blocked on c.ReadMessage forever — leaking a
+	// goroutine per never-disconnecting client across a server shutdown.
 	closerDone := make(chan struct{})
 	go func() {
 		defer close(closerDone)
 		<-sub.Done
+		_ = c.SetReadDeadline(closeGrace.deadline())
 		if code, reason := sub.CloseCode(); code != 0 {
 			// Server-ended subscription (e.g. 4404 note deleted).
 			_ = writeCloseCode(c, code, reason)
@@ -738,8 +741,7 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 					if rej.hidden {
 						rej.code, rej.reason = CloseAccessLost, "access_lost"
 					}
-					_ = writeCloseCode(c, rej.code, rej.reason)
-					sub.CloseSubscriber()
+					sub.CloseWithCode(rej.code, rej.reason)
 					return
 				}
 			case <-tick:
@@ -750,8 +752,7 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 					if rej.hidden {
 						rej.code, rej.reason = CloseAccessLost, "access_lost"
 					}
-					_ = writeCloseCode(c, rej.code, rej.reason)
-					sub.CloseSubscriber()
+					sub.CloseWithCode(rej.code, rej.reason)
 					return
 				}
 			}
@@ -759,9 +760,18 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 	}()
 
 	// Reader loop.
-	_ = c.SetReadDeadline(time.Now().Add(pongTimeout))
+	_ = alive(c, sub)
 	c.SetPongHandler(func(string) error {
-		return c.SetReadDeadline(time.Now().Add(pongTimeout))
+		if sub.ended() {
+			return nil
+		}
+		return alive(c, sub)
+	})
+	c.SetPingHandler(func(data string) error {
+		// A pong that cannot be written is the writer's to notice: edits may
+		// still be behind this ping.
+		_ = c.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(time.Second))
+		return nil
 	})
 
 	for {
@@ -774,11 +784,16 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 			// clients trying to send JSON don't kill the session.
 			continue
 		}
-		_ = c.SetReadDeadline(time.Now().Add(pongTimeout))
+		if !sub.ended() { // once ended, the deadline stays where it is
+			_ = alive(c, sub)
+		}
 
 		msg, derr := DecodeMessage(frame)
 		if derr != nil {
 			// Malformed frame — keep the session open, drop the frame.
+			continue
+		}
+		if !sub.stillHeard(msg) {
 			continue
 		}
 		h.handleMessage(room, sub, userID, msg)
@@ -804,20 +819,16 @@ func (h *Handler) handleMessage(room *Room, sub *Subscriber, userID uuid.UUID, m
 		switch msg.SyncSub {
 		case SyncStep1:
 			// Client's state vector — answer with our diff.
-			diff, err := room.Doc().EncodeDiffSince(msg.Body)
-			if err != nil {
-				return
-			}
-			select {
-			case sub.Out <- EncodeSyncStep2(diff):
-			default:
-				sub.CloseSubscriber()
-			}
+			room.hub.pace(sub)
+			room.answerStep1(sub, msg.Body)
 		case SyncStep2, SyncUpdate:
 			// Both carry an update blob the server should adopt and
 			// fan out. The distinction matters only to the client.
 			if len(msg.Body) == 0 {
 				return
+			}
+			if sub.ReadOnly && !crdt.IsEmptyUpdate(msg.Body) {
+				room.hub.pace(sub)
 			}
 			if sub.ReadOnly {
 				// A read socket may echo what the server already has

@@ -238,7 +238,14 @@ func (d *Doc) EncodeStateAsUpdate() ([]byte, error) {
 // SyncStep1 carrying the client's sv. Passing a nil/empty sv is
 // equivalent to EncodeStateAsUpdate (full state).
 func (d *Doc) EncodeDiffSince(sv []byte) ([]byte, error) {
-	return d.encodeDiffSince(sv)
+	known, err := d.knownVector(sv)
+	if err != nil {
+		if !errors.Is(err, errClosed) {
+			metrics.CRDTRefused.With("state_vector").Inc()
+		}
+		return nil, err
+	}
+	return d.encodeDiffSince(known)
 }
 
 func (d *Doc) encodeDiffSince(sv []byte) ([]byte, error) {
@@ -445,10 +452,11 @@ func appendIDSet(out []byte, ds *C.YIdSet) []byte {
 	return out
 }
 
-// isEmptyUpdateV1 reports whether update is the canonical lib0-v1 empty
-// update: zero struct groups followed by an empty delete set ([0,0]).
+// isEmptyUpdateV1 reports whether update is the lib0-v1 empty update: zero
+// struct groups followed by an empty delete set ([0,0]). Bytes after the
+// delete set are not read, here or by yrs.
 func isEmptyUpdateV1(update []byte) bool {
-	return len(update) == 0 || (len(update) == 2 && update[0] == 0 && update[1] == 0)
+	return len(update) == 0 || (len(update) >= 2 && update[0] == 0 && update[1] == 0)
 }
 
 // IsEmptyUpdate reports an update that carries nothing at all.

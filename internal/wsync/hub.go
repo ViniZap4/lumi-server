@@ -212,6 +212,8 @@ type Room struct {
 	// mirrorWriteMu serialises disk-mirror writes; each reads the doc
 	// text inside it, so the last write always carries the newest text.
 	mirrorWriteMu sync.Mutex
+
+	probeMu sync.Mutex // one WouldChange at a time
 }
 
 // Subscriber represents a single WebSocket connection within a Room.
@@ -236,7 +238,8 @@ type Subscriber struct {
 	closeCode   int
 	closeReason string
 
-	aw awarenessTracker
+	aw   awarenessTracker
+	sent sendState // floodguard.go
 
 	// ReadOnly marks a read-ticket socket: it receives the doc and live
 	// updates and never writes (any changing update closes it, 4403).
@@ -301,6 +304,8 @@ type Hub struct {
 	// writeGuard vetoes a mutation before it touches the doc (mirror
 	// vaults accept only federation origins). nil allows everything.
 	writeGuard WriteGuard
+
+	pacer pacer // floodguard.go
 
 	// gc holds the adaptive group committers for update-log appends; a
 	// note always maps to the same one (gcFor), which keeps its order.
@@ -847,24 +852,20 @@ func (h *Hub) ApplyPlannedSeq(ctx context.Context, vaultID uuid.UUID, noteID str
 	return room.applyPlannedSeq(plan, opts)
 }
 
-// WouldChange reports whether applying update would change the doc,
-// evaluated on a throwaway copy under the room's op lock.
+// WouldChange reports whether update holds anything the doc does not have.
+// It refuses only with crdt.ErrUnsafeUpdate: a doc that cannot be read (its
+// room is closing) says nothing about the peer.
 func (r *Room) WouldChange(update []byte) (bool, error) {
-	if len(update) == 0 || (len(update) == 2 && update[0] == 0 && update[1] == 0) {
+	if crdt.IsEmptyUpdate(update) {
 		return false, nil
 	}
-	r.opMu.Lock()
-	state, err := r.doc.EncodeStateAsUpdate()
-	r.opMu.Unlock()
-	if err != nil {
-		return false, err
+	r.probeMu.Lock()
+	defer r.probeMu.Unlock()
+	news, err := r.doc.HasNews(update)
+	if err != nil && !errors.Is(err, crdt.ErrUnsafeUpdate) {
+		return false, nil
 	}
-	probe, err := crdt.LoadDoc(state)
-	if err != nil {
-		return false, err
-	}
-	defer probe.Close()
-	return probe.ApplyUpdateChanged(update)
+	return news, err
 }
 
 // Doc exposes the underlying CRDT document for handshake reads (state
@@ -1205,8 +1206,8 @@ func (r *Room) BroadcastAwareness(awareness []byte, origin *Subscriber) {
 }
 
 // broadcast pushes msg into every subscriber's Out channel except
-// origin. Subscribers whose outbound queue is full are dropped (their
-// Done is closed); the pump will catch up next.
+// origin. Subscribers whose outbound queue is full (messages or bytes) are
+// dropped (their Done is closed) and catch up when they reconnect.
 func (r *Room) broadcast(msg []byte, origin *Subscriber) {
 	r.broadcastFiltered(msg, origin, nil)
 }
@@ -1223,9 +1224,7 @@ func (r *Room) broadcastFiltered(msg []byte, origin *Subscriber, keep func(*Subs
 	r.subsMu.RUnlock()
 
 	for _, s := range subs {
-		select {
-		case s.Out <- msg:
-		default:
+		if !s.push(msg) {
 			// Slow consumer — disconnect rather than block everyone
 			// behind it.
 			s.CloseSubscriber()
