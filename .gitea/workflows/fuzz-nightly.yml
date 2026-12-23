@@ -28,6 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: golang:1.26.12-bookworm
+      # This runs on the production machine, which restarted by itself under the
+      # load of the tests: a few of its processors, a memory ceiling and the
+      # lowest priority (LUMI-402).
+      options: --memory 4g --memory-swap 4g --cpuset-cpus 0-3 --cpu-shares 128 --pids-limit 4096
     timeout-minutes: 60
     env:
       GITEA_URL: ${{ vars.LAN_GIT_URL }}
@@ -37,6 +41,13 @@ jobs:
       CGO_ENABLED: "1"
       FUZZTIME: ${{ github.event.inputs.fuzztime || '10m' }}
     steps:
+      - name: machine
+        run: |
+          echo "up $(cut -d. -f1 /proc/uptime)s, cores $(nproc), load $(cut -d' ' -f1-3 /proc/loadavg)"
+          grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree)' /proc/meminfo
+          echo "job memory limit: $(cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes)"
+          df -h / | tail -1
+
       - name: checkout (with third_party/y-crdt)
         env:
           TOKEN: ${{ github.token }}
