@@ -1251,7 +1251,7 @@ func (s *Service) ApplyUpdate(
 		Actor: actor, Origin: originKind, Mirror: wsync.MirrorNow, WantText: true, WantState: true,
 	})
 	if err != nil {
-		return SnapshotResult{}, fmt.Errorf("%w: apply update: %v", domain.ErrValidation, err)
+		return SnapshotResult{}, fmt.Errorf("apply update: %w", err)
 	}
 	return s.finishCRDTWrite(ctx, vaultID, n, res, originKind, actor, ip, ua)
 }
@@ -2005,6 +2005,11 @@ func mapCRDTErr(c *fiber.Ctx, err error) error {
 		})
 	case errors.Is(err, crdt.ErrBaseMismatch):
 		return c.Status(http.StatusConflict).JSON(fiber.Map{"error": "base_mismatch", "detail": err.Error()})
+	case errors.Is(err, crdt.ErrUnsafeUpdate) && !errors.Is(err, crdt.ErrStoredUnsafe):
+		return c.Status(http.StatusUnprocessableEntity).JSON(fiber.Map{
+			"error":  "update_refused",
+			"detail": "the update holds data that no lumi client writes; sending it again gives the same answer",
+		})
 	case errors.Is(err, crdt.ErrClientIDAlias):
 		return c.Status(http.StatusUnprocessableEntity).JSON(fiber.Map{
 			"error":  "client_id_alias",

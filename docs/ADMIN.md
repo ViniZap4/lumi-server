@@ -348,4 +348,17 @@ Um espelho de publicação serve anonimamente parte de um livro (docs/SPEC-ESPEL
 A origem filtra: só as notas no escopo cruzam o vínculo (no escopo `flagged`, as que têm `publish: true` no frontmatter, ligado com `PATCH /api/vaults/{id}/notes/{nota} {"publish": true|false}`); uma nota que sai do escopo é apagada no espelho. O espelho recebe um estado de controle reduzido (nome, papéis e só os membros dele). Rotas anônimas: `GET /api/public/books/{slug}` e `GET /api/public/books/{slug}/notes/{id}`; toda recusa é o mesmo `404`; `410` depois de revogado e antes de apagado; 60 req/min por IP e 10 000/min por livro (`429` com `Retry-After`); `X-Robots-Tag: noindex, nofollow` salvo se o dono (`index`) e o operador (`--robots index`) permitirem. Sem auditoria por requisição.
 
 ### Métricas
-`LUMI_METRICS_ADDR` (vazio: desligado; use loopback, ex. `127.0.0.1:9090`) serve `GET /metrics` no formato Prometheus: `lumi_federation_links{mode,role,status}`, `lumi_mirror_lag_seq`, `lumi_mirror_pending_deletes`, `lumi_mirror_oldest_pending_delete_seconds`, `lumi_mirror_backfill_remaining`, `lumi_mirror_violation_total`, `lumi_mirror_divergent_total`, `lumi_mirror_local_write_blocked_total`, `lumi_mirror_integrity_rewritten_total`, `lumi_relay_frames_total{dir,type}`, `lumi_relay_bytes_total{dir}` e `lumi_publish_requests_total{status}`. Sem ids de nota ou de usuário; o rótulo `vault` só aparece com `LUMI_METRICS_VAULT_LABELS=true` (senão os medidores somam todos os vínculos).
+`LUMI_METRICS_ADDR` (vazio: desligado; use loopback, ex. `127.0.0.1:9090`) serve `GET /metrics` no formato Prometheus: `lumi_federation_links{mode,role,status}`, `lumi_mirror_lag_seq`, `lumi_mirror_pending_deletes`, `lumi_mirror_oldest_pending_delete_seconds`, `lumi_mirror_backfill_remaining`, `lumi_mirror_violation_total`, `lumi_mirror_divergent_total`, `lumi_mirror_local_write_blocked_total`, `lumi_mirror_integrity_rewritten_total`, `lumi_relay_frames_total{dir,type}`, `lumi_relay_bytes_total{dir}`, `lumi_publish_requests_total{status}` e `lumi_crdt_refused_total{reason}` (edições e vetores de estado que chegaram de um cliente ou de outro servidor e foram recusados). Sem ids de nota ou de usuário; o rótulo `vault` só aparece com `LUMI_METRICS_VAULT_LABELS=true` (senão os medidores somam todos os vínculos).
+
+### Documentos guardados: `lumi-server crdt check`
+
+`lumi-server crdt check [--json]` lê todos os snapshots e linhas do log de edições, numa transação somente leitura, e conta o que esta versão recusaria. Não abre os documentos, não grava nada e não mostra conteúdo nem ids. Rode com o binário novo antes de atualizar.
+
+- `snapshots`, `updates`: linhas lidas.
+- `notes_refused`: notas que **não abririam** nesta versão; `refused` traz as linhas delas por motivo. O esperado é `0`. Uma nota recusada responde com erro ao abrir, o log mostra o cofre, a nota e o motivo (uma vez por nota até o servidor reiniciar) e o arquivo `.md` no disco fica como está.
+- `peer_refused`: linhas que abrem, mas que um cliente não poderia mais enviar.
+- `alias_notes`: notas com um id de cliente acima de 32 bits e também o seu apelido de 32 bits (protocolo CRDT §15); `alias_ahead`: dessas, as em que o id grande está à frente.
+
+O comando termina com código `0` mesmo quando encontra algo: leia os números. Motivos: `own_ref`, `empty_gc`, `range`, `client_id`, `parent_flag`, `nested`, `content`, `string`, `malformed`.
+
+Uma edição recusada ao vivo fecha o WebSocket com `4403 update_refused` e deixa no log o cofre, o usuário e o motivo.

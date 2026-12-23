@@ -122,7 +122,7 @@ func (d *Doc) freeFor(res ThreeWayResult) (bool, error) {
 }
 
 func threeWay(client uint64, baseState []byte, newText string) (ThreeWayResult, error) {
-	tmp, err := loadInto(newDocWithID(client), baseState)
+	tmp, err := loadInto(newDocWithID(client), baseState, guardWire)
 	if err != nil {
 		return ThreeWayResult{}, fmt.Errorf("%w: %v", ErrBaseUnreconstructable, err)
 	}

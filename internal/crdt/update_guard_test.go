@@ -7,8 +7,8 @@ import (
 )
 
 // yjsUpdates are v1 updates produced by Yjs 13.6 (JS), covering every
-// content kind the guard accepts: text, deletes, formats, embeds, maps
-// with every Any tag, nested types and XML. Each is the hex of
+// content kind the guard accepts: text, deletes, formats, embeds. mapAny (maps
+// with every Any tag, nested types) and xml are accepted as stored rows only. Each is the hex of
 // Y.encodeStateAsUpdate (or a delta since a state vector) on a doc that
 // exercises that kind; regenerate from the web client's yjs if Yjs ever
 // changes its encoding.
@@ -34,6 +34,12 @@ func mustHex(t *testing.T, s string) []byte {
 func TestUpdateGuardAcceptsYjsUpdates(t *testing.T) {
 	for name, h := range yjsUpdates {
 		u := mustHex(t, h)
+		if name == "mapAny" || name == "xml" { // types inside items: no lumi client writes them
+			if err := checkUpdateV1(u); RefusalReason(err) != "nested" {
+				t.Errorf("%s: %v", name, err)
+			}
+			continue
+		}
 		if err := checkUpdateV1(u); err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue

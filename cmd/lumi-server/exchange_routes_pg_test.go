@@ -41,11 +41,11 @@ func exchangeSession(t *testing.T, e *entEnv, user string) string {
 	t.Helper()
 	var pid, cid uuid.UUID
 	if err := e.pool.QueryRow(e.ctx, `INSERT INTO identity_providers (slug, display_name, kind, issuer, client_id, enabled)
-VALUES ('exp', 'Exp', 'oidc', 'https://idp.example', 'lumi', TRUE) RETURNING id`).Scan(&pid); err != nil {
+VALUES ('exp' || left(gen_random_uuid()::text, 8), 'Exp', 'oidc', 'https://idp.example', 'lumi', TRUE) RETURNING id`).Scan(&pid); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.pool.QueryRow(e.ctx, `INSERT INTO exchange_clients (slug, provider_id, display_name, allowed_azp, required_scope, jwks)
-VALUES ('portal', $1, 'Portal', '{portal-app}', 'lumi.exchange', '{"keys":[]}') RETURNING id`, pid).Scan(&cid); err != nil {
+VALUES ('portal' || left(gen_random_uuid()::text, 8), $1, 'Portal', '{portal-app}', 'lumi.exchange', '{"keys":[]}') RETURNING id`, pid).Scan(&cid); err != nil {
 		t.Fatal(err)
 	}
 	tok, _ := auth.IssueToken()
@@ -136,6 +136,9 @@ func TestExchange_DeniedRoutesMatrix(t *testing.T) {
 		{"PUT", "/api/vaults/" + v + "/grants"},
 		{"POST", "/api/vaults/" + v + "/federation-invites"}, {"DELETE", "/api/vaults/" + v + "/federations/x"},
 		{"GET", "/api/users/me/export"}, {"DELETE", "/api/users/me"},
+		{"PUT", "/api/vaults/" + v + "/folders"}, {"PATCH", "/api/vaults/" + v + "/folders"}, {"DELETE", "/api/vaults/" + v + "/folders"},
+		{"PATCH", "/api/vaults/" + v + "/folders/" + v}, {"DELETE", "/api/vaults/" + v + "/folders/" + v}, {"GET", "/api/vaults/" + v + "/folders/" + v},
+		{"POST", "/api/vaults/" + v + "/folders/rename"},
 		{"PATCH", "/api/vaults/" + v}, {"DELETE", "/api/vaults/" + v}, {"POST", "/api/vaults/" + v + "/transfer-ownership"},
 		{"POST", "/api/auth/logout/../device-links"},
 	} {
@@ -209,5 +212,45 @@ func TestExchange_OffIs404(t *testing.T) {
 	r := e.call(e.app, "", "POST", "/api/auth/exchange", map[string]string{"grant_type": "x"})
 	if r.status != 404 {
 		t.Fatalf("exchange while off: %d %s", r.status, r.raw)
+	}
+}
+
+// TestExchange_ReadsFolderRulesAsThePerson: an exchange session reads
+// exactly what the person's own session reads, allow-lists only with
+// folder.manage; a folder the person cannot see is not named; and it
+// changes no rule, even for someone who may.
+func TestExchange_ReadsFolderRulesAsThePerson(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	as := map[string]string{}
+	for _, u := range []string{"alice", "bob", "boss", "carol"} {
+		as[u] = "Bearer " + exchangeSession(t, e, u)
+		own, ex := e.do(u, "GET", fb.url("/folders"), nil), e.call(e.app, as[u], "GET", fb.url("/folders"), nil)
+		if own.status != 200 || ex.status != 200 || ex.raw != own.raw {
+			t.Fatalf("%s: exchange %d %s, own session %d %s", u, ex.status, ex.raw, own.status, own.raw)
+		}
+		if sees := u == "alice" || u == "carol"; strings.Contains(ex.raw, "RH/") != sees || strings.Contains(ex.raw, fb.rule) != sees {
+			t.Errorf("%s: %s", u, ex.raw)
+		}
+		if strings.Contains(ex.raw, `"acl"`) != (u == "alice") {
+			t.Errorf("%s: allow-list: %s", u, ex.raw)
+		}
+	}
+	for _, c := range []struct{ method, path string }{
+		{"PUT", "/folders"}, {"PATCH", "/folders"}, {"DELETE", "/folders"}, {"PATCH", "/folders/" + fb.rule}, {"DELETE", "/folders/" + fb.rule}, {"POST", "/folders/rename"},
+	} {
+		r := e.call(e.app, as["alice"], c.method, fb.url(c.path), map[string]any{"id": fb.rule, "prefix": "RH/", "acl": []any{}})
+		if r.status != 403 || r.str("error") != "exchange_forbidden" {
+			t.Errorf("%s %s: %d %s", c.method, c.path, r.status, r.raw)
+		}
+	}
+	if r := e.call(e.app, as["alice"], "GET", fb.url("/folders"), nil); !strings.Contains(r.raw, fb.rule) {
+		t.Fatalf("rule changed: %s", r.raw)
+	}
+	// Not a member: as for an ordinary session.
+	other := e.book("bob", map[string]any{})
+	own, ex := e.do("carol", "GET", "/api/vaults/"+other+"/folders", nil), e.call(e.app, as["carol"], "GET", "/api/vaults/"+other+"/folders", nil)
+	if ex.status != own.status || ex.raw != own.raw || ex.status/100 == 2 {
+		t.Fatalf("not a member: exchange %d %s, own %d %s", ex.status, ex.raw, own.status, own.raw)
 	}
 }

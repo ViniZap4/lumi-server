@@ -49,6 +49,8 @@ import (
 	"sync"
 	"unicode/utf16"
 	"unsafe"
+
+	"github.com/ViniZap4/lumi-server/internal/metrics"
 )
 
 // rootBranchName is the YText root the entire note body lives in.
@@ -70,6 +72,7 @@ type Doc struct {
 	ptr      *C.YDoc
 	contentB *C.Branch
 	closed   bool
+	nested   int // nested types in the stored rows applied so far
 }
 
 // NewDoc allocates a fresh, empty CRDT document. The caller owns the
@@ -116,15 +119,16 @@ func newDocWithID(id uint64) *Doc {
 
 // LoadDoc allocates a fresh document and applies the given persisted
 // state (a lib0 v1 update blob, e.g. the union of a snapshot and the
-// replayed update log) before returning. The caller owns the result and
+// replayed update log) before returning. Only for state this server holds
+// itself (CheckStoredUpdate), never for bytes from a client or a peer. The caller owns the result and
 // must Close it.
-func LoadDoc(state []byte) (*Doc, error) { return loadInto(NewDoc(), state) }
+func LoadDoc(state []byte) (*Doc, error) { return loadInto(NewDoc(), state, guardStored) }
 
-func loadInto(d *Doc, state []byte) (*Doc, error) {
+func loadInto(d *Doc, state []byte, g guard) (*Doc, error) {
 	if len(state) == 0 {
 		return d, nil
 	}
-	if err := d.ApplyUpdate(state); err != nil {
+	if err := d.apply(state, g); err != nil {
 		_ = d.Close()
 		return nil, err
 	}
@@ -238,6 +242,12 @@ func (d *Doc) EncodeDiffSince(sv []byte) ([]byte, error) {
 }
 
 func (d *Doc) encodeDiffSince(sv []byte) ([]byte, error) {
+	// yrs reserves memory for the entry count the vector claims before it reads
+	// one: five bytes could ask for tens of GB.
+	if _, err := DecodeStateVector(sv); err != nil {
+		metrics.CRDTRefused.With("state_vector").Inc()
+		return nil, err
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
@@ -266,7 +276,9 @@ func (d *Doc) encodeDiffSince(sv []byte) ([]byte, error) {
 // ApplyUpdate applies a lib0-v1 update blob to the document. Safe to
 // call repeatedly with overlapping or out-of-order updates: yrs's CRDT
 // merge is order-independent.
-func (d *Doc) ApplyUpdate(update []byte) error {
+func (d *Doc) ApplyUpdate(update []byte) error { return d.apply(update, guardWire) }
+
+func (d *Doc) apply(update []byte, g guard) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
@@ -275,9 +287,14 @@ func (d *Doc) ApplyUpdate(update []byte) error {
 	if len(update) == 0 {
 		return nil
 	}
-	if err := checkUpdateV1(update); err != nil {
+	nested, err := checkUpdate(update, g)
+	if err != nil {
 		return err
 	}
+	if err := NestedTooDeep(d.nested + nested); err != nil {
+		return err
+	}
+	d.nested += nested
 	txn := C.ydoc_write_transaction(d.ptr, 0, nil)
 	if txn == nil {
 		return errors.New("crdt: write transaction unavailable")
@@ -286,9 +303,19 @@ func (d *Doc) ApplyUpdate(update []byte) error {
 	cdata := (*C.char)(unsafe.Pointer(&update[0]))
 	rc := C.ytransaction_apply(txn, cdata, C.uint32_t(len(update)))
 	if rc != 0 {
-		return fmt.Errorf("crdt: ytransaction_apply failed with code %d", int(rc))
+		return yrsRefused(int(rc), g)
 	}
 	return nil
+}
+
+// yrsRefused is an update the walk let through and yrs did not (code 5: a format or
+// embed that is not JSON).
+func yrsRefused(code int, g guard) error {
+	err := refusedStored(errYrs)
+	if g == guardWire {
+		err = refusedPeer(errYrs)
+	}
+	return fmt.Errorf("%w (code %d)", err, code)
 }
 
 // ApplyUpdateChanged applies update like ApplyUpdate and additionally
@@ -329,7 +356,7 @@ func (d *Doc) ApplyUpdateChanged(update []byte) (bool, error) {
 	rc := C.ytransaction_apply(txn, cdata, C.uint32_t(len(update)))
 	C.ytransaction_commit(txn)
 	if rc != 0 {
-		return false, fmt.Errorf("crdt: ytransaction_apply failed with code %d", int(rc))
+		return false, yrsRefused(int(rc), guardWire)
 	}
 	after, err := fingerprintLocked(d.ptr)
 	if err != nil {

@@ -791,6 +791,13 @@ func (h *Handler) handleConn(c *websocket.Conn) {
 	<-revalDone
 }
 
+// logRefused logs an update that crdt refused: why, never what was in it.
+func (h *Handler) logRefused(err error, room *Room, userID uuid.UUID) {
+	if reason := crdt.RefusalReason(err); reason != "" {
+		h.log.Warn().Str("vault", room.vaultID.String()).Str("user", userID.String()).Str("reason", reason).Msg("wsync: update refused")
+	}
+}
+
 func (h *Handler) handleMessage(room *Room, sub *Subscriber, userID uuid.UUID, msg ParsedMessage) {
 	switch msg.Type {
 	case MessageSync:
@@ -817,7 +824,9 @@ func (h *Handler) handleMessage(room *Room, sub *Subscriber, userID uuid.UUID, m
 				// (the [0,0] Step2 of a fresh client, or a cached replica
 				// with nothing new); anything that would change the doc
 				// ends the socket.
-				if changed, err := room.WouldChange(msg.Body); err != nil || changed {
+				changed, err := room.WouldChange(msg.Body)
+				h.logRefused(err, room, userID)
+				if err != nil || changed {
 					sub.CloseWithCode(CloseForbidden, "read_only")
 				}
 				return
@@ -828,6 +837,12 @@ func (h *Handler) handleMessage(room *Room, sub *Subscriber, userID uuid.UUID, m
 					// reconnect loop): this client cannot edit the note
 					// without duplicating it (CRDT protocol §15).
 					sub.CloseWithCode(CloseForbidden, "client_id_alias")
+				}
+				if errors.Is(err, crdt.ErrUnsafeUpdate) {
+					// The edit is not in the note, and would come again with every
+					// reconnect. 4403 is final for every client, and it keeps its text.
+					h.logRefused(err, room, userID)
+					sub.CloseWithCode(CloseForbidden, "update_refused")
 				}
 				return
 			}

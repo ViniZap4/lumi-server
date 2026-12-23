@@ -66,6 +66,40 @@ SELECT vault_id, note_id, state, snapshotted_at
 	return row, nil
 }
 
+// EachYjsRow calls fn with every stored snapshot and then every log row, read in one
+// read-only transaction and one row at a time.
+func (s *NoteYjsStore) EachYjsRow(ctx context.Context, fn func(vaultID uuid.UUID, noteID string, snapshot bool, blob []byte)) error {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return fmt.Errorf("note_yjs rows: %w", errMap(err))
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	for _, q := range []struct {
+		snapshot bool
+		sql      string
+	}{
+		{true, `SELECT vault_id, note_id, state FROM note_yjs_snapshots`},
+		{false, `SELECT vault_id, note_id, update_blob FROM note_yjs_updates`},
+	} {
+		rows, err := tx.Query(ctx, q.sql)
+		if err != nil {
+			return fmt.Errorf("note_yjs rows: %w", errMap(err))
+		}
+		var (
+			vaultID uuid.UUID
+			noteID  string
+			blob    []byte
+		)
+		if _, err := pgx.ForEachRow(rows, []any{&vaultID, &noteID, &blob}, func() error {
+			fn(vaultID, noteID, q.snapshot, blob)
+			return nil
+		}); err != nil {
+			return fmt.Errorf("note_yjs rows: %w", errMap(err))
+		}
+	}
+	return nil
+}
+
 // UpsertSnapshot writes (or replaces) the snapshot blob for the note.
 // snapshotted_at is set server-side via NOW().
 func (s *NoteYjsStore) UpsertSnapshot(ctx context.Context, vaultID uuid.UUID, noteID string, state []byte) error {

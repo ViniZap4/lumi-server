@@ -66,6 +66,10 @@ type Registry struct {
 	onPersist  PersistHook
 	onEpoch    EpochHook
 	initSource InitSource
+	onRefused  RefusedHook
+
+	refusedMu sync.Mutex
+	refused   map[string]bool // vault/note already told to onRefused
 
 	seedLocks [64]sync.Mutex
 }
@@ -81,6 +85,39 @@ type PersistHook func(vaultID uuid.UUID, noteID string, update []byte, originKin
 // init, InitFromText with a new epoch). seq is the vault seq the rotation
 // was stamped with (> 0). Must be fast and non-blocking.
 type EpochHook func(vaultID uuid.UUID, noteID, epoch string, seq int64)
+
+// RefusedHook hears of a stored note that does not open (ErrStoredUnsafe) and why.
+type RefusedHook func(vaultID uuid.UUID, noteID, reason string)
+
+// SetOnRefused installs the hook. It is called once per note and process: clients ask
+// again and again for a note that does not open.
+func (r *Registry) SetOnRefused(h RefusedHook) {
+	r.hookMu.Lock()
+	defer r.hookMu.Unlock()
+	r.onRefused = h
+}
+
+func (r *Registry) fireRefusedHook(vaultID uuid.UUID, noteID string, err error) {
+	if !errors.Is(err, ErrStoredUnsafe) {
+		return
+	}
+	r.hookMu.RLock()
+	h := r.onRefused
+	r.hookMu.RUnlock()
+	key := vaultID.String() + "/" + noteID
+	r.refusedMu.Lock()
+	told := r.refused[key]
+	if h != nil && !told {
+		if r.refused == nil {
+			r.refused = map[string]bool{}
+		}
+		r.refused[key] = true
+	}
+	r.refusedMu.Unlock()
+	if h != nil && !told {
+		h(vaultID, noteID, RefusalReason(err))
+	}
+}
 
 // SetOnEpochChange installs the epoch-rotation hook. Pass nil to remove.
 func (r *Registry) SetOnEpochChange(h EpochHook) {
@@ -195,6 +232,14 @@ func (s LogStats) OverThreshold() bool {
 // replayed, so a caller can seed its compaction counters without an
 // extra COUNT query.
 func (r *Registry) LoadDocStats(ctx context.Context, vaultID uuid.UUID, noteID string) (*Doc, LogStats, error) {
+	doc, stats, err := r.loadOrSeed(ctx, vaultID, noteID)
+	if err != nil {
+		r.fireRefusedHook(vaultID, noteID, err)
+	}
+	return doc, stats, err
+}
+
+func (r *Registry) loadOrSeed(ctx context.Context, vaultID uuid.UUID, noteID string) (*Doc, LogStats, error) {
 	doc, stats, empty, err := r.loadPersisted(ctx, vaultID, noteID)
 	if err != nil || !empty {
 		return doc, stats, err
@@ -262,7 +307,7 @@ func (r *Registry) loadPersisted(ctx context.Context, vaultID uuid.UUID, noteID 
 	}
 	var stats LogStats
 	for _, u := range updates {
-		if err := doc.ApplyUpdate(u.Update); err != nil {
+		if err := doc.apply(u.Update, guardStored); err != nil {
 			_ = doc.Close()
 			return nil, LogStats{}, false, fmt.Errorf("crdt registry: replay update %d: %w", u.ID, err)
 		}
@@ -459,7 +504,7 @@ func (r *Registry) seed(ctx context.Context, vaultID uuid.UUID, noteID, body, or
 	if body != "" {
 		if _, err := doc.ApplyTextDiff(body, originKind); err != nil {
 			_ = doc.Close()
-			return nil, "", fmt.Errorf("crdt registry: seed text: %w", err)
+			return nil, "", fmt.Errorf("crdt registry: seed text: %w: %w", ErrStoredUnsafe, err)
 		}
 	}
 	state, err := doc.EncodeStateAsUpdate()

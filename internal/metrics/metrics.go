@@ -82,6 +82,7 @@ var (
 	RelayFrames     = newLabeled("dir", "type")
 	RelayBytes      = newLabeled("dir")
 	PublishRequests = newLabeled("status")
+	CRDTRefused     = newLabeled("reason")
 )
 
 // Sample is one gauge value.
@@ -116,6 +117,7 @@ func counterHelp() map[string]string {
 		"lumi_relay_frames_total":               "Federation relay frames by direction and type.",
 		"lumi_relay_bytes_total":                "Federation relay bytes by direction.",
 		"lumi_publish_requests_total":           "Anonymous publish requests by HTTP status.",
+		"lumi_crdt_refused_total":               "Updates and state vectors of clients and peers that were refused, by reason.",
 	}
 }
 
@@ -143,6 +145,7 @@ func Write(ctx context.Context, w io.Writer) error {
 	family("lumi_relay_frames_total", RelayFrames)
 	family("lumi_relay_bytes_total", RelayBytes)
 	family("lumi_publish_requests_total", PublishRequests)
+	family("lumi_crdt_refused_total", CRDTRefused)
 
 	collMu.Lock()
 	cs := append([]Collector(nil), collectors...)

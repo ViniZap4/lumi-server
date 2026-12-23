@@ -573,6 +573,10 @@ func (s *Service) validate(ctx context.Context, token string) (domain.Session, d
 	if sess.Restricted != "" || sess.IsExchange() {
 		newExpiry = sess.ExpiresAt // enrolment-only and exchange: never slide
 	}
+	// The checks above run on every request; only the write is spared.
+	if !sess.TouchDue(now, newExpiry) {
+		return sess, user, nil
+	}
 	if err := s.sessions.TouchSession(ctx, token, now, newExpiry); err == nil {
 		sess.LastUsedAt = now
 		sess.ExpiresAt = newExpiry

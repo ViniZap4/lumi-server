@@ -79,7 +79,7 @@ func Alias32(id uint64) uint64 {
 func updateClients(update []byte) (authors, refs []uint64, err error) {
 	r := updReader{b: update, collect: true}
 	if err := r.update(); err != nil {
-		return nil, nil, fmt.Errorf("%w: %v", ErrUnsafeUpdate, err)
+		return nil, nil, refusedPeer(err)
 	}
 	return r.authors, r.refs, nil
 }

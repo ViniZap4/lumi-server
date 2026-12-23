@@ -198,6 +198,9 @@ func realMain(args []string) int {
 			if isAdminCommand(args[0]) {
 				return adminCLI(args) // docs/ADMIN.md
 			}
+			if args[0] == "crdt" {
+				return crdtCLI(args) // crdt_cli.go
+			}
 			if isSSOCommand(args[0]) {
 				return ssoCLI(args) // sso_cli.go
 			}
@@ -222,6 +225,7 @@ Usage:
 Configuration is via environment variables. See .env.example.`)
 	fmt.Fprintln(os.Stderr, "\n"+adminUsage)
 	fmt.Fprintln(os.Stderr, "\n"+ssoUsage)
+	fmt.Fprintln(os.Stderr, "\n"+crdtUsage)
 }
 
 // ---------------------------------------------------------------- config ----
@@ -609,6 +613,10 @@ func buildApp(ctx context.Context, cfg config, zlog zerolog.Logger, pool *pgxpoo
 	noteStore := pg.NewNoteStore(pool)
 	noteYjsStore := pg.NewNoteYjsStore(pool)
 	crdtRegistry := crdt.NewRegistry(crdtRepoAdapter{noteYjsStore})
+	crdtRegistry.SetOnRefused(func(vaultID uuid.UUID, noteID, reason string) {
+		zlog.Error().Str("vault", vaultID.String()).Str("note", noteID).Str("reason", reason).
+			Msg("crdt: stored note refused, it does not open")
+	})
 
 	// Auth service.
 	authCfg := auth.Config{

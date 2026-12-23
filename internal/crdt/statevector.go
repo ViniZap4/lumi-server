@@ -30,28 +30,24 @@ func DecodeStateVector(b []byte) (StateVector, error) {
 	if len(b) == 0 {
 		return sv, nil
 	}
-	n, off, err := readVarUint(b)
+	r := updReader{b: b}
+	n, err := r.count()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("crdt: state vector: %w", err)
 	}
-	if n > uint64(len(b)) { // each entry needs at least 2 bytes
-		return nil, fmt.Errorf("crdt: state vector entry count %d exceeds payload", n)
-	}
-	for i := uint64(0); i < n; i++ {
-		client, k, err := readVarUint(b[off:])
+	for ; n > 0; n-- {
+		client, err := r.clientID()
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("crdt: state vector: %w", err)
 		}
-		off += k
-		clock, k, err := readVarUint(b[off:])
+		clock, err := r.u32()
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("crdt: state vector: %w", err)
 		}
-		off += k
 		sv[client] = clock
 	}
-	if off != len(b) {
-		return nil, fmt.Errorf("crdt: %d trailing bytes after state vector", len(b)-off)
+	if r.i != len(b) {
+		return nil, fmt.Errorf("crdt: %d trailing bytes after state vector", len(b)-r.i)
 	}
 	return sv, nil
 }
@@ -76,21 +72,20 @@ func (sv StateVector) Equal(other StateVector) bool {
 	return sv.Covers(other) && other.Covers(sv)
 }
 
+// readVarUint reads a lib0 unsigned varint of at most 64 bits and reports how many
+// bytes it took.
 func readVarUint(buf []byte) (uint64, int, error) {
 	var v uint64
-	var shift uint
-	for i := 0; i < len(buf); i++ {
-		if shift >= 64 {
-			return 0, 0, errors.New("crdt: varint overflow")
+	for i, b := range buf {
+		if i == 9 && b > 1 { // bits past the 64th: yrs folds them back in
+			return 0, 0, errVarint
 		}
-		b := buf[i]
-		v |= uint64(b&0x7f) << shift
+		v |= uint64(b&0x7f) << (7 * i)
 		if b&0x80 == 0 {
 			return v, i + 1, nil
 		}
-		shift += 7
 	}
-	return 0, 0, errors.New("crdt: truncated varint")
+	return 0, 0, errShort
 }
 
 // Merge raises sv to cover other (per client, the higher clock).

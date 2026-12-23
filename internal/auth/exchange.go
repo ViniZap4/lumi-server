@@ -27,6 +27,7 @@ var ExchangeAllowedRoutes = []string{
 	"GET /api/vaults/:vault",
 	"GET /api/vaults/:vault/changes",
 	"GET /api/vaults/:vault/settings",
+	"GET /api/vaults/:vault/folders", // the rules the person sees; writing them stays denied
 
 	"GET /api/vaults/:vault/notes",
 	"POST /api/vaults/:vault/notes",

@@ -150,18 +150,24 @@ SELECT user_id, created_at, expires_at, last_used_at, client,
 	return out, nil
 }
 
-// TouchSession bumps last_used_at and expires_at for the supplied token.
+// TouchSession bumps last_used_at and expires_at for the supplied token
+// if domain.Session.TouchDue holds for the row as it is now: of many
+// requests at once, in any number of servers, one writes. The others skip
+// the row it holds, so they neither wait for its commit nor write a row
+// lock of their own.
 func (s *SessionStore) TouchSession(ctx context.Context, token string, lastUsedAt, expiresAt time.Time) error {
 	const q = `
-UPDATE sessions
+WITH due AS (
+  SELECT token_hash FROM sessions
+   WHERE token_hash = $1
+     AND (last_used_at <= $2::timestamptz - $4::interval OR expires_at < $3::timestamptz - $4::interval)
+     FOR UPDATE SKIP LOCKED
+)
+UPDATE sessions s
    SET last_used_at = $2, expires_at = $3
- WHERE token_hash = $1`
-	tag, err := s.pool.Exec(ctx, q, hashSessionToken(token), lastUsedAt, expiresAt)
-	if err != nil {
+  FROM due WHERE s.token_hash = due.token_hash`
+	if _, err := s.pool.Exec(ctx, q, hashSessionToken(token), lastUsedAt, expiresAt, domain.SessionTouchInterval); err != nil {
 		return fmt.Errorf("session store: touch: %w", errMap(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("session store: touch: %w", domain.ErrNotFound)
 	}
 	return nil
 }

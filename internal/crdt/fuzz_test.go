@@ -5,6 +5,8 @@ import (
 	"testing"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/ViniZap4/lumi-server/internal/crdt/crdttest"
 )
 
 // Fuzz targets for the diff and the 3-way merge (Phase 3 quality harness,
@@ -184,6 +186,11 @@ func FuzzApplyUpdate(f *testing.F) {
 	f.Add(full)
 	f.Add(delta)
 	f.Add([]byte{1, 1, 0xff, 0xff, 0xff, 0xff, 0x0f, 0, 4})
+	for _, h := range crdttest.HostileUpdates() {
+		if u := h.Updates[0]; len(u) < 1<<10 {
+			f.Add(u)
+		}
+	}
 	f.Fuzz(func(t *testing.T, update []byte) {
 		doc, err := LoadDoc(full)
 		if err != nil {
@@ -195,5 +202,28 @@ func FuzzApplyUpdate(f *testing.F) {
 		_, _ = doc.StateVectorV1()
 		_, _ = doc.HasPending()
 		_, _ = DecodeStateVector(update)
+	})
+}
+
+// FuzzEncodeDiffSince feeds arbitrary bytes as a peer's state vector (SyncStep1).
+func FuzzEncodeDiffSince(f *testing.F) {
+	d := newDocWithID(7)
+	_, _ = d.ApplyTextDiff("a😀b\n", "")
+	_, _ = d.ApplyTextDiff("a😀\nc", "")
+	state, _ := d.EncodeStateAsUpdate()
+	sv, _ := d.StateVectorV1()
+	d.Close()
+	f.Add([]byte{})
+	f.Add([]byte{0})
+	f.Add(sv)
+	f.Add([]byte{1, 7, 2}) // inside the surrogate pair
+	f.Add(crdttest.HugeStateVector)
+	f.Fuzz(func(t *testing.T, sv []byte) {
+		doc, err := LoadDoc(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer doc.Close()
+		_, _ = doc.EncodeDiffSince(sv)
 	})
 }

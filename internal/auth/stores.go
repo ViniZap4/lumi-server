@@ -29,6 +29,9 @@ type CreateUserInput struct {
 type SessionStore interface {
 	CreateSession(ctx context.Context, s domain.Session) error
 	GetSession(ctx context.Context, token string) (domain.Session, error)
+	// TouchSession records a use of the session and its new expiry when
+	// domain.Session.TouchDue still holds for the stored row; otherwise, or
+	// when the session is gone, it writes nothing and returns nil.
 	TouchSession(ctx context.Context, token string, lastUsedAt, expiresAt time.Time) error
 	DeleteSession(ctx context.Context, token string) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) (int, error)

@@ -63,6 +63,17 @@ type Session struct {
 	ExchangeClientID *uuid.UUID
 }
 
+// SessionTouchInterval bounds the writes of a session in use: at most one
+// per interval. Its expiry is never more than this behind.
+const SessionTouchInterval = time.Minute
+
+// TouchDue reports whether a use of s at now, which moves its expiry to
+// expires, has to be written: the last written use is an interval old, or
+// the expiry moves by more than one (a restriction was lifted).
+func (s Session) TouchDue(now, expires time.Time) bool {
+	return now.Sub(s.LastUsedAt) >= SessionTouchInterval || expires.Sub(s.ExpiresAt) > SessionTouchInterval
+}
+
 // IsExchange reports a token-exchange session (§9.12.5).
 func (s Session) IsExchange() bool { return s.Client == ClientExchange }
 
