@@ -280,7 +280,7 @@ func TestLogoutDeviceEndsOnlyTheLinkGroup(t *testing.T) {
 
 func linkApp(t *testing.T, svc *Service) *fiber.App {
 	t.Helper()
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	NewHandlers(svc).Register(app)
 	return app
 }

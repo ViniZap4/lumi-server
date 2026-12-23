@@ -132,7 +132,7 @@ func TestFed_RotateNoKnownPeerOracle(t *testing.T) {
 					err := tf.svc.ApplyRotationLimited(context.Background(), n, func(string) bool { return false })
 					return mapped(err)
 				}
-				app := fiber.New()
+				app := fiber.New(fiber.Config{Immutable: true})
 				NewHandlers(tf.svc, nil).RegisterPublic(app)
 				body := `{"url":"` + n.URL + `","new_key":"` + n.NewKey + `","sig":"` + n.Sig + `"}`
 				req := httptest.NewRequest("POST", "/api/federation/rotate", strings.NewReader(body))
@@ -156,7 +156,7 @@ func TestFed_RotateNoKnownPeerOracle(t *testing.T) {
 
 // mapped is how the rotate handler serves a service error.
 func mapped(err error) (int, string) {
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	app.Get("/", func(c *fiber.Ctx) error { return mapErr(c, err) })
 	res, _ := app.Test(httptest.NewRequest("GET", "/", nil), -1)
 	var b bytes.Buffer

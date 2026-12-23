@@ -24,7 +24,7 @@ func (r capsResolver) RoleForUser(context.Context, uuid.UUID, uuid.UUID) (domain
 func TestCreateInvite_PublishNeedsVaultManage(t *testing.T) {
 	fx := newFedFixture(t, "https://home.example")
 	post := func(caps domain.CapabilitySet, body string) int {
-		app := fiber.New()
+		app := fiber.New(fiber.Config{Immutable: true})
 		app.Use(func(c *fiber.Ctx) error { capguard.SetUserID(c, fx.vault.OwnerUserID); return c.Next() })
 		NewHandlers(fx.svc, capsResolver(caps)).RegisterAuthed(app.Group("/api"))
 		req := httptest.NewRequest("POST", "/api/vaults/"+fx.vault.ID.String()+"/federation-invites", strings.NewReader(body))

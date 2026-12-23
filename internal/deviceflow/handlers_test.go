@@ -15,7 +15,7 @@ import (
 // the session middleware, and limits answer 429 with Retry-After.
 func TestDeviceFlow_Handlers(t *testing.T) {
 	h := newHarness()
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	deny := func(c *fiber.Ctx) error { return c.Status(401).JSON(fiber.Map{"error": "unauthorized"}) }
 	NewHandlers(h.svc, func(*fiber.Ctx) string { return "192.0.2.50" }).Register(app, deny)
 	post := func(path, body string) (int, map[string]any, *httptest.ResponseRecorder) {

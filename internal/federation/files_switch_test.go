@@ -33,7 +33,7 @@ func TestFederation_AttachmentSwitchNeedsSessionAndFederate(t *testing.T) {
 	other := domain.Federation{ID: uuid.New(), VaultID: uuid.New(), PeerURL: peerB, Role: "home", Status: "active", Files: true}
 	fx.feds.rows[link.ID], fx.feds.rows[other.ID] = link, other
 	patch := func(caps domain.CapabilitySet, agent bool, id uuid.UUID, body string) int {
-		app := fiber.New()
+		app := fiber.New(fiber.Config{Immutable: true})
 		app.Use(func(c *fiber.Ctx) error {
 			capguard.SetUserID(c, fx.vault.OwnerUserID)
 			if agent {

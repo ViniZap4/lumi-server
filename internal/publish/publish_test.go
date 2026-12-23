@@ -107,7 +107,9 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.svc = &Service{Enabled: true, Settings: f.set, Links: f.links,
 		Vaults: fakeVaults{vid: {ID: vid, Name: "Public book", Slug: "blog"}}, Notes: notes}
-	f.app = fiber.New()
+	// As in production: without it the address used as the limiter's key is a
+	// view into a buffer that the next request reuses.
+	f.app = fiber.New(fiber.Config{Immutable: true})
 	h := NewHandlers(f.svc)
 	h.ClientIP = func(c *fiber.Ctx) string { return c.Get("X-Test-IP") }
 	h.Register(f.app)

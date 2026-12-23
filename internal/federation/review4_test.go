@@ -124,7 +124,7 @@ func TestFed_RotateOversizeRefusedBeforeDB(t *testing.T) {
 	tf := newTrustFixture(t)
 	tf.approve(t, nil)
 	db := countDB(tf)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	NewHandlers(tf.svc, nil).RegisterPublic(app)
 	post := func(body string) int {
 		req := httptest.NewRequest("POST", "/api/federation/rotate", strings.NewReader(body))
@@ -163,7 +163,7 @@ func TestFed_RotatePreAuthBucket(t *testing.T) {
 	tf.approve(t, nil)
 	db := countDB(tf)
 	h := NewHandlers(tf.svc, nil)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	h.RegisterPublic(app)
 	limited := 0
 	for i := 0; i < 70; i++ {
@@ -190,7 +190,7 @@ func TestFed_RotatePreAuthBucket(t *testing.T) {
 // A server with no trust and no link has no rotation endpoint to speak of.
 func TestFed_RotateClosedWithoutPeers(t *testing.T) {
 	tf := newTrustFixture(t)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	NewHandlers(tf.svc, nil).RegisterPublic(app)
 	n := junkNotice(0)
 	body := fmt.Sprintf(`{"url":%q,"new_key":%q,"sig":%q}`, n.URL, n.NewKey, n.Sig)

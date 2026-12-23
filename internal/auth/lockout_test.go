@@ -211,7 +211,7 @@ func TestLoginHTTPLockedContract(t *testing.T) {
 	svc, repo, _, u := newLockoutService(t)
 	until := time.Now().Add(90 * time.Second)
 	repo.users[u.ID].LockedUntil = &until
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	NewHandlers(svc).Register(app)
 
 	post := func(pw string) (*http.Response, map[string]any) {
@@ -314,7 +314,7 @@ func TestValidate_DisabledRightAfterAFailedRead(t *testing.T) {
 	}
 	away := &usersAway{memRepo: repo, err: errors.New("connection refused")}
 	svc.users = away
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	app.Get("/x", Required(svc), func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	ask := func() int {
 		req := httptest.NewRequest("GET", "/x", nil)
@@ -376,7 +376,7 @@ func TestAgent_FailedReadOfTheOwnerIsNot401(t *testing.T) {
 	away := &usersAway{memRepo: repo}
 	svc.users = away
 	svc.SetAgentGate(gateFor(u.ID))
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	app.Get("/x", Required(svc), func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	for _, tc := range []struct {
 		err  error

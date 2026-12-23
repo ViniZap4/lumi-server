@@ -131,7 +131,7 @@ func TestFed_HideUnderVanishedFolderReopensFull(t *testing.T) {
 func TestFed_ProxyFloodCannotStarveSignedRotation(t *testing.T) {
 	tf := newTrustFixture(t)
 	tf.approve(t, nil)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	h := NewHandlers(tf.svc, nil)
 	h.RegisterPublic(app)
 	post := func(n RotationNotice) int {

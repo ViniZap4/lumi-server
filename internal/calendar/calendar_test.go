@@ -434,7 +434,7 @@ func TestSettingsTaskStatuses(t *testing.T) {
 
 func newApp(f *fixture, agent bool) (*fiber.App, *Handlers) {
 	h := NewHandlers(f.svc, f.roles)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	h.RegisterPublic(app)
 	authed := app.Group("/api", func(c *fiber.Ctx) error {
 		uid := f.user

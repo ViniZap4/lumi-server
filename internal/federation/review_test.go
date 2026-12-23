@@ -254,7 +254,7 @@ func TestFed_SubjectRefsCanonical(t *testing.T) {
 func TestFed_RotateEndpointRateLimited(t *testing.T) {
 	tf := newTrustFixture(t)
 	tf.approve(t, nil)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	h := NewHandlers(tf.svc, nil)
 	h.RegisterPublic(app)
 	body := `{"url":"` + trustPeer + `","new_key":"` + strings.Repeat("ab", 32) + `","sig":"` + strings.Repeat("ab", 64) + `"}`

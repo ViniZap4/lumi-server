@@ -42,7 +42,7 @@ func TestAccept_EndsByItself(t *testing.T) {
 
 func TestAccept_RateLimited(t *testing.T) {
 	fx := newFedFixture(t, "https://home.example.com")
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	NewHandlers(fx.svc, nil).RegisterPublic(app)
 	last := 0
 	for range 61 {

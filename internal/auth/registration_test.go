@@ -16,7 +16,7 @@ import (
 
 func postRegister(t *testing.T, svc *Service) (int, string) {
 	t.Helper()
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	NewHandlers(svc).Register(app)
 	req := httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(`{"username":"newbie","password":"correct horse 9"}`))
 	req.Header.Set("Content-Type", "application/json")

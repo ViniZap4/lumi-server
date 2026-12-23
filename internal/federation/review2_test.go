@@ -237,7 +237,7 @@ func TestFed_ForgedRotationsCannotStarveSignedOne(t *testing.T) {
 	tr := tf.approve(t, nil)
 	h := NewHandlers(tf.svc, nil)
 	h.rotateByIP = auth.NewRateLimiter(1000, time.Minute, time.Minute)
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	h.RegisterPublic(app)
 	post := func(n RotationNotice) int {
 		b, _ := json.Marshal(n)

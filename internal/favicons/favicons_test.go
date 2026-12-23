@@ -506,7 +506,7 @@ func TestCacheTamperedFileIgnored(t *testing.T) {
 // ---- HTTP ------------------------------------------------------------
 
 func testApp(t *testing.T, s *Service, withUser bool) *fiber.App {
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	if withUser {
 		app.Use(func(c *fiber.Ctx) error {
 			// The key auth.Required binds (internal/auth/context.go).

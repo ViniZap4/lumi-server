@@ -10,7 +10,7 @@ import (
 
 func keyFor(t *testing.T, proxies []netip.Prefix, hdr map[string]string) string {
 	t.Helper()
-	app := fiber.New()
+	app := fiber.New(fiber.Config{Immutable: true})
 	var got string
 	fn := TrustedClientIP(proxies)
 	app.Get("/", func(c *fiber.Ctx) error { got = fn(c); return c.SendStatus(200) })
