@@ -823,6 +823,35 @@ func TestFolderACL_ImportOpaqueIDCollision(t *testing.T) {
 	}
 }
 
+// The id in an imported file names a note in a folder the caller may only
+// read: overwrite changes nothing of it, and the preview says so too.
+func TestFolderACL_ImportOverwriteOfReadOnlyNote(t *testing.T) {
+	fb := newFolderBook(t)
+	e := fb.e
+	r := e.do("alice", "POST", fb.url("/notes"), map[string]any{"title": "Tabela", "body": "salario zebra\n"})
+	if r := e.do("alice", "PATCH", fb.url("/notes/"+r.str("id")), map[string]any{"path": "Fin/Tabela.md"}); r.status != 200 {
+		t.Fatalf("move: %d %s", r.status, r.raw)
+	}
+	if r := e.do("alice", "PUT", fb.url("/folders"), map[string]any{"prefix": "Fin/", "acl": []any{
+		map[string]any{"subject_kind": "user", "subject_id": e.id("carol").String(), "level": "write"},
+		map[string]any{"subject_kind": "user", "subject_id": e.id("bob").String(), "level": "read"},
+	}}); r.status != 201 {
+		t.Fatalf("rule: %d %s", r.status, r.raw)
+	}
+	id := fb.idOf("bob", "Fin/Tabela.md")
+	before := e.do("carol", "GET", fb.url("/notes/"+id+"/content"), nil)
+	for _, dry := range []bool{true, false} {
+		r := e.do("bob", "POST", fb.url("/import"), map[string]any{"on_conflict": "overwrite", "dry_run": dry, "notes": []any{
+			map[string]any{"key": "k", "path": "Livre/x.md", "content": "---\nid: " + id + "\ntitle: Tomada\n---\n\noutro\n"}}})
+		if r.status != 200 || !strings.Contains(r.raw, `"error":"folder_denied"`) || !strings.Contains(r.raw, `"status":"skipped"`) {
+			t.Errorf("dry %v: %d %s", dry, r.status, r.raw)
+		}
+		if after := e.do("carol", "GET", fb.url("/notes/"+id+"/content"), nil); after.raw != before.raw || !strings.Contains(after.raw, "zebra") {
+			t.Fatalf("dry %v: the note changed: %s", dry, after.raw)
+		}
+	}
+}
+
 // §8.7: a file kept from before its note went into a restricted folder still
 // has the old id and the text. Importing it does not open the text again, under
 // any policy, and says neither the folder nor the new id.

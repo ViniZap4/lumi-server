@@ -960,6 +960,12 @@ func (r *importRun) create(e ImportEntry, p parsedImport, id, path, content, sha
 // path and epoch, applied as a diff through the doc authority (never a
 // replace-all of the history).
 func (r *importRun) overwrite(e ImportEntry, p parsedImport, t *known, sha string, res ImportResult) ImportResult {
+	// The entry's own path was checked; the note its id names can be elsewhere,
+	// in a folder the caller may only read.
+	if err := requireWrite(r.ctx, r.v.ID, t.path); err != nil {
+		res.Status, res.Error = ImportSkipped, codeFolderDenied
+		return res
+	}
 	content := e.Content
 	if p.kind == domain.NoteKindMarkdown && p.id != "" && p.id != t.id {
 		var ok bool
